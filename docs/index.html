@@ -267,16 +267,21 @@
     100% { opacity: 0; transform: translate(-50%, -34px) scale(0.98); }
   }
 
-  /* Floating Control Dock */
+  /* Control Dock & Non-Blocking Panels Below Stage */
   .dock-wrap {
     position: relative;
-    display: inline-flex;
+    display: flex;
     flex-direction: column;
     align-items: center;
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
     z-index: 25;
   }
   .dock {
     display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: 4px;
     padding: 5px;
@@ -311,27 +316,25 @@
     border: 1px solid rgba(25, 24, 22, 0.16);
   }
 
-  /* Dock Popovers */
+  /* Dock Panels (rendered below dock so they never cover the cat) */
   .popover {
-    position: absolute;
-    bottom: calc(100% + 12px);
-    left: 50%;
-    transform: translateX(-50%) translateY(6px);
-    width: min(390px, 90vw);
-    padding: 16px 18px;
+    display: none;
+    width: min(740px, 94vw);
+    margin-top: 12px;
+    padding: 16px 20px;
     border-radius: var(--radius-lg);
     background: var(--card);
     border: 1px solid var(--line-strong);
     box-shadow: var(--shadow-pop);
     text-align: left;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 150ms, transform 150ms;
   }
   .popover.open {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateX(-50%) translateY(0);
+    display: block;
+    animation: popFadeIn 140ms ease-out;
+  }
+  @keyframes popFadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   .pop-title {
     font-size: 12px;
@@ -378,12 +381,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     padding: 8px 0;
     border-top: 1px solid var(--line);
     font-size: 13px;
     font-weight: 600;
     color: var(--ink-soft);
+  }
+  .ctrl-row > span:first-child {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .ctrl-row:first-of-type { border-top: none; padding-top: 2px; }
   .ctrl-row select {
@@ -444,11 +452,11 @@
   }
   .web-w-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    max-height: 220px;
+    grid-template-columns: repeat(auto-fill, minmax(114px, 1fr));
+    gap: 8px;
+    max-height: 240px;
     overflow-y: auto;
-    padding-right: 2px;
+    padding-right: 4px;
   }
   .web-w-card {
     border: 1.5px solid var(--line);
@@ -1037,57 +1045,25 @@
   </div>
 
   <div class="dock-wrap" id="dock-wrap">
+    <div class="dock" role="toolbar" aria-label="小猫互动控制栏">
+      <button class="dock-btn" type="button" data-pop="pop-coat">
+        <span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span>
+        <span>花色</span>
+      </button>
+      <button class="dock-btn" type="button" data-pop="pop-wardrobe">
+        <span>🎀 衣柜</span>
+      </button>
+      <button class="dock-btn" type="button" data-pop="pop-interact">互动与专注</button>
+      <button class="dock-btn" type="button" data-pop="pop-custom">自定义</button>
+    </div>
+
     <!-- Popover: Coat Switcher -->
     <div class="popover" id="pop-coat" role="dialog" aria-label="切换花色">
       <div class="pop-title">
-        <span>选择小猫花色 (15 款 + DIY)</span>
+        <span>选择小猫花色 (15 款)</span>
         <span class="pop-hint">切换触发双猫接班 ✨</span>
       </div>
       <div class="web-coat-grid" id="coat-pills"></div>
-    </div>
-
-    <!-- Popover: Custom Cat Studio -->
-    <div class="popover" id="pop-studio" role="dialog" aria-label="捏猫工作室">
-      <div class="pop-title">
-        <span>🧬 捏猫定制工作室</span>
-        <span class="pop-hint">实时渲染 · 本地保存</span>
-      </div>
-      <div class="ctrl-row" style="padding:4px 0 8px;">
-        <select id="web-tpl-sel" style="flex:1;"></select>
-        <button class="chip-btn" type="button" id="web-tpl-apply">作为起点</button>
-        <button class="chip-btn active" type="button" id="web-use-custom">上岗</button>
-      </div>
-      <div class="web-studio-tabs">
-        <button class="web-w-tab active" type="button" data-web-stab="colors">配色</button>
-        <button class="web-w-tab" type="button" data-web-stab="patterns">花纹 (15)</button>
-        <button class="web-w-tab" type="button" data-web-stab="morph">照片 / 体型</button>
-      </div>
-      <div class="web-studio-pane active" id="web-spane-colors">
-        <div class="web-studio-colors" id="web-studio-colors"></div>
-      </div>
-      <div class="web-studio-pane" id="web-spane-patterns">
-        <div id="web-studio-patterns"></div>
-      </div>
-      <div class="web-studio-pane" id="web-spane-morph">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <label class="chip-btn" style="padding:4px 10px;font-size:11.5px;">📷 选照片取色<input id="web-photo-in" type="file" accept="image/*" hidden></label>
-          <select id="web-photo-target" style="font-size:11.5px;padding:3px 6px;border-radius:8px;border:1px solid var(--line);">
-            <option value="fur">取主毛色</option>
-            <option value="patternColor">取花纹色</option>
-            <option value="chestColor">取围兜色</option>
-            <option value="eyeLeft">取瞳色</option>
-          </select>
-          <button class="chip-btn" type="button" id="web-photo-auto" style="padding:4px 9px;font-size:11.5px;">✨ 自动取色</button>
-        </div>
-        <canvas id="web-photo-canvas" class="web-photo-canvas" width="320" height="108"></canvas>
-        <div id="web-studio-morph"></div>
-      </div>
-      <div class="toggle-pills" style="justify-content:space-between;">
-        <button class="chip-btn" type="button" id="web-custom-export">导出 JSON</button>
-        <button class="chip-btn" type="button" id="web-custom-import">导入 JSON</button>
-        <button class="chip-btn" type="button" id="web-custom-snap">📸 拍照</button>
-        <input id="web-import-in" type="file" accept=".json,application/json" hidden>
-      </div>
     </div>
 
     <!-- Popover: Interact & Focus -->
@@ -1112,26 +1088,15 @@
     </div>
 
     <!-- Popover: Dried-Fish Wardrobe -->
-    <div class="popover" id="pop-wardrobe" role="dialog" aria-label="小鱼干衣柜">
+    <div class="popover" id="pop-wardrobe" role="dialog" aria-label="试穿衣柜">
       <div class="pop-title">
-        <span>小鱼干衣柜（头饰 + 颈饰可叠戴）</span>
-        <span class="pop-hint">打字 / 摸头攒鱼干</span>
-      </div>
-      <div class="web-wardrobe-top">
-        <span>🐟 当前余额：<strong class="web-fish-count" id="web-fish-num">30</strong> 条</span>
-        <span id="web-fish-hint" style="font-size:11px;color:var(--ink-muted)">再敲 50 键 +1</span>
+        <span>试穿衣柜（头饰 + 颈饰可叠戴）</span>
+        <span class="pop-hint">官网免费试穿 · 点击即戴</span>
       </div>
       <div class="web-w-tabs">
         <button class="web-w-tab active" type="button" data-web-wtab="head">🎩 头饰</button>
         <button class="web-w-tab" type="button" data-web-wtab="neck">🎀 颈部</button>
         <button class="web-w-tab" type="button" data-web-wtab="desk">⌨️ 桌面</button>
-      </div>
-      <div class="web-trial-bar" id="web-trial-bar" hidden>
-        <span id="web-trial-text">试戴中</span>
-        <div class="web-trial-btns">
-          <button class="web-trial-btn" id="web-trial-cancel" type="button">取消</button>
-          <button class="web-trial-btn buy" id="web-trial-buy" type="button">确认购买</button>
-        </div>
       </div>
       <div class="web-w-grid" id="web-w-grid"></div>
     </div>
@@ -1140,79 +1105,11 @@
     <div class="popover" id="pop-custom" role="dialog" aria-label="自定义外观">
       <div class="pop-title">
         <span>外观与键鼠自定义</span>
-        <span class="pop-hint">实时生效</span>
+        <span class="pop-hint">实时生效（头饰/颈饰/键鼠请点「🎀 衣柜」）</span>
       </div>
       <div class="ctrl-row">
-        <span>头部配饰 (29 款)</span>
-        <select id="sel-accessory">
-          <option value="none">不戴头饰</option>
-          <option value="crown" selected>迷你小皇冠</option>
-          <option value="crystalcrown">圣诞雪花水晶冠</option>
-          <option value="hollybow">圣诞冬青蝴蝶结</option>
-          <option value="heartarrow">爱心箭穿头</option>
-          <option value="rose">嘴叼玫瑰</option>
-          <option value="halo">天使光环 + 翅膀</option>
-          <option value="headphones">经典头戴耳机</option>
-          <option value="retro">复古细梁耳机</option>
-          <option value="fish">嘴叼小鱼干</option>
-          <option value="wizard">迷你巫师尖帽</option>
-          <option value="star">伴星发卡</option>
-          <option value="flower">小雏菊发卡</option>
-          <option value="glasses">金丝圆眼镜</option>
-          <option value="shades">酷盖墨镜</option>
-          <option value="beret">画家贝雷帽</option>
-          <option value="sprout">小嫩芽</option>
-          <option value="xmas">圣诞帽</option>
-          <option value="birthday">生日派对帽</option>
-          <option value="dizzy">眩晕星星</option>
-          <option value="shark">小鲨鱼头套</option>
-          <option value="saltedfish">咸鱼大鱼头套</option>
-          <option value="egg">荷包蛋头套</option>
-          <option value="puppy">小狗头套</option>
-          <option value="bunny">兔兔头套</option>
-          <option value="bear">小熊头套</option>
-          <option value="panda">熊猫头套</option>
-          <option value="chick">小鸡头套</option>
-          <option value="frog">青蛙头套</option>
-        </select>
-      </div>
-      <div class="ctrl-row">
-        <span>颈部 / 翅膀 (16 款可叠戴)</span>
-        <select id="sel-neck">
-          <option value="none" selected>不戴颈饰</option>
-          <option value="butterflywings">琉璃小蝶翼（动态）</option>
-          <option value="snowwings">冰晶雪花翼（动态）</option>
-          <option value="angelwings">迷你天使翼（动态）</option>
-          <option value="xmascape">雪边圣诞斗篷</option>
-          <option value="magiccape">星光魔法披风</option>
-          <option value="omamori">招财祈福御守</option>
-          <option value="workbadge">摸鱼工牌</option>
-          <option value="camera">复古迷你相机</option>
-          <option value="bell">招财铃铛项圈</option>
-          <option value="bowtie">优雅小领结</option>
-          <option value="bib">小鱼围兜</option>
-          <option value="lace">奶油蕾丝领</option>
-          <option value="pearl">珍珠项链</option>
-          <option value="scarf">暖冬小红围巾</option>
-          <option value="tie">程序员领带</option>
-        </select>
-      </div>
-      <div class="ctrl-row">
-        <span>键鼠主题 (8 款)</span>
-        <select id="sel-kbstyle">
-          <option value="cream" selected>经典奶白</option>
-          <option value="matcha">抹茶青白</option>
-          <option value="paw">萌爪粉白</option>
-          <option value="strawberry">草莓甜心</option>
-          <option value="sakura">樱花粉白</option>
-          <option value="obsidian">曜石暗夜</option>
-          <option value="ocean">海盐小鱼</option>
-          <option value="custom">定制配色</option>
-        </select>
-      </div>
-      <div class="ctrl-row">
-        <span>毛长 &amp; 高光</span>
-        <div style="display:flex;gap:5px;">
+        <span>毛长 &amp; 眼部高光</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
           <select id="sel-furlen">
             <option value="auto" selected>毛长：跟随</option>
             <option value="short">短毛</option>
@@ -1223,6 +1120,11 @@
             <option value="classic">经典</option>
             <option value="none">无高光</option>
           </select>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <span>神态 &amp; 鼠标皮肤</span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
           <select id="sel-eyestyle">
             <option value="auto" selected>神态：跟随皮肤</option>
             <option value="cat">灵动猫瞳</option>
@@ -1253,21 +1155,6 @@
         <button class="chip-btn" type="button" id="tog-privacy">隐私模式</button>
         <button class="chip-btn active" type="button" id="tog-sound">🔊 音效开启</button>
       </div>
-    </div>
-
-    <div class="dock" role="toolbar" aria-label="小猫互动控制栏">
-      <button class="dock-btn" type="button" data-pop="pop-coat">
-        <span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span>
-        <span>花色</span>
-      </button>
-      <button class="dock-btn" type="button" data-pop="pop-studio">
-        <span>🧬 捏猫</span>
-      </button>
-      <button class="dock-btn" type="button" data-pop="pop-wardrobe">
-        <span>🐟 衣柜</span>
-      </button>
-      <button class="dock-btn" type="button" data-pop="pop-interact">互动与专注</button>
-      <button class="dock-btn" type="button" data-pop="pop-custom">自定义</button>
     </div>
   </div>
 </section>
@@ -1742,57 +1629,34 @@ function cancelWebTrial() {
   renderWebWardrobe();
 }
 function renderWebWardrobe() {
-  const numEl = document.getElementById('web-fish-num');
-  const hintEl = document.getElementById('web-fish-hint');
   const grid = document.getElementById('web-w-grid');
-  const bar = document.getElementById('web-trial-bar');
-  const barText = document.getElementById('web-trial-text');
   if (!grid) return;
-  if (numEl) numEl.textContent = String(wState.fish);
-  if (hintEl) hintEl.textContent = `再敲 ${50 - (wState.keyProg || 0)} 键 +1`;
-  if (bar) {
-    if (webTrial) {
-      bar.hidden = false;
-      if (barText) barText.textContent = `试戴「${webTrial.name}」· 🐟 ${webTrial.price}`;
-    } else {
-      bar.hidden = true;
-    }
-  }
   const activeId = webWTab === 'head' ? currentAccessory : webWTab === 'neck' ? currentNeckAccessory : currentKbStyle;
   const activeCol = webWTab === 'head' ? currentAccessoryColor : webWTab === 'neck' ? currentNeckColor : 'auto';
   grid.innerHTML = '';
   for (const item of WEB_WARDROBE[webWTab]) {
-    const key = `${webWTab}:${item.id}`;
-    const unlocked = item.price === 0 || wState.unlocked.includes(key) || item.id === activeId;
     const active = item.id === activeId;
-    const trying = Boolean(!unlocked && webTrial?.key === key);
-    const cardCol = trying ? (webTrial.colorId || 'auto') : activeCol;
     const card = document.createElement('button');
     card.type = 'button';
-    card.className = 'web-w-card' + (active ? ' active' : trying ? ' trying' : '');
+    card.className = 'web-w-card' + (active ? ' active' : '');
     const nameEl = document.createElement('div');
     nameEl.className = 'web-w-name';
     nameEl.textContent = item.name;
     const metaEl = document.createElement('div');
     metaEl.className = 'web-w-meta';
-    metaEl.textContent = trying ? `试戴中 · 🐟 ${item.price}` : active ? (webWTab === 'desk' ? '使用中' : '戴着') : unlocked ? '已拥有' : `🐟 ${item.price}`;
+    metaEl.textContent = active ? (webWTab === 'desk' ? '使用中' : '佩戴中') : '点击试戴';
     card.append(nameEl, metaEl);
-    if ((active || trying) && webWTab !== 'desk' && item.id !== 'none') {
+    if (active && webWTab !== 'desk' && item.id !== 'none') {
       const swRow = document.createElement('div');
       swRow.className = 'web-w-swatches';
       for (const sw of WEB_SWATCHES) {
         const dot = document.createElement('span');
-        dot.className = 'web-w-swatch' + (sw.id === cardCol ? ' active' : '');
+        dot.className = 'web-w-swatch' + (sw.id === activeCol ? ' active' : '');
         dot.style.background = sw.bg;
         dot.onclick = ev => {
           ev.stopPropagation();
-          if (trying) {
-            webTrial.colorId = sw.id;
-            applyWebPreviewToCat();
-          } else {
-            if (webWTab === 'head') { currentAccessoryColor = sw.id; catApi?.setOptions?.({ accessoryColor: sw.id }); }
-            else { currentNeckColor = sw.id; catApi?.setOptions?.({ neckColor: sw.id }); }
-          }
+          if (webWTab === 'head') { currentAccessoryColor = sw.id; catApi?.setOptions?.({ accessoryColor: sw.id }); }
+          else { currentNeckColor = sw.id; catApi?.setOptions?.({ neckColor: sw.id }); }
           renderWebWardrobe();
         };
         swRow.appendChild(dot);
@@ -1800,14 +1664,6 @@ function renderWebWardrobe() {
       card.appendChild(swRow);
     }
     card.onclick = () => {
-      if (!unlocked) {
-        if (trying) { cancelWebTrial(); return; }
-        webTrial = { key, id: item.id, name: item.name, price: item.price, slot: webWTab, colorId: 'auto' };
-        applyWebPreviewToCat();
-        showToast(`正在试戴「${item.name}」，满意后点「确认购买」`);
-        renderWebWardrobe();
-        return;
-      }
       webTrial = null;
       if (webWTab === 'head') {
         currentAccessory = item.id;
@@ -1827,8 +1683,10 @@ function renderWebWardrobe() {
     grid.appendChild(card);
   }
 }
-document.getElementById('web-trial-cancel').onclick = cancelWebTrial;
-document.getElementById('web-trial-buy').onclick = () => {
+const trialCancelBtn = document.getElementById('web-trial-cancel');
+if (trialCancelBtn) trialCancelBtn.onclick = cancelWebTrial;
+const trialBuyBtn = document.getElementById('web-trial-buy');
+if (trialBuyBtn) trialBuyBtn.onclick = () => {
   if (!webTrial) return;
   if (wState.fish < webTrial.price) { showToast(`还差 ${webTrial.price - wState.fish} 条小鱼干`); return; }
   wState.fish -= webTrial.price;
@@ -2249,17 +2107,20 @@ document.querySelectorAll('[data-act]').forEach(btn => {
 });
 
 // Customize popover controls
-document.getElementById('sel-accessory').onchange = e => {
+const selAccEl = document.getElementById('sel-accessory');
+if (selAccEl) selAccEl.onchange = e => {
   currentAccessory = e.target.value;
   catApi?.setOptions?.({ accessory: currentAccessory });
   renderWebWardrobe();
 };
-document.getElementById('sel-neck').onchange = e => {
+const selNeckEl = document.getElementById('sel-neck');
+if (selNeckEl) selNeckEl.onchange = e => {
   currentNeckAccessory = e.target.value;
   catApi?.setOptions?.({ neckAccessory: currentNeckAccessory });
   renderWebWardrobe();
 };
-document.getElementById('sel-kbstyle').onchange = e => {
+const selKbEl = document.getElementById('sel-kbstyle');
+if (selKbEl) selKbEl.onchange = e => {
   currentKbStyle = e.target.value;
   catApi?.setOptions?.({ keyboardStyle: currentKbStyle });
   renderWebWardrobe();
@@ -2339,8 +2200,9 @@ if (togCompFur) {
 }
 
 // Web Customizer Studio (15 pattern toggles + colors + photo picker + morph sliders + JSON I/O)
-{
+(() => {
   const tplSel = document.getElementById('web-tpl-sel');
+  if (!tplSel) return;
   const colGrid = document.getElementById('web-studio-colors');
   const patList = document.getElementById('web-studio-patterns');
   const morphBox = document.getElementById('web-studio-morph');
@@ -2477,7 +2339,7 @@ if (togCompFur) {
     const a = document.createElement('a'); a.href = url; a.download = 'maotao-snapshot.png'; a.click();
     showToast('已下载透明背景 PNG 快照 📸');
   };
-}
+})();
 
 // Copy macOS command button
 document.getElementById('copy-mac-cmd').onclick = async e => {
