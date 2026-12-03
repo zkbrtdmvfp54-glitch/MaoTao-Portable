@@ -167,16 +167,32 @@ export class PetRenderer {
   }
   drawEdgePeek(ctx, now) {
     const palettes = {
-      solidblack: { fur: '#211f23', line: '#100f12', inner: '#b97988', muzzle: '#e8dadd', eye: '#f0c550', spot: null },
-      maotao: { fur: '#c9c7c0', line: '#777873', inner: '#e9b8bb', muzzle: '#f5efe7', eye: '#64a8d8', spot: '#777873' },
+      solidblack: { fur: '#211f23', line: '#100f12', inner: '#211f23', muzzle: '#211f23', eye: '#eab838', spot: null },
+      maotao: { fur: '#d2d7dd', line: '#606772', inner: '#efc2c6', muzzle: '#fafbfc', eye: '#87c948', spot: '#4f555e' },
+      mainecoon: { fur: '#9d7452', line: '#5c412e', inner: '#e4b2aa', muzzle: '#fbf6ee', eye: '#eba030', spot: '#4b3526' },
       calico: { fur: '#faf5eb', line: '#3d3838', inner: '#edb8bd', muzzle: '#fff8ef', eye: '#d4a13d', spot: '#df843c' },
       ragdoll: { fur: '#f9f6ef', line: '#6d5a50', inner: '#e8c0c0', muzzle: '#fffaf2', eye: '#66a8e5', spot: '#725b50' },
-      orange: { fur: '#e9a558', line: '#9d5e2d', inner: '#f1c1b5', muzzle: '#fff1dc', eye: '#9a6c2d', spot: '#b96f2e' },
-      black: { fur: '#f8f4ed', line: '#29272b', inner: '#b87b83', muzzle: '#fffaf2', eye: '#9acb62', spot: '#29272b' },
+      orange: { fur: '#e9a558', line: '#9d5e2d', inner: '#f1c1b5', muzzle: '#fff1dc', eye: '#99b854', spot: '#b96f2e' },
+      black: { fur: '#f8f4ed', line: '#29272b', inner: '#b87b83', muzzle: '#fffaf2', eye: '#edae42', spot: '#29272b' },
+      bluegrey: { fur: '#8d98a6', line: '#4d5561', inner: '#cfa0a6', muzzle: '#939eac', eye: '#e59c34', spot: null },
       siamese: { fur: '#eadbc3', line: '#4c3832', inner: '#87645b', muzzle: '#f6ebdb', eye: '#55a9e5', spot: '#513b34' },
-      white: { fur: '#fffdf7', line: '#938c85', inner: '#eab8bd', muzzle: '#ffffff', eye: '#55a9e5', spot: null }
+      white: { fur: '#fffdf7', line: '#938c85', inner: '#eab8bd', muzzle: '#ffffff', eye: '#55a9e5', spot: null },
+      devon: { fur: '#ebe4e8', line: '#6d626c', inner: '#e4b6bc', muzzle: '#f4eef2', eye: '#8dc454', spot: '#a698a5' },
+      silvertabby: { fur: '#d2d7dd', line: '#565d68', inner: '#edb9bf', muzzle: '#fafbfc', eye: '#d8b042', spot: '#434952' },
+      lihua: { fur: '#947b5c', line: '#4d3c2c', inner: '#d9a49c', muzzle: '#f2e8d8', eye: '#9ac448', spot: '#36291e' },
+      goldenshaded: { fur: '#fdf2dc', line: '#8c5d2c', inner: '#f0b8ae', muzzle: '#fff9ed', eye: '#6fc044', spot: '#c98234' },
+      silvershaded: { fur: '#fafbfc', line: '#59616c', inner: '#f0bcc3', muzzle: '#ffffff', eye: '#7bc844', spot: '#7d8692' }
     };
-    const color = palettes[this.state.prefs.coat] || palettes.solidblack;
+    const cc = this.state.prefs.customCat || {};
+    const customPalette = {
+      fur: cc.fur || '#ebb064',
+      line: cc.lineColor && cc.lineColor !== 'auto' ? cc.lineColor : '#5e564e',
+      inner: cc.innerColor || '#efb09e',
+      muzzle: cc.chestColor || '#fff8ec',
+      eye: cc.eyeLeft || '#99b854',
+      spot: (cc.tabby || cc.spots || cc.shaded || cc.tuxedo || cc.calicoPatches) ? (cc.patternColor || '#c97b34') : null
+    };
+    const color = this.state.prefs.coat === 'custom' ? customPalette : (palettes[this.state.prefs.coat] || palettes.maotao);
     const t = now / 250;
     const side = this.state.edgePeekSide || this.state.edgePeek;
     const peekDirection = side === 'left' ? -1 : 1;
@@ -210,6 +226,15 @@ export class PetRenderer {
       ctx.closePath();
       ctx.fillStyle = color.inner;
       ctx.fill();
+      if (this.state.prefs.coat === 'maotao' || this.state.prefs.coat === 'mainecoon' || (this.state.prefs.coat === 'custom' && this.state.prefs.customCat?.earTufts)) {
+        ctx.fillStyle = this.state.prefs.coat === 'mainecoon' ? '#2f2119' : '#2c3138';
+        ctx.beginPath();
+        ctx.moveTo(direction * 49, -78);
+        ctx.lineTo(direction * 57, -92);
+        ctx.lineTo(direction * 45, -83);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.shadowBlur = 10;
     }
 
@@ -278,15 +303,23 @@ export class PetRenderer {
   drawEdgePaw(ctx, now) {
     const palettes = {
       solidblack: { fur: '#211f23', line: '#100f12', pad: '#b97988' },
-      maotao: { fur: '#c9c7c0', line: '#777873', pad: '#e9b8bb' },
+      maotao: { fur: '#d2d7dd', line: '#606772', pad: '#efc2c6' },
+      mainecoon: { fur: '#9d7452', line: '#5c412e', pad: '#e4b2aa' },
       calico: { fur: '#faf5eb', line: '#3d3838', pad: '#edb8bd' },
       ragdoll: { fur: '#f9f6ef', line: '#6d5a50', pad: '#e8c0c0' },
       orange: { fur: '#e9a558', line: '#9d5e2d', pad: '#f1c1b5' },
       black: { fur: '#f8f4ed', line: '#29272b', pad: '#b87b83' },
+      bluegrey: { fur: '#8d98a6', line: '#4d5561', pad: '#cfa0a6' },
       siamese: { fur: '#eadbc3', line: '#4c3832', pad: '#87645b' },
-      white: { fur: '#fffdf7', line: '#938c85', pad: '#eab8bd' }
+      white: { fur: '#fffdf7', line: '#938c85', pad: '#eab8bd' },
+      devon: { fur: '#ebe4e8', line: '#6d626c', pad: '#e4b6bc' },
+      silvertabby: { fur: '#d2d7dd', line: '#565d68', pad: '#edb9bf' },
+      lihua: { fur: '#947b5c', line: '#4d3c2c', pad: '#d9a49c' },
+      goldenshaded: { fur: '#fdf2dc', line: '#8c5d2c', pad: '#f0b8ae' },
+      silvershaded: { fur: '#fafbfc', line: '#59616c', pad: '#f0bcc3' },
+      custom: { fur: this.state.prefs.customCat?.fur || '#ebb064', line: '#5e564e', pad: this.state.prefs.customCat?.innerColor || '#efb09e' }
     };
-    const color = palettes[this.state.prefs.coat] || palettes.solidblack;
+    const color = palettes[this.state.prefs.coat] || palettes.maotao;
     const side = this.state.edgePeekSide || this.state.edgePeek;
     const opacity = this.edgePeekAmount();
     if (!side || opacity <= 0.01) return;
@@ -484,7 +517,7 @@ export class PetRenderer {
       black: { fur: '#19181b', seam: '#343238', eye: ['#f7f4ed', '#f7f4ed'], nose: '#d89498' },
       calico: { fur: '#fffaf1', seam: '#5d5145', eye: ['#e4bd3d', '#e4bd3d'], nose: '#d98d87' },
       siamese: { fur: '#f1dfc5', seam: '#4a352f', eye: ['#46a9e8', '#46a9e8'], nose: '#9f6d5b' },
-      maotao: { fur: '#c7c8c6', seam: '#777875', eye: ['#48a9e8', '#48a9e8'], nose: '#c98a8b' },
+      maotao: { fur: '#d2d7dd', seam: '#606772', eye: ['#87c948', '#87c948'], nose: '#de9598' },
       orange: { fur: '#ebb064', seam: '#b87c3e', eye: ['#99b854', '#99b854'], nose: '#df918d' },
       ragdoll: { fur: '#fcfaf5', seam: '#6f5b50', eye: ['#3b8ee6', '#3b8ee6'], nose: '#e09fa6' },
       white: { fur: '#fbf9f4', seam: '#827b71', eye: ['#47a4df', '#e7bd39'], nose: '#dca1aa' },

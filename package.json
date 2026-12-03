@@ -23,7 +23,7 @@
     "productName": "MAOTAO Desktop Pet",
     "executableName": "MAOTAO",
     "directories": {"output": "dist"},
-    "files": ["src/**/*", "assets/pet/manifest.json", "assets/pet/audio/**/*", "assets/pet/processed/**/*", "assets/pet/animations/**/*", "assets/pet/third-party/7paws/**/*"],
+    "files": ["src/**/*", "assets/donate-qr.jpg", "assets/pet/manifest.json", "assets/pet/audio/**/*", "assets/pet/processed/**/*", "assets/pet/animations/**/*", "assets/pet/third-party/7paws/**/*"],
     "asarUnpack": ["node_modules/uiohook-napi/prebuilds/**"],
     "npmRebuild": false,
     "toolsets": {"nsis": "1.2.1"},
@@ -51,7 +51,7 @@
       "artifactName": "MAOTAO-Kylin-${version}-${arch}.${ext}"
     },
     "portable": {"artifactName": "MAOTAO-Portable-${version}-x64.exe"},
-    "nsis": {"artifactName": "MAOTAO-Setup-${version}-x64.exe", "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": false}
+    "nsis": {"artifactName": "MAOTAO-Setup-${version}-x64.exe", "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true}
   }
 }
 

@@ -403,6 +403,181 @@
     gap: 6px;
     margin-top: 8px;
   }
+  .web-wardrobe-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 7px 11px;
+    margin-bottom: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .web-fish-count {
+    font-size: 15px;
+    font-weight: 800;
+    color: #1f6fad;
+  }
+  .web-w-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .web-w-tab {
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-soft);
+    border-radius: 10px;
+    padding: 6px 4px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .web-w-tab.active {
+    background: var(--card);
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+  .web-w-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .web-w-card {
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 7px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--ink);
+  }
+  .web-w-card.active {
+    border-color: #eb8826;
+    background: #fff8ed;
+  }
+  .web-w-card.trying {
+    border: 2px dashed #eb8826;
+    background: #fff6e6;
+  }
+  .web-w-card.trying .web-w-meta { color: #d96f16; }
+  .web-trial-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #fff9ee, #fff3dc);
+    border: 1.5px solid #ebb26c;
+    font-size: 11.5px;
+  }
+  .web-trial-bar[hidden] { display: none; }
+  .web-trial-btns { display: flex; gap: 5px; flex-shrink: 0; }
+  .web-trial-btn {
+    border: 1px solid var(--line-strong);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .web-trial-btn.buy { background: #eb8826; border-color: #d47214; color: #ffffff; }
+  .web-w-name { font-size: 11.5px; font-weight: 700; text-align: center; }
+  .web-w-meta { font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+  .web-w-card.active .web-w-meta { color: #d96f16; }
+  .web-w-swatches {
+    display: flex;
+    gap: 4px;
+    margin-top: 2px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .web-w-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(25, 24, 22, 0.25);
+    cursor: pointer;
+  }
+  .web-w-swatch.active { box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #eb8826; }
+  .web-coat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px 4px;
+    max-height: 228px;
+    overflow-y: auto;
+  }
+  .web-coat-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 2px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--ink-muted);
+  }
+  .web-coat-btn:hover { background: var(--surface); color: var(--ink); }
+  .web-coat-dot {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #f5efe2;
+    border: 1.5px solid rgba(25, 24, 22, 0.16);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .web-coat-dot svg { width: 34px; height: 34px; display: block; }
+  .web-coat-btn.active .web-coat-dot {
+    box-shadow: 0 0 0 2px var(--card), 0 0 0 4px #eb8826;
+  }
+  .web-coat-btn span:last-child { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .web-coat-btn.active span:last-child { color: #d96f16; }
+  .web-studio-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .web-studio-pane { display: none; max-height: 210px; overflow-y: auto; }
+  .web-studio-pane.active { display: block; }
+  .web-studio-colors { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .web-color-chip {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 9px;
+    padding: 5px 8px; font-size: 11.5px; font-weight: 600;
+  }
+  .web-color-chip input { width: 26px; height: 20px; border: none; background: transparent; cursor: pointer; }
+  .web-pat-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 4px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .web-morph-item { padding: 4px 0; font-size: 11.5px; font-weight: 600; }
+  .web-morph-item input { width: 100%; accent-color: #eb8826; }
+  .web-photo-canvas {
+    width: 100%; height: 108px; border-radius: 8px; border: 1px dashed var(--line-strong);
+    background: var(--surface); cursor: crosshair; display: block; margin: 6px 0;
+  }
 
   /* Sections */
   .section {
@@ -865,10 +1040,54 @@
     <!-- Popover: Coat Switcher -->
     <div class="popover" id="pop-coat" role="dialog" aria-label="切换花色">
       <div class="pop-title">
-        <span>选择小猫花色</span>
+        <span>选择小猫花色 (15 款 + DIY)</span>
         <span class="pop-hint">切换触发双猫接班 ✨</span>
       </div>
-      <div class="pill-grid" id="coat-pills"></div>
+      <div class="web-coat-grid" id="coat-pills"></div>
+    </div>
+
+    <!-- Popover: Custom Cat Studio -->
+    <div class="popover" id="pop-studio" role="dialog" aria-label="捏猫工作室">
+      <div class="pop-title">
+        <span>🧬 捏猫定制工作室</span>
+        <span class="pop-hint">实时渲染 · 本地保存</span>
+      </div>
+      <div class="ctrl-row" style="padding:4px 0 8px;">
+        <select id="web-tpl-sel" style="flex:1;"></select>
+        <button class="chip-btn" type="button" id="web-tpl-apply">作为起点</button>
+        <button class="chip-btn active" type="button" id="web-use-custom">上岗</button>
+      </div>
+      <div class="web-studio-tabs">
+        <button class="web-w-tab active" type="button" data-web-stab="colors">配色</button>
+        <button class="web-w-tab" type="button" data-web-stab="patterns">花纹 (15)</button>
+        <button class="web-w-tab" type="button" data-web-stab="morph">照片 / 体型</button>
+      </div>
+      <div class="web-studio-pane active" id="web-spane-colors">
+        <div class="web-studio-colors" id="web-studio-colors"></div>
+      </div>
+      <div class="web-studio-pane" id="web-spane-patterns">
+        <div id="web-studio-patterns"></div>
+      </div>
+      <div class="web-studio-pane" id="web-spane-morph">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <label class="chip-btn" style="padding:4px 10px;font-size:11.5px;">📷 选照片取色<input id="web-photo-in" type="file" accept="image/*" hidden></label>
+          <select id="web-photo-target" style="font-size:11.5px;padding:3px 6px;border-radius:8px;border:1px solid var(--line);">
+            <option value="fur">取主毛色</option>
+            <option value="patternColor">取花纹色</option>
+            <option value="chestColor">取围兜色</option>
+            <option value="eyeLeft">取瞳色</option>
+          </select>
+          <button class="chip-btn" type="button" id="web-photo-auto" style="padding:4px 9px;font-size:11.5px;">✨ 自动取色</button>
+        </div>
+        <canvas id="web-photo-canvas" class="web-photo-canvas" width="320" height="108"></canvas>
+        <div id="web-studio-morph"></div>
+      </div>
+      <div class="toggle-pills" style="justify-content:space-between;">
+        <button class="chip-btn" type="button" id="web-custom-export">导出 JSON</button>
+        <button class="chip-btn" type="button" id="web-custom-import">导入 JSON</button>
+        <button class="chip-btn" type="button" id="web-custom-snap">📸 拍照</button>
+        <input id="web-import-in" type="file" accept=".json,application/json" hidden>
+      </div>
     </div>
 
     <!-- Popover: Interact & Focus -->
@@ -880,12 +1099,41 @@
       <div class="pill-grid">
         <button class="chip-btn" type="button" data-act="focus" id="btn-focus">🎧 专注耳机 (25:00)</button>
         <button class="chip-btn" type="button" data-act="pet">💕 摸摸头</button>
+        <button class="chip-btn" type="button" data-act="tilt">🥺 好奇歪头</button>
+        <button class="chip-btn" type="button" data-act="ear">👂 抖动耳朵</button>
+        <button class="chip-btn" type="button" data-act="slowBlink">😽 慢眨眼</button>
+        <button class="chip-btn" type="button" data-act="yawn">🥱 打哈欠</button>
         <button class="chip-btn" type="button" data-act="anger">💢 惹生气</button>
         <button class="chip-btn" type="button" data-act="yarn">🧶 玩毛线球</button>
         <button class="chip-btn" type="button" data-act="butterfly">🦋 捉蝴蝶</button>
         <button class="chip-btn" type="button" data-act="wash">🐾 舔爪洗脸</button>
-        <button class="chip-btn" type="button" data-act="sleep" id="btn-sleep">💤 侧躺睡觉</button>
+        <button class="chip-btn" type="button" data-act="sleep" id="btn-sleep">🌙 侧躺睡觉</button>
       </div>
+    </div>
+
+    <!-- Popover: Dried-Fish Wardrobe -->
+    <div class="popover" id="pop-wardrobe" role="dialog" aria-label="小鱼干衣柜">
+      <div class="pop-title">
+        <span>小鱼干衣柜（头饰 + 颈饰可叠戴）</span>
+        <span class="pop-hint">打字 / 摸头攒鱼干</span>
+      </div>
+      <div class="web-wardrobe-top">
+        <span>🐟 当前余额：<strong class="web-fish-count" id="web-fish-num">30</strong> 条</span>
+        <span id="web-fish-hint" style="font-size:11px;color:var(--ink-muted)">再敲 50 键 +1</span>
+      </div>
+      <div class="web-w-tabs">
+        <button class="web-w-tab active" type="button" data-web-wtab="head">🎩 头饰</button>
+        <button class="web-w-tab" type="button" data-web-wtab="neck">🎀 颈部</button>
+        <button class="web-w-tab" type="button" data-web-wtab="desk">⌨️ 桌面</button>
+      </div>
+      <div class="web-trial-bar" id="web-trial-bar" hidden>
+        <span id="web-trial-text">试戴中</span>
+        <div class="web-trial-btns">
+          <button class="web-trial-btn" id="web-trial-cancel" type="button">取消</button>
+          <button class="web-trial-btn buy" id="web-trial-buy" type="button">确认购买</button>
+        </div>
+      </div>
+      <div class="web-w-grid" id="web-w-grid"></div>
     </div>
 
     <!-- Popover: Customize -->
@@ -895,36 +1143,113 @@
         <span class="pop-hint">实时生效</span>
       </div>
       <div class="ctrl-row">
-        <span>精修配饰 (12 款)</span>
+        <span>头部配饰 (29 款)</span>
         <select id="sel-accessory">
-          <option value="none">无配饰</option>
+          <option value="none">不戴头饰</option>
           <option value="crown" selected>迷你小皇冠</option>
-          <option value="bell">立体招财铃铛</option>
+          <option value="crystalcrown">圣诞雪花水晶冠</option>
+          <option value="hollybow">圣诞冬青蝴蝶结</option>
+          <option value="heartarrow">爱心箭穿头</option>
+          <option value="rose">嘴叼玫瑰</option>
           <option value="halo">天使光环 + 翅膀</option>
           <option value="headphones">经典头戴耳机</option>
           <option value="retro">复古细梁耳机</option>
           <option value="fish">嘴叼小鱼干</option>
-          <option value="scarf">暖冬小红围巾</option>
           <option value="wizard">迷你巫师尖帽</option>
           <option value="star">伴星发卡</option>
+          <option value="flower">小雏菊发卡</option>
+          <option value="glasses">金丝圆眼镜</option>
           <option value="shades">酷盖墨镜</option>
           <option value="beret">画家贝雷帽</option>
           <option value="sprout">小嫩芽</option>
+          <option value="xmas">圣诞帽</option>
+          <option value="birthday">生日派对帽</option>
           <option value="dizzy">眩晕星星</option>
+          <option value="shark">小鲨鱼头套</option>
+          <option value="saltedfish">咸鱼大鱼头套</option>
+          <option value="egg">荷包蛋头套</option>
+          <option value="puppy">小狗头套</option>
+          <option value="bunny">兔兔头套</option>
+          <option value="bear">小熊头套</option>
+          <option value="panda">熊猫头套</option>
+          <option value="chick">小鸡头套</option>
+          <option value="frog">青蛙头套</option>
         </select>
       </div>
       <div class="ctrl-row">
-        <span>键鼠主题 (4 款)</span>
+        <span>颈部 / 翅膀 (16 款可叠戴)</span>
+        <select id="sel-neck">
+          <option value="none" selected>不戴颈饰</option>
+          <option value="butterflywings">琉璃小蝶翼（动态）</option>
+          <option value="snowwings">冰晶雪花翼（动态）</option>
+          <option value="angelwings">迷你天使翼（动态）</option>
+          <option value="xmascape">雪边圣诞斗篷</option>
+          <option value="magiccape">星光魔法披风</option>
+          <option value="omamori">招财祈福御守</option>
+          <option value="workbadge">摸鱼工牌</option>
+          <option value="camera">复古迷你相机</option>
+          <option value="bell">招财铃铛项圈</option>
+          <option value="bowtie">优雅小领结</option>
+          <option value="bib">小鱼围兜</option>
+          <option value="lace">奶油蕾丝领</option>
+          <option value="pearl">珍珠项链</option>
+          <option value="scarf">暖冬小红围巾</option>
+          <option value="tie">程序员领带</option>
+        </select>
+      </div>
+      <div class="ctrl-row">
+        <span>键鼠主题 (8 款)</span>
         <select id="sel-kbstyle">
           <option value="cream" selected>经典奶白</option>
           <option value="matcha">抹茶青白</option>
+          <option value="paw">萌爪粉白</option>
+          <option value="strawberry">草莓甜心</option>
           <option value="sakura">樱花粉白</option>
           <option value="obsidian">曜石暗夜</option>
+          <option value="ocean">海盐小鱼</option>
+          <option value="custom">定制配色</option>
         </select>
       </div>
+      <div class="ctrl-row">
+        <span>毛长 &amp; 高光</span>
+        <div style="display:flex;gap:5px;">
+          <select id="sel-furlen">
+            <option value="auto" selected>毛长：跟随</option>
+            <option value="short">短毛</option>
+            <option value="long">长毛</option>
+          </select>
+          <select id="sel-eyehl">
+            <option value="sparkle" selected>高光：闪亮</option>
+            <option value="classic">经典</option>
+            <option value="none">无高光</option>
+          </select>
+          <select id="sel-eyestyle">
+            <option value="auto" selected>神态：跟随皮肤</option>
+            <option value="cat">灵动猫瞳</option>
+            <option value="ring">极简空心环</option>
+            <option value="round">圆溜大眼</option>
+            <option value="slit">高冷竖瞳</option>
+            <option value="sleepy">慵懒半眯眼</option>
+            <option value="star">星星眼</option>
+          </select>
+          <select id="sel-mousestyle">
+            <option value="classic" selected>鼠标：经典</option>
+            <option value="cheese">奶酪小老鼠</option>
+            <option value="ladybug">荷叶小瓢虫</option>
+            <option value="orange">水润小橘子</option>
+            <option value="bone">奶酥小骨头</option>
+            <option value="seed">香脆大瓜子</option>
+            <option value="gift">圣诞礼盒</option>
+          </select>
+        </div>
+      </div>
       <div class="toggle-pills">
+        <button class="chip-btn" type="button" id="tog-xmas-bundle">🎄 圣诞限定全套</button>
         <button class="chip-btn" type="button" id="tog-numpad">98% 数字键盘</button>
         <button class="chip-btn active" type="button" id="tog-leftmouse">左手鼠标</button>
+        <button class="chip-btn active" type="button" id="tog-mug">☕ 咖啡杯</button>
+        <button class="chip-btn" type="button" id="tog-companion">🐱 陪伴二猫</button>
+        <button class="chip-btn" type="button" id="tog-comp-fur">✨ 陪伴毛长：跟随</button>
         <button class="chip-btn" type="button" id="tog-privacy">隐私模式</button>
         <button class="chip-btn active" type="button" id="tog-sound">🔊 音效开启</button>
       </div>
@@ -932,8 +1257,14 @@
 
     <div class="dock" role="toolbar" aria-label="小猫互动控制栏">
       <button class="dock-btn" type="button" data-pop="pop-coat">
-        <span class="dock-dot" id="active-coat-dot" style="background:#c2c3c0"></span>
+        <span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span>
         <span>花色</span>
+      </button>
+      <button class="dock-btn" type="button" data-pop="pop-studio">
+        <span>🧬 捏猫</span>
+      </button>
+      <button class="dock-btn" type="button" data-pop="pop-wardrobe">
+        <span>🐟 衣柜</span>
       </button>
       <button class="dock-btn" type="button" data-pop="pop-interact">互动与专注</button>
       <button class="dock-btn" type="button" data-pop="pop-custom">自定义</button>
@@ -944,25 +1275,25 @@
 <section class="section" id="features">
   <div class="eyebrow-num">01 · 特色与花色</div>
   <div class="sec-head">
-    <h2>八款萌猫，有脾气也有陪伴</h2>
-    <p>基于本地程序化 3D 模型构建，零贴图依赖、极低内存占用，每一款花色都拥有细腻渐变与完整动态表情。</p>
+    <h2>十五款萌猫 + 捏猫工坊，有脾气也有陪伴</h2>
+    <p>基于本地程序化 3D 模型构建，零贴图依赖、极低内存占用，支持全品种毛色、15 项可组合花纹与照片取色。</p>
   </div>
   <div class="feature-box">
     <div class="feat-item">
       <div class="swatch-row" id="feature-swatches"></div>
-      <h3>八款柔顺渐变花色 · 双猫「老吴」接班</h3>
-      <p>内置灰白虎斑（毛桃）、液态黑猫、暹罗猫、三花猫、黑白奶牛猫、橘猫、布偶猫、异瞳白猫。切换花色时新猫从左侧走入，与旧猫对峙吵架交接后再平滑坐稳上岗。</p>
+      <h3>15 款精选品种 + 🧬 捏猫定制 · 银色缅因毛桃领衔</h3>
+      <p>内置长毛银色缅因（毛桃）、黑猫、奶牛、橘猫、蓝灰、白猫、三花、暹罗、布偶、德文卷毛、银虎斑（毛桃）、狸花、金渐层、银渐层、棕缅因及全自由捏猫工坊。切换花色还可触发「老吴」双猫吵架交接。</p>
       <button class="accent-link" type="button" id="try-handover-link">点此回舞台看双猫接班 →</button>
     </div>
     <div class="feat-item">
-      <span class="feat-tag">物理与触感</span>
-      <h3>全身体拎起 · 真实钟摆惯性</h3>
-      <p>桌面端支持从头部、鼻子、身体或尾巴任意位置拎起小猫，左右拖动时身体随真实拖动速度产生钟摆惯性甩动，并触发对应的无奈/委屈表情联动。</p>
+      <span class="feat-tag">灵动神态</span>
+      <h3>全身体拎起 · 待机雷达耳与打哈欠</h3>
+      <p>待机时耳朵会独立雷达转动、双连轻抖与感知鼠标；触发打哈欠时还会露出可爱粉舌尖与小虎牙，拖动拎起带有真实钟摆惯性。</p>
     </div>
     <div class="feat-item">
-      <span class="feat-tag">键鼠联动</span>
-      <h3>1:1 真实键帽联动 · 十款精致配饰</h3>
-      <p>打字时双爪同步按压对应键位，空格键双爪协同，高速连续敲击会触发眯眼生气与尾巴拍桌反馈；支持 98% 数字键盘、左手鼠标、4 套键鼠主题与 10 款头部配饰。</p>
+      <span class="feat-tag">小鱼干衣柜</span>
+      <h3>1:1 真实键帽联动 · 头饰与颈饰自由叠戴</h3>
+      <p>打字、摸头与番茄专注可积攒小鱼干，在衣柜解锁 11 款头饰、6 款颈部配饰（支持同时叠戴并自定义配色）与 5 套键鼠主题。</p>
     </div>
     <div class="feat-item">
       <span class="feat-tag">专注与治愈</span>
@@ -1018,9 +1349,9 @@
           <span class="price-sub">永久免费 · 不限设备 · 离线可用</span>
         </div>
         <ul class="bullet-list">
-          <li>全量解锁 8 款花色与双猫「老吴」换班动画</li>
-          <li>全量解锁 10 款头部配饰、4 套键鼠主题与 98% 键盘</li>
-          <li>内置 25 分钟番茄专注倒计时与 5 色自动耳机</li>
+          <li>全量解锁 12 款精选花色（银虎斑毛桃领衔）与「老吴」双猫换班</li>
+          <li>全量解锁 29 款头饰/头套、16 款颈饰/动态 3D 翅膀、7 款鼠标皮肤</li>
+          <li>支持捏猫定制（含毛发长短连续调节）与 25 分钟番茄专注模式</li>
           <li>支持 Windows 便携/安装、macOS (M/Intel) 与麒麟 Linux</li>
           <li>100% 本地离线运行，绝无广告、弹窗与云端追踪</li>
         </ul>
@@ -1146,6 +1477,21 @@
   </div>
 </section>
 
+<section class="section" id="donate" style="padding-top:24px;padding-bottom:36px;">
+  <div style="max-width:560px;margin:0 auto;text-align:center;background:rgba(255,252,246,0.92);border:1px solid rgba(130,110,90,0.16);border-radius:24px;padding:32px 24px;box-shadow:0 12px 32px rgba(60,44,28,0.06);">
+    <div class="eyebrow-num" style="justify-content:center;margin-bottom:8px;">05 · 赞赏作者</div>
+    <h2 style="margin:0 0 10px;font-size:26px;">赞赏作者 · 请毛桃吃罐罐</h2>
+    <p style="margin:0 auto 20px;max-width:420px;color:#6e6052;font-size:14.5px;line-height:1.7;">
+      毛桃桌面宠物坚持永久免费、纯本地离线、无广告无打扰。<br>
+      <strong>您的赞赏是我持续创作的动力</strong>，感谢每一份温暖陪伴与支持！
+    </p>
+    <div style="display:inline-block;padding:12px;background:#ffffff;border-radius:20px;border:1px solid rgba(130,110,90,0.14);box-shadow:0 6px 20px rgba(60,44,28,0.06);">
+      <img src="./assets/donate-qr.jpg" alt="微信赞赏码" style="display:block;width:200px;height:200px;object-fit:contain;border-radius:12px;">
+    </div>
+    <div style="margin-top:12px;font-size:12.5px;color:#8a7b6c;">微信扫一扫 · 随意投喂，心意无价 🐾</div>
+  </div>
+</section>
+
 <footer>
   <div><strong>毛桃桌面宠物 · MaoTao Desk</strong> · 极简 3D 桌面陪伴 · 永久免费</div>
   <div class="foot-links">
@@ -1154,6 +1500,7 @@
     <a href="#download">三端下载</a>
     <a href="#privacy">隐私承诺</a>
     <a href="#faq">常见问题</a>
+    <a href="#donate">赞赏作者</a>
   </div>
 </footer>
 
@@ -1163,22 +1510,45 @@
 import { SoundManager } from './demo/sound.js';
 
 const COATS = [
-  { id: 'maotao', name: '灰白虎斑（毛桃）', color: '#c2c3c0' },
-  { id: 'solidblack', name: '液态黑猫', color: '#181818' },
-  { id: 'siamese', name: '暹罗猫', color: '#e6d0b3' },
-  { id: 'calico', name: '三花猫', color: '#e48b3b' },
-  { id: 'black', name: '黑白奶牛猫', color: '#38363a' },
-  { id: 'orange', name: '橘猫', color: '#ebb064' },
-  { id: 'ragdoll', name: '布偶猫', color: '#9c887b' },
-  { id: 'white', name: '异瞳白猫', color: '#f5f2eb' },
+  { id: 'silvertabby', name: '银虎斑（毛桃）', color: 'repeating-linear-gradient(-45deg,#d2d7dd 0 4px,#464d57 4px 7px)' },
+  { id: 'solidblack', name: '黑猫', color: '#151515' },
+  { id: 'black', name: '奶牛猫', color: 'linear-gradient(135deg,#1b1a1c 49%,#faf7f0 50%)' },
+  { id: 'orange', name: '橘猫', color: 'repeating-linear-gradient(-45deg,#eba654 0 4px,#c46e22 4px 7px)' },
+  { id: 'bluegrey', name: '蓝灰猫', color: '#8d98a6' },
+  { id: 'white', name: '白猫', color: '#fbfaf5' },
+  { id: 'calico', name: '三花猫', color: 'conic-gradient(#faf7ef 0 180deg,#e48b3b 180deg 270deg,#262426 270deg)' },
+  { id: 'siamese', name: '暹罗猫', color: 'radial-gradient(circle,#f0dfc4 0 45%,#49332d 49%)' },
+  { id: 'ragdoll', name: '布偶猫', color: 'radial-gradient(circle,#fcfaf5 0 45%,#5f4b41 49%)' },
+  { id: 'lihua', name: '狸花猫', color: 'repeating-linear-gradient(-45deg,#947b5c 0 4px,#36291e 4px 7px)' },
+  { id: 'goldenshaded', name: '金渐层', color: 'linear-gradient(180deg,#c98234,#f9e6be)' },
+  { id: 'silvershaded', name: '银渐层', color: 'linear-gradient(180deg,#7d8692,#fafbfc)' },
+  { id: 'custom', name: '捏一只', plus: true, color: 'linear-gradient(135deg,#f3a65b,#e8869a)' }
 ];
+
+const WEB_CUSTOM_KEY = 'maotao.web.customCat.v1';
+const WEB_DEFAULT_CUSTOM = {
+  name: '我的小猫', fur: '#ebb064', patternColor: '#c97b34', calicoColor: '#262426',
+  chestColor: '#fff8ec', innerColor: '#efb09e', noseColor: '#df918d', eyeLeft: '#99b854', eyeRight: '#99b854',
+  blushEnabled: true, blushColor: '#f38da1', blushStrength: 0.45,
+  tabby: true, spots: false, vanCap: false, lightMuzzle: true, lightBib: true, tuxedo: false, whiteSocks: false,
+  calicoPatches: false, points: false, showInnerEar: true, showNoseMouth: true, shaded: false, longHair: false, earTufts: false,
+  headSize: 1, headW: 1, bodyW: 1, earSize: 1, earSpread: 1, eyeSize: 1, eyeSpread: 1, eyeTilt: 0.11, tailThick: 1
+};
+let webCustomCat = (() => {
+  try {
+    const p = JSON.parse(localStorage.getItem(WEB_CUSTOM_KEY));
+    if (p && typeof p === 'object' && p.fur) return { ...WEB_DEFAULT_CUSTOM, ...p };
+  } catch {}
+  return { ...WEB_DEFAULT_CUSTOM };
+})();
+function saveWebCustom() { try { localStorage.setItem(WEB_CUSTOM_KEY, JSON.stringify(webCustomCat)); } catch {} }
 
 const sound = new SoundManager();
 let soundOn = true;
 let privacyOn = false;
 let focusOn = false;
 let sleepingOn = false;
-let currentCoat = 'maotao';
+let currentCoat = 'silvertabby';
 let focusSec = 25 * 60;
 let focusTimer = null;
 
@@ -1251,13 +1621,261 @@ function spawnPetHearts() {
   });
 }
 
+let currentAccessory = 'crown';
+let currentAccessoryColor = 'auto';
+let currentNeckAccessory = 'none';
+let currentNeckColor = 'auto';
+let currentKbStyle = 'cream';
+let webWTab = 'head';
+
+const WEB_WARDROBE = {
+  head: [
+    { id: 'none', name: '不戴', price: 0 },
+    { id: 'crown', name: '迷你皇冠', price: 0 },
+    { id: 'headphones', name: '经典头戴', price: 0 },
+    { id: 'xmas', name: '圣诞帽', price: 0 },
+    { id: 'birthday', name: '生日派对帽', price: 0 },
+    { id: 'sprout', name: '小嫩芽', price: 10 },
+    { id: 'flower', name: '小雏菊', price: 10 },
+    { id: 'beret', name: '画家贝雷帽', price: 15 },
+    { id: 'star', name: '伴星发卡', price: 15 },
+    { id: 'fish', name: '嘴叼鱼干', price: 15 },
+    { id: 'retro', name: '复古细梁', price: 15 },
+    { id: 'glasses', name: '金丝眼镜', price: 15 },
+    { id: 'shades', name: '酷盖墨镜', price: 20 },
+    { id: 'wizard', name: '巫师尖帽', price: 20 },
+    { id: 'dizzy', name: '眩晕星星', price: 20 },
+    { id: 'halo', name: '天使光环', price: 25 },
+    { id: 'shark', name: '小鲨鱼头套', price: 20 },
+    { id: 'bunny', name: '兔兔头套', price: 20 },
+    { id: 'bear', name: '小熊头套', price: 20 },
+    { id: 'egg', name: '荷包蛋头套', price: 20 },
+    { id: 'panda', name: '熊猫头套', price: 20 },
+    { id: 'chick', name: '小鸡头套', price: 20 },
+    { id: 'frog', name: '青蛙头套', price: 20 },
+    { id: 'puppy', name: '小狗头套', price: 20 },
+    { id: 'saltedfish', name: '咸鱼头套', price: 20 },
+    { id: 'crystalcrown', name: '雪花水晶冠', price: 25 },
+    { id: 'hollybow', name: '冬青蝴蝶结', price: 15 },
+    { id: 'heartarrow', name: '爱心箭穿头', price: 20 },
+    { id: 'rose', name: '嘴叼玫瑰', price: 15 }
+  ],
+  neck: [
+    { id: 'none', name: '不戴', price: 0 },
+    { id: 'bell', name: '铃铛项圈', price: 0 },
+    { id: 'bowtie', name: '小领结', price: 15 },
+    { id: 'bib', name: '小鱼围兜', price: 15 },
+    { id: 'lace', name: '蕾丝领', price: 15 },
+    { id: 'pearl', name: '珍珠项链', price: 15 },
+    { id: 'scarf', name: '暖冬围巾', price: 20 },
+    { id: 'tie', name: '程序员领带', price: 25 },
+    { id: 'omamori', name: '招财御守', price: 15 },
+    { id: 'workbadge', name: '摸鱼工牌', price: 15 },
+    { id: 'camera', name: '复古相机', price: 20 },
+    { id: 'magiccape', name: '魔法披风', price: 25 },
+    { id: 'xmascape', name: '圣诞斗篷', price: 0 },
+    { id: 'butterflywings', name: '琉璃蝶翼', price: 25 },
+    { id: 'snowwings', name: '冰晶雪翼', price: 25 },
+    { id: 'angelwings', name: '天使羽翼', price: 25 }
+  ],
+  desk: [
+    { id: 'cream', name: '奶油复古', price: 0 },
+    { id: 'matcha', name: '抹茶拿铁', price: 0 },
+    { id: 'paw', name: '萌爪粉白', price: 15 },
+    { id: 'strawberry', name: '草莓甜心', price: 15 },
+    { id: 'sakura', name: '樱花奶白', price: 15 },
+    { id: 'obsidian', name: '极夜暗黑', price: 15 },
+    { id: 'ocean', name: '海盐小鱼', price: 20 }
+  ]
+};
+const WEB_SWATCHES = [
+  { id: 'auto', bg: 'conic-gradient(#f4c44e,#d6453d,#2d3561,#77a687,#f4c44e)' },
+  { id: 'crimson', bg: '#d9483b' },
+  { id: 'mist', bg: '#6d8fb3' },
+  { id: 'sakura', bg: '#e89bb0' },
+  { id: 'sage', bg: '#6fa382' }
+];
+const W_STORE_KEY = 'maotao.web.wardrobe.v1';
+const wState = (() => {
+  try {
+    const p = JSON.parse(localStorage.getItem(W_STORE_KEY));
+    if (p && typeof p.fish === 'number' && Array.isArray(p.unlocked)) return p;
+  } catch {}
+  return { fish: 30, unlocked: ['head:none', 'head:crown', 'head:headphones', 'neck:none', 'neck:bell', 'desk:cream', 'desk:matcha'], keyProg: 0, petProg: 0 };
+})();
+function saveW() { try { localStorage.setItem(W_STORE_KEY, JSON.stringify(wState)); } catch {} }
+function earnWeb(kind) {
+  if (kind === 'key') {
+    wState.keyProg = (wState.keyProg || 0) + 1;
+    if (wState.keyProg >= 50) { wState.fish += 1; wState.keyProg -= 50; showToast('敲击键盘攒了 +1 条小鱼干 🐟'); }
+  } else if (kind === 'pet') {
+    wState.petProg = (wState.petProg || 0) + 1;
+    if (wState.petProg >= 5) { wState.fish += 1; wState.petProg -= 5; showToast('rua 猫互动攒了 +1 条小鱼干 🐟'); }
+  } else if (kind === 'focus') {
+    wState.fish += 5;
+    showToast('完成番茄专注，奖励 +5 条小鱼干 🐟');
+  }
+  saveW();
+  renderWebWardrobe();
+}
+let webTrial = null;
+function applyWebPreviewToCat() {
+  if (webTrial) {
+    const [slot, id] = webTrial.key.split(':');
+    if (slot === 'head') catApi?.setOptions?.({ accessory: id, accessoryColor: webTrial.colorId || currentAccessoryColor });
+    else if (slot === 'neck') catApi?.setOptions?.({ neckAccessory: id, neckColor: webTrial.colorId || currentNeckColor });
+    else catApi?.setOptions?.({ keyboardStyle: id });
+  } else {
+    catApi?.setOptions?.({
+      accessory: currentAccessory,
+      accessoryColor: currentAccessoryColor,
+      neckAccessory: currentNeckAccessory,
+      neckColor: currentNeckColor,
+      keyboardStyle: currentKbStyle
+    });
+  }
+}
+function cancelWebTrial() {
+  if (!webTrial) return;
+  webTrial = null;
+  applyWebPreviewToCat();
+  renderWebWardrobe();
+}
+function renderWebWardrobe() {
+  const numEl = document.getElementById('web-fish-num');
+  const hintEl = document.getElementById('web-fish-hint');
+  const grid = document.getElementById('web-w-grid');
+  const bar = document.getElementById('web-trial-bar');
+  const barText = document.getElementById('web-trial-text');
+  if (!grid) return;
+  if (numEl) numEl.textContent = String(wState.fish);
+  if (hintEl) hintEl.textContent = `再敲 ${50 - (wState.keyProg || 0)} 键 +1`;
+  if (bar) {
+    if (webTrial) {
+      bar.hidden = false;
+      if (barText) barText.textContent = `试戴「${webTrial.name}」· 🐟 ${webTrial.price}`;
+    } else {
+      bar.hidden = true;
+    }
+  }
+  const activeId = webWTab === 'head' ? currentAccessory : webWTab === 'neck' ? currentNeckAccessory : currentKbStyle;
+  const activeCol = webWTab === 'head' ? currentAccessoryColor : webWTab === 'neck' ? currentNeckColor : 'auto';
+  grid.innerHTML = '';
+  for (const item of WEB_WARDROBE[webWTab]) {
+    const key = `${webWTab}:${item.id}`;
+    const unlocked = item.price === 0 || wState.unlocked.includes(key) || item.id === activeId;
+    const active = item.id === activeId;
+    const trying = Boolean(!unlocked && webTrial?.key === key);
+    const cardCol = trying ? (webTrial.colorId || 'auto') : activeCol;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'web-w-card' + (active ? ' active' : trying ? ' trying' : '');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'web-w-name';
+    nameEl.textContent = item.name;
+    const metaEl = document.createElement('div');
+    metaEl.className = 'web-w-meta';
+    metaEl.textContent = trying ? `试戴中 · 🐟 ${item.price}` : active ? (webWTab === 'desk' ? '使用中' : '戴着') : unlocked ? '已拥有' : `🐟 ${item.price}`;
+    card.append(nameEl, metaEl);
+    if ((active || trying) && webWTab !== 'desk' && item.id !== 'none') {
+      const swRow = document.createElement('div');
+      swRow.className = 'web-w-swatches';
+      for (const sw of WEB_SWATCHES) {
+        const dot = document.createElement('span');
+        dot.className = 'web-w-swatch' + (sw.id === cardCol ? ' active' : '');
+        dot.style.background = sw.bg;
+        dot.onclick = ev => {
+          ev.stopPropagation();
+          if (trying) {
+            webTrial.colorId = sw.id;
+            applyWebPreviewToCat();
+          } else {
+            if (webWTab === 'head') { currentAccessoryColor = sw.id; catApi?.setOptions?.({ accessoryColor: sw.id }); }
+            else { currentNeckColor = sw.id; catApi?.setOptions?.({ neckColor: sw.id }); }
+          }
+          renderWebWardrobe();
+        };
+        swRow.appendChild(dot);
+      }
+      card.appendChild(swRow);
+    }
+    card.onclick = () => {
+      if (!unlocked) {
+        if (trying) { cancelWebTrial(); return; }
+        webTrial = { key, id: item.id, name: item.name, price: item.price, slot: webWTab, colorId: 'auto' };
+        applyWebPreviewToCat();
+        showToast(`正在试戴「${item.name}」，满意后点「确认购买」`);
+        renderWebWardrobe();
+        return;
+      }
+      webTrial = null;
+      if (webWTab === 'head') {
+        currentAccessory = item.id;
+        catApi?.setOptions?.({ accessory: item.id, accessoryColor: currentAccessoryColor });
+        const sel = document.getElementById('sel-accessory'); if (sel) sel.value = item.id;
+      } else if (webWTab === 'neck') {
+        currentNeckAccessory = item.id;
+        catApi?.setOptions?.({ neckAccessory: item.id, neckColor: currentNeckColor });
+        const sel = document.getElementById('sel-neck'); if (sel) sel.value = item.id;
+      } else {
+        currentKbStyle = item.id;
+        catApi?.setOptions?.({ keyboardStyle: item.id });
+        const sel = document.getElementById('sel-kbstyle'); if (sel) sel.value = item.id;
+      }
+      renderWebWardrobe();
+    };
+    grid.appendChild(card);
+  }
+}
+document.getElementById('web-trial-cancel').onclick = cancelWebTrial;
+document.getElementById('web-trial-buy').onclick = () => {
+  if (!webTrial) return;
+  if (wState.fish < webTrial.price) { showToast(`还差 ${webTrial.price - wState.fish} 条小鱼干`); return; }
+  wState.fish -= webTrial.price;
+  wState.unlocked.push(webTrial.key);
+  saveW();
+  if (webTrial.slot === 'head') {
+    currentAccessory = webTrial.id;
+    if (webTrial.colorId) currentAccessoryColor = webTrial.colorId;
+    const sel = document.getElementById('sel-accessory'); if (sel) sel.value = currentAccessory;
+  } else if (webTrial.slot === 'neck') {
+    currentNeckAccessory = webTrial.id;
+    if (webTrial.colorId) currentNeckColor = webTrial.colorId;
+    const sel = document.getElementById('sel-neck'); if (sel) sel.value = currentNeckAccessory;
+  } else {
+    currentKbStyle = webTrial.id;
+    const sel = document.getElementById('sel-kbstyle'); if (sel) sel.value = currentKbStyle;
+  }
+  const boughtName = webTrial.name;
+  webTrial = null;
+  applyWebPreviewToCat();
+  showToast(`解锁并换上「${boughtName}」!`);
+  renderWebWardrobe();
+};
+document.querySelectorAll('[data-web-wtab]').forEach(btn => {
+  btn.onclick = () => {
+    webTrial = null;
+    applyWebPreviewToCat();
+    webWTab = btn.dataset.webWtab;
+    document.querySelectorAll('[data-web-wtab]').forEach(b => b.classList.toggle('active', b === btn));
+    renderWebWardrobe();
+  };
+});
+
 let catApi = null;
 try {
   catApi = window.createCat(stageEl, {
     coat: currentCoat,
     eyeColor: 'auto',
-    accessory: 'crown',
-    keyboardStyle: 'cream',
+    eyeHighlight: 'sparkle',
+    furLength: 'auto',
+    accessory: currentAccessory,
+    accessoryColor: currentAccessoryColor,
+    neckAccessory: currentNeckAccessory,
+    neckColor: currentNeckColor,
+    keyboardStyle: currentKbStyle,
+    customCat: webCustomCat,
+    showMug: true,
     focusMode: false
   });
   catApi?.setOptions({
@@ -1266,8 +1884,9 @@ try {
     followKeys: true,
     showKeyLabels: false,
     leftMouse: true,
-    accessory: 'crown',
-    keyboardStyle: 'cream'
+    accessory: currentAccessory,
+    neckAccessory: currentNeckAccessory,
+    keyboardStyle: currentKbStyle
   });
   catApi?.setOnHandoverStage?.(stage => {
     if (stage === 'enter') showToast('新伙伴来接班啦…');
@@ -1301,44 +1920,68 @@ function switchCoat(id, scrollTop = false) {
 
 function catAvatarSvg(id) {
   const cfgs = {
-    solidblack: { head: '#161616', earL: '#161616', earR: '#161616', inner: '#2e2a2c', eyeL: '#f4cc58', eyeR: '#f4cc58', nose: '#3a3538', extra: '' },
-    maotao: { head: '#cbc7be', earL: '#b8b4ab', earR: '#b8b4ab', inner: '#e8b8b8', eyeL: '#63a8d9', eyeR: '#63a8d9', nose: '#e08e8a', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#6d6a63" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="14" cy="20.5" rx="5.5" ry="3.4" fill="#f7f2e8"/>' },
-    calico: { head: '#fbf7ef', earL: '#e58d3c', earR: '#262426', inner: '#f0bcc0', eyeL: '#e5a93c', eyeR: '#e5a93c', nose: '#e5928e', extra: '<path d="M5 13c1.5-4 5-5.5 7-4.5-1 3-3 5-6.5 5.5z" fill="#e58d3c"/><path d="M23 13c-1.5-4-5-5.5-7-4.5 1 3 3 5 6.5 5.5z" fill="#262426"/>' },
-    ragdoll: { head: '#fcfaf5', earL: '#6a554b', earR: '#6a554b', inner: '#e8c4c0', eyeL: '#5da6e3', eyeR: '#5da6e3', nose: '#e09692', extra: '<path d="M6 12c2-3.5 5-4.5 8-1.5 3-3 6-2 8 1.5v3c-2.5 0-5.5-1.5-8-4-2.5 2.5-5.5 4-8 4z" fill="#7d675c" opacity="0.72"/>' },
-    orange: { head: '#eda95c', earL: '#e29642', earR: '#e29642', inner: '#f3c3be', eyeL: '#d9982c', eyeR: '#d9982c', nose: '#e08d86', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#c27225" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="14" cy="20.5" rx="5.2" ry="3.2" fill="#fff6e6"/>' },
-    black: { head: '#faf7f0', earL: '#1d1c1e', earR: '#1d1c1e', inner: '#4a4548', eyeL: '#8ec45c', eyeR: '#8ec45c', nose: '#e09290', extra: '<path d="M4.8 14.5C5.2 9.5 9.2 7.5 14 7.5s8.8 2 9.2 7c-2.8-.6-6-1.2-9.2-3.2-3.2 2-6.4 2.6-9.2 3.2z" fill="#1d1c1e"/>' },
-    siamese: { head: '#efe0c6', earL: '#4d362f', earR: '#4d362f', inner: '#6e5248', eyeL: '#52b0f0', eyeR: '#52b0f0', nose: '#3a2620', extra: '<ellipse cx="14" cy="17.5" rx="6.2" ry="4.8" fill="#523a32" opacity="0.88"/>' },
-    white: { head: '#ffffff', earL: '#ffffff', earR: '#ffffff', inner: '#f2b8be', eyeL: '#4da8e8', eyeR: '#e8b63a', nose: '#eb9ba0', extra: '' }
+    solidblack: { head: '#161616', earL: '#161616', earR: '#161616', inner: '#2e2a2c', eyeL: '#f4cc58', eyeR: '#f4cc58', nose: '#2e292c', extra: '', tufts: '' },
+    black: { head: '#faf7f0', earL: '#1d1c1e', earR: '#1d1c1e', inner: '#4a4548', eyeL: '#edae42', eyeR: '#edae42', nose: '#d89498', extra: '<path d="M4.8 14.5C5.2 9.5 9.2 7.5 14 7.5s8.8 2 9.2 7c-2.8-.6-6-1.2-9.2-3.2-3.2 2-6.4 2.6-9.2 3.2z" fill="#1d1c1e"/>', tufts: '' },
+    orange: { head: '#ebb064', earL: '#e29642', earR: '#e29642', inner: '#efb09e', eyeL: '#99b854', eyeR: '#99b854', nose: '#df918d', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#c97b34" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="14" cy="20.5" rx="5.2" ry="3.2" fill="#fff8ec"/>', tufts: '' },
+    bluegrey: { head: '#8d98a6', earL: '#838e9c', earR: '#838e9c', inner: '#cfa0a6', eyeL: '#e59c34', eyeR: '#e59c34', nose: '#b88388', extra: '', tufts: '' },
+    white: { head: '#faf8f2', earL: '#faf8f2', earR: '#faf8f2', inner: '#f2c5bc', eyeL: '#45a3dc', eyeR: '#e6b839', nose: '#dca1aa', extra: '', tufts: '' },
+    calico: { head: '#fbf7ef', earL: '#e58d3c', earR: '#262426', inner: '#edb8a8', eyeL: '#e8bd37', eyeR: '#e8bd37', nose: '#d98d87', extra: '<path d="M5 13c1.5-4 5-5.5 7-4.5-1 3-3 5-6.5 5.5z" fill="#e58d3c"/><path d="M23 13c-1.5-4-5-5.5-7-4.5 1 3 3 5 6.5 5.5z" fill="#262426"/>', tufts: '' },
+    siamese: { head: '#efe0c6', earL: '#49332d', earR: '#49332d', inner: '#ba8279', eyeL: '#43a7e7', eyeR: '#43a7e7', nose: '#9f6d5b', extra: '<ellipse cx="14" cy="17.5" rx="6.2" ry="4.8" fill="#49332d" opacity="0.88"/>', tufts: '' },
+    ragdoll: { head: '#fcfaf5', earL: '#5f4b41', earR: '#5f4b41', inner: '#ddb8ae', eyeL: '#3b8ee6', eyeR: '#3b8ee6', nose: '#e09fa6', extra: '<path d="M5.5 12.5c2-3.8 5.2-4.8 8.5-1.6 3.3-3.2 6.5-2.2 8.5 1.6v2.8c-2.6 0-5.8-1.4-8.5-3.8-2.7 2.4-5.9 3.8-8.5 3.8z" fill="#5f4b41" opacity="0.85"/><path d="M4.5 17L3.2 18.6l2 .7M23.5 17l1.3 1.6-2 .7" fill="#fcfaf5" stroke="#5f4b41" stroke-width="1" stroke-linejoin="round"/>', tufts: '' },
+    devon: { head: '#ebe4e8', earL: '#b0a2af', earR: '#b0a2af', inner: '#e4b6bc', eyeL: '#8dc454', eyeR: '#8dc454', nose: '#d48f96', extra: '<path d="M5.5 11.5C7 8 10 7.5 14 7.5s7 .5 8.5 4" fill="none" stroke="#a698a5" stroke-width="2" stroke-linecap="round"/>', tufts: '', bigEars: true },
+    silvertabby: { head: '#d2d7dd', earL: '#bfc5ce', earR: '#bfc5ce', inner: '#edb9bf', eyeL: '#d8b042', eyeR: '#d8b042', nose: '#db9396', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#434952" stroke-width="1.35" stroke-linecap="round"/><ellipse cx="14" cy="20.5" rx="5.2" ry="3.2" fill="#fafbfc"/>', tufts: '' },
+    lihua: { head: '#947b5c', earL: '#7e664b', earR: '#7e664b', inner: '#d9a49c', eyeL: '#9ac448', eyeR: '#9ac448', nose: '#c9847c', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#36291e" stroke-width="1.45" stroke-linecap="round"/><ellipse cx="14" cy="20.5" rx="5.2" ry="3.2" fill="#efe3d0"/>', tufts: '' },
+    goldenshaded: { head: '#fdf2dc', earL: '#d89a4e', earR: '#d89a4e', inner: '#f0b8ae', eyeL: '#6fc044', eyeR: '#6fc044', nose: '#e0928f', extra: '<path d="M5.5 13C7 8.5 10.5 7.6 14 7.6s7 .9 8.5 5.4c-3.5-1.2-13.5-1.2-17 0z" fill="#c98234" opacity="0.65"/>', tufts: '' },
+    silvershaded: { head: '#fafbfc', earL: '#9ca4af', earR: '#9ca4af', inner: '#f0bcc3', eyeL: '#7bc844', eyeR: '#7bc844', nose: '#e2989e', extra: '<path d="M5.5 13C7 8.5 10.5 7.6 14 7.6s7 .9 8.5 5.4c-3.5-1.2-13.5-1.2-17 0z" fill="#7d8692" opacity="0.58"/>', tufts: '' },
+    mainecoon: { head: '#a87c53', earL: '#8a5f3d', earR: '#8a5f3d', inner: '#ebb2ac', eyeL: '#eba434', eyeR: '#eba434', nose: '#df948e', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#3d2415" stroke-width="1.35" stroke-linecap="round"/><path d="M4.5 16.5L3 18l2 .8-1.4 1.3 2 .2M23.5 16.5L25 18l-2 .8 1.4 1.3-2 .2" fill="#a87c53" stroke="#493020" stroke-width="1" stroke-linejoin="round"/><ellipse cx="14" cy="20.6" rx="5.8" ry="3.3" fill="#faf4e8"/>', tufts: '<path d="M4.5 5.2L3.6 1.5l2.2 2.6zM23.5 5.2l.9-3.7-2.2 2.6z" fill="#362114"/>' },
+    maotao: { head: '#cfd5dd', earL: '#bbc2cc', earR: '#bbc2cc', inner: '#efc2c6', eyeL: '#87c948', eyeR: '#87c948', nose: '#de9598', extra: '<path d="M11 8.5v3.2M14 8v3.8M17 8.5v3.2" stroke="#3d434d" stroke-width="1.35" stroke-linecap="round"/><path d="M4.5 16.5L3 18l2 .8-1.4 1.3 2 .2M23.5 16.5L25 18l-2 .8 1.4 1.3-2 .2" fill="#cfd5dd" stroke="#565d68" stroke-width="1" stroke-linejoin="round"/><ellipse cx="14" cy="20.6" rx="5.8" ry="3.3" fill="#fafbfc"/>', tufts: '<path d="M4.5 5.2L3.6 1.5l2.2 2.6zM23.5 5.2l.9-3.7-2.2 2.6z" fill="#383e48"/>' }
   };
   const c = cfgs[id] || cfgs.maotao;
-  return `<svg viewBox="0 0 28 28" width="22" height="22" style="flex-shrink:0;display:block" aria-hidden="true">` +
-    `<path d="M5.5 13L4.5 4.8l6.2 3.8z" fill="${c.earL}" stroke="#3a322d" stroke-width="1.4" stroke-linejoin="round"/>` +
-    `<path d="M22.5 13l1-8.2-6.2 3.8z" fill="${c.earR}" stroke="#3a322d" stroke-width="1.4" stroke-linejoin="round"/>` +
-    `<path d="M6.6 11.2L6.2 6.8l3.4 2.2z" fill="${c.inner}"/><path d="M21.4 11.2l.4-4.4-3.4 2.2z" fill="${c.inner}"/>` +
+  const ey = c.bigEars ? 2.5 : 4.8;
+  return `<svg viewBox="0 0 28 28" width="28" height="28" style="flex-shrink:0;display:block;overflow:visible" aria-hidden="true">` +
+    `${c.tufts}` +
+    `<path d="M5.5 13L3.8 ${ey}l6.8 3.8z" fill="${c.earL}" stroke="#3a322d" stroke-width="1.4" stroke-linejoin="round"/>` +
+    `<path d="M22.5 13l1.7 ${ey - 13}-6.8 3.8z" fill="${c.earR}" stroke="#3a322d" stroke-width="1.4" stroke-linejoin="round"/>` +
+    `<path d="M6.6 11.2L5.8 ${ey + 2}l3.8 2.2z" fill="${c.inner}"/><path d="M21.4 11.2l.8 ${ey - 9.2}-3.8 2.2z" fill="${c.inner}"/>` +
     `<ellipse cx="14" cy="16" rx="9.5" ry="8.2" fill="${c.head}" stroke="#3a322d" stroke-width="1.4"/>` +
     `${c.extra}` +
-    `<circle cx="10.4" cy="15.8" r="2.1" fill="${c.eyeL}"/><circle cx="10.4" cy="15.8" r="1.05" fill="#141414"/>` +
-    `<circle cx="17.6" cy="15.8" r="2.1" fill="${c.eyeR}"/><circle cx="17.6" cy="15.8" r="1.05" fill="#141414"/>` +
-    `<ellipse cx="14" cy="18.2" rx="1.2" ry="0.85" fill="${c.nose}"/></svg>`;
+    `<circle cx="10.4" cy="15.8" r="2.15" fill="${c.eyeL}"/><circle cx="10.4" cy="15.8" r="1.05" fill="#141414"/><circle cx="9.8" cy="15.0" r="0.55" fill="#ffffff"/>` +
+    `<circle cx="17.6" cy="15.8" r="2.15" fill="${c.eyeR}"/><circle cx="17.6" cy="15.8" r="1.05" fill="#141414"/><circle cx="17.0" cy="15.0" r="0.55" fill="#ffffff"/>` +
+    `<ellipse cx="14" cy="18.2" rx="1.25" ry="0.85" fill="${c.nose}"/></svg>`;
 }
 
 COATS.forEach(c => {
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'chip-btn' + (c.id === currentCoat ? ' active' : '');
+  b.className = 'web-coat-btn' + (c.id === currentCoat ? ' active' : '');
   b.dataset.id = c.id;
-  b.innerHTML = `${catAvatarSvg(c.id)}<span>${c.name}</span>`;
-  b.onclick = () => switchCoat(c.id);
+  const dotC = document.createElement('span');
+  dotC.className = 'web-coat-dot';
+  if (c.plus) { dotC.textContent = '+'; dotC.style.borderStyle = 'dashed'; dotC.style.fontWeight = '800'; dotC.style.fontSize = '18px'; }
+  else dotC.innerHTML = catAvatarSvg(c.id);
+  const lbl = document.createElement('span');
+  lbl.textContent = c.name;
+  b.append(dotC, lbl);
+  b.onclick = () => {
+    if (c.id === 'custom') {
+      document.querySelector('[data-pop="pop-studio"]')?.click();
+      switchCoat('custom');
+      return;
+    }
+    switchCoat(c.id);
+  };
   coatPills.appendChild(b);
   coatButtons.push(b);
 
-  const dot = document.createElement('button');
-  dot.type = 'button';
-  dot.className = 'swatch-dot';
-  dot.style.background = c.color;
-  dot.title = `切换为 ${c.name}`;
-  dot.onclick = () => switchCoat(c.id, true);
-  featureSwatches.appendChild(dot);
+  if (!c.plus) {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'swatch-dot';
+    dot.style.background = c.color;
+    dot.title = `切换为 ${c.name}`;
+    dot.onclick = () => switchCoat(c.id, true);
+    featureSwatches.appendChild(dot);
+  }
 });
 
 document.getElementById('try-handover-link').onclick = () => {
@@ -1350,6 +1993,7 @@ document.getElementById('try-handover-link').onclick = () => {
 const dockBtns = [...document.querySelectorAll('.dock-btn[data-pop]')];
 const pops = [...document.querySelectorAll('.popover')];
 function closePops() {
+  cancelWebTrial();
   pops.forEach(p => p.classList.remove('open'));
   dockBtns.forEach(b => b.classList.remove('active'));
 }
@@ -1456,6 +2100,7 @@ stageShell.addEventListener('click', e => {
   const y = ((e.clientY - r.top) / r.height) * 340;
   if (catApi.toyVisible?.() && catApi.pickToy?.(x, y)) {
     catApi.playToy?.();
+    earnWeb('pet');
     showToast('追毛线球！');
     return;
   }
@@ -1480,6 +2125,7 @@ stageShell.addEventListener('click', e => {
   if (inBox(headBox)) {
     catApi.petHappy?.(1900);
     spawnPetHearts();
+    earnWeb('pet');
     if (soundOn) sound.playPurr?.();
     showToast('呼噜呼噜 ~ ♡');
   }
@@ -1503,6 +2149,7 @@ window.addEventListener('keydown', e => {
     catApi.setInput?.(new Set(downKeys), new Set());
     spawnKeyEffect(label, code);
   }
+  earnWeb('key');
   if (soundOn) sound.playKeyClick?.((Math.random() - 0.5) * 1.4, 2, code === 'Space');
 });
 
@@ -1549,7 +2196,7 @@ document.querySelectorAll('[data-act]').forEach(btn => {
         focusTimer = setInterval(() => {
           focusSec = Math.max(0, focusSec - 1);
           updateFocusUI();
-          if (focusSec === 0) { focusOn = false; catApi?.setFocusMode?.(false); clearInterval(focusTimer); updateFocusUI(); }
+          if (focusSec === 0) { focusOn = false; catApi?.setFocusMode?.(false); clearInterval(focusTimer); earnWeb('focus'); updateFocusUI(); }
         }, 1000);
         showToast('已佩戴专注耳机 · 25:00');
       } else {
@@ -1559,8 +2206,25 @@ document.querySelectorAll('[data-act]').forEach(btn => {
     } else if (act === 'pet') {
       catApi?.petHappy?.(1900);
       spawnPetHearts();
+      earnWeb('pet');
       if (soundOn) sound.playPurr?.();
       showToast('呼噜呼噜 ~ ♡');
+    } else if (act === 'tilt') {
+      sleepingOn = false; btnSleep.classList.remove('active');
+      catApi?.playTilt?.();
+      showToast('小猫歪着头好奇地看着你 ~');
+    } else if (act === 'ear') {
+      sleepingOn = false; btnSleep.classList.remove('active');
+      catApi?.playEar?.();
+      showToast('抖了抖毛茸茸的小耳朵 ~');
+    } else if (act === 'slowBlink') {
+      sleepingOn = false; btnSleep.classList.remove('active');
+      catApi?.playSlowBlink?.();
+      showToast('温柔地慢眨眼示好 ♡');
+    } else if (act === 'yawn') {
+      sleepingOn = false; btnSleep.classList.remove('active');
+      catApi?.playYawn?.();
+      showToast('困呼呼地打了个大哈欠 ~');
     } else if (act === 'anger') {
       triggerAnger();
     } else if (act === 'yarn') {
@@ -1578,7 +2242,7 @@ document.querySelectorAll('[data-act]').forEach(btn => {
     } else if (act === 'sleep') {
       sleepingOn = !sleepingOn;
       btnSleep.classList.toggle('active', sleepingOn);
-      if (sleepingOn) { catApi?.fastForwardToSleep?.(true); showToast('侧躺蜷缩入睡 Zzz'); }
+      if (sleepingOn) { catApi?.fastForwardToSleep?.(true); showToast('侧躺蜷缩入睡，呼呼大睡中…'); }
       else { catApi?.wakeUp?.(); showToast('小猫醒来啦'); }
     }
   };
@@ -1586,11 +2250,21 @@ document.querySelectorAll('[data-act]').forEach(btn => {
 
 // Customize popover controls
 document.getElementById('sel-accessory').onchange = e => {
-  catApi?.setOptions?.({ accessory: e.target.value });
+  currentAccessory = e.target.value;
+  catApi?.setOptions?.({ accessory: currentAccessory });
+  renderWebWardrobe();
+};
+document.getElementById('sel-neck').onchange = e => {
+  currentNeckAccessory = e.target.value;
+  catApi?.setOptions?.({ neckAccessory: currentNeckAccessory });
+  renderWebWardrobe();
 };
 document.getElementById('sel-kbstyle').onchange = e => {
-  catApi?.setOptions?.({ keyboardStyle: e.target.value });
+  currentKbStyle = e.target.value;
+  catApi?.setOptions?.({ keyboardStyle: currentKbStyle });
+  renderWebWardrobe();
 };
+renderWebWardrobe();
 const togNumpad = document.getElementById('tog-numpad');
 let numpadOn = false;
 togNumpad.onclick = () => {
@@ -1619,6 +2293,191 @@ togSound.onclick = () => {
   togSound.textContent = soundOn ? '🔊 音效开启' : '🔇 音效静音';
   sound.configure({ sound: soundOn, keySound: soundOn, volume: 0.72 });
 };
+document.getElementById('sel-furlen').onchange = e => {
+  catApi?.setOptions?.({ furLength: e.target.value });
+};
+document.getElementById('sel-eyehl').onchange = e => {
+  catApi?.setOptions?.({ eyeHighlight: e.target.value });
+};
+document.getElementById('sel-eyestyle').onchange = e => {
+  catApi?.setOptions?.({ eyeStyle: e.target.value });
+};
+document.getElementById('sel-mousestyle').onchange = e => {
+  catApi?.setOptions?.({ mouseStyle: e.target.value });
+};
+document.getElementById('tog-xmas-bundle').onclick = () => {
+  const ms = document.getElementById('sel-mousestyle');
+  if (ms) ms.value = 'gift';
+  catApi?.setOptions?.({ accessory: 'xmas', accessoryColor: 'auto', neckAccessory: 'xmascape', neckColor: 'auto', mouseStyle: 'gift' });
+};
+const togMug = document.getElementById('tog-mug');
+let mugOn = true;
+togMug.onclick = () => {
+  mugOn = !mugOn;
+  togMug.classList.toggle('active', mugOn);
+  catApi?.setOptions?.({ showMug: mugOn });
+};
+const togComp = document.getElementById('tog-companion');
+let compOn = false;
+togComp.onclick = () => {
+  compOn = !compOn;
+  togComp.classList.toggle('active', compOn);
+  catApi?.setOptions?.({ companionEnabled: compOn, companionCoat: 'calico' });
+};
+const togCompFur = document.getElementById('tog-comp-fur');
+const compFurModes = ['auto', 'short', 'long'];
+const compFurLabels = { auto: '跟随', short: '短毛', long: '长毛' };
+let compFurIdx = 0;
+if (togCompFur) {
+  togCompFur.onclick = () => {
+    compFurIdx = (compFurIdx + 1) % compFurModes.length;
+    const mode = compFurModes[compFurIdx];
+    togCompFur.textContent = `✨ 陪伴毛长：${compFurLabels[mode]}`;
+    togCompFur.classList.toggle('active', mode !== 'auto');
+    catApi?.setOptions?.({ companionFurLength: mode });
+  };
+}
+
+// Web Customizer Studio (15 pattern toggles + colors + photo picker + morph sliders + JSON I/O)
+{
+  const tplSel = document.getElementById('web-tpl-sel');
+  const colGrid = document.getElementById('web-studio-colors');
+  const patList = document.getElementById('web-studio-patterns');
+  const morphBox = document.getElementById('web-studio-morph');
+  const webTplMap = {
+    orange: { fur: '#ebb064', patternColor: '#c97b34', chestColor: '#fff8ec', eyeLeft: '#99b854', eyeRight: '#99b854', tabby: true, lightMuzzle: true, lightBib: true },
+    silvershaded: { fur: '#fafbfc', patternColor: '#7d8692', chestColor: '#ffffff', eyeLeft: '#7bc844', eyeRight: '#7bc844', shaded: true, tabby: false, lightMuzzle: true, lightBib: true },
+    goldenshaded: { fur: '#fdf2dc', patternColor: '#c98234', chestColor: '#fff9ed', eyeLeft: '#6fc044', eyeRight: '#6fc044', shaded: true, tabby: false, lightMuzzle: true, lightBib: true },
+    maotao: { fur: '#cfd5dc', patternColor: '#4f5660', chestColor: '#fafbfc', eyeLeft: '#87c948', eyeRight: '#87c948', tabby: true, longHair: true, earTufts: true },
+    calico: { fur: '#faf7ef', patternColor: '#e48b3b', calicoColor: '#262426', chestColor: '#fffaf1', eyeLeft: '#e8bd37', eyeRight: '#e8bd37', calicoPatches: true, tabby: false },
+    solidblack: { fur: '#151515', patternColor: '#3a3538', eyeLeft: '#eab838', eyeRight: '#eab838', tabby: false, lightMuzzle: false, lightBib: false, showInnerEar: false, showNoseMouth: false, blushEnabled: false }
+  };
+  [['silvertabby', '银虎斑（毛桃）起点'], ['orange', '橘猫起点'], ['silvershaded', '银渐层起点'], ['goldenshaded', '金渐层起点'], ['calico', '三花起点'], ['solidblack', '黑猫起点']].forEach(([v, t]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = t; tplSel.appendChild(o);
+  });
+  const syncWebCustom = () => {
+    saveWebCustom();
+    catApi?.setCustomCat?.(webCustomCat);
+    colGrid.querySelectorAll('input').forEach(i => { if (webCustomCat[i.dataset.wk]) i.value = webCustomCat[i.dataset.wk]; });
+    patList.querySelectorAll('input').forEach(c => { c.checked = Boolean(webCustomCat[c.dataset.wp]); });
+    morphBox.querySelectorAll('input').forEach(s => { s.value = String(webCustomCat[s.dataset.wm] ?? 1); });
+  };
+  [['fur', '主毛色'], ['patternColor', '花纹 / 重点色'], ['calicoColor', '三花第三色'], ['chestColor', '浅色 / 围兜'], ['innerColor', '内耳颜色'], ['noseColor', '鼻子颜色'], ['eyeLeft', '左眼'], ['eyeRight', '右眼'], ['blushColor', '腮红颜色']].forEach(([k, label]) => {
+    const d = document.createElement('label'); d.className = 'web-color-chip';
+    d.innerHTML = `<span>${label}</span>`;
+    const inp = document.createElement('input'); inp.type = 'color'; inp.dataset.wk = k; inp.value = webCustomCat[k];
+    inp.oninput = () => { webCustomCat[k] = inp.value; saveWebCustom(); catApi?.setCustomCat?.(webCustomCat); };
+    d.appendChild(inp); colGrid.appendChild(d);
+  });
+  [['tabby', '虎斑条纹'], ['spots', '豹纹斑点'], ['vanCap', '头顶梵猫色块'], ['lightMuzzle', '浅色口鼻'], ['lightBib', '浅色围兜'], ['tuxedo', '燕尾服开脸'], ['whiteSocks', '白袜短靴'], ['calicoPatches', '三花色块'], ['points', '暹罗重点色'], ['showInnerEar', '内耳颜色'], ['showNoseMouth', '鼻子和 :3 嘴'], ['blushEnabled', '淡淡的脸红'], ['shaded', '渐层毛尖'], ['longHair', '长毛毛领'], ['earTufts', '耳尖簇毛']].forEach(([k, title]) => {
+    const l = document.createElement('label'); l.className = 'web-pat-item';
+    const sp = document.createElement('span'); sp.textContent = title;
+    const ch = document.createElement('input'); ch.type = 'checkbox'; ch.dataset.wp = k; ch.checked = Boolean(webCustomCat[k]);
+    ch.onchange = () => { webCustomCat[k] = ch.checked; saveWebCustom(); catApi?.setCustomCat?.(webCustomCat); };
+    l.append(sp, ch); patList.appendChild(l);
+  });
+  [['headSize', '头大小', 0.8, 1.3], ['headW', '脸宽', 0.82, 1.25], ['bodyW', '胖瘦', 0.78, 1.25], ['earSize', '耳大小', 0.75, 1.45], ['eyeSize', '眼大小', 0.8, 1.35], ['tailThick', '尾粗细', 0.65, 1.45]].forEach(([k, lbl, lo, hi]) => {
+    const d = document.createElement('div'); d.className = 'web-morph-item';
+    d.textContent = lbl;
+    const r = document.createElement('input'); r.type = 'range'; r.min = lo; r.max = hi; r.step = 0.01; r.dataset.wm = k; r.value = webCustomCat[k];
+    r.oninput = () => { webCustomCat[k] = Number(r.value); saveWebCustom(); catApi?.setCustomCat?.(webCustomCat); };
+    d.appendChild(r); morphBox.appendChild(d);
+  });
+  document.querySelectorAll('[data-web-stab]').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('[data-web-stab]').forEach(o => o.classList.toggle('active', o === b));
+      ['colors', 'patterns', 'morph'].forEach(k => document.getElementById(`web-spane-${k}`).classList.toggle('active', k === b.dataset.webStab));
+    };
+  });
+  document.getElementById('web-tpl-apply').onclick = () => {
+    webCustomCat = { ...WEB_DEFAULT_CUSTOM, ...(webTplMap[tplSel.value] || webTplMap.orange) };
+    syncWebCustom();
+    showToast('已套用预设花纹作为起点');
+  };
+  document.getElementById('web-use-custom').onclick = () => {
+    saveWebCustom();
+    catApi?.setCustomCat?.(webCustomCat);
+    switchCoat('custom');
+    showToast('已让这只定制小猫上岗！');
+  };
+  const pCanvas = document.getElementById('web-photo-canvas');
+  let pLoaded = false;
+  document.getElementById('web-photo-in').onchange = ev => {
+    const f = ev.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        pLoaded = true;
+        const ctx = pCanvas.getContext('2d');
+        ctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+        const s = Math.min(pCanvas.width / img.width, pCanvas.height / img.height);
+        ctx.drawImage(img, (pCanvas.width - img.width * s) / 2, (pCanvas.height - img.height * s) / 2, img.width * s, img.height * s);
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(f);
+  };
+  pCanvas.onclick = ev => {
+    if (!pLoaded) return;
+    const rect = pCanvas.getBoundingClientRect();
+    const x = Math.floor((ev.clientX - rect.left) * pCanvas.width / rect.width);
+    const y = Math.floor((ev.clientY - rect.top) * pCanvas.height / rect.height);
+    const [r, g, b, a] = pCanvas.getContext('2d').getImageData(x, y, 1, 1).data;
+    if (a < 10) return;
+    const hex = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+    const t = document.getElementById('web-photo-target').value;
+    webCustomCat[t] = hex; if (t === 'eyeLeft') webCustomCat.eyeRight = hex;
+    syncWebCustom();
+    showToast(`取色 ${hex}`);
+  };
+  document.getElementById('web-photo-auto').onclick = () => {
+    if (!pLoaded) { showToast('请先选择一张猫咪照片'); return; }
+    const d = pCanvas.getContext('2d').getImageData(0, 0, pCanvas.width, pCanvas.height).data;
+    const m = new Map();
+    for (let i = 0; i < d.length; i += 20) {
+      if (d[i + 3] < 128) continue;
+      const k = `${d[i] >> 5},${d[i + 1] >> 5},${d[i + 2] >> 5}`;
+      const e = m.get(k) || { c: 0, r: 0, g: 0, b: 0 }; e.c++; e.r += d[i]; e.g += d[i + 1]; e.b += d[i + 2]; m.set(k, e);
+    }
+    const cols = [...m.values()].sort((a, b) => b.c - a.c).slice(0, 6).map(x => [x.r / x.c, x.g / x.c, x.b / x.c].map(Math.round));
+    if (cols.length >= 2) {
+      const hex = ([r, g, b]) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+      const lum = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+      cols.sort((a, b) => lum(b) - lum(a));
+      webCustomCat.chestColor = hex(cols[0]);
+      webCustomCat.fur = hex(cols[Math.floor(cols.length / 2)]);
+      webCustomCat.patternColor = hex(cols[cols.length - 1]);
+      syncWebCustom();
+      showToast('已从照片自动提取毛色 ✨');
+    }
+  };
+  document.getElementById('web-custom-export').onclick = () => {
+    const blob = new Blob([JSON.stringify({ format: 'maotao-custom-cat', version: 1, customCat: webCustomCat }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'maotao-custom-cat.json'; a.click();
+  };
+  document.getElementById('web-custom-import').onclick = () => document.getElementById('web-import-in').click();
+  document.getElementById('web-import-in').onchange = ev => {
+    const f = ev.target.files?.[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const j = JSON.parse(String(r.result));
+        webCustomCat = { ...WEB_DEFAULT_CUSTOM, ...(j.customCat || j) };
+        syncWebCustom();
+        switchCoat('custom');
+        showToast('已导入小猫配置！');
+      } catch { showToast('配置文件格式无效'); }
+    };
+    r.readAsText(f);
+  };
+  document.getElementById('web-custom-snap').onclick = () => {
+    const url = catApi?.captureSnapshot?.();
+    if (!url) return;
+    const a = document.createElement('a'); a.href = url; a.download = 'maotao-snapshot.png'; a.click();
+    showToast('已下载透明背景 PNG 快照 📸');
+  };
+}
 
 // Copy macOS command button
 document.getElementById('copy-mac-cmd').onclick = async e => {
@@ -1634,24 +2493,26 @@ document.getElementById('copy-mac-cmd').onclick = async e => {
 
 // --- Download route & GitHub Release dynamic resolver (preserved & enhanced) ---
 const REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
+const LATEST_TAG = 'v2.0.3';
 const FALLBACK = `https://github.com/${REPO}/releases/latest`;
+const RELEASE_DL = `https://github.com/${REPO}/releases/download/${LATEST_TAG}`;
 const CN_MIRROR_PREFIX = 'https://ghfast.top/';
 const CN_DIRECT_LINKS = {
-  winSetup: '', win7: '', macArm: '', macX64: '', kylinX64: '', kylinArm: ''
+  winPortable: '', winSetup: '', win7: '', macArm: '', macX64: '', kylinX64: '', kylinArm: ''
 };
 
 function detectOS() {
   const ua = navigator.userAgent || '';
   const plat = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
   if (/windows nt 6\.1/i.test(ua)) return { id: 'win7', name: 'Windows 7 专版' };
-  if (/win/i.test(plat) || /windows/i.test(ua)) return { id: 'winSetup', name: 'Windows 10/11 版' };
+  if (/win/i.test(plat) || /windows/i.test(ua)) return { id: 'winPortable', name: 'Windows 10/11 便携版 (v2.0.3)' };
   if (/mac/i.test(plat) || /mac os x/i.test(ua)) return { id: 'macArm', name: 'macOS 版 (M 芯片)' };
   if (/linux|kylin|uos/i.test(plat) || /linux|kylin|uos/i.test(ua)) {
     return /aarch64|arm64/i.test(ua)
       ? { id: 'kylinArm', name: '麒麟 ARM64 版' }
       : { id: 'kylinX64', name: '麒麟 / Linux 版' };
   }
-  return { id: 'winSetup', name: '桌面端' };
+  return { id: 'winPortable', name: '桌面端 (v2.0.3)' };
 }
 
 function isLikelyChina() {
@@ -1660,9 +2521,11 @@ function isLikelyChina() {
 }
 
 let route = isLikelyChina() ? 'cn' : 'global';
-let tag = '';
+let tag = LATEST_TAG;
 let rawLinks = {
-  winSetup: FALLBACK, win7: FALLBACK,
+  winPortable: `${RELEASE_DL}/MAOTAO-Portable-2.0.3-x64.exe`,
+  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.0.3-x64.exe`,
+  win7: FALLBACK,
   macArm: FALLBACK, macX64: FALLBACK,
   kylinX64: FALLBACK, kylinArm: FALLBACK
 };
@@ -1696,8 +2559,8 @@ function renderDownloads() {
   dlVerBadge.textContent = tag ? `最新 ${tag}` : '自动匹配最新版';
   meta.textContent = `已自动识别为 ${det.name} · 当前：${routeLabel}`;
   document.getElementById('alt-links').innerHTML = [
-    `<a class="alt-btn" href="${resolveUrl('winSetup')}">Windows 10/11<span>2.2MB 安装版</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('win7')}">Windows 7 专版<span>免运行库</span></a>`,
+    `<a class="alt-btn" href="${resolveUrl('winPortable')}">Windows 便携版<span>免安装单文件</span></a>`,
+    `<a class="alt-btn" href="${resolveUrl('winSetup')}">Windows 安装版<span>NSIS 向导</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('macArm')}">macOS M 芯片<span>arm64</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('macX64')}">macOS Intel<span>x64</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('kylinX64')}">麒麟 Linux x64<span>.deb</span></a>`,
@@ -1759,6 +2622,7 @@ function animateCount(el, target) {
     const assets = rel.assets || [];
     const pick = re => assets.find(a => re.test(a.name))?.browser_download_url || FALLBACK;
     rawLinks = {
+      winPortable: pick(/Portable.*x64\.exe$/i),
       winSetup: pick(/Setup.*x64\.exe$/i),
       win7: pick(/Win7.*x64\.exe$/i),
       macArm: pick(/macOS.*arm64\.dmg$/i),

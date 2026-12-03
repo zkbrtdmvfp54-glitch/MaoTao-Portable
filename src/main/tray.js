@@ -21,31 +21,49 @@ function buildMenu(store, actions, listening, visible, unavailableReason = '') {
     label, type: 'checkbox', checked: prefs[key], click: item => actions.set(key, item.checked)
   });
   const coatMenu = [
-    choice('液态黑猫', 'coat', 'solidblack'), choice('灰白虎斑（毛桃）', 'coat', 'maotao'),
-    choice('三花猫', 'coat', 'calico'), choice('双色布偶猫', 'coat', 'ragdoll'),
-    choice('橘猫', 'coat', 'orange'), choice('黑白奶牛猫', 'coat', 'black'),
-    choice('暹罗猫', 'coat', 'siamese'), choice('异瞳白猫', 'coat', 'white')
+    choice('银虎斑（毛桃）', 'coat', 'silvertabby'), choice('黑猫', 'coat', 'solidblack'),
+    choice('奶牛猫', 'coat', 'black'), choice('橘猫', 'coat', 'orange'),
+    choice('蓝灰猫', 'coat', 'bluegrey'), choice('白猫（异瞳）', 'coat', 'white'),
+    choice('三花猫', 'coat', 'calico'), choice('暹罗猫', 'coat', 'siamese'),
+    choice('布偶猫', 'coat', 'ragdoll'), choice('狸花猫', 'coat', 'lihua'),
+    choice('金渐层', 'coat', 'goldenshaded'), choice('银渐层', 'coat', 'silvershaded'),
+    choice('我的定制猫', 'coat', 'custom')
   ];
   const eyeMenu = [
-    choice('默认瞳色', 'eyeColor', 'auto'), choice('蓝宝石', 'eyeColor', 'blue'),
-    choice('琥珀金', 'eyeColor', 'amber'), choice('祖母绿', 'eyeColor', 'emerald'),
-    choice('紫罗兰', 'eyeColor', 'violet'), choice('樱花粉', 'eyeColor', 'rose'),
-    choice('异瞳蓝金', 'eyeColor', 'odd')
+    choice('跟随毛色', 'eyeColor', 'auto'), choice('金色', 'eyeColor', 'gold'),
+    choice('翠绿色', 'eyeColor', 'emerald'), choice('蓝宝石', 'eyeColor', 'blue'),
+    choice('琥珀色', 'eyeColor', 'amber'), choice('鸳鸯眼', 'eyeColor', 'odd'),
+    choice('紫罗兰', 'eyeColor', 'violet'), choice('樱花粉', 'eyeColor', 'rose')
   ];
   const accessoryMenu = [
     choice('无配饰', 'accessory', 'none'),
     choice('迷你小皇冠', 'accessory', 'crown'), choice('经典头戴耳机', 'accessory', 'headphones'),
-    choice('复古细梁耳机', 'accessory', 'retro'), choice('招财铃铛项圈', 'accessory', 'bell'),
-    choice('嘴叼小鱼干', 'accessory', 'fish'), choice('暖冬小红围巾', 'accessory', 'scarf'),
+    choice('复古细梁耳机', 'accessory', 'retro'), choice('嘴叼小鱼干', 'accessory', 'fish'),
     choice('迷你巫师尖帽', 'accessory', 'wizard'), choice('伴星发卡', 'accessory', 'star'),
+    choice('小雏菊发卡', 'accessory', 'flower'), choice('金丝圆眼镜', 'accessory', 'glasses'),
     choice('酷盖墨镜', 'accessory', 'shades'), choice('画家贝雷帽', 'accessory', 'beret'),
-    choice('小嫩芽', 'accessory', 'sprout'), choice('天使光环+翅膀', 'accessory', 'halo'),
+    choice('小嫩芽', 'accessory', 'sprout'), choice('圣诞帽', 'accessory', 'xmas'),
+    choice('生日派对帽', 'accessory', 'birthday'), choice('天使光环+翅膀', 'accessory', 'halo'),
     choice('眩晕星星', 'accessory', 'dizzy')
+  ];
+  const neckMenu = [
+    choice('不戴颈饰', 'neckAccessory', 'none'),
+    choice('铃铛项圈', 'neckAccessory', 'bell'),
+    choice('小领结', 'neckAccessory', 'bowtie'),
+    choice('小鱼围兜', 'neckAccessory', 'bib'),
+    choice('蕾丝领', 'neckAccessory', 'lace'),
+    choice('珍珠项链', 'neckAccessory', 'pearl'),
+    choice('暖冬围巾', 'neckAccessory', 'scarf'),
+    choice('程序员领带', 'neckAccessory', 'tie')
   ];
   const sizeMenu = [choice('小', 'size', 'small'), choice('中', 'size', 'medium'), choice('大', 'size', 'large')];
   const interactMenu = [
     { label: '摸摸头', click: () => actions.perform('pet') },
     { label: '戳鼻子', click: () => actions.perform('poke') },
+    { label: '好奇歪头', click: () => actions.perform('tilt') },
+    { label: '抖动耳朵', click: () => actions.perform('ear') },
+    { label: '慢眨眼', click: () => actions.perform('slowBlink') },
+    { label: '打哈欠', click: () => actions.perform('yawn') },
     { type: 'separator' },
     { label: '玩毛线球', click: () => actions.perform('yarn') },
     { label: '捉蝴蝶', click: () => actions.perform('butterfly') },
@@ -54,10 +72,32 @@ function buildMenu(store, actions, listening, visible, unavailableReason = '') {
     { label: '睡觉 / 唤醒', click: () => actions.perform('sleep') }
   ];
   const windowMenu = [
-    { label: visible ? '隐藏宠物' : '显示宠物', click: actions.toggle },
+    { label: visible ? '隐藏宠物 (Ctrl+Alt+K)' : '显示宠物 (Ctrl+Alt+K)', click: actions.toggle },
     { type: 'separator' },
     { label: '瞳色', submenu: eyeMenu },
+    { label: '毛长', submenu: [
+      choice('跟随毛色', 'furLength', 'auto'),
+      choice('短毛', 'furLength', 'short'),
+      choice('长毛', 'furLength', 'long')
+    ] },
+    { label: '小爪手套', submenu: [
+      choice('跟随毛色', 'pawGloves', 'auto'),
+      choice('奶油白手套', 'pawGloves', 'white'),
+      choice('黑猫爪套', 'pawGloves', 'black'),
+      choice('嫩粉爪套', 'pawGloves', 'pink')
+    ] },
+    { label: '眼睛高光', submenu: [
+      choice('闪亮', 'eyeHighlight', 'sparkle'),
+      choice('经典', 'eyeHighlight', 'classic'),
+      choice('无高光', 'eyeHighlight', 'none')
+    ] },
     { label: '头部配饰', submenu: accessoryMenu },
+    { label: '颈部配饰', submenu: neckMenu },
+    { type: 'separator' },
+    toggle('显示胡须', 'showWhiskers'),
+    toggle('第二只小猫 · 陪着它', 'companionEnabled'),
+    toggle('显示桌面咖啡杯', 'showMug'),
+    toggle('省电模式（降帧降耗）', 'powerSave'),
     { type: 'separator' },
     { label: '大小', submenu: sizeMenu },
     { label: '位置', submenu: [
@@ -87,7 +127,10 @@ function buildMenu(store, actions, listening, visible, unavailableReason = '') {
       choice('经典奶白', 'keyboardStyle', 'cream'),
       choice('抹茶青白', 'keyboardStyle', 'matcha'),
       choice('樱花粉白', 'keyboardStyle', 'sakura'),
-      choice('曜石暗夜', 'keyboardStyle', 'obsidian')
+      choice('曜石暗夜', 'keyboardStyle', 'obsidian'),
+      choice('海盐晴蓝', 'keyboardStyle', 'ocean'),
+      choice('萌爪粉白', 'keyboardStyle', 'paw'),
+      choice('草莓甜心', 'keyboardStyle', 'strawberry')
     ] },
     { label: '键盘视角', submenu: [choice('猫咪视角', 'view', 'cat'), choice('镜像左右', 'view', 'mirror')] },
     { label: '自动休眠', submenu: [2, 5, 10].map(value => choice(value + ' 分钟', 'sleepMinutes', value)) },

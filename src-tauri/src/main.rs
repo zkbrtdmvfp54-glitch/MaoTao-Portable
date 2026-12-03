@@ -21,17 +21,18 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 
 const PET_W: f64 = 420.0;
 const PET_H: f64 = 340.0;
-const PEEK_VISIBLE_WIDTH: f64 = 220.0;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
-const MENU_W: f64 = 372.0;
-const MENU_H: f64 = 612.0;
+const MENU_W: f64 = 388.0;
+const MENU_H: f64 = 626.0;
 
-fn pet_viewport(keyboard_visible: bool) -> (f64, f64, f64, f64) {
-    if keyboard_visible {
-        (0.0, 0.0, PET_W, PET_H)
+fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
+    if !keyboard_visible {
+        (126.0, 38.0, 174.0, 228.0)
+    } else if numpad {
+        (12.0, 38.0, 396.0, 260.0)
     } else {
-        (120.0, 40.0, 180.0, 260.0)
+        (90.0, 38.0, 240.0, 252.0)
     }
 }
 
@@ -269,9 +270,7 @@ fn rect_overlap_area(ax: i32, ay: i32, aw: u32, ah: u32, bx: i32, by: i32, bw: u
 }
 
 fn scaled_peek_visible_width(window_width: u32, side: &str, viewport: (f64, f64, f64, f64)) -> i32 {
-    let visible_base = if viewport.0 == 0.0 && viewport.2 == PET_W {
-        PEEK_VISIBLE_WIDTH
-    } else if side == "right" {
+    let visible_base = if side == "right" {
         (216.0 - viewport.0).max(1.0)
     } else {
         (viewport.0 + viewport.2 - 204.0).max(1.0)
@@ -331,7 +330,7 @@ fn monitor_work_area_at(win: &WebviewWindow, cursor_x: f64, cursor_y: f64) -> (i
 
 #[cfg(test)]
 mod monitor_tests {
-    use super::work_area_distance_squared;
+    use super::{pet_viewport, rect_overlap_area, scaled_peek_visible_width, work_area_distance_squared};
 
     #[test]
     fn cursor_prefers_the_portrait_display_and_supports_negative_coordinates() {
@@ -348,13 +347,14 @@ mod monitor_tests {
 
     #[test]
     fn tucked_width_tracks_window_scale_and_stays_clamped() {
-        let full = pet_viewport(true);
-        assert_eq!(scaled_peek_visible_width(315, "right", full), 165);
-        assert_eq!(scaled_peek_visible_width(420, "right", full), 220);
-        assert_eq!(scaled_peek_visible_width(630, "right", full), 330);
-        assert_eq!(scaled_peek_visible_width(42, "right", full), 42);
-        assert_eq!(scaled_peek_visible_width(180, "right", pet_viewport(false)), 96);
-        assert_eq!(scaled_peek_visible_width(180, "left", pet_viewport(false)), 96);
+        let full = pet_viewport(true, false);
+        assert_eq!(scaled_peek_visible_width(240, "right", full), 126);
+        assert_eq!(scaled_peek_visible_width(240, "left", full), 126);
+        assert_eq!(scaled_peek_visible_width(360, "right", full), 189);
+        let numpad = pet_viewport(true, true);
+        assert_eq!(scaled_peek_visible_width(396, "right", numpad), 204);
+        assert_eq!(scaled_peek_visible_width(174, "right", pet_viewport(false, false)), 90);
+        assert_eq!(scaled_peek_visible_width(174, "left", pet_viewport(false, false)), 96);
     }
 
     #[test]
@@ -377,7 +377,7 @@ fn place_pet(app: &AppHandle, mode: &str) {
         let guard = st.0.lock().unwrap();
         (guard.store.prefs.clone(), guard.store.prefs.position.clone())
     };
-    let viewport = pet_viewport(prefs.keyboard);
+    let viewport = pet_viewport(prefs.keyboard, prefs.numpad);
     let raw_scale = if prefs.scale.is_finite() {
         prefs.scale
     } else {
@@ -406,25 +406,23 @@ fn place_pet(app: &AppHandle, mode: &str) {
                 pos.y + (viewport.1 * scale * dpr).round() as i32,
             )
         } else {
-            let pad_x = (8.0 * dpr).round() as i32;
-            let pad_y = (4.0 * dpr).round() as i32;
+            let pad_x = (2.0 * dpr).round() as i32;
             let x = if prefs.dock == "left" {
                 wx + pad_x
             } else {
                 wx + ww - phys_w as i32 - pad_x
             };
-            let y = wy + wh - phys_h as i32 - pad_y;
+            let y = wy + wh - phys_h as i32;
             (x, y)
         }
     } else {
-        let pad_x = (8.0 * dpr).round() as i32;
-        let pad_y = (4.0 * dpr).round() as i32;
+        let pad_x = (2.0 * dpr).round() as i32;
         let x = if prefs.dock == "left" {
             wx + pad_x
         } else {
             wx + ww - phys_w as i32 - pad_x
         };
-        let y = wy + wh - phys_h as i32 - pad_y;
+        let y = wy + wh - phys_h as i32;
         (x, y)
     };
 
@@ -450,6 +448,7 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
     MenuStateSnapshot {
         prefs: guard.store.prefs.clone(),
         stats: guard.store.stats.clone(),
+        wardrobe: guard.store.wardrobe.clone(),
         pomodoro: guard.pomodoro.clone(),
         listening: input_hook::is_active(),
         visible,
@@ -511,19 +510,20 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
             guard.store.set_value("focusMode", Value::Bool(false));
         }
     }
-    if key == "keyboard" {
-        let (keyboard_visible, has_position) = {
+    if key == "keyboard" || key == "numpad" {
+        let (keyboard_visible, numpad_enabled, has_position) = {
             let st = app.state::<AppState>();
             let guard = st.0.lock().unwrap();
-            (guard.store.prefs.keyboard, guard.store.prefs.position.is_some())
+            (guard.store.prefs.keyboard, guard.store.prefs.numpad, guard.store.prefs.position.is_some())
         };
-        if keyboard_visible != value.as_bool().unwrap_or(keyboard_visible) && !has_position {
+        let prev_val = if key == "keyboard" { keyboard_visible } else { numpad_enabled };
+        if prev_val != value.as_bool().unwrap_or(prev_val) && !has_position {
             if let Some(win) = app.get_webview_window("pet") {
                 if let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) {
                     let origin = scene_origin_from_viewport(
                         Position { x: pos.x, y: pos.y },
                         size,
-                        pet_viewport(keyboard_visible),
+                        pet_viewport(keyboard_visible, numpad_enabled),
                     );
                     if let Ok(mut guard) = app.state::<AppState>().0.lock() {
                         guard.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
@@ -549,7 +549,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
             let _ = win.set_always_on_top(top_val);
         }
     }
-    if key == "size" || key == "scale" || key == "keyboard" {
+    if key == "size" || key == "scale" || key == "keyboard" || key == "numpad" {
         place_pet(app, if has_pos { "restore" } else { "dock" });
     }
     send_prefs(app);
@@ -778,7 +778,7 @@ fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option
                     let origin = scene_origin_from_viewport(
                         Position { x: pos.x, y: pos.y },
                         size,
-                        pet_viewport(g.store.prefs.keyboard),
+                        pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad),
                     );
                     g.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
                 }
@@ -868,6 +868,19 @@ fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option
             }
             send_prefs(app);
         }
+        "wardrobeSelect" => {
+            let item_key = value.as_ref().and_then(|v| v.as_str()).or(key);
+            if let Some(item_key) = item_key {
+                let ok = {
+                    let st = app.state::<AppState>();
+                    let mut g = st.0.lock().unwrap();
+                    g.store.unlock_or_equip(item_key)
+                };
+                if ok {
+                    send_prefs(app);
+                }
+            }
+        }
         "typing" => open_typing_window(app),
         "quit" => {
             if let Ok(g) = app.state::<AppState>().0.lock() {
@@ -905,7 +918,7 @@ fn pet_drag_start(app: AppHandle, point: PointArg) {
     let viewport = {
         let st = app.state::<AppState>();
         let Ok(g) = st.0.lock() else { return };
-        pet_viewport(g.store.prefs.keyboard)
+        pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad)
     };
     if point.x < viewport.0 || point.x > viewport.0 + viewport.2
         || point.y < viewport.1 || point.y > viewport.1 + viewport.3 {
@@ -997,7 +1010,7 @@ fn pet_drag_end(app: AppHandle) {
                 let origin = scene_origin_from_viewport(
                     Position { x: pos.x, y: pos.y },
                     size,
-                    pet_viewport(g.store.prefs.keyboard),
+                    pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad),
                 );
                 g.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
             }
@@ -1009,7 +1022,7 @@ fn pet_drag_end(app: AppHandle) {
     let viewport = {
         let st = app.state::<AppState>();
         let guard = st.0.lock().unwrap();
-        pet_viewport(guard.store.prefs.keyboard)
+        pet_viewport(guard.store.prefs.keyboard, guard.store.prefs.numpad)
     };
     let restore = scene_origin_from_viewport(actual.clone(), size, viewport);
     let threshold = (26.0 * dpr).round() as i32;
@@ -1095,8 +1108,20 @@ async fn pet_open_menu(app: AppHandle) {
 
 #[tauri::command]
 fn pet_count(app: AppHandle, kind: String) {
-    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+    let fish_changed = if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        let before = g.store.wardrobe.fish;
         g.store.count(&kind);
+        g.store.wardrobe.fish != before
+    } else {
+        false
+    };
+    if fish_changed
+        && app
+            .get_webview_window("menu")
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(false)
+    {
+        push_menu_state(&app);
     }
 }
 
@@ -1122,14 +1147,15 @@ fn try_key(app: AppHandle, input: TryKeyArg) {
     if input.code.len() > 32 || input.key.len() > 12 {
         return;
     }
-    let standby = {
+    let (standby, fish_changed) = {
         let st = app.state::<AppState>();
         let mut g = st.0.lock().unwrap();
         if g.store.prefs.standby_mode {
-            true
+            (true, false)
         } else {
+            let before = g.store.wardrobe.fish;
             g.store.count("keys");
-            false
+            (false, g.store.wardrobe.fish != before)
         }
     };
     if !standby {
@@ -1142,6 +1168,14 @@ fn try_key(app: AppHandle, input: TryKeyArg) {
                 key: input.key,
             },
         );
+        if fish_changed
+            && app
+                .get_webview_window("menu")
+                .and_then(|w| w.is_visible().ok())
+                .unwrap_or(false)
+        {
+            push_menu_state(&app);
+        }
     }
 }
 
@@ -1311,8 +1345,8 @@ fn start_poll_thread(app: AppHandle) {
             continue;
         }
         let viewport = app.state::<AppState>().0.lock().ok()
-            .map(|g| pet_viewport(g.store.prefs.keyboard))
-            .unwrap_or((0.0, 0.0, PET_W, PET_H));
+            .map(|g| pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad))
+            .unwrap_or((90.0, 38.0, 240.0, 252.0));
         let local_x = cursor.x - pos.x as f64;
         let local_y = cursor.y - pos.y as f64;
         let x = viewport.0 + local_x * viewport.2 / size.width as f64;
@@ -1389,6 +1423,7 @@ fn start_pomodoro_thread(app: AppHandle) {
                     g.pomodoro.phase = "break".into();
                     g.pomodoro.remaining_sec = g.store.prefs.break_minutes.max(1) * 60;
                     g.store.set_value("focusMode", Value::Bool(false));
+                    g.store.earn_fish(5);
                     (true, true, true, Some(g.store.prefs.clone()))
                 } else {
                     g.pomodoro.phase = "focus".into();
@@ -1523,18 +1558,27 @@ fn main() {
                 if is_local {
                     return;
                 }
-                let standby_now = {
+                let (standby_now, fish_changed) = {
                     let st = hook_app.state::<AppState>();
                     let Ok(mut g) = st.0.lock() else { return };
                     if g.store.prefs.standby_mode {
-                        true
+                        (true, false)
                     } else {
+                        let before = g.store.wardrobe.fish;
                         g.store.count(if payload.kind == "mouse" { "clicks" } else { "keys" });
-                        false
+                        (false, g.store.wardrobe.fish != before)
                     }
                 };
                 if !standby_now {
                     let _ = hook_app.emit_to("pet", "pet:input", &payload);
+                    if fish_changed
+                        && hook_app
+                            .get_webview_window("menu")
+                            .and_then(|w| w.is_visible().ok())
+                            .unwrap_or(false)
+                    {
+                        push_menu_state(&hook_app);
+                    }
                 }
             });
 

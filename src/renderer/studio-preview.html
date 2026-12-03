@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;">
+  <title>毛桃捏猫 · 3D 独立观察窗</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; background: #f6f1e7; color: #3a3129; }
+    body.bg-white { background: #ffffff; }
+    body.bg-dark { background: #22262e; color: #f2eee8; }
+    .wrap { display: flex; flex-direction: column; width: 100%; height: 100%; }
+    .stage-box { position: relative; flex: 1; width: 100%; overflow: hidden; cursor: grab; display: flex; align-items: center; justify-content: center; }
+    .stage-box:active { cursor: grabbing; }
+    #preview-stage { width: 100%; height: 100%; }
+    #preview-stage canvas { width: 100% !important; height: 100% !important; display: block; }
+    .hint-badge { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; font-size: 11px; background: rgba(255,252,246,0.82); color: #6e6052; pointer-events: none; border: 1px solid rgba(120,100,80,0.16); white-space: nowrap; }
+    body.bg-dark .hint-badge { background: rgba(36,41,50,0.84); color: #d5cfc6; border-color: rgba(255,255,255,0.12); }
+    .bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; background: rgba(255,252,246,0.92); border-top: 1px solid rgba(120,100,80,0.14); flex-wrap: wrap; }
+    body.bg-dark .bar { background: rgba(28,32,39,0.94); border-top-color: rgba(255,255,255,0.1); }
+    .btn-group { display: flex; align-items: center; gap: 4px; }
+    .pbtn { border: 1px solid rgba(120,100,80,0.22); background: #fffdf9; color: #4a3f35; border-radius: 999px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; transition: background .15s, color .15s; }
+    .pbtn:hover { background: #f2eadc; }
+    .pbtn.active { background: #2c241d; color: #fffdf8; border-color: #2c241d; }
+    body.bg-dark .pbtn { background: #303642; color: #e8e4dc; border-color: rgba(255,255,255,0.16); }
+    body.bg-dark .pbtn.active { background: #f3a65b; color: #1c1814; border-color: #f3a65b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="stage-box" id="stage-box">
+      <div id="preview-stage"></div>
+      <div class="hint-badge">左右拖拽 360° 旋转观察 · 实时同步捏猫与手绘</div>
+    </div>
+    <div class="bar">
+      <div class="btn-group" id="angle-btns">
+        <button class="pbtn active" data-yaw="0" type="button">正脸</button>
+        <button class="pbtn" data-yaw="-1.22" type="button">左侧</button>
+        <button class="pbtn" data-yaw="1.22" type="button">右侧</button>
+        <button class="pbtn" data-yaw="3.1416" type="button">背面</button>
+      </div>
+      <div class="btn-group">
+        <button class="pbtn" id="btn-bg" type="button">奶油底</button>
+        <button class="pbtn" id="btn-hidefur" type="button">暂隐长毛</button>
+      </div>
+    </div>
+  </div>
+  <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+  <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+  <script src="./studio-preview.js"></script>
+</body>
+</html>

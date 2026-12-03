@@ -159,6 +159,10 @@ export class PetStateMachine {
       case 'yarn': this.playToy(); break;
       case 'butterfly': this.playButterfly(); break;
       case 'wash': this.playWash(); break;
+      case 'yawn': this.playYawn(); break;
+      case 'tilt': this.wake(); this.model?.playTilt?.(); this.status(`${this.petName()}歪着头看你`); break;
+      case 'ear': this.wake(); this.model?.playEar?.(); this.status(`${this.petName()}抖了抖耳朵`); break;
+      case 'slowBlink': this.wake(); this.model?.playSlowBlink?.(); this.status(`${this.petName()}温柔地冲你眨眼`); break;
       case 'sleep': (this.sleeping || this.model?.isSleeping?.()) ? this.wake() : this.setSleep(true); break;
       case 'input-on': this.status('跨应用联动已开启'); break;
       case 'input-off': this.status('跨应用联动已暂停'); break;
@@ -186,11 +190,12 @@ export class PetStateMachine {
     this.status(`${this.petName()}眯起眼睛`);
   }
   poked(part) {
-    const angry = part === 'belly' || part === 'tail';
+    const mood = this.prefs.personality || 'balanced';
+    const angry = part === 'belly' || part === 'tail' || (mood === 'feisty' && part === 'nose');
     this.model?.trigger(angry ? 'anger' : 'poke');
     this.wake();
     this.petEnergy = 0;
-    this.poke = 0.55;
+    this.poke = mood === 'timid' ? 0.72 : 0.55;
     this.clearPaws();
     const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
     this.effects.spawnKaomojiBubble('face', headX, headY - 3, {
@@ -198,7 +203,7 @@ export class PetStateMachine {
       expression: angry ? 'angry' : 'surprised'
     });
     this.sound.playMeow('surprised');
-    this.status(part === 'nose' ? '戳到了小鼻子' : '戳到了软肚子');
+    this.status(part === 'nose' ? '戳到了小鼻子' : part === 'tail' ? '被抓到尾巴啦' : '戳到了软肚子');
   }
   playToy() {
     if (this.dragging) return;
@@ -224,6 +229,12 @@ export class PetStateMachine {
     this.model?.playWash?.();
     this.sound.playPurr();
     this.status(`${this.petName()}舔爪子洗脸中`);
+  }
+  playYawn() {
+    if (this.dragging) return;
+    this.wake();
+    this.model?.playYawn?.();
+    this.status(`${this.petName()}打了个大哈欠`);
   }
   cursor(x, y, followMouse) {
     if (this.edgePeek) return;
@@ -360,7 +371,20 @@ export class PetStateMachine {
       || this.leftPaw.timer || this.rightPaw.timer || this.lean > 0.08 || now < this.wakeUntil
       || (now >= this.nextBlink && now < this.nextBlink + 190 && !this.sleeping)
       || this.effects.floatingLetters.length || (this.effects.mouseClicks?.length ?? 0) || now - this.lastVisual < 135;
+    if (this.prefs.powerSave) return active ? 28 : 60;
     return active ? 15 : 30;
+  }
+  slowBlink() {
+    this.sleeping = false;
+    this.manualSleep = false;
+    this.petEnergy = Math.max(this.petEnergy, 0.72);
+    this.blink = 1;
+    this.lastActivity = performance.now();
+    this.model?.slowBlink?.();
+    const [x, y] = this.model?.headTop?.() ?? this.assets.hotspots.head;
+    this.effects.spawnHeartBubbles?.(x, y);
+    this.sound.playPurr?.();
+    this.status('对你慢眨了眨眼');
   }
 }
 

@@ -267,7 +267,7 @@ test('preferences survive reloading while stats reset on the local date', () => 
   readback.flush();
   const legacyDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'maotao-legacy-settings-'));
   fs.writeFileSync(path.join(legacyDirectory, 'preferences.json'), JSON.stringify({ prefs: { coat: 'maotao' } }));
-  assert.equal(new SettingsStore(legacyDirectory).prefs.coat, 'maotao');
+  assert.equal(new SettingsStore(legacyDirectory).prefs.coat, 'silvertabby');
   fs.writeFileSync(readback.file, '{broken');
   assert.equal(new SettingsStore(directory).prefs.size, 'medium');
 });

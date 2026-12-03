@@ -26,7 +26,7 @@
     exitEdgePeek: () => { invoke('pet_exit_edge_peek').catch(() => {}); },
     openMenu: () => { invoke('pet_open_menu').catch(() => {}); },
     count: kind => {
-      if (kind === 'keys' || kind === 'clicks') {
+      if (kind === 'keys' || kind === 'clicks' || kind === 'pets') {
         invoke('pet_count', { kind }).catch(() => {});
       }
     },

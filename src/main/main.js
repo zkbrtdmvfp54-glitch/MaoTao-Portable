@@ -4,7 +4,8 @@ const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, net, protocol, session, dialog, powerMonitor, globalShortcut } = require('electron');
 const { PetWindow, restrictContents, webOptions } = require('./window');
 const { MenuWindow } = require('./menu-window');
-const { SettingsStore } = require('./settings');
+const { StudioPreviewWindow } = require('./studio-preview-window');
+const { SettingsStore, localDate, WARDROBE_PRICES, resolveWardrobePreview } = require('./settings');
 const { setAutostart: configureAutostart } = require('./autostart');
 const { setupTray, buildMenu } = require('./tray');
 const pkg = require('../../package.json');
@@ -13,6 +14,7 @@ const ORIGIN = 'maotao://app';
 const PET_URL = ORIGIN + '/src/renderer/index.html';
 const TRY_URL = ORIGIN + '/src/renderer/typing.html';
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
+const STUDIO_PREVIEW_URL = ORIGIN + '/src/renderer/studio-preview.html';
 const APP_DIR = path.join(__dirname, '../..');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'maotao', privileges: {
@@ -30,9 +32,10 @@ function resolveLocalPath(rawUrl) {
   const url = new URL(rawUrl);
   const resource = url.pathname;
   const segments = resource.split('/').filter(Boolean);
-  const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css)$/.test(resource);
+  const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
+  const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
   const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|svg|mp3)|third-party\/7paws\/[A-Za-z0-9_.-]+\.js)$/.test(resource);
-  if (url.host !== 'app' || (!rendererResource && !petResource) ||
+  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource) ||
       segments.some(segment => segment === '.' || segment === '..')) {
     return null;
   }
@@ -49,7 +52,10 @@ function serveLocal(request) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let pet, tray, store, hook, typing, menu, menuWin, quitting = false;
+  let pet, tray, store, hook, typing, menu, menuWin, quitting = false, wardrobeTrial = null;
+  function effectivePetPrefs() {
+    return wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
+  }
   const pomodoro = { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0, timer: null };
   function clearPomodoroTimer() {
     if (pomodoro.timer) { clearInterval(pomodoro.timer); pomodoro.timer = null; }
@@ -70,13 +76,14 @@ if (!app.requestSingleInstanceLock()) {
           pomodoro.phase = 'break';
           pomodoro.remainingSec = (store.prefs.breakMinutes || 5) * 60;
           store.set('focusMode', false);
-          pet?.send('pet:preferences', store.prefs);
+          store.earnFish(3);
+          pet?.send('pet:preferences', effectivePetPrefs());
           pet?.send('pet:action', 'yarn');
         } else {
           pomodoro.phase = 'focus';
           pomodoro.remainingSec = (store.prefs.focusMinutes || 25) * 60;
           store.set('focusMode', true);
-          pet?.send('pet:preferences', store.prefs);
+          pet?.send('pet:preferences', effectivePetPrefs());
         }
       }
       menuWin?.pushState();
@@ -151,6 +158,8 @@ if (!app.requestSingleInstanceLock()) {
     return {
       prefs: store.prefs,
       stats: store.stats,
+      wardrobe: store.wardrobe,
+      wardrobeTrial,
       pomodoro: {
         phase: pomodoro.phase,
         paused: pomodoro.paused,
@@ -170,7 +179,7 @@ if (!app.requestSingleInstanceLock()) {
     menuWin?.pushState();
   }
   function sendPrefs() {
-    pet.send('pet:preferences', store.prefs);
+    pet.send('pet:preferences', effectivePetPrefs());
     updateMenu();
   }
   function stopInput() {
@@ -197,17 +206,24 @@ if (!app.requestSingleInstanceLock()) {
     },
     set(key, value) {
       if (key === 'launchAtStartup') return actions.setAutostart(value);
+      if (key === 'accessory' || key === 'neckAccessory' || key === 'keyboardStyle') wardrobeTrial = null;
       if (key === 'standbyMode' && value) {
         stopInput();
         if (store.prefs.focusMode) store.set('focusMode', false);
       }
-      const keyboardChanged = key === 'keyboard' && store.prefs.keyboard !== value;
-      if (keyboardChanged && !store.prefs.position) store.set('position', pet.sceneOrigin());
+      const viewportChanged = (key === 'keyboard' && store.prefs.keyboard !== value) || (key === 'numpad' && store.prefs.numpad !== value);
+      if (viewportChanged && !store.prefs.position) store.set('position', pet.sceneOrigin());
       store.set(key, value);
       if (key === 'focusMinutes') syncPomodoroIdleDuration();
       if (key === 'top') pet.setTopmost(value);
-      if (key === 'size' || key === 'scale' || key === 'keyboard') pet.place(store.prefs.position ? 'restore' : 'dock');
-      if (key === 'clickThrough') pet.pollMouse();
+      if (key === 'size' || key === 'scale' || key === 'keyboard' || key === 'numpad') pet.place(store.prefs.position ? 'restore' : 'dock');
+      if (key === 'passThroughOpacity') {
+        pet.passPreviewUntil = Date.now() + 1800;
+        pet.pollMouse();
+      } else if (key === 'clickThrough' || key === 'petOpacity') {
+        pet.passPreviewUntil = 0;
+        pet.pollMouse();
+      }
       sendPrefs();
     },
     openMenu() { updateMenu(); menuWin?.showNear(); },
@@ -274,7 +290,11 @@ if (!app.requestSingleInstanceLock()) {
     return win && !win.isDestroyed() && event.sender === win.webContents
       && event.senderFrame === win.webContents.mainFrame && event.senderFrame?.url === expected;
   }
-  app.on('second-instance', () => pet?.show());
+  app.on('second-instance', () => {
+    if (!pet) return;
+    pet.place('restore');
+    pet.show();
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
     quitting = true;
@@ -314,7 +334,14 @@ if (!app.requestSingleInstanceLock()) {
       else updateMenu();
     }, actions.quit);
     tray = setupTray(actions);
-    menuWin = new MenuWindow(MENU_URL, getMenuState);
+    let studioPreviewWin = new StudioPreviewWindow(STUDIO_PREVIEW_URL);
+    menuWin = new MenuWindow(MENU_URL, getMenuState, () => {
+      studioPreviewWin?.hide();
+      if (wardrobeTrial) {
+        wardrobeTrial = null;
+        if (pet && !quitting) sendPrefs();
+      }
+    });
     tray.on('right-click', () => { updateMenu(); tray.popUpContextMenu(menu); });
     try {
       const { InputHook } = require('./input-hook');
@@ -322,7 +349,9 @@ if (!app.requestSingleInstanceLock()) {
         kind => (kind === 'mouse' ? !pet.ignored : pet.win.isFocused()) || Boolean(typing?.isFocused()),
         input => {
           if (store.prefs.standbyMode) return;
+          const before = store.wardrobe.fish;
           store.count(input.kind === 'mouse' ? 'clicks' : 'keys');
+          if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
           pet.send('pet:input', input);
         },
         () => Boolean(store?.prefs?.privacyMode)
@@ -331,7 +360,7 @@ if (!app.requestSingleInstanceLock()) {
       // Native input is optional and the desktop interactions keep working.
     }
     ipcMain.handle('pet:preferences', event =>
-      fromWindow(event, pet.win, PET_URL) ? store.prefs : null);
+      fromWindow(event, pet.win, PET_URL) ? effectivePetPrefs() : null);
     ipcMain.handle('menu:state', event =>
       fromWindow(event, menuWin?.win, MENU_URL) ? getMenuState() : null);
     ipcMain.handle('menu:autostart', (event, enabled) => {
@@ -340,8 +369,63 @@ if (!app.requestSingleInstanceLock()) {
       menuWin?.pushState();
       return changed;
     });
+    ipcMain.handle('menu:export-custom-cat', async (event, jsonStr) => {
+      if (!fromWindow(event, menuWin?.win, MENU_URL) || typeof jsonStr !== 'string' || jsonStr.length > 65536) return { ok: false };
+      const { canceled, filePath } = await dialog.showSaveDialog(menuWin.win, {
+        title: '导出我的小猫配置',
+        defaultPath: `${store.prefs.customCat?.name || 'maotao-custom-cat'}.json`,
+        filters: [{ name: 'MaoTao Cat Config', extensions: ['json'] }]
+      });
+      if (canceled || !filePath) return { ok: false, canceled: true };
+      await fs.writeFile(filePath, jsonStr, 'utf8');
+      return { ok: true, filePath };
+    });
+    ipcMain.handle('menu:import-custom-cat', async event => {
+      if (!fromWindow(event, menuWin?.win, MENU_URL)) return { ok: false };
+      const { canceled, filePaths } = await dialog.showOpenDialog(menuWin.win, {
+        title: '导入小猫配置文件',
+        properties: ['openFile'],
+        filters: [{ name: 'MaoTao Cat Config', extensions: ['json'] }]
+      });
+      if (canceled || !filePaths?.[0]) return { ok: false, canceled: true };
+      const raw = await fs.readFile(filePaths[0], 'utf8');
+      if (raw.length > 65536) return { ok: false };
+      return { ok: true, raw };
+    });
+    ipcMain.handle('menu:capture-snapshot', async event => {
+      if (!fromWindow(event, menuWin?.win, MENU_URL) || !pet?.win || pet.win.isDestroyed()) return { ok: false };
+      const img = await pet.win.webContents.capturePage();
+      const { canceled, filePath } = await dialog.showSaveDialog(menuWin.win, {
+        title: '保存小猫快照 PNG',
+        defaultPath: `maotao-${localDate()}.png`,
+        filters: [{ name: 'PNG Image', extensions: ['png'] }]
+      });
+      if (canceled || !filePath) return { ok: false, canceled: true };
+      await fs.writeFile(filePath, img.toPNG());
+      return { ok: true, filePath };
+    });
     ipcMain.on('menu:close', event => {
-      if (fromWindow(event, menuWin?.win, MENU_URL)) menuWin.hide();
+      if (fromWindow(event, menuWin?.win, MENU_URL)) {
+        studioPreviewWin?.hide();
+        menuWin.hide();
+      }
+    });
+    ipcMain.on('studio:preview-open', (event, payload) => {
+      if (!fromWindow(event, menuWin?.win, MENU_URL)) return;
+      const bounds = menuWin?.win && !menuWin.win.isDestroyed() ? menuWin.win.getBounds() : null;
+      studioPreviewWin?.showBeside(bounds, payload);
+    });
+    ipcMain.on('studio:preview-close', event => {
+      if (fromWindow(event, menuWin?.win, MENU_URL)) studioPreviewWin?.hide();
+    });
+    ipcMain.on('studio:preview-update', (event, payload) => {
+      if (fromWindow(event, menuWin?.win, MENU_URL)) studioPreviewWin?.pushUpdate(payload);
+    });
+    ipcMain.on('studio:preview-paint', (event, msg) => {
+      if (fromWindow(event, menuWin?.win, MENU_URL) && msg?.slot) studioPreviewWin?.pushPaint(msg.slot, msg.dataUrl || '');
+    });
+    ipcMain.on('studio:preview-hide-fur', (event, hidden) => {
+      if (fromWindow(event, menuWin?.win, MENU_URL)) studioPreviewWin?.setHideFur(hidden);
     });
     ipcMain.on('menu:drag-start', event => {
       if (fromWindow(event, menuWin?.win, MENU_URL)) menuWin.startDrag();
@@ -363,6 +447,39 @@ if (!app.requestSingleInstanceLock()) {
         case 'focusPause': pauseFocusSession(); break;
         case 'focusSkip': skipFocusSession(); break;
         case 'focusReset': resetFocusSession(); break;
+        case 'wardrobePreview': {
+          const val = cmd.value;
+          if (!val || val === 'cancel') {
+            if (wardrobeTrial) {
+              wardrobeTrial = null;
+              sendPrefs();
+            }
+          } else {
+            const itemKey = typeof val === 'string' ? val : val.itemKey;
+            const colorId = typeof val === 'object' && typeof val.colorId === 'string' ? val.colorId : 'auto';
+            if (itemKey && Object.hasOwn(WARDROBE_PRICES, itemKey)) {
+              wardrobeTrial = { itemKey, colorId };
+              sendPrefs();
+            }
+          }
+          break;
+        }
+        case 'wardrobeSelect': {
+          const itemKey = typeof cmd.value === 'string' ? cmd.value : cmd.key;
+          if (itemKey) {
+            const res = store.unlockOrEquip(itemKey);
+            if (res.ok) {
+              wardrobeTrial = null;
+              const [slot] = itemKey.split(':');
+              if (typeof cmd.colorId === 'string') {
+                if (slot === 'head') store.set('accessoryColor', cmd.colorId);
+                else if (slot === 'neck') store.set('neckColor', cmd.colorId);
+              }
+              sendPrefs();
+            }
+          }
+          break;
+        }
         case 'typing': actions.typing(); break;
         case 'quit': actions.quit(); break;
       }
@@ -382,7 +499,11 @@ if (!app.requestSingleInstanceLock()) {
           sendPrefs();
         }
       },
-      'pet:count': kind => store.count(kind)
+      'pet:count': kind => {
+        const before = store.wardrobe.fish;
+        store.count(kind);
+        if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
+      }
     };
     for (const [channel, callback] of Object.entries(petEvents)) {
       ipcMain.on(channel, (event, value) => {
@@ -394,7 +515,9 @@ if (!app.requestSingleInstanceLock()) {
           input.code.length > 32 || typeof input.key !== 'string' || input.key.length > 12) return;
       if (store.prefs.standbyMode) return;
       pet.send('pet:input', { kind: 'local', code: input.code, key: input.key });
+      const before = store.wardrobe.fish;
       store.count('keys');
+      if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
     });
     for (const event of ['lock-screen', 'suspend', 'shutdown', 'user-did-resign-active']) {
       powerMonitor.on(event, stopInput);
@@ -408,6 +531,10 @@ if (!app.requestSingleInstanceLock()) {
       }
     }
     try {
+      globalShortcut.register('CommandOrControl+Alt+K', () => {
+        if (!store || quitting || !pet) return;
+        actions.toggle();
+      });
       globalShortcut.register('Alt+Shift+P', () => {
         if (!store || quitting) return;
         actions.set('privacyMode', !store.prefs.privacyMode);

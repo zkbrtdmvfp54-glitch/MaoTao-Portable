@@ -8,11 +8,25 @@ export class SevenPawsRenderer {
     }
     this.host = host;
     this.api = window.createCat(host, {
-      coat: preferences.coat || 'solidblack',
+      coat: preferences.coat || 'maotao',
+      furLength: preferences.furLength || 'auto',
       eyeColor: preferences.eyeColor || 'auto',
+      eyeHighlight: preferences.eyeHighlight || 'sparkle',
+      eyeStyle: preferences.eyeStyle || 'auto',
       accessory: preferences.accessory || 'crown',
       accessoryColor: preferences.accessoryColor || 'auto',
+      neckAccessory: preferences.neckAccessory || 'none',
+      neckColor: preferences.neckColor || 'auto',
       keyboardStyle: preferences.keyboardStyle || 'cream',
+      keyboardCustom: preferences.keyboardCustom || null,
+      mouseStyle: preferences.mouseStyle || 'classic',
+      showMug: preferences.showMug !== false,
+      showWhiskers: preferences.showWhiskers !== false,
+      pawGloves: preferences.pawGloves || 'auto',
+      companionEnabled: Boolean(preferences.companionEnabled),
+      companionCoat: preferences.companionCoat || 'calico',
+      companionFurLength: preferences.companionFurLength || 'auto',
+      customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes,
       focusMode: !!preferences.focusMode
     });
@@ -26,13 +40,13 @@ export class SevenPawsRenderer {
     this.preferences = {};
     this.lastMouseSignal = 0;
     this.initialized = false;
-    this.currentCoat = preferences.coat || 'solidblack';
+    this.currentCoat = preferences.coat || 'maotao';
     this.setPreferences(preferences);
     this.initialized = true;
   }
 
   setPreferences(preferences) {
-    const nextCoat = preferences.coat || 'solidblack';
+    const nextCoat = preferences.coat || 'maotao';
     const coatChanged = this.initialized && nextCoat !== this.currentCoat;
     this.currentCoat = nextCoat;
     this.preferences = preferences;
@@ -45,14 +59,29 @@ export class SevenPawsRenderer {
     this.api.setOptions({
       showKeyboard: !!preferences.keyboard,
       showMouse: !!preferences.keyboard,
+      showMug: preferences.showMug !== false,
       followKeys: !!preferences.keyboard && !this.standbyMode && !this.privacyMode,
       showKeyLabels: false,
       leftMouse: !!preferences.leftMouse,
       coat: nextCoat,
+      furLength: preferences.furLength || 'auto',
       eyeColor: preferences.eyeColor || 'auto',
+      eyeHighlight: preferences.eyeHighlight || 'sparkle',
+      eyeStyle: preferences.eyeStyle || 'auto',
       accessory: preferences.accessory || 'none',
       accessoryColor: preferences.accessoryColor || 'auto',
+      neckAccessory: preferences.neckAccessory || 'none',
+      neckColor: preferences.neckColor || 'auto',
       keyboardStyle: preferences.keyboardStyle || 'cream',
+      keyboardCustom: preferences.keyboardCustom || null,
+      mouseStyle: preferences.mouseStyle || 'classic',
+      showMug: preferences.showMug !== false,
+      showWhiskers: preferences.showWhiskers !== false,
+      pawGloves: preferences.pawGloves || 'auto',
+      companionEnabled: Boolean(preferences.companionEnabled),
+      companionCoat: preferences.companionCoat || 'calico',
+      companionFurLength: preferences.companionFurLength || 'auto',
+      customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes
     });
     this.api.setLayout(preferences.numpad ? '104' : '65');
@@ -60,6 +89,14 @@ export class SevenPawsRenderer {
     this.api.setStandbyMode?.(this.standbyMode);
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
+  }
+
+  slowBlink() {
+    this.api.slowBlink?.();
+  }
+
+  captureSnapshot() {
+    return this.api.captureSnapshot?.() || null;
   }
 
   setOnHandoverStage(cb) {
@@ -124,6 +161,22 @@ export class SevenPawsRenderer {
 
   playWash() {
     this.api.playWash?.();
+  }
+
+  playYawn() {
+    this.api.playYawn?.();
+  }
+
+  playTilt() {
+    this.api.playTilt?.();
+  }
+
+  playEar() {
+    this.api.playEar?.();
+  }
+
+  playSlowBlink() {
+    this.api.playSlowBlink?.();
   }
 
   pickTail(x, y) {

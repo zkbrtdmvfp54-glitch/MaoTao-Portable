@@ -1,13 +1,14 @@
 const { BrowserWindow, screen } = require('electron');
 const { restrictContents, webOptions } = require('./window');
 
-const MENU_W = 372;
-const MENU_H = 612;
+const MENU_W = 388;
+const MENU_H = 626;
 
 class MenuWindow {
-  constructor(menuUrl, getState) {
+  constructor(menuUrl, getState, onHide = null) {
     this.menuUrl = menuUrl;
     this.getState = getState;
+    this.onHide = onHide;
     this.win = null;
     this.ready = false;
     this.positioned = false;
@@ -118,6 +119,7 @@ class MenuWindow {
     if (this.win && !this.win.isDestroyed() && this.win.isVisible()) {
       this.win.hide();
     }
+    this.onHide?.();
   }
 
   destroy() {

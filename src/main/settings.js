@@ -1,27 +1,193 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const DEFAULT_CUSTOM_CAT = Object.freeze({
+  name: '我的小猫',
+  pattern: 'custom',
+  fur: '#ebb064',
+  patternColor: '#c97b34',
+  calicoColor: '#262426',
+  chestColor: '#fff8ec',
+  innerColor: '#efb09e',
+  noseColor: '#df918d',
+  eyeLeft: '#99b854',
+  eyeRight: '#99b854',
+  lineColor: 'auto',
+  blushEnabled: true,
+  blushColor: '#f38da1',
+  blushStrength: 0.45,
+  tabby: true,
+  spots: false,
+  vanCap: false,
+  lightMuzzle: true,
+  lightBib: true,
+  tuxedo: false,
+  whiteSocks: false,
+  calicoPatches: false,
+  points: false,
+  showInnerEar: true,
+  showNoseMouth: true,
+  shaded: false,
+  longHair: false,
+  earTufts: false,
+  headSize: 1.0,
+  headW: 1.0,
+  bodyW: 1.0,
+  earSize: 1.0,
+  earSpread: 1.0,
+  eyeSize: 1.0,
+  eyeSpread: 1.0,
+  eyeTilt: 0.11,
+  tailThick: 1.0
+});
+const DEFAULT_KEYBOARD_CUSTOM = Object.freeze({
+  case: '#1c1d1a',
+  plain: '#fbfbf3',
+  mod: '#e3dfce',
+  accent: '#f2b25c',
+  mug: '#9ac3e0'
+});
+
+function sanitizeNum(val, min, max, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
+}
+function sanitizeHex(val, fallback) {
+  return typeof val === 'string' && HEX_RE.test(val) ? val.toLowerCase() : fallback;
+}
+function sanitizeCustomCat(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_CUSTOM_CAT };
+  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 24) : DEFAULT_CUSTOM_CAT.name;
+  const legacyPat = typeof raw.pattern === 'string' ? raw.pattern : '';
+  const hasFlags = ['tabby', 'spots', 'vanCap', 'tuxedo', 'calicoPatches', 'points', 'shaded'].some(k => k in raw);
+  const bool = (k, def) => typeof raw[k] === 'boolean' ? raw[k] : def;
+  return {
+    name,
+    pattern: typeof raw.pattern === 'string' && ['custom', 'solid', 'tabby', 'tuxedo', 'ragdoll', 'siamese', 'calico', 'van', 'blaze', 'shaded', 'spots'].includes(raw.pattern)
+      ? raw.pattern : 'custom',
+    fur: sanitizeHex(raw.fur, DEFAULT_CUSTOM_CAT.fur),
+    patternColor: sanitizeHex(raw.patternColor, DEFAULT_CUSTOM_CAT.patternColor),
+    calicoColor: sanitizeHex(raw.calicoColor, DEFAULT_CUSTOM_CAT.calicoColor),
+    chestColor: sanitizeHex(raw.chestColor, DEFAULT_CUSTOM_CAT.chestColor),
+    innerColor: sanitizeHex(raw.innerColor, DEFAULT_CUSTOM_CAT.innerColor),
+    noseColor: sanitizeHex(raw.noseColor, DEFAULT_CUSTOM_CAT.noseColor),
+    eyeLeft: sanitizeHex(raw.eyeLeft, DEFAULT_CUSTOM_CAT.eyeLeft),
+    eyeRight: sanitizeHex(raw.eyeRight, sanitizeHex(raw.eyeLeft, DEFAULT_CUSTOM_CAT.eyeRight)),
+    lineColor: raw.lineColor === 'auto' ? 'auto' : sanitizeHex(raw.lineColor, 'auto'),
+    blushEnabled: bool('blushEnabled', DEFAULT_CUSTOM_CAT.blushEnabled),
+    blushColor: sanitizeHex(raw.blushColor, DEFAULT_CUSTOM_CAT.blushColor),
+    blushStrength: sanitizeNum(raw.blushStrength, 0, 1, DEFAULT_CUSTOM_CAT.blushStrength),
+    tabby: hasFlags ? bool('tabby', false) : legacyPat === 'tabby',
+    spots: hasFlags ? bool('spots', false) : legacyPat === 'spots',
+    vanCap: hasFlags ? bool('vanCap', false) : legacyPat === 'van',
+    lightMuzzle: hasFlags ? bool('lightMuzzle', true) : (legacyPat !== 'solid'),
+    lightBib: hasFlags ? bool('lightBib', true) : (legacyPat !== 'solid'),
+    tuxedo: hasFlags ? bool('tuxedo', false) : legacyPat === 'tuxedo',
+    whiteSocks: hasFlags ? bool('whiteSocks', false) : legacyPat === 'tuxedo',
+    calicoPatches: hasFlags ? bool('calicoPatches', false) : legacyPat === 'calico',
+    points: hasFlags ? bool('points', false) : (legacyPat === 'siamese' || legacyPat === 'ragdoll'),
+    showInnerEar: bool('showInnerEar', true),
+    showNoseMouth: bool('showNoseMouth', true),
+    shaded: hasFlags ? bool('shaded', false) : legacyPat === 'shaded',
+    longHair: bool('longHair', DEFAULT_CUSTOM_CAT.longHair),
+    furScale: sanitizeNum(raw.furScale, 0, 1.4, bool('longHair', DEFAULT_CUSTOM_CAT.longHair) ? 1.0 : 0),
+    earTufts: hasFlags ? bool('earTufts', false) : bool('longHair', false),
+    headSize: sanitizeNum(raw.headSize, 0.80, 1.30, DEFAULT_CUSTOM_CAT.headSize),
+    headW: sanitizeNum(raw.headW, 0.82, 1.25, DEFAULT_CUSTOM_CAT.headW),
+    bodyW: sanitizeNum(raw.bodyW, 0.78, 1.25, DEFAULT_CUSTOM_CAT.bodyW),
+    earSize: sanitizeNum(raw.earSize, 0.75, 1.45, DEFAULT_CUSTOM_CAT.earSize),
+    earSpread: sanitizeNum(raw.earSpread, 0.80, 1.30, DEFAULT_CUSTOM_CAT.earSpread),
+    eyeSize: sanitizeNum(raw.eyeSize, 0.80, 1.35, DEFAULT_CUSTOM_CAT.eyeSize),
+    eyeSpread: sanitizeNum(raw.eyeSpread, 0.80, 1.25, DEFAULT_CUSTOM_CAT.eyeSpread),
+    eyeTilt: sanitizeNum(raw.eyeTilt, -0.35, 0.45, DEFAULT_CUSTOM_CAT.eyeTilt),
+    tailThick: sanitizeNum(raw.tailThick, 0.65, 1.45, DEFAULT_CUSTOM_CAT.tailThick),
+    facePattern: typeof raw.facePattern === 'string' && ['auto', 'none', 'bicolor_v', 'colorpoint', 'bangs_center', 'bangs_side', 'calico_face', 'cow_patch', 'tabby_mask'].includes(raw.facePattern) ? raw.facePattern : 'auto',
+    bodyPattern: typeof raw.bodyPattern === 'string' && ['auto', 'none', 'saddle', 'shaded_back', 'tuxedo_bib', 'tabby_mackerel', 'calico', 'tortie'].includes(raw.bodyPattern) ? raw.bodyPattern : 'auto',
+    tailPattern: typeof raw.tailPattern === 'string' && ['auto', 'none', 'tip', 'rings', 'bicolor'].includes(raw.tailPattern) ? raw.tailPattern : 'auto',
+    faceSpread: sanitizeNum(raw.faceSpread, 0, 100, 50),
+    sockHeight: sanitizeNum(raw.sockHeight, 0, 100, 45),
+    patternIntensity: sanitizeNum(raw.patternIntensity, 15, 100, 88),
+    paintLayers: (() => {
+      const pl = raw.paintLayers && typeof raw.paintLayers === 'object' ? raw.paintLayers : {};
+      const clean = {};
+      for (const slot of ['head', 'body', 'tail', 'armL', 'armR']) {
+        const v = pl[slot];
+        clean[slot] = (typeof v === 'string' && v.startsWith('data:image/png;base64,') && v.length <= 2400000) ? v : '';
+      }
+      return clean;
+    })()
+  };
+}
+function sanitizeKeyboardCustom(raw) {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_KEYBOARD_CUSTOM };
+  return {
+    case: sanitizeHex(raw.case, DEFAULT_KEYBOARD_CUSTOM.case),
+    plain: sanitizeHex(raw.plain, DEFAULT_KEYBOARD_CUSTOM.plain),
+    mod: sanitizeHex(raw.mod, DEFAULT_KEYBOARD_CUSTOM.mod),
+    accent: sanitizeHex(raw.accent, DEFAULT_KEYBOARD_CUSTOM.accent),
+    mug: sanitizeHex(raw.mug, DEFAULT_KEYBOARD_CUSTOM.mug)
+  };
+}
+
 const defaults = Object.freeze({
   top: true, keyboard: true, sound: true, keySound: true, focusMode: false, standbyMode: false, volume: 0.7,
-  size: 'medium', scale: 1, dock: 'right', view: 'cat', keyboardStyle: 'cream', theme: 'cream',
-  coat: 'solidblack', eyeColor: 'auto', accessory: 'crown', accessoryColor: 'auto', sleepMinutes: 5,
-  leftMouse: false, numpad: false, showKeyChips: true, privacyMode: false, clickThrough: false,
+  size: 'medium', scale: 1, dock: 'right', view: 'cat', keyboardStyle: 'cream', keyboardCustom: DEFAULT_KEYBOARD_CUSTOM, mouseStyle: 'classic',
+  showMug: true, showWhiskers: true, pawGloves: 'auto', theme: 'cream',
+  coat: 'silvertabby', furLength: 'auto', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
+  accessory: 'crown', accessoryColor: 'auto', neckAccessory: 'none', neckColor: 'auto',
+  companionEnabled: false, companionCoat: 'calico', companionFurLength: 'auto', customCat: DEFAULT_CUSTOM_CAT,
+  personality: 'balanced', sleepMinutes: 5, leftMouse: false, numpad: false, showKeyChips: true,
+  privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
+const COAT_LIST = [
+  'silvertabby', 'solidblack', 'black', 'orange', 'bluegrey', 'white', 'calico', 'siamese', 'ragdoll',
+  'lihua', 'goldenshaded', 'silvershaded', 'custom'
+];
 const choices = {
   size: ['small', 'medium', 'large'],
   dock: ['left', 'right'],
   view: ['cat', 'mirror'],
-  keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian'],
-  coat: ['solidblack', 'maotao', 'calico', 'ragdoll', 'orange', 'black', 'siamese', 'white'],
-  eyeColor: ['auto', 'blue', 'amber', 'emerald', 'violet', 'rose', 'odd'],
-  accessory: ['none', 'crown', 'headphones', 'retro', 'bell', 'fish', 'scarf', 'wizard', 'star', 'shades', 'beret', 'sprout', 'halo', 'dizzy'],
-  accessoryColor: ['auto', 'sage', 'obsidian', 'cream', 'caramel', 'mist', 'sakura'],
+  keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'custom'],
+  mouseStyle: ['classic', 'cheese', 'ladybug', 'orange', 'bone', 'seed', 'gift'],
+  coat: COAT_LIST,
+  companionCoat: COAT_LIST,
+  furLength: ['auto', 'short', 'long'],
+  companionFurLength: ['auto', 'short', 'long'],
+  pawGloves: ['auto', 'white', 'black', 'pink'],
+  eyeColor: ['auto', 'gold', 'emerald', 'blue', 'amber', 'odd', 'violet', 'rose'],
+  eyeHighlight: ['none', 'classic', 'sparkle'],
+  eyeStyle: ['auto', 'cat', 'ring', 'round', 'slit', 'sleepy', 'star'],
+  accessory: ['none', 'crown', 'headphones', 'retro', 'fish', 'wizard', 'star', 'shades', 'glasses', 'beret', 'sprout', 'flower', 'xmas', 'birthday', 'halo', 'dizzy', 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish', 'crystalcrown', 'hollybow', 'heartarrow', 'rose'],
+  accessoryColor: ['auto', 'crimson', 'sage', 'obsidian', 'cream', 'caramel', 'mist', 'sakura'],
+  neckAccessory: ['none', 'bell', 'bowtie', 'bib', 'lace', 'pearl', 'scarf', 'tie', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings'],
+  neckColor: ['auto', 'crimson', 'mist', 'sakura', 'sage', 'obsidian', 'cream', 'caramel'],
+  personality: ['balanced', 'aloof', 'clingy', 'feisty', 'timid'],
   theme: ['cream', 'mint', 'night', 'green'],
-  keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink'],
+  keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox'],
   sleepMinutes: [2, 5, 10]
 };
+const STARTER_UNLOCKED = [
+  'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:birthday',
+  'neck:none', 'neck:bell',
+  'desk:cream', 'desk:matcha', 'desk:custom'
+];
+const WARDROBE_PRICES = Object.freeze({
+  'head:none': 0, 'head:crown': 0, 'head:headphones': 0, 'head:xmas': 0, 'head:birthday': 0,
+  'head:sprout': 10, 'head:flower': 10, 'head:beret': 15, 'head:star': 15, 'head:fish': 15,
+  'head:retro': 15, 'head:glasses': 15, 'head:shades': 20, 'head:wizard': 20, 'head:dizzy': 20, 'head:halo': 25,
+  'head:shark': 20, 'head:bunny': 20, 'head:bear': 20, 'head:egg': 20,
+  'head:panda': 20, 'head:chick': 20, 'head:frog': 20, 'head:puppy': 20, 'head:saltedfish': 20,
+  'head:crystalcrown': 25, 'head:hollybow': 15, 'head:heartarrow': 20, 'head:rose': 15,
+  'neck:none': 0, 'neck:bell': 0,
+  'neck:bowtie': 15, 'neck:bib': 15, 'neck:lace': 15, 'neck:pearl': 15, 'neck:scarf': 20, 'neck:tie': 25,
+  'neck:omamori': 15, 'neck:workbadge': 15, 'neck:camera': 20, 'neck:magiccape': 25, 'neck:xmascape': 0,
+  'neck:butterflywings': 25, 'neck:snowwings': 25, 'neck:angelwings': 25,
+  'desk:cream': 0, 'desk:matcha': 0, 'desk:custom': 0,
+  'desk:paw': 15, 'desk:strawberry': 15, 'desk:sakura': 15, 'desk:obsidian': 15, 'desk:ocean': 20
+});
 function localDate(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map(value => String(value).padStart(2, '0')).join('-');
@@ -30,9 +196,13 @@ function validate(key, value) {
   if (choices[key]) return choices[key].includes(value);
   if (typeof defaults[key] === 'boolean') return typeof value === 'boolean';
   if (key === 'volume') return Number.isFinite(value) && value >= 0 && value <= 1;
+  if (key === 'petOpacity') return Number.isFinite(value) && value >= 0.2 && value <= 1;
+  if (key === 'passThroughOpacity') return Number.isFinite(value) && value >= 0 && value <= 1;
   if (key === 'scale') return Number.isFinite(value) && value >= 0.75 && value <= 1.5;
   if (key === 'focusMinutes') return Number.isInteger(value) && value >= 1 && value <= 120;
   if (key === 'breakMinutes') return Number.isInteger(value) && value >= 1 && value <= 60;
+  if (key === 'customCat') return Boolean(value && typeof value === 'object');
+  if (key === 'keyboardCustom') return Boolean(value && typeof value === 'object');
   if (key === 'position') return value === null || (
     Number.isInteger(value?.x) && Number.isInteger(value?.y)
     && Math.abs(value.x) < 100000 && Math.abs(value.y) < 100000
@@ -46,12 +216,50 @@ class SettingsStore {
     try {
       data = JSON.parse(fs.readFileSync(this.file, 'utf8')) || {};
     } catch {}
-    this.prefs = { ...defaults };
+    this.prefs = { ...defaults, customCat: { ...DEFAULT_CUSTOM_CAT }, keyboardCustom: { ...DEFAULT_KEYBOARD_CUSTOM } };
     for (const key of Object.keys(defaults)) {
-      if (validate(key, data.prefs?.[key])) this.prefs[key] = data.prefs[key];
+      if (key === 'customCat') {
+        if (data.prefs?.customCat && typeof data.prefs.customCat === 'object') {
+          this.prefs.customCat = sanitizeCustomCat(data.prefs.customCat);
+        }
+      } else if (key === 'keyboardCustom') {
+        if (data.prefs?.keyboardCustom && typeof data.prefs.keyboardCustom === 'object') {
+          this.prefs.keyboardCustom = sanitizeKeyboardCustom(data.prefs.keyboardCustom);
+        }
+      } else if (validate(key, data.prefs?.[key])) {
+        this.prefs[key] = data.prefs[key];
+      }
+    }
+    // Migrate legacy single-slot neckwear ('bell' | 'scarf') stored under prefs.accessory
+    if ((data.prefs?.accessory === 'bell' || data.prefs?.accessory === 'scarf') && !data.prefs?.neckAccessory) {
+      this.prefs.neckAccessory = data.prefs.accessory;
+      this.prefs.accessory = 'none';
     }
     this.stats = data.stats;
     this.rollover();
+    const rawW = data.wardrobe || {};
+    const unlockedSet = new Set(STARTER_UNLOCKED);
+    if (Array.isArray(rawW.unlocked)) {
+      for (const k of rawW.unlocked) {
+        if (Object.hasOwn(WARDROBE_PRICES, k)) unlockedSet.add(k);
+      }
+    }
+    unlockedSet.add(`head:${this.prefs.accessory}`);
+    unlockedSet.add(`neck:${this.prefs.neckAccessory}`);
+    unlockedSet.add(`desk:${this.prefs.keyboardStyle}`);
+    const today = localDate();
+    let fish = Number.isSafeInteger(rawW.fish) && rawW.fish >= 0 ? rawW.fish : 15;
+    const prevBonus = typeof rawW.lastDailyBonus === 'string' ? rawW.lastDailyBonus : today;
+    const gotDailyBonus = Boolean(data.wardrobe) && prevBonus !== today;
+    if (gotDailyBonus) fish = Math.min(Number.MAX_SAFE_INTEGER, fish + 3);
+    this.wardrobe = {
+      fish,
+      unlocked: [...unlockedSet],
+      keyProgress: Number.isSafeInteger(rawW.keyProgress) && rawW.keyProgress >= 0 ? rawW.keyProgress % 120 : 0,
+      petProgress: Number.isSafeInteger(rawW.petProgress) && rawW.petProgress >= 0 ? rawW.petProgress % 12 : 0,
+      lastDailyBonus: today
+    };
+    if (gotDailyBonus) this.schedule();
   }
   rollover() {
     const date = localDate();
@@ -62,15 +270,58 @@ class SettingsStore {
   }
   set(key, value) {
     if (!validate(key, value)) return;
-    this.prefs[key] = value;
+    this.prefs[key] = key === 'customCat'
+      ? sanitizeCustomCat(value)
+      : key === 'keyboardCustom'
+        ? sanitizeKeyboardCustom(value)
+        : value;
     this.schedule();
   }
   count(key) {
     this.rollover();
     if (key === 'keys' || key === 'clicks') {
       this.stats[key] = Math.min(Number.MAX_SAFE_INTEGER, this.stats[key] + 1);
+      if (key === 'keys') {
+        this.wardrobe.keyProgress += 1;
+        if (this.wardrobe.keyProgress >= 120) {
+          const gained = Math.floor(this.wardrobe.keyProgress / 120);
+          this.wardrobe.keyProgress %= 120;
+          this.wardrobe.fish = Math.min(Number.MAX_SAFE_INTEGER, this.wardrobe.fish + gained);
+        }
+      }
+      this.schedule();
+    } else if (key === 'pets') {
+      this.wardrobe.petProgress += 1;
+      if (this.wardrobe.petProgress >= 12) {
+        const gained = Math.floor(this.wardrobe.petProgress / 12);
+        this.wardrobe.petProgress %= 12;
+        this.wardrobe.fish = Math.min(Number.MAX_SAFE_INTEGER, this.wardrobe.fish + gained);
+      }
       this.schedule();
     }
+  }
+  earnFish(amount) {
+    if (!Number.isInteger(amount) || amount <= 0) return;
+    this.wardrobe.fish = Math.min(Number.MAX_SAFE_INTEGER, this.wardrobe.fish + amount);
+    this.schedule();
+  }
+  unlockOrEquip(itemKey) {
+    if (!Object.hasOwn(WARDROBE_PRICES, itemKey)) return { ok: false, needed: 0, fish: this.wardrobe.fish };
+    const price = WARDROBE_PRICES[itemKey];
+    const already = this.wardrobe.unlocked.includes(itemKey);
+    if (!already) {
+      if (this.wardrobe.fish < price) {
+        return { ok: false, needed: price - this.wardrobe.fish, fish: this.wardrobe.fish };
+      }
+      this.wardrobe.fish -= price;
+      this.wardrobe.unlocked.push(itemKey);
+    }
+    const [slot, id] = itemKey.split(':');
+    if (slot === 'head') this.set('accessory', id);
+    else if (slot === 'neck') this.set('neckAccessory', id);
+    else if (slot === 'desk') this.set('keyboardStyle', id);
+    this.schedule();
+    return { ok: true, unlockedNow: !already, fish: this.wardrobe.fish };
   }
   schedule() {
     this.pending ??= setTimeout(() => this.flush(), 1000);
@@ -80,11 +331,27 @@ class SettingsStore {
     this.pending = null;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats }, null, 2));
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe }, null, 2));
       fs.renameSync(this.file + '.tmp', this.file);
     } catch (error) {
       console.error('毛桃设置写入失败', error.code);
     }
   }
 }
-module.exports = { SettingsStore, localDate };
+function resolveWardrobePreview(basePrefs, trial) {
+  if (!basePrefs || !trial || typeof trial.itemKey !== 'string') return basePrefs;
+  if (!Object.hasOwn(WARDROBE_PRICES, trial.itemKey)) return basePrefs;
+  const [slot, id] = trial.itemKey.split(':');
+  const next = { ...basePrefs };
+  if (slot === 'head') {
+    next.accessory = id;
+    if (typeof trial.colorId === 'string' && choices.accessoryColor.includes(trial.colorId)) next.accessoryColor = trial.colorId;
+  } else if (slot === 'neck') {
+    next.neckAccessory = id;
+    if (typeof trial.colorId === 'string' && choices.neckColor.includes(trial.colorId)) next.neckColor = trial.colorId;
+  } else if (slot === 'desk') {
+    next.keyboardStyle = id;
+  }
+  return next;
+}
+module.exports = { SettingsStore, localDate, WARDROBE_PRICES, DEFAULT_CUSTOM_CAT, sanitizeCustomCat, resolveWardrobePreview };

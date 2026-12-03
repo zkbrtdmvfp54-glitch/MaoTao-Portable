@@ -64,7 +64,7 @@ class PetWindow {
   place(mode) {
     if (this.edgePeek) this.exitEdgePeek();
     const saved = this.store.prefs.position;
-    const viewport = viewportFor(this.store.prefs.keyboard);
+    const viewport = viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
     this.viewport = viewport;
     const rawScale = Number.isFinite(this.store.prefs.scale) ? this.store.prefs.scale : (sizes[this.store.prefs.size] || 1);
     const old = this.win.getBounds();
@@ -88,9 +88,9 @@ class PetWindow {
     const width = Math.round(viewport.width * scale);
     const height = Math.round(viewport.height * scale);
     const x = mode === 'center' ? work.x + Math.round((work.width - width) / 2)
-      : matched ? saved.x + viewport.x * scale : this.store.prefs.dock === 'left' ? work.x + 8 : work.x + work.width - width - 8;
+      : matched ? saved.x + viewport.x * scale : this.store.prefs.dock === 'left' ? work.x + 2 : work.x + work.width - width - 2;
     const y = mode === 'center' ? work.y + Math.round((work.height - height) / 2)
-      : matched ? saved.y + viewport.y * scale : work.y + work.height - height - 4;
+      : matched ? saved.y + viewport.y * scale : work.y + work.height - height;
     this.win.setBounds(fitPosition({ x, y, width, height }, work));
     this.lastPoint = null;
   }
@@ -176,10 +176,10 @@ class PetWindow {
   enterEdgePeek(bounds, workArea, side) {
     this.edgePeek = { side, normalBounds: { ...bounds }, workArea: { ...workArea } };
     this.send('pet:edge-peek', side);
-    const viewport = this.viewport || viewportFor(this.store.prefs.keyboard);
-    const visibleBase = viewport.x === 0 && viewport.width === WIDTH
-      ? 220
-      : side === 'right' ? Math.max(1, 216 - viewport.x) : Math.max(1, viewport.x + viewport.width - 204);
+    const viewport = this.viewport || viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
+    const visibleBase = side === 'right'
+      ? Math.max(1, 216 - viewport.x)
+      : Math.max(1, viewport.x + viewport.width - 204);
     this.animateBounds(peekBounds(bounds, workArea, side, visiblePeekWidth(bounds, visibleBase, viewport.width)));
   }
   animateBounds(target) {
@@ -227,7 +227,7 @@ class PetWindow {
     }
     if (this.edgePeekPressHeld && this.edgePeek) return;
     const bounds = this.win.getContentBounds();
-    const viewport = this.viewport || viewportFor(this.store.prefs.keyboard);
+    const viewport = this.viewport || viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
     const { x, y } = windowPointToScene(point, bounds, viewport);
     const localX = point.x - bounds.x;
     const localY = point.y - bounds.y;
@@ -243,7 +243,18 @@ class PetWindow {
     }
     const index = Math.floor(y / 4) * MASK_WIDTH + Math.floor(x / 4);
     const insidePet = inside && onOccupiedDisplay;
-    this.setIgnored(Boolean(this.store.prefs.clickThrough) || !insidePet || !this.mask?.[index]);
+    const overMask = Boolean(insidePet && this.mask?.[index]);
+    this.setIgnored(Boolean(this.store.prefs.clickThrough) || !overMask);
+    const baseOpacity = Math.max(0.2, Math.min(1, Number(this.store.prefs.petOpacity ?? 1)));
+    const previewingPass = Boolean(this.passPreviewUntil && Date.now() < this.passPreviewUntil);
+    const targetOpacity = ((this.store.prefs.clickThrough && overMask) || previewingPass)
+      ? Math.max(0, Math.min(1, Number(this.store.prefs.passThroughOpacity ?? 0.28)))
+      : baseOpacity;
+    if (!this.win.isDestroyed() && Math.abs((this.lastOpacity ?? 1) - targetOpacity) > 0.008) {
+      this.lastOpacity = targetOpacity;
+      this.send('pet:opacity', targetOpacity);
+      try { this.win.setOpacity(Math.max(0.05, targetOpacity)); } catch {}
+    }
     if (this.lastPoint?.x === x && this.lastPoint?.y === y) return;
     this.lastPoint = { x, y };
     const now = Date.now();

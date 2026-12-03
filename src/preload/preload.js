@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   exitEdgePeek: () => ipcRenderer.send('pet:edge-peek-exit'),
   openMenu: () => ipcRenderer.send('pet:menu'),
   count: kind => {
-    if (kind === 'keys' || kind === 'clicks') ipcRenderer.send('pet:count', kind);
+    if (kind === 'keys' || kind === 'clicks' || kind === 'pets') ipcRenderer.send('pet:count', kind);
   },
   finishFocus: () => ipcRenderer.send('pet:focus-complete'),
   tryKey: (code, key) => {
@@ -29,6 +29,9 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   },
   getMenuState: () => ipcRenderer.invoke('menu:state'),
   setAutostart: enabled => ipcRenderer.invoke('menu:autostart', Boolean(enabled)),
+  exportCustomCat: jsonStr => ipcRenderer.invoke('menu:export-custom-cat', jsonStr),
+  importCustomCat: () => ipcRenderer.invoke('menu:import-custom-cat'),
+  captureSnapshot: () => ipcRenderer.invoke('menu:capture-snapshot'),
   onMenuState: callback => on('menu:state', callback),
   menuCommand: cmd => {
     if (cmd && typeof cmd.type === 'string') ipcRenderer.send('menu:command', cmd);
@@ -36,7 +39,16 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   menuDragStart: () => ipcRenderer.send('menu:drag-start'),
   menuDragEnd: () => ipcRenderer.send('menu:drag-end'),
   closeMenu: () => ipcRenderer.send('menu:close'),
+  openStudioPreview: payload => ipcRenderer.send('studio:preview-open', payload),
+  closeStudioPreview: () => ipcRenderer.send('studio:preview-close'),
+  updateStudioPreview: payload => ipcRenderer.send('studio:preview-update', payload),
+  updateStudioPaint: (slot, dataUrl) => ipcRenderer.send('studio:preview-paint', { slot, dataUrl }),
+  setStudioPreviewHideFur: hidden => ipcRenderer.send('studio:preview-hide-fur', Boolean(hidden)),
+  onStudioPreviewUpdate: callback => on('studio-preview:update', callback),
+  onStudioPreviewPaint: callback => on('studio-preview:paint', callback),
+  onStudioPreviewHideFur: callback => on('studio-preview:hide-fur', callback),
   onPreferences: callback => on('pet:preferences', callback),
+  onOpacity: callback => on('pet:opacity', callback),
   onCursor: callback => on('pet:cursor', callback),
   onDragMove: callback => on('pet:drag-move', callback),
   onEdgePeek: callback => on('pet:edge-peek', callback),

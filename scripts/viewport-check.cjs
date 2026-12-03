@@ -46,11 +46,11 @@ async function run() {
   petController.store.set('keyboard', false);
   petController.place('center');
   petController.send('pet:preferences', petController.store.prefs);
-  const compact = await waitForViewport(180, scale => -120 * scale);
-  const compactScale = compact.innerWidth / 180;
-  assert.ok(Math.abs(compact.innerHeight - 260) < 2, JSON.stringify(compact));
-  assert.ok(Math.abs(compact.left + 120 * compactScale) < 2, JSON.stringify(compact));
-  assert.ok(Math.abs(compact.top + 40 * compactScale) < 2, JSON.stringify(compact));
+  const compact = await waitForViewport(174, scale => -126 * scale);
+  const compactScale = compact.innerWidth / 174;
+  assert.ok(Math.abs(compact.innerHeight - 228) < 2, JSON.stringify(compact));
+  assert.ok(Math.abs(compact.left + 126 * compactScale) < 2, JSON.stringify(compact));
+  assert.ok(Math.abs(compact.top + 38 * compactScale) < 2, JSON.stringify(compact));
   assert.ok(Math.abs(compact.width - 420 * compactScale) < 2, JSON.stringify(compact));
   assert.ok(Math.abs(compact.height - 340 * compactScale) < 2, JSON.stringify(compact));
   if (process.env.MAOTAO_TEST_OUTPUT) {
@@ -64,7 +64,7 @@ async function run() {
   petController.enterEdgePeek(normalBounds, display.workArea, 'right');
   await wait(380);
   const tuckedBounds = pet.getBounds();
-  const visible = Math.round(96 * normalBounds.width / 180);
+  const visible = Math.round(90 * normalBounds.width / 174);
   assert.equal(tuckedBounds.x + visible, display.workArea.x + display.workArea.width);
   assert.equal(petController.edgePeek?.side, 'right');
   const spillPixels = await pet.webContents.executeJavaScript(`(() => {
@@ -83,16 +83,27 @@ async function run() {
   await wait(300);
 
   petController.store.set('keyboard', true);
+  petController.store.set('numpad', false);
   petController.place('center');
   petController.send('pet:preferences', petController.store.prefs);
-  const full = await waitForViewport(420, () => 0);
-  const fullScale = full.innerWidth / 420;
-  assert.ok(Math.abs(full.left) < 1, JSON.stringify(full));
-  assert.ok(Math.abs(full.top) < 1, JSON.stringify(full));
+  const full = await waitForViewport(240, scale => -90 * scale);
+  const fullScale = full.innerWidth / 240;
+  assert.ok(Math.abs(full.innerHeight - 252) < 2, JSON.stringify(full));
+  assert.ok(Math.abs(full.left + 90 * fullScale) < 2, JSON.stringify(full));
+  assert.ok(Math.abs(full.top + 38 * fullScale) < 2, JSON.stringify(full));
   assert.ok(Math.abs(full.width - 420 * fullScale) < 2, JSON.stringify(full));
   assert.ok(Math.abs(full.height - 340 * fullScale) < 2, JSON.stringify(full));
 
-  console.log(JSON.stringify({ compact, full, keyboardAndMouseRemainWithinFullViewport: true }));
+  petController.store.set('numpad', true);
+  petController.place('center');
+  petController.send('pet:preferences', petController.store.prefs);
+  const numpad = await waitForViewport(396, scale => -12 * scale);
+  const numScale = numpad.innerWidth / 396;
+  assert.ok(Math.abs(numpad.innerHeight - 260) < 2, JSON.stringify(numpad));
+  assert.ok(Math.abs(numpad.left + 12 * numScale) < 2, JSON.stringify(numpad));
+  assert.ok(Math.abs(numpad.top + 38 * numScale) < 2, JSON.stringify(numpad));
+
+  console.log(JSON.stringify({ compact, full, numpad, keyboardAndMouseRemainWithinTightViewports: true }));
 }
 
 require('../src/main/main');

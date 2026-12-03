@@ -65,7 +65,10 @@ export class InteractionController {
       }, EDGE_PEEK_LONG_PRESS_MS);
       return;
     }
-    if (zone === 'toy') return this.state.playToy();
+    if (zone === 'toy') {
+      this.api.count('pets');
+      return this.state.playToy();
+    }
     if (zone === 'mouse') return this.state.mouse(true);
     // Allow dragging from head, nose, body, tail or desk; quick click without drag triggers pet/poke.
     this.canvas.setPointerCapture(event.pointerId);
@@ -96,6 +99,7 @@ export class InteractionController {
       if (this.rub) this.rubDistance += Math.hypot(this.rub.x - point.x, this.rub.y - point.y);
       if (this.rubDistance >= 26) {
         this.state.pet(false);
+        this.api.count('pets');
         this.rubDistance = 0;
       }
       this.rub = point;
@@ -112,8 +116,19 @@ export class InteractionController {
     this.pointer = null;
     if (tucked) this.api.edgePeekPress?.(false);
     if (dragging) this.api.dragEnd();
-    else if (clicked && tucked) this.state.pet(true);
-    else if (clicked && zone === 'head') this.state.pet(true);
+    else if (clicked && tucked) { this.state.pet(true); this.api.count('pets'); }
+    else if (clicked && zone === 'head') {
+      const now = performance.now();
+      if (this.lastHeadTapAt && now - this.lastHeadTapAt < 360) {
+        this.lastHeadTapAt = 0;
+        this.state.slowBlink?.();
+        this.api.count('pets');
+      } else {
+        this.lastHeadTapAt = now;
+        this.state.pet(true);
+        this.api.count('pets');
+      }
+    }
     else if (clicked && zone === 'nose') this.state.poked('nose');
     else if (clicked && zone === 'body') this.state.poked('belly');
     else if (clicked && zone === 'tail') this.state.poked('tail');

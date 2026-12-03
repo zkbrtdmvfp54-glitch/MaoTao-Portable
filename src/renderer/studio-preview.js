@@ -1,0 +1,133 @@
+(() => {
+  const api = window.maotao;
+  const stageEl = document.querySelector('#preview-stage');
+  const stageBox = document.querySelector('#stage-box');
+  let catApi = null;
+  let yaw = 0;
+  let dragging = false;
+  let lastX = 0;
+  let hideFur = false;
+  let bgIdx = 0;
+  const bgs = [
+    { cls: '', label: '奶油底' },
+    { cls: 'bg-white', label: '纯白底' },
+    { cls: 'bg-dark', label: '深色底' }
+  ];
+
+  function ensureCat(payload) {
+    if (catApi) return catApi;
+    if (typeof window.createCat !== 'function' || !stageEl) return null;
+    catApi = window.createCat(stageEl, {
+      previewOnly: true,
+      previewPaused: false,
+      coat: 'custom',
+      customCat: payload?.customCat || {},
+      eyeColor: 'auto',
+      eyeHighlight: payload?.eyeHighlight || 'sparkle',
+      eyeStyle: payload?.eyeStyle || 'auto',
+      furLength: payload?.furLength || 'auto',
+      pawGloves: payload?.pawGloves || 'auto',
+      showWhiskers: payload?.showWhiskers !== false,
+      accessory: payload?.accessory || 'none',
+      accessoryColor: payload?.accessoryColor || 'auto',
+      neckAccessory: payload?.neckAccessory || 'none',
+      neckColor: payload?.neckColor || 'auto',
+      showKeyboard: false,
+      showMouse: false,
+      showMug: false
+    });
+    catApi?.setOrbitYaw?.(yaw);
+    return catApi;
+  }
+
+  function applyUpdate(payload) {
+    if (!payload) return;
+    if (!catApi) { ensureCat(payload); return; }
+    catApi.setOptions?.({
+      coat: 'custom',
+      customCat: payload.customCat || {},
+      eyeColor: 'auto',
+      eyeHighlight: payload.eyeHighlight || 'sparkle',
+      eyeStyle: payload.eyeStyle || 'auto',
+      furLength: payload.furLength || 'auto',
+      pawGloves: payload.pawGloves || 'auto',
+      showWhiskers: payload.showWhiskers !== false,
+      accessory: payload.accessory || 'none',
+      accessoryColor: payload.accessoryColor || 'auto',
+      neckAccessory: payload.neckAccessory || 'none',
+      neckColor: payload.neckColor || 'auto'
+    });
+  }
+
+  const paintImgCanvases = {};
+  function applyLivePaint(slot, dataUrl) {
+    if (!catApi || !slot) return;
+    if (!dataUrl) {
+      catApi.setLivePaintCanvas?.(slot, null);
+      return;
+    }
+    let cv = paintImgCanvases[slot];
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.width = cv.height = 512;
+      paintImgCanvases[slot] = cv;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.drawImage(img, 0, 0, 512, 512);
+      catApi.setLivePaintCanvas?.(slot, cv);
+    };
+    img.src = dataUrl;
+  }
+
+  api?.onStudioPreviewUpdate?.(applyUpdate);
+  api?.onStudioPreviewPaint?.(msg => { if (msg) applyLivePaint(msg.slot, msg.dataUrl); });
+  api?.onStudioPreviewHideFur?.(hidden => {
+    hideFur = Boolean(hidden);
+    const btn = document.querySelector('#btn-hidefur');
+    if (btn) btn.classList.toggle('active', hideFur);
+    catApi?.setStudioFurHidden?.(hideFur);
+  });
+
+  // 360° free drag orbit rotation
+  stageBox?.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    dragging = true;
+    lastX = e.clientX;
+    stageBox.setPointerCapture(e.pointerId);
+  });
+  stageBox?.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    lastX = e.clientX;
+    yaw += dx * 0.014;
+    catApi?.setOrbitYaw?.(yaw);
+    for (const b of document.querySelectorAll('#angle-btns .pbtn')) b.classList.remove('active');
+  });
+  const endDrag = () => { dragging = false; };
+  stageBox?.addEventListener('pointerup', endDrag);
+  stageBox?.addEventListener('pointercancel', endDrag);
+
+  for (const b of document.querySelectorAll('#angle-btns .pbtn')) {
+    b.addEventListener('click', () => {
+      yaw = Number(b.dataset.yaw) || 0;
+      catApi?.setOrbitYaw?.(yaw);
+      for (const x of document.querySelectorAll('#angle-btns .pbtn')) x.classList.toggle('active', x === b);
+    });
+  }
+  document.querySelector('#btn-bg')?.addEventListener('click', e => {
+    bgIdx = (bgIdx + 1) % bgs.length;
+    document.body.className = bgs[bgIdx].cls;
+    e.currentTarget.textContent = bgs[bgIdx].label;
+  });
+  document.querySelector('#btn-hidefur')?.addEventListener('click', e => {
+    hideFur = !hideFur;
+    e.currentTarget.classList.toggle('active', hideFur);
+    catApi?.setStudioFurHidden?.(hideFur);
+  });
+
+  // Fallback init if opened directly
+  setTimeout(() => { if (!catApi) ensureCat({}); }, 300);
+})();

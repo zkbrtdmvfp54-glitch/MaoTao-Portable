@@ -21,14 +21,22 @@ pub fn build_tray_menu<R: Runtime>(
     // 花色子菜单
     let coat_sub = Submenu::new(app, "更换花色", true)?;
     for (label, val) in [
-        ("液态黑猫", "solidblack"),
-        ("灰白虎斑（毛桃）", "maotao"),
-        ("三花猫", "calico"),
-        ("双色布偶猫", "ragdoll"),
+        ("银色缅因（毛桃）", "maotao"),
+        ("黑猫", "solidblack"),
+        ("奶牛猫", "black"),
         ("橘猫", "orange"),
-        ("黑白奶牛猫", "black"),
+        ("蓝灰猫", "bluegrey"),
+        ("白猫（异瞳）", "white"),
+        ("三花猫", "calico"),
         ("暹罗猫", "siamese"),
-        ("异瞳白猫", "white"),
+        ("布偶猫", "ragdoll"),
+        ("德文卷毛", "devon"),
+        ("银虎斑", "silvertabby"),
+        ("狸花猫", "lihua"),
+        ("金渐层", "goldenshaded"),
+        ("银渐层", "silvershaded"),
+        ("棕缅因猫", "mainecoon"),
+        ("我的定制猫", "custom"),
     ] {
         let item = CheckMenuItem::with_id(
             app,
@@ -97,6 +105,10 @@ pub fn build_tray_menu<R: Runtime>(
     let interact_sub = Submenu::new(app, "互动动作", true)?;
     interact_sub.append(&MenuItem::with_id(app, "perform:pet", "摸摸头", true, None::<&str>)?)?;
     interact_sub.append(&MenuItem::with_id(app, "perform:poke", "戳鼻子", true, None::<&str>)?)?;
+    interact_sub.append(&MenuItem::with_id(app, "perform:tilt", "好奇歪头", true, None::<&str>)?)?;
+    interact_sub.append(&MenuItem::with_id(app, "perform:ear", "抖动耳朵", true, None::<&str>)?)?;
+    interact_sub.append(&MenuItem::with_id(app, "perform:slowBlink", "慢眨眼", true, None::<&str>)?)?;
+    interact_sub.append(&MenuItem::with_id(app, "perform:yawn", "打哈欠", true, None::<&str>)?)?;
     interact_sub.append(&PredefinedMenuItem::separator(app)?)?;
     interact_sub.append(&MenuItem::with_id(app, "perform:yarn", "玩毛线球", true, None::<&str>)?)?;
     interact_sub.append(&MenuItem::with_id(app, "perform:butterfly", "捉蝴蝶", true, None::<&str>)?)?;
@@ -118,13 +130,14 @@ pub fn build_tray_menu<R: Runtime>(
 
     let eye_sub = Submenu::new(app, "瞳色", true)?;
     for (label, val) in [
-        ("默认瞳色", "auto"),
+        ("跟随毛色", "auto"),
+        ("金色", "gold"),
+        ("翠绿色", "emerald"),
         ("蓝宝石", "blue"),
-        ("琥珀金", "amber"),
-        ("祖母绿", "emerald"),
+        ("琥珀色", "amber"),
+        ("鸳鸯眼", "odd"),
         ("紫罗兰", "violet"),
         ("樱花粉", "rose"),
-        ("异瞳蓝金", "odd"),
     ] {
         eye_sub.append(&CheckMenuItem::with_id(
             app,
@@ -143,14 +156,16 @@ pub fn build_tray_menu<R: Runtime>(
         ("迷你小皇冠", "crown"),
         ("经典头戴耳机", "headphones"),
         ("复古细梁耳机", "retro"),
-        ("招财铃铛项圈", "bell"),
         ("嘴叼小鱼干", "fish"),
-        ("暖冬小红围巾", "scarf"),
         ("迷你巫师尖帽", "wizard"),
         ("伴星发卡", "star"),
+        ("小雏菊发卡", "flower"),
+        ("金丝圆眼镜", "glasses"),
         ("酷盖墨镜", "shades"),
         ("画家贝雷帽", "beret"),
         ("小嫩芽", "sprout"),
+        ("圣诞帽", "xmas"),
+        ("生日派对帽", "birthday"),
         ("天使光环+翅膀", "halo"),
         ("眩晕星星", "dizzy"),
     ] {
@@ -164,6 +179,28 @@ pub fn build_tray_menu<R: Runtime>(
         )?)?;
     }
     win_sub.append(&acc_sub)?;
+
+    let neck_sub = Submenu::new(app, "颈部配饰", true)?;
+    for (label, val) in [
+        ("不戴颈饰", "none"),
+        ("铃铛项圈", "bell"),
+        ("小领结", "bowtie"),
+        ("小鱼围兜", "bib"),
+        ("蕾丝领", "lace"),
+        ("珍珠项链", "pearl"),
+        ("暖冬围巾", "scarf"),
+        ("程序员领带", "tie"),
+    ] {
+        neck_sub.append(&CheckMenuItem::with_id(
+            app,
+            format!("set:neckAccessory:{val}"),
+            label,
+            true,
+            prefs.neck_accessory == val,
+            None::<&str>,
+        )?)?;
+    }
+    win_sub.append(&neck_sub)?;
     win_sub.append(&PredefinedMenuItem::separator(app)?)?;
 
     let size_sub = Submenu::new(app, "大小", true)?;
@@ -265,8 +302,11 @@ pub fn build_tray_menu<R: Runtime>(
     for (label, val) in [
         ("经典奶白", "cream"),
         ("抹茶青白", "matcha"),
+        ("萌爪粉白", "paw"),
+        ("草莓甜心", "strawberry"),
         ("樱花粉白", "sakura"),
         ("曜石暗夜", "obsidian"),
+        ("海盐小鱼", "ocean"),
     ] {
         kb_sub.append(&CheckMenuItem::with_id(
             app,

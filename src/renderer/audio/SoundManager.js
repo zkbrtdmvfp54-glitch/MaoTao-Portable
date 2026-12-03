@@ -4,7 +4,11 @@ export const KEY_SWITCH_PROFILES = Object.freeze({
   red: Object.freeze({ pitch: 0.92, bodyGain: 0.12, bodyEnd: 92, bodyDuration: 0.043, clickGain: 0.045, clickFrequency: 1380, clickQ: 1.35, noiseTail: 0.34 }),
   silentRed: Object.freeze({ pitch: 0.84, bodyGain: 0.075, bodyEnd: 78, bodyDuration: 0.038, clickGain: 0.018, clickFrequency: 920, clickQ: 1.1, noiseTail: 0.45 }),
   silver: Object.freeze({ pitch: 1.22, bodyGain: 0.12, bodyEnd: 142, bodyDuration: 0.038, clickGain: 0.11, clickFrequency: 3150, clickQ: 2.8, noiseTail: 0.16 }),
-  starPink: Object.freeze({ pitch: 1.04, bodyGain: 0.11, bodyEnd: 138, bodyDuration: 0.058, clickGain: 0.085, clickFrequency: 2860, clickQ: 2.2, noiseTail: 0.3, sparkle: true })
+  starPink: Object.freeze({ pitch: 1.04, bodyGain: 0.11, bodyEnd: 138, bodyDuration: 0.058, clickGain: 0.085, clickFrequency: 2860, clickQ: 2.2, noiseTail: 0.3, sparkle: true }),
+  typewriter: Object.freeze({ pitch: 1.16, bodyGain: 0.14, bodyEnd: 155, bodyDuration: 0.055, clickGain: 0.18, clickFrequency: 3400, clickQ: 2.8, noiseTail: 0.15 }),
+  paw: Object.freeze({ pitch: 0.72, bodyGain: 0.16, bodyEnd: 68, bodyDuration: 0.055, clickGain: 0.012, clickFrequency: 720, clickQ: 1.0, noiseTail: 0.48 }),
+  bubble: Object.freeze({ pitch: 1.12, bodyGain: 0.11, bodyEnd: 480, bodyDuration: 0.048, clickGain: 0.015, clickFrequency: 1200, clickQ: 1.2, noiseTail: 0.3, bubble: true }),
+  musicbox: Object.freeze({ pitch: 1.0, bodyGain: 0.04, bodyEnd: 220, bodyDuration: 0.045, clickGain: 0.01, clickFrequency: 2400, clickQ: 1.5, noiseTail: 0.25, chime: true })
 });
 
 export class SoundManager {
@@ -113,6 +117,31 @@ export class SoundManager {
       tone.connect(toneGain).connect(this.output);
       tone.start(now);
       tone.stop(now + 0.095);
+    }
+    if (profile.bubble) {
+      const bOsc = this.ctx.createOscillator();
+      const bGain = this.ctx.createGain();
+      bOsc.type = 'sine';
+      bOsc.frequency.setValueAtTime((isSpace ? 320 : 420 + normX * 80) * jitter, now);
+      bOsc.frequency.exponentialRampToValueAtTime((isSpace ? 680 : 920 + normX * 110) * jitter, now + 0.065);
+      bGain.gain.setValueAtTime(0.06, now);
+      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      bOsc.connect(bGain).connect(this.output);
+      bOsc.start(now);
+      bOsc.stop(now + 0.08);
+    }
+    if (profile.chime) {
+      const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+      const idx = Math.max(0, Math.min(notes.length - 1, Math.floor((normX + 1) * 0.5 * notes.length)));
+      const cOsc = this.ctx.createOscillator();
+      const cGain = this.ctx.createGain();
+      cOsc.type = 'triangle';
+      cOsc.frequency.setValueAtTime((isSpace ? notes[0] : notes[idx]) * jitter, now);
+      cGain.gain.setValueAtTime(0.055, now);
+      cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      cOsc.connect(cGain).connect(this.output);
+      cOsc.start(now);
+      cOsc.stop(now + 0.20);
     }
   }
 

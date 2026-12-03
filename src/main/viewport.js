@@ -1,13 +1,15 @@
 const SCENE_WIDTH = 420;
 const SCENE_HEIGHT = 340;
 
-const FULL_VIEWPORT = Object.freeze({ x: 0, y: 0, width: SCENE_WIDTH, height: SCENE_HEIGHT });
-// The idle cat occupies the center of the original scene. Keep generous room
-// for its crown, tail, and small idle motions while removing empty margins.
-const CAT_VIEWPORT = Object.freeze({ x: 120, y: 40, width: 180, height: 260 });
+// Tightened viewports trim excess transparent borders while keeping Maine Coon ear tufts,
+// accessories, focus timer, and 65%/104% desk sets + mouse cleanly inside bounds.
+const FULL_VIEWPORT = Object.freeze({ x: 90, y: 38, width: 240, height: 252 });
+const NUMPAD_VIEWPORT = Object.freeze({ x: 12, y: 38, width: 396, height: 260 });
+const CAT_VIEWPORT = Object.freeze({ x: 126, y: 38, width: 174, height: 228 });
 
-function viewportFor(keyboardVisible) {
-  return keyboardVisible ? FULL_VIEWPORT : CAT_VIEWPORT;
+function viewportFor(keyboardVisible, numpad = false) {
+  if (!keyboardVisible) return CAT_VIEWPORT;
+  return numpad ? NUMPAD_VIEWPORT : FULL_VIEWPORT;
 }
 
 function windowPointToScene(point, bounds, viewport) {
@@ -36,6 +38,7 @@ module.exports = {
   SCENE_WIDTH,
   SCENE_HEIGHT,
   FULL_VIEWPORT,
+  NUMPAD_VIEWPORT,
   CAT_VIEWPORT,
   viewportFor,
   windowPointToScene,

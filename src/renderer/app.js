@@ -12,11 +12,17 @@ const status = document.querySelector('#status');
 const scene = document.querySelector('#pet-scene');
 const SCENE_WIDTH = 420;
 const SCENE_HEIGHT = 340;
-const CAT_VIEWPORT = { x: 120, y: 40, width: 180, height: 260 };
+const FULL_VIEWPORT = { x: 90, y: 38, width: 240, height: 252 };
+const NUMPAD_VIEWPORT = { x: 12, y: 38, width: 396, height: 260 };
+const CAT_VIEWPORT = { x: 126, y: 38, width: 174, height: 228 };
 let activePreferences = null;
 let renderer = null;
+function viewportFor(prefs) {
+  if (!prefs.keyboard) return CAT_VIEWPORT;
+  return prefs.numpad ? NUMPAD_VIEWPORT : FULL_VIEWPORT;
+}
 function applyViewport(prefs) {
-  const viewport = prefs.keyboard ? { x: 0, y: 0, width: SCENE_WIDTH, height: SCENE_HEIGHT } : CAT_VIEWPORT;
+  const viewport = viewportFor(prefs);
   const measuredScale = window.innerWidth / viewport.width;
   const scale = measuredScale >= 0.7 && measuredScale <= 1.75
     ? measuredScale
@@ -69,9 +75,12 @@ async function start() {
     }));
   };
   const configure = next => {
-    const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad;
+    const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad || next.coat !== state.prefs.coat || next.furLength !== state.prefs.furLength || next.companionEnabled !== state.prefs.companionEnabled || next.accessory !== state.prefs.accessory || next.neckAccessory !== state.prefs.neckAccessory || next.showMug !== state.prefs.showMug;
     activePreferences = next;
     status.dataset.theme = next.theme;
+    const baseOp = Math.max(0.2, Math.min(1, Number(next.petOpacity ?? 1)));
+    document.body.style.transition = 'opacity 0.14s ease';
+    document.body.style.opacity = String(baseOp);
     applyViewport(next);
     model?.setPreferences(next);
     state.configure(next);
@@ -83,14 +92,27 @@ async function start() {
   };
   configure(prefs);
   api.onPreferences(configure);
-  api.onEdgePeek?.(() => {
-    refreshMask();
-    setTimeout(refreshMask, 320);
+  api.onOpacity?.(op => {
+    if (Number.isFinite(op)) {
+      document.body.style.transition = 'opacity 0.14s ease';
+      document.body.style.opacity = String(Math.max(0, Math.min(1, op)));
+    }
   });
   new InteractionController(canvas, renderer, state, api);
+  api.onEdgePeek?.(() => {
+    refreshMask();
+    setTimeout(() => {
+      if (model) {
+        const regions = model.regions();
+        if (regions[3]) keyboard.setBox(regions[3]);
+      }
+      api.setHitMask(renderer.silhouette());
+    }, 260);
+  });
   window.addEventListener('beforeunload', () => model?.destroy(), { once: true });
   let previous = performance.now();
   let previousToyVisible = model?.toyVisible?.() ?? false;
+  let previousEdgeTransition = false;
   let lastToyMaskAt = 0;
   function tick(now) {
     requestAnimationFrame(tick);
@@ -106,6 +128,11 @@ async function start() {
     previous = now;
     state.update(Math.min(0.085, elapsed / 1000), now);
     renderer.draw(now);
+    const inEdgeTrans = Boolean(state.edgePeekTransition);
+    if (previousEdgeTransition && !inEdgeTrans) {
+      api.setHitMask(renderer.silhouette());
+    }
+    previousEdgeTransition = inEdgeTrans;
   }
   renderer.draw(previous);
   requestAnimationFrame(tick);
