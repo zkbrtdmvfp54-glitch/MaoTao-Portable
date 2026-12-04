@@ -757,7 +757,13 @@ fn toggle_input(app: &AppHandle) {
         });
 }
 
-fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option<Value>) {
+fn run_command(
+    app: &AppHandle,
+    cmd_type: &str,
+    key: Option<&str>,
+    value: Option<Value>,
+    color_id: Option<&str>,
+) {
     match cmd_type {
         "set" => {
             if let (Some(k), Some(v)) = (key, value) {
@@ -927,7 +933,6 @@ fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option
         }
         "wardrobeSelect" => {
             let item_key = value.as_ref().and_then(|v| v.as_str()).or(key);
-            let color_id = cmd.color_id.clone();
             if let Some(item_key) = item_key {
                 let ok = {
                     let st = app.state::<AppState>();
@@ -935,14 +940,15 @@ fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option
                     let unlocked = g.store.unlock_or_equip(item_key);
                     if unlocked {
                         g.wardrobe_trial = None;
-                        if let Some(ref cid) = color_id {
+                        if let Some(cid) = color_id {
                             if let Some((slot, _)) = item_key.split_once(':') {
                                 match slot {
                                     "head" => {
-                                        g.store.set_value("accessoryColor", Value::String(cid.clone()));
+                                        g.store
+                                            .set_value("accessoryColor", Value::String(cid.into()));
                                     }
                                     "neck" => {
-                                        g.store.set_value("neckColor", Value::String(cid.clone()));
+                                        g.store.set_value("neckColor", Value::String(cid.into()));
                                     }
                                     _ => {}
                                 }
@@ -1263,7 +1269,13 @@ fn menu_get_state(app: AppHandle) -> MenuStateSnapshot {
 
 #[tauri::command]
 async fn menu_command(app: AppHandle, cmd: MenuCommand) {
-    run_command(&app, &cmd.cmd_type, cmd.key.as_deref(), cmd.value);
+    run_command(
+        &app,
+        &cmd.cmd_type,
+        cmd.key.as_deref(),
+        cmd.value,
+        cmd.color_id.as_deref(),
+    );
     push_menu_state(&app);
 }
 
@@ -1342,13 +1354,13 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
         };
         apply_set(app, key, Value::Bool(next));
     } else if let Some(action) = id.strip_prefix("perform:") {
-        run_command(app, "perform", None, Some(Value::String(action.to_string())));
+        run_command(app, "perform", None, Some(Value::String(action.to_string())), None);
     } else if let Some(side) = id.strip_prefix("dock:") {
-        run_command(app, "dock", None, Some(Value::String(side.to_string())));
+        run_command(app, "dock", None, Some(Value::String(side.to_string())), None);
     } else if let Some(act) = id.strip_prefix("action:") {
         match act {
             "openMenu" => show_menu_near(app),
-            _ => run_command(app, act, None, None),
+            _ => run_command(app, act, None, None, None),
         }
     }
 }
