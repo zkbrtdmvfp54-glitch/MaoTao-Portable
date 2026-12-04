@@ -1,0 +1,63 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MAOTAO 猫猫炒菜",
+  "mainBinaryName": "MAOTAO-Wok",
+  "version": "2.0.0",
+  "identifier": "studio.maotao.desktop.wok",
+  "build": {
+    "beforeBuildCommand": "node scripts/prepare-wok-web.cjs",
+    "frontendDist": "../dist-wok-web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "wok",
+        "title": "猫猫炒菜 · 毛桃大厨",
+        "url": "/src/wok/index.html",
+        "width": 620,
+        "height": 403,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost https://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Game",
+    "shortDescription": "毛桃猫猫炒菜桌面宠物",
+    "longDescription": "毛桃猫猫炒菜 - 轻量级 3D 交互炒菜桌面宠物",
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "compression": "lzma",
+        "languages": ["SimpChinese", "English"],
+        "displayLanguageSelector": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+    "linux": {
+      "deb": {
+        "section": "games"
+      }
+    }
+  }
+}
