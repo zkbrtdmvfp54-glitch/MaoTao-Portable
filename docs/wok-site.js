@@ -1,7 +1,7 @@
 import { attachCatsWok3D } from './demo/wok-3d.js';
 
-const WOK_REPO = 'Cjiang-dot/CatsWok';
-const DIRECT_WIN_URL = './downloads/CatsWok-Windows-x64.exe';
+const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
+const DIRECT_WIN_URL = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Portable-2.0.0-x64.exe';
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
@@ -189,21 +189,22 @@ window.addEventListener('beforeunload', () => {
   catApi?.destroy();
 }, { once: true });
 
-// Check CatsWok GitHub Releases for newer official builds; fall back to bundled 2.43 MB Win x64 exe
+// Check MaoTao-Portable GitHub Releases for wok-* builds; fall back to wok-v2.0.0 portable exe
 (async function checkCatsWokRelease() {
   try {
-    const res = await fetch(`https://api.github.com/repos/${WOK_REPO}/releases?per_page=10`, {
+    const res = await fetch(`https://api.github.com/repos/${WOK_REPO}/releases?per_page=15`, {
       headers: { Accept: 'application/vnd.github+json' }
     });
     if (!res.ok) return;
-    const rels = (await res.json()).filter(r => !r.draft && !r.prerelease);
+    const rels = (await res.json()).filter(r => !r.draft && !r.prerelease && /^wok-/i.test(r.tag_name));
     const latest = rels[0];
     if (!latest) return;
-    const winAsset = (latest.assets || []).find(a => /\.exe$/i.test(a.name));
+    const assets = latest.assets || [];
+    const winAsset = assets.find(a => /Portable.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
     if (winAsset) {
       downloadBtn.href = winAsset.browser_download_url;
       heroDlBtn.href = winAsset.browser_download_url;
-      downloadStatus.textContent = `已同步 CatsWok ${latest.tag_name} 官方安装包：${winAsset.name}`;
+      downloadStatus.textContent = `已同步 ${latest.tag_name} 官方便携包：${winAsset.name}`;
     }
   } catch {
     downloadBtn.href = DIRECT_WIN_URL;
