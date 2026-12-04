@@ -327,12 +327,44 @@ impl Default for WardrobeState {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WardrobeTrial {
+    pub item_key: String,
+    pub color_id: String,
+}
+
+pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTrial>) -> Preferences {
+    let mut out = prefs.clone();
+    if let Some(t) = trial {
+        if let Some((slot, id)) = t.item_key.split_once(':') {
+            let col = if t.color_id.is_empty() { "auto" } else { t.color_id.as_str() };
+            match slot {
+                "head" => {
+                    out.accessory = id.into();
+                    out.accessory_color = col.into();
+                }
+                "neck" => {
+                    out.neck_accessory = id.into();
+                    out.neck_color = col.into();
+                }
+                "desk" => {
+                    out.keyboard_style = id.into();
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuStateSnapshot {
     pub prefs: Preferences,
     pub stats: Stats,
     pub wardrobe: WardrobeState,
+    pub wardrobe_trial: Option<WardrobeTrial>,
     pub pomodoro: PomodoroState,
     pub listening: bool,
     pub visible: bool,

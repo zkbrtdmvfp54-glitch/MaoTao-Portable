@@ -6,7 +6,10 @@ mod tray;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use settings::{MenuStateSnapshot, PomodoroState, Position, Preferences, SettingsStore};
+use settings::{
+    resolve_wardrobe_preview, wardrobe_price, MenuStateSnapshot, PomodoroState, Position,
+    Preferences, SettingsStore, WardrobeTrial,
+};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::image::Image;
@@ -70,6 +73,7 @@ struct MenuDrag {
 struct InnerState {
     store: SettingsStore,
     pomodoro: PomodoroState,
+    wardrobe_trial: Option<WardrobeTrial>,
     mask: Option<Vec<u8>>,
     ignored: bool,
     drag: Option<PetDrag>,
@@ -91,11 +95,13 @@ struct PointArg {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct MenuCommand {
     #[serde(rename = "type")]
     cmd_type: String,
     key: Option<String>,
     value: Option<Value>,
+    color_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -449,6 +455,7 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
         prefs: guard.store.prefs.clone(),
         stats: guard.store.stats.clone(),
         wardrobe: guard.store.wardrobe.clone(),
+        wardrobe_trial: guard.wardrobe_trial.clone(),
         pomodoro: guard.pomodoro.clone(),
         listening: input_hook::is_active(),
         visible,
@@ -479,7 +486,7 @@ fn send_prefs(app: &AppHandle) {
     let prefs = {
         let st = app.state::<AppState>();
         let guard = st.0.lock().unwrap();
-        guard.store.prefs.clone()
+        resolve_wardrobe_preview(&guard.store.prefs, guard.wardrobe_trial.as_ref())
     };
     input_hook::set_privacy(prefs.privacy_mode);
     let _ = app.emit_to("pet", "pet:preferences", &prefs);
@@ -868,13 +875,81 @@ fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option
             }
             send_prefs(app);
         }
+        "wardrobePreview" => {
+            let mut changed = false;
+            {
+                let st = app.state::<AppState>();
+                let mut g = st.0.lock().unwrap();
+                match value {
+                    None | Some(Value::Null) => {
+                        if g.wardrobe_trial.is_some() {
+                            g.wardrobe_trial = None;
+                            changed = true;
+                        }
+                    }
+                    Some(Value::String(ref s)) if s == "cancel" => {
+                        if g.wardrobe_trial.is_some() {
+                            g.wardrobe_trial = None;
+                            changed = true;
+                        }
+                    }
+                    Some(Value::String(ref s)) => {
+                        if wardrobe_price(s).is_some() {
+                            g.wardrobe_trial = Some(WardrobeTrial {
+                                item_key: s.clone(),
+                                color_id: "auto".into(),
+                            });
+                            changed = true;
+                        }
+                    }
+                    Some(Value::Object(ref map)) => {
+                        if let Some(item_key) = map.get("itemKey").and_then(|v| v.as_str()) {
+                            if wardrobe_price(item_key).is_some() {
+                                let color_id = map
+                                    .get("colorId")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("auto")
+                                    .to_string();
+                                g.wardrobe_trial = Some(WardrobeTrial {
+                                    item_key: item_key.to_string(),
+                                    color_id,
+                                });
+                                changed = true;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if changed {
+                send_prefs(app);
+            }
+        }
         "wardrobeSelect" => {
             let item_key = value.as_ref().and_then(|v| v.as_str()).or(key);
+            let color_id = cmd.color_id.clone();
             if let Some(item_key) = item_key {
                 let ok = {
                     let st = app.state::<AppState>();
                     let mut g = st.0.lock().unwrap();
-                    g.store.unlock_or_equip(item_key)
+                    let unlocked = g.store.unlock_or_equip(item_key);
+                    if unlocked {
+                        g.wardrobe_trial = None;
+                        if let Some(ref cid) = color_id {
+                            if let Some((slot, _)) = item_key.split_once(':') {
+                                match slot {
+                                    "head" => {
+                                        g.store.set_value("accessoryColor", Value::String(cid.clone()));
+                                    }
+                                    "neck" => {
+                                        g.store.set_value("neckColor", Value::String(cid.clone()));
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                    unlocked
                 };
                 if ok {
                     send_prefs(app);
@@ -894,7 +969,9 @@ fn run_command(app: &AppHandle, cmd_type: &str, key: Option<&str>, value: Option
 
 #[tauri::command]
 fn pet_get_preferences(app: AppHandle) -> Preferences {
-    app.state::<AppState>().0.lock().unwrap().store.prefs.clone()
+    let st = app.state::<AppState>();
+    let g = st.0.lock().unwrap();
+    resolve_wardrobe_preview(&g.store.prefs, g.wardrobe_trial.as_ref())
 }
 
 #[tauri::command]
@@ -1511,6 +1588,7 @@ fn main() {
             app.manage(AppState(Mutex::new(InnerState {
                 store,
                 pomodoro: PomodoroState::new(focus_min),
+                wardrobe_trial: None,
                 mask: None,
                 ignored: true,
                 drag: None,
