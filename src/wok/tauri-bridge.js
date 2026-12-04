@@ -1,0 +1,33 @@
+(() => {
+  if (window.maotao || !window.__TAURI__) return;
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+  const MASK_BYTES = 80 * 52;
+
+  function on(channel, callback) {
+    if (typeof callback !== 'function') return;
+    listen(channel, event => callback(event.payload));
+  }
+
+  window.maotao = Object.freeze({
+    getPreferences: () => invoke('wok_get_preferences'),
+    getRecipes: () => invoke('wok_get_recipes'),
+    setHitMask: bytes => {
+      if (bytes instanceof Uint8Array && bytes.length === MASK_BYTES) {
+        invoke('wok_set_mask', { mask: Array.from(bytes) }).catch(() => {});
+      }
+    },
+    dragStart: point => {
+      if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) {
+        invoke('wok_drag_start', { point }).catch(() => {});
+      }
+    },
+    dragEnd: () => { invoke('wok_drag_end').catch(() => {}); },
+    openMenu: () => { invoke('wok_open_menu').catch(() => {}); },
+    toggleKitchen: () => { invoke('wok_toggle_kitchen').catch(() => {}); },
+    onCursor: callback => on('pet:cursor', callback),
+    onInput: callback => on('wok:input', callback),
+    onKitchenOpen: callback => on('wok:kitchen-open', callback),
+    onKitchenToggle: callback => on('wok:kitchen-toggle', callback)
+  });
+})();
