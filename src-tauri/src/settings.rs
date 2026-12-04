@@ -50,6 +50,10 @@ pub struct CustomCatConfig {
     pub eye_spread: f64,
     pub eye_tilt: f64,
     pub tail_thick: f64,
+    pub muzzle_white: f64,
+    pub sock_height: f64,
+    pub pattern_strength: f64,
+    pub paint_layers: Option<Value>,
 }
 
 impl Default for CustomCatConfig {
@@ -92,6 +96,10 @@ impl Default for CustomCatConfig {
             eye_spread: 1.0,
             eye_tilt: 0.11,
             tail_thick: 1.0,
+            muzzle_white: 0.42,
+            sock_height: 0.34,
+            pattern_strength: 0.88,
+            paint_layers: None,
         }
     }
 }
@@ -143,12 +151,15 @@ pub struct Preferences {
     pub fur_length: String,
     pub eye_color: String,
     pub eye_highlight: String,
+    pub eye_style: String,
     pub accessory: String,
     pub accessory_color: String,
     pub neck_accessory: String,
     pub neck_color: String,
+    pub mouse_style: String,
     pub companion_enabled: bool,
     pub companion_coat: String,
+    pub companion_fur_length: String,
     pub custom_cat: CustomCatConfig,
     pub personality: String,
     pub sleep_minutes: u32,
@@ -191,12 +202,15 @@ impl Default for Preferences {
             fur_length: "auto".into(),
             eye_color: "auto".into(),
             eye_highlight: "sparkle".into(),
+            eye_style: "auto".into(),
             accessory: "crown".into(),
             accessory_color: "auto".into(),
             neck_accessory: "none".into(),
             neck_color: "auto".into(),
+            mouse_style: "classic".into(),
             companion_enabled: false,
             companion_coat: "calico".into(),
+            companion_fur_length: "auto".into(),
             custom_cat: CustomCatConfig::default(),
             personality: "balanced".into(),
             sleep_minutes: 5,
@@ -281,13 +295,19 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
     match item_key {
         "head:none" | "head:crown" | "head:headphones" | "head:xmas" | "head:birthday" => Some(0),
         "head:sprout" | "head:flower" => Some(10),
-        "head:beret" | "head:star" | "head:fish" | "head:retro" | "head:glasses" => Some(15),
-        "head:shades" | "head:wizard" | "head:dizzy" => Some(20),
-        "head:halo" => Some(25),
-        "neck:none" | "neck:bell" => Some(0),
-        "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl" => Some(15),
-        "neck:scarf" => Some(20),
-        "neck:tie" => Some(25),
+        "head:beret" | "head:star" | "head:fish" | "head:retro" | "head:glasses"
+        | "head:hollybow" | "head:rose" => Some(15),
+        "head:shades" | "head:wizard" | "head:dizzy"
+        | "head:shark" | "head:bunny" | "head:bear" | "head:egg"
+        | "head:panda" | "head:chick" | "head:frog" | "head:puppy" | "head:saltedfish"
+        | "head:heartarrow" => Some(20),
+        "head:halo" | "head:crystalcrown" => Some(25),
+        "neck:none" | "neck:bell" | "neck:xmascape" => Some(0),
+        "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl"
+        | "neck:omamori" | "neck:workbadge" => Some(15),
+        "neck:scarf" | "neck:camera" => Some(20),
+        "neck:tie" | "neck:magiccape"
+        | "neck:butterflywings" | "neck:snowwings" | "neck:angelwings" => Some(25),
         "desk:cream" | "desk:matcha" | "desk:custom" => Some(0),
         "desk:paw" | "desk:strawberry" | "desk:sakura" | "desk:obsidian" => Some(15),
         "desk:ocean" => Some(20),
@@ -369,7 +389,7 @@ impl SettingsStore {
             wardrobe.fish = wardrobe.fish.saturating_add(5);
         }
         wardrobe.last_daily_bonus = today;
-        wardrobe.key_progress %= 50;
+        wardrobe.key_progress %= 120;
         wardrobe.pet_progress %= 5;
         let mut clean_unlocked: Vec<String> = Vec::new();
         for k in STARTER_UNLOCKED {
@@ -418,9 +438,9 @@ impl SettingsStore {
             "keys" => {
                 self.stats.keys = self.stats.keys.saturating_add(1);
                 self.wardrobe.key_progress += 1;
-                if self.wardrobe.key_progress >= 50 {
-                    let gained = (self.wardrobe.key_progress / 50) as u64;
-                    self.wardrobe.key_progress %= 50;
+                if self.wardrobe.key_progress >= 120 {
+                    let gained = (self.wardrobe.key_progress / 120) as u64;
+                    self.wardrobe.key_progress %= 120;
                     self.wardrobe.fish = self.wardrobe.fish.saturating_add(gained);
                 }
             }
@@ -512,6 +532,21 @@ impl SettingsStore {
                 .as_str()
                 .filter(|v| matches!(*v, "none" | "classic" | "sparkle"))
                 .map(|v| self.prefs.eye_highlight = v.into())
+                .is_some(),
+            "eyeStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "auto" | "cat" | "ring" | "round" | "slit" | "sleepy" | "star"))
+                .map(|v| self.prefs.eye_style = v.into())
+                .is_some(),
+            "mouseStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "classic" | "cheese" | "ladybug" | "orange" | "bone" | "seed" | "gift"))
+                .map(|v| self.prefs.mouse_style = v.into())
+                .is_some(),
+            "companionFurLength" => value
+                .as_str()
+                .filter(|v| matches!(*v, "auto" | "short" | "long"))
+                .map(|v| self.prefs.companion_fur_length = v.into())
                 .is_some(),
             "personality" => value
                 .as_str()
@@ -649,6 +684,19 @@ impl SettingsStore {
                             | "birthday"
                             | "halo"
                             | "dizzy"
+                            | "shark"
+                            | "bunny"
+                            | "bear"
+                            | "egg"
+                            | "panda"
+                            | "chick"
+                            | "frog"
+                            | "puppy"
+                            | "saltedfish"
+                            | "crystalcrown"
+                            | "hollybow"
+                            | "heartarrow"
+                            | "rose"
                     )
                 })
                 .map(|v| self.prefs.accessory = v.into())
@@ -668,7 +716,22 @@ impl SettingsStore {
                 .filter(|v| {
                     matches!(
                         *v,
-                        "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "tie"
+                        "none"
+                            | "bell"
+                            | "bowtie"
+                            | "bib"
+                            | "lace"
+                            | "pearl"
+                            | "scarf"
+                            | "tie"
+                            | "omamori"
+                            | "workbadge"
+                            | "camera"
+                            | "magiccape"
+                            | "xmascape"
+                            | "butterflywings"
+                            | "snowwings"
+                            | "angelwings"
                     )
                 })
                 .map(|v| self.prefs.neck_accessory = v.into())
@@ -757,11 +820,31 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.sleep_minutes, 2 | 5 | 10) {
         p.sleep_minutes = d.sleep_minutes;
     }
-    if !matches!(p.accessory.as_str(), "none" | "crown" | "headphones" | "retro" | "fish" | "wizard" | "star" | "flower" | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "birthday" | "halo" | "dizzy") {
+    if !matches!(
+        p.accessory.as_str(),
+        "none" | "crown" | "headphones" | "retro" | "fish" | "wizard" | "star" | "flower"
+            | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "birthday" | "halo" | "dizzy"
+            | "shark" | "bunny" | "bear" | "egg" | "panda" | "chick" | "frog" | "puppy"
+            | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose"
+    ) {
         p.accessory = d.accessory;
     }
-    if !matches!(p.neck_accessory.as_str(), "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "tie") {
+    if !matches!(
+        p.neck_accessory.as_str(),
+        "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "tie"
+            | "omamori" | "workbadge" | "camera" | "magiccape" | "xmascape"
+            | "butterflywings" | "snowwings" | "angelwings"
+    ) {
         p.neck_accessory = d.neck_accessory;
+    }
+    if !matches!(p.eye_style.as_str(), "auto" | "cat" | "ring" | "round" | "slit" | "sleepy" | "star") {
+        p.eye_style = d.eye_style;
+    }
+    if !matches!(p.mouse_style.as_str(), "classic" | "cheese" | "ladybug" | "orange" | "bone" | "seed" | "gift") {
+        p.mouse_style = d.mouse_style;
+    }
+    if !matches!(p.companion_fur_length.as_str(), "auto" | "short" | "long") {
+        p.companion_fur_length = d.companion_fur_length;
     }
     if !matches!(p.keyboard_style.as_str(), "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "custom") {
         p.keyboard_style = d.keyboard_style;
