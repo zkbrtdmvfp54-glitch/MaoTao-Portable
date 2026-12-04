@@ -132,7 +132,7 @@ function sanitizeKeyboardCustom(raw) {
 
 const defaults = Object.freeze({
   top: true, keyboard: true, sound: true, keySound: true, focusMode: false, standbyMode: false, volume: 0.7,
-  size: 'medium', scale: 1, dock: 'right', view: 'cat', keyboardStyle: 'cream', keyboardCustom: DEFAULT_KEYBOARD_CUSTOM, mouseStyle: 'classic',
+  size: 'medium', scale: 1, dock: 'right', view: 'cat', keyboardStyle: 'cream', keyboardCustom: DEFAULT_KEYBOARD_CUSTOM, keyboardNeon: false, mouseStyle: 'classic',
   showMug: true, showWhiskers: true, pawGloves: 'auto', theme: 'cream',
   coat: 'silvertabby', furLength: 'auto', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
   accessory: 'crown', accessoryColor: 'auto', neckAccessory: 'none', neckColor: 'auto',

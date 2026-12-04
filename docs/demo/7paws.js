@@ -492,6 +492,8 @@ const KEYBOARD_STYLES = {
 };
 let currentKeyboardStyle = 'cream';
 let customKeyboardColors = options.keyboardCustom || null;
+let keyboardNeon = Boolean(options.keyboardNeon);
+const neonColor = new THREE.Color(), neonWhite = new THREE.Color('#ffffff');
 let showMugPref = options.showMug !== false;
 const wheelBaseColor = new THREE.Color('#f2b25c');
 const wheelClickColor = new THREE.Color('#ffe08a');
@@ -5227,16 +5229,30 @@ function frame() {
 
   // keys
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
+  if (keyboardNeon && activeLayout?.plate) {
+    const pHue = ((t * 0.00018) % 1 + 1) % 1;
+    activeLayout.plate.material.color.setHSL(pHue, 0.82, 0.30);
+  }
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
-    if (k.down || k.glow > 0.01) {
+    if (keyboardNeon) {
+      const hue = (((t * 0.00018) + (k.ox || 0) * 0.16 + (k.z || 0) * 0.12) % 1 + 1) % 1;
+      neonColor.setHSL(hue, 0.92, 0.62);
+      const hitBoost = k.down ? 0.55 : k.glow * 0.42;
+      if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
+      k.mesh.material.color.copy(k.base).lerp(neonColor, k.down ? 0.48 : 0.18 + k.glow * 0.25);
+      if (k.skirt) k.skirt.material.color.copy(neonColor);
+      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.32);
+    } else if (k.down || k.glow > 0.01) {
       keyShadeColor.copy(k.base).lerp(KEYCAP.accent, k.down ? 0.82 : k.glow * 0.65);
       k.mesh.material.color.copy(keyShadeColor);
       if (k.skirt) k.skirt.material.color.copy(keyShadeColor).lerp(KEYCAP.caseShadow, 0.30);
+      if (k.legend) k.legend.material.color.copy(k.base).lerp(KEYCAP.caseShadow, 0.42);
     } else {
       k.mesh.material.color.copy(k.base);
       if (k.skirt) k.skirt.material.color.copy(k.base).lerp(KEYCAP.caseShadow, 0.30);
+      if (k.legend) k.legend.material.color.copy(k.base).lerp(KEYCAP.caseShadow, 0.42);
     }
   });
 
@@ -6100,6 +6116,10 @@ return {
     if ('neckColor' in o) setNeckColor(o.neckColor || 'auto');
     if ('keyboardCustom' in o) { customKeyboardColors = o.keyboardCustom || null; }
     if ('keyboardStyle' in o || 'keyboardCustom' in o) applyKeyboardStyle(o.keyboardStyle || currentKeyboardStyle || 'cream', customKeyboardColors);
+    if ('keyboardNeon' in o) {
+      keyboardNeon = Boolean(o.keyboardNeon);
+      if (!keyboardNeon) applyKeyboardStyle(currentKeyboardStyle || 'cream', customKeyboardColors);
+    }
     if ('mouseStyle' in o) setMouseStyle(o.mouseStyle || 'classic');
     if ('sleepMinutes' in o && !VIEW.get('sleep')) SLEEP_AFTER = (+o.sleepMinutes > 0 ? clamp(+o.sleepMinutes, 1, 120) : 1e12) * 60000;
     if ('showKeyLabels' in o) {
