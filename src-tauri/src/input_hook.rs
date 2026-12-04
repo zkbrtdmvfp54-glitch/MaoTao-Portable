@@ -160,15 +160,26 @@ fn emit_mouse(right: bool) {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::{emit_key, emit_mouse, FAILED};
+    use super::{emit_key, emit_mouse, ACTIVE, FAILED};
     use std::ptr::null_mut;
-    use std::sync::atomic::Ordering;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::OnceLock;
+    use std::time::{Duration, Instant};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL,
         WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
     };
+
+    static START_TIME: OnceLock<Instant> = OnceLock::new();
+    static LAST_KB_HOOK_MS: AtomicU64 = AtomicU64::new(0);
+    static LAST_MS_HOOK_MS: AtomicU64 = AtomicU64::new(0);
+
+    fn now_ms() -> u64 {
+        START_TIME.get_or_init(Instant::now).elapsed().as_millis() as u64
+    }
 
     fn map_vk(vk: u32) -> Option<(&'static str, &'static str, bool, bool)> {
         let mapped = match vk {
@@ -259,6 +270,7 @@ mod platform {
 
     unsafe extern "system" fn kb_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 && (wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN) {
+            LAST_KB_HOOK_MS.store(now_ms(), Ordering::Relaxed);
             let kb = &*(lparam as *const KBDLLHOOKSTRUCT);
             if let Some((c, lbl, right, num)) = map_vk(kb.vkCode) {
                 emit_key(c, lbl, right, num);
@@ -272,15 +284,62 @@ mod platform {
     unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 {
             match wparam as u32 {
-                WM_LBUTTONDOWN => emit_mouse(false),
-                WM_RBUTTONDOWN => emit_mouse(true),
+                WM_LBUTTONDOWN => {
+                    LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
+                    emit_mouse(false);
+                }
+                WM_RBUTTONDOWN => {
+                    LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
+                    emit_mouse(true);
+                }
                 _ => {}
             }
         }
         CallNextHookEx(null_mut(), code, wparam, lparam)
     }
 
+    fn spawn_async_key_fallback() {
+        std::thread::spawn(|| {
+            let mut prev = [false; 256];
+            loop {
+                if !ACTIVE.load(Ordering::Relaxed) {
+                    prev.fill(false);
+                    std::thread::sleep(Duration::from_millis(80));
+                    continue;
+                }
+                let t = now_ms();
+                let kb_blocked = t.saturating_sub(LAST_KB_HOOK_MS.load(Ordering::Relaxed)) > 90;
+                let ms_blocked = t.saturating_sub(LAST_MS_HOOK_MS.load(Ordering::Relaxed)) > 90;
+
+                for vk in 0x01u32..=0xFEu32 {
+                    // Skip generic Shift/Ctrl/Alt aliases (0x10..=0x12) since 0xA0..=0xA5 are tracked
+                    if matches!(vk, 0x10..=0x12) {
+                        continue;
+                    }
+                    let down = unsafe { (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 };
+                    let idx = vk as usize;
+                    if down && !prev[idx] {
+                        if vk == 0x01 || vk == 0x02 {
+                            if ms_blocked {
+                                emit_mouse(vk == 0x02);
+                            }
+                        } else if kb_blocked {
+                            if let Some((c, lbl, right, num)) = map_vk(vk) {
+                                emit_key(c, lbl, right, num);
+                            } else if matches!(vk, 0x70..=0x87) {
+                                emit_key("KeyA", "•", false, false);
+                            }
+                        }
+                    }
+                    prev[idx] = down;
+                }
+                std::thread::sleep(Duration::from_millis(16));
+            }
+        });
+    }
+
     pub fn run_loop() {
+        spawn_async_key_fallback();
         unsafe {
             let hmod = GetModuleHandleW(null_mut());
             let hk_kb = SetWindowsHookExW(WH_KEYBOARD_LL, Some(kb_proc), hmod, 0);
