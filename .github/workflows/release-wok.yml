@@ -1,0 +1,63 @@
+name: Release MAOTAO Wok Lightweight Tauri v2 (Windows)
+
+on:
+  push:
+    tags:
+      - 'wok-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target release tag (e.g. wok-v2.0.0)'
+        required: true
+        default: 'wok-v2.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri-wok -> target'
+
+      - name: Prepare lightweight Wok frontend
+        run: node scripts/prepare-wok-web.cjs
+
+      - name: Build Windows x64 Lightweight NSIS Setup
+        working-directory: src-tauri-wok
+        shell: pwsh
+        run: |
+          $ver = (Get-Content tauri.conf.json | ConvertFrom-Json).version
+          npx --yes @tauri-apps/cli@2 build --bundles nsis
+          New-Item -ItemType Directory -Force -Path ../dist-wok-release | Out-Null
+          $nsis = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS setup exe not found" }
+          Copy-Item $nsis.FullName "../dist-wok-release/MAOTAO-Wok-Setup-$ver-x64.exe" -Force
+          Get-ChildItem ../dist-wok-release | Select-Object Name, Length
+
+      - name: Publish Wok Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: MAOTAO 猫猫炒菜 ${{ inputs.tag || github.ref_name }} (轻量 Tauri 版)
+          make_latest: false
+          body: |
+            毛桃猫猫炒菜独立桌面版（Tauri v2 轻量包，约 2–3 MB）：
+            - 原生 3D 毛桃猫模型、5 大风味菜系 35 道菜式
+            - 支持 12 款花色与 2.03 全套衣柜配饰
+            - 安装后双击即可与「键盘小猫」并列运行
+          files: dist-wok-release/MAOTAO-Wok-Setup-*-x64.exe
