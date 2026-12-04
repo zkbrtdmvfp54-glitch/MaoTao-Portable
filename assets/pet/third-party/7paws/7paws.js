@@ -3073,8 +3073,73 @@ let wizardHaloRing = null;
   // 42. 迷你天使翼 (angelwings)
   const angelwings = makeBackWings('angelwings', '#fffcf5', '#f5c443', '#6e6254', 'angel');
   neckAccessoriesGroup.add(angelwings); accessoryMap.angelwings = angelwings;
+
+  // 43. 厨师高帽 (chefhat — pleated white chef toque with cloud crown & ink outline)
+  const chefhat = new THREE.Group(); chefhat.position.set(0, 0.72, 0.04); chefhat.rotation.x = 0.08;
+  const chefWhite = flat('#fffdf8'), chefBand = flat('#efe7d8'), chefOut = back('#332b26');
+  registerTint('chefhat', chefWhite, '#fffdf8', 0);
+  const cBand = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.32, 0.14, 24), chefBand);
+  cBand.scale.set(1.06, 1, 0.92);
+  const cBandOut = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.335, 0.16, 20), chefOut);
+  cBandOut.scale.set(1.06, 1, 0.92);
+  chefhat.add(cBand, cBandOut);
+  const puffGeo = new THREE.SphereGeometry(0.22, 16, 14);
+  for (const [px, py, pz, ps] of [[0, 0.24, 0, 1.15], [-0.18, 0.19, 0.02, 0.92], [0.18, 0.19, 0.02, 0.92], [0, 0.18, -0.14, 0.90]]) {
+    const p = new THREE.Mesh(puffGeo, chefWhite);
+    p.position.set(px, py, pz); p.scale.set(ps, ps * 0.88, ps * 0.92);
+    const po = new THREE.Mesh(puffGeo, chefOut);
+    po.position.set(px, py, pz); po.scale.set(ps * 1.09, ps * 0.96, ps * 1.01);
+    chefhat.add(p, po);
+  }
+  accessoriesGroup.add(chefhat); accessoryMap.chefhat = chefhat;
+
+  // 44. 厨师小围裙 (apron — curved A-line chest-hugging chef apron with cute dried-fish CanvasTexture & waist ties)
+  const apron = new THREE.Group(); apron.position.set(0, 1.48, 0.04);
+  const apronCanvas = document.createElement('canvas');
+  apronCanvas.width = 256; apronCanvas.height = 256;
+  const ag = apronCanvas.getContext('2d');
+  ag.fillStyle = '#fffcf5';
+  ag.fillRect(0, 0, 256, 256);
+  // Warm terracotta top trim & hem ruffle stripe
+  ag.fillStyle = '#e06d44';
+  ag.fillRect(0, 0, 256, 24);
+  ag.fillRect(0, 232, 256, 24);
+  // Cute front pocket
+  ag.fillStyle = '#f5ead6';
+  ag.strokeStyle = '#d49a6a';
+  ag.lineWidth = 4;
+  ag.beginPath(); ag.roundRect(68, 126, 120, 74, 16); ag.fill(); ag.stroke();
+  // Embroidered little dried fish (小鱼干) motif centered on the pocket + tiny side fish
+  const drawMiniFish = (cx, cy, s, rot) => {
+    ag.save(); ag.translate(cx, cy); ag.rotate(rot); ag.scale(s, s);
+    ag.fillStyle = '#e59a48'; ag.strokeStyle = '#5c3818'; ag.lineWidth = 3;
+    ag.beginPath(); ag.ellipse(0, 0, 20, 10, 0, 0, Math.PI * 2); ag.fill(); ag.stroke();
+    ag.beginPath(); ag.moveTo(18, 0); ag.lineTo(30, -9); ag.lineTo(27, 0); ag.lineTo(30, 9); ag.closePath(); ag.fill(); ag.stroke();
+    ag.fillStyle = '#3a2410'; ag.beginPath(); ag.arc(-9, -2, 2.6, 0, Math.PI * 2); ag.fill();
+    ag.restore();
+  };
+  drawMiniFish(128, 162, 1.05, -0.12);
+  drawMiniFish(76, 68, 0.62, 0.25);
+  drawMiniFish(182, 74, 0.62, -0.22);
+  const apronTex = new THREE.CanvasTexture(apronCanvas);
+  const apronCloth = new THREE.MeshBasicMaterial({ map: apronTex, side: THREE.DoubleSide });
+  const apronStrap = flat('#e06d44'), apronOut = back('#332b26');
+  registerTint('apron', apronStrap, '#e06d44', 0, 'neck');
+  const aCollar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.036, 12, 34), apronStrap);
+  aCollar.rotation.x = Math.PI * 0.52; aCollar.position.y = 0.22; aCollar.scale.set(1.06, 0.88, 1);
+  // Curved flared apron shell hugging the front chest & belly
+  const aShellGeo = new THREE.CylinderGeometry(0.56, 0.72, 0.78, 28, 1, true, -Math.PI * 0.30, Math.PI * 0.60);
+  const aShell = new THREE.Mesh(aShellGeo, apronCloth);
+  aShell.position.set(0, -0.22, 0.14); aShell.rotation.x = -0.10;
+  const aShellOut = new THREE.Mesh(aShellGeo, apronOut);
+  aShellOut.position.copy(aShell.position); aShellOut.rotation.copy(aShell.rotation); aShellOut.scale.set(1.03, 1.03, 1.03);
+  // Waist tie band wrapping the sides
+  const aWaist = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.026, 10, 32), apronStrap);
+  aWaist.rotation.x = Math.PI * 0.5; aWaist.position.set(0, -0.14, 0.08); aWaist.scale.set(1.02, 0.92, 1);
+  apron.add(aCollar, aShell, aShellOut, aWaist);
+  neckAccessoriesGroup.add(apron); accessoryMap.apron = apron;
 }
-const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings']);
+const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron']);
 const FULL_HOOD_ACCESSORIES = new Set(['bunny', 'bear', 'panda', 'chick', 'frog', 'puppy']);
 const HOOD_ACCESSORIES = new Set(['shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish']);
 let currentAccessory = 'crown';
@@ -5358,8 +5423,11 @@ function frame() {
   const curiousTarget = (!asleep && S.anger < 0.2 && t < S.curiousUntil) ? 1 : 0;
   S.curious = (S.curious || 0) + (curiousTarget - (S.curious || 0)) * ease(12);
   const startIdleAct = (forced = null) => {
-    const idlePool = ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'wash', 'yawn'];
+    const idlePool = wokHook
+      ? ['tilt', 'ear', 'slowBlink', 'look', 'tail']
+      : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'wash', 'yawn'];
     const pick = forced || idlePool[Math.floor(Math.random() * idlePool.length)];
+    if (wokHook && (pick === 'wash' || pick === 'stretch' || pick === 'loaf')) return;
     const dur = pick === 'tilt' ? 1850
       : pick === 'ear' ? 460
       : pick === 'slowBlink' ? 1450
@@ -5737,7 +5805,11 @@ function frame() {
       p.pos.y += Math.sin(progress * Math.PI) * 0.14;
     } else {
       if (!p.landed) land(p, t);
-      if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
+      if (wokTargets[side]) {
+        p.mode = 'wok';
+        p.pos.lerp(wokTargets[side], ease(26));
+      }
+      else if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
       else if (side === MOUSE_PAW && mouseOn && since > STRIKE + 110) {
         p.mode = 'mouse';
         // Aim at the mouse shell's centre, place the paw sole on its top, then convert into the scaled cat space.
@@ -5809,6 +5881,7 @@ function frame() {
     shoulderW.copy(SHOULDER[side]); shoulderW.x += sx * shoulderW.y - 0.14 * loaf; shoulderW.z += fwd * shoulderW.y + 0.12 * loaf; shoulderW.y = shoulderW.y * (1 - fwd * fwd * 0.35) * squat + breath * 0.02 + bounce * 0.06; drawLimb(p, shoulderW, t);
   }
 
+  if (wokHook) wokHook(t, dt);
   updateCompanion(t, asleep, angry, happy, edgePeekBlend);
   renderer.render(scene, camera);
   stageEl.dataset.toyVisible = yarn.visible ? 'true' : 'false';
@@ -5825,6 +5898,8 @@ function frame() {
 const coatIndex = id => Math.max(0, COATS.findIndex(c => c.id === id));
 const bellPosTmp = V(0, 0, 0);
 let studioOrbitYaw = 0;
+let wokHook = null;
+const wokTargets = { L: null, R: null };
 const companion = { enabled: Boolean(options.companionEnabled), coatId: options.companionCoat || 'calico', furLength: options.companionFurLength || 'auto', walker: null };
 function rebuildCompanion() {
   if (companion.walker) { companion.walker.dispose(); companion.walker = null; }
@@ -6074,6 +6149,13 @@ return {
   },
   setOrbitYaw(rad) {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
+  },
+  setWokBridge(cb) {
+    wokHook = typeof cb === 'function' ? cb : null;
+    if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
+  },
+  getWokContext() {
+    return { THREE, scene, camera, cat, paws, head, torso, S, wokTargets, wake };
   },
   slowBlink() {
     const t = performance.now();
