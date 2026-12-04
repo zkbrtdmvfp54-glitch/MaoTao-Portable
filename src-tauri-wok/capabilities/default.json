@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capabilities for MAOTAO Wok window",
+  "windows": ["wok"],
+  "permissions": [
+    "core:default"
+  ]
+}
