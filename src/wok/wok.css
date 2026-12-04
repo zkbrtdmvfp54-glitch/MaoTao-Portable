@@ -1,0 +1,145 @@
+:root {
+  color-scheme: light;
+  --ink: #1e1e22;
+  --cream: #fbf8f1;
+  --paper: #fffdf8;
+  --line: #e4dac9;
+  --muted: #786f62;
+  --brown: #4b3828;
+  --orange: #e79a43;
+  --green: #728563;
+}
+
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body { color: var(--ink); font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", sans-serif; user-select: none; }
+button { font: inherit; }
+[hidden] { display: none !important; }
+
+#pet-scene { position: relative; width: 100%; height: 100%; overflow: hidden; background: transparent; touch-action: manipulation; }
+#cat-host { position: absolute; inset: 0; z-index: 1; overflow: visible; pointer-events: none; }
+#cat-host > canvas { display: block; width: 100%; height: 100%; }
+#cat-host > .zzz { display: none !important; }
+#cat-fallback { position: absolute; top: 5%; left: 50%; width: 34%; height: 56%; object-fit: contain; transform: translateX(-50%); }
+
+.progress-pill {
+  position: absolute;
+  z-index: 6;
+  top: 18%;
+  left: 50%;
+  display: grid;
+  width: min(280px, 68vw);
+  gap: 5px;
+  padding: 7px 11px 6px;
+  transform: translateX(-50%);
+  border: 1px solid #edcf9e;
+  border-radius: 999px;
+  background: #fffaf0ed;
+  box-shadow: 0 5px 16px #382a1a1a;
+  color: #5f4931;
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+}
+.progress-track { height: 3px; overflow: hidden; border-radius: 999px; background: #e9dfce; }
+#progress-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: #dc9947; transition: width .18s ease; }
+.progress-pill.is-tossing { border-color: #6b4226; background: #713d20ed; color: #ffe2a3; }
+.progress-pill.is-tossing .progress-track { background: #4f2d1c; }
+.progress-pill.is-tossing #progress-fill { background: #ffb44d; }
+
+.pet-control {
+  position: absolute;
+  z-index: 7;
+  top: 7px;
+  right: 7px;
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid #d8cbb8;
+  border-radius: 12px;
+  background: #fffdf0ed;
+  box-shadow: 0 3px 10px #35271f20;
+  color: #483626;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  backdrop-filter: blur(6px);
+}
+.pet-control svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pet-control:hover { background: #fff8e6; }
+.pet-control:focus-visible, .drawer-tabs button:focus-visible, .close-button:focus-visible, .drawer-content button:focus-visible { outline: 3px solid #2459a6; outline-offset: 2px; }
+
+.kitchen-drawer {
+  position: absolute;
+  z-index: 8;
+  top: 7px;
+  right: 7px;
+  left: 7px;
+  display: flex;
+  max-height: min(328px, calc(100% - 14px));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #ded2bf;
+  border-radius: 15px;
+  background: #fbf8f1f5;
+  box-shadow: 0 10px 26px #2b231a30;
+  backdrop-filter: blur(12px);
+}
+.drawer-header { display: flex; min-height: 42px; align-items: center; gap: 9px; padding: 6px 10px; border-bottom: 1px solid #e7dfd2; }
+.drawer-eyebrow { margin: 0 0 1px; color: #987044; font-size: 8px; font-weight: 850; letter-spacing: .14em; }
+.drawer-header h1 { margin: 0; font-size: 16px; line-height: 1.1; }
+.drawer-wallet { display: flex; align-items: center; gap: 5px; margin-left: auto; padding: 6px 10px; border: 1px solid #eddaa8; border-radius: 10px; background: #fff3cf; color: #694817; font-size: 11px; }
+.drawer-wallet strong { font-size: 13px; }
+.coin-dot { width: 9px; height: 9px; border: 1px solid #986321; border-radius: 50%; background: #eabd63; box-shadow: inset 0 0 0 2px #f8df9e; }
+.close-button { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 1px solid #e2d8c9; border-radius: 9px; background: #fffdf8; color: #55483a; cursor: pointer; }
+.close-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.drawer-tabs { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid #e8dfd1; }
+.drawer-tabs button { min-height: 29px; flex: 1; padding: 0 8px; border: 0; border-radius: 8px; background: #efe9dc; color: #675b4d; cursor: pointer; font-size: 10px; font-weight: 750; white-space: nowrap; }
+.drawer-tabs button[aria-selected="true"] { background: #503d2e; color: #fff8eb; }
+.drawer-tabs button span { margin-left: 3px; font-size: 8px; opacity: .75; }
+.drawer-content { min-height: 0; overflow: auto; padding: 7px 8px 5px; outline: none; scrollbar-color: #c7b69a transparent; scrollbar-width: thin; }
+.drawer-note { min-height: 24px; margin: 0; padding: 4px 10px 6px; border-top: 1px solid #e8dfd1; color: #837769; font-size: 9px; }
+.item-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.item-card { position: relative; display: grid; min-height: 48px; grid-template-columns: 22px minmax(0,1fr) auto; align-items: center; gap: 6px; padding: 5px 6px; border: 1px solid #e8dfd1; border-radius: 9px; background: #fffdf8; }
+.item-card.is-enabled { border-color: #d8caab; background: #f2eddf; }
+.item-card.is-locked { background: #f5f1e8; }
+.item-icon { display: grid; width: 21px; height: 21px; place-items: center; border: 1px solid #dfd3bf; border-radius: 7px; background: #fffaf1; }
+.item-icon svg { width: 16px; height: 16px; overflow: visible; }
+.item-name { overflow: hidden; color: #40382f; font-size: 10px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.item-description { overflow: hidden; margin-top: 2px; color: #8a8072; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.item-action { min-width: 36px; min-height: 25px; padding: 0 6px; border: 1px solid #d8cbb7; border-radius: 7px; background: #fffaf1; color: #59452f; cursor: pointer; font-size: 9px; font-weight: 800; }
+.item-action:hover { background: #f5e4c7; }
+.item-action:disabled { border-color: #e7e1d7; background: #efede8; color: #a29a90; cursor: default; }
+.item-action.is-check { min-width: 25px; width: 25px; padding: 0; border-radius: 50%; }
+.check-mark { display: inline-block; width: 7px; height: 4px; transform: rotate(-45deg) translateY(-1px); border-bottom: 1.7px solid currentColor; border-left: 1.7px solid currentColor; }
+.wardrobe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wardrobe-section { padding: 7px; border: 1px solid #e8dfd1; border-radius: 10px; background: #fffdf8; }
+.wardrobe-section h2 { margin: 0 0 6px; color: #675846; font-size: 10px; }
+.wardrobe-options { display: flex; flex-wrap: wrap; gap: 4px; }
+.wardrobe-option { min-height: 25px; padding: 0 7px; border: 1px solid #e2d8c9; border-radius: 8px; background: #f9f5ed; color: #615749; cursor: pointer; font-size: 9px; }
+.wardrobe-option[aria-pressed="true"] { border-color: #ce9562; background: #f2dfc5; color: #543719; }
+.recipe-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.recipe-card { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; min-height: 45px; padding: 5px 7px; border: 1px solid #e8dfd1; border-radius: 9px; background: #fffdf8; }
+.recipe-card.is-known { border-color: #d6c5a5; background: #f5f0e4; }
+.recipe-plate { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid #d9cbb4; border-radius: 50%; background: #fff8e8; }
+.recipe-plate::after { width: 12px; height: 12px; border: 1.5px solid #8a7760; border-radius: 50%; content: ""; }
+.recipe-name { overflow: hidden; color: #40382f; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.recipe-meta { margin-top: 2px; color: #85796a; font-size: 8px; }
+.favorite-button { min-height: 24px; padding: 0 6px; border: 1px solid #e2d8c9; border-radius: 7px; background: #fffaf1; color: #756b5e; cursor: pointer; font-size: 8px; }
+.favorite-button[aria-pressed="true"] { border-color: #d79b4d; background: #f9e5bf; color: #79501f; }
+.pet-toast { position: absolute; z-index: 9; top: 46px; right: 8px; left: 8px; max-width: 280px; margin: 0 auto; padding: 8px 11px; border: 1px solid #ebd7b5; border-radius: 11px; background: #fff9edee; box-shadow: 0 5px 15px #30251922; color: #5b4326; font-size: 10px; text-align: center; pointer-events: none; }
+
+@media (max-width: 480px) {
+  .pet-control { min-height: 30px; top: 5px; right: 5px; font-size: 10px; }
+  .kitchen-drawer { top: 5px; right: 5px; left: 5px; max-height: calc(100% - 10px); }
+  .item-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .drawer-tabs { gap: 2px; padding: 5px; }
+  .drawer-tabs button { padding: 0 4px; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

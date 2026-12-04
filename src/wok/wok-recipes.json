@@ -1,0 +1,502 @@
+{
+  "version": "1.0.0",
+  "staples": [
+    {
+      "id": "rice",
+      "name": "米饭",
+      "unlockCost": 0,
+      "defaultUnlocked": true,
+      "color": "#FAF8F5"
+    },
+    {
+      "id": "instant_noodle",
+      "name": "泡面面饼",
+      "unlockCost": 0,
+      "defaultUnlocked": true,
+      "color": "#F3D37A"
+    },
+    {
+      "id": "rice_noodle",
+      "name": "米粉",
+      "unlockCost": 40,
+      "defaultUnlocked": false,
+      "color": "#F7F4EB"
+    },
+    {
+      "id": "hefen",
+      "name": "宽河粉",
+      "unlockCost": 60,
+      "defaultUnlocked": false,
+      "color": "#EFECE4"
+    },
+    {
+      "id": "rice_cake",
+      "name": "年糕片",
+      "unlockCost": 80,
+      "defaultUnlocked": false,
+      "color": "#FFFFFF"
+    },
+    {
+      "id": "huibing",
+      "name": "烩饼",
+      "unlockCost": 100,
+      "defaultUnlocked": false,
+      "color": "#E6C79C"
+    }
+  ],
+  "ingredients": [
+    {
+      "id": "egg",
+      "name": "鸡蛋",
+      "unlockCost": 0,
+      "defaultUnlocked": true,
+      "color": "#FFD15C"
+    },
+    {
+      "id": "greens",
+      "name": "青菜段",
+      "unlockCost": 0,
+      "defaultUnlocked": true,
+      "color": "#6BBF59"
+    },
+    {
+      "id": "ham",
+      "name": "火腿肠",
+      "unlockCost": 20,
+      "defaultUnlocked": false,
+      "color": "#F08080"
+    },
+    {
+      "id": "sprout",
+      "name": "黄豆芽",
+      "unlockCost": 30,
+      "defaultUnlocked": false,
+      "color": "#F5E28C"
+    },
+    {
+      "id": "tomato",
+      "name": "番茄块",
+      "unlockCost": 40,
+      "defaultUnlocked": false,
+      "color": "#E85D4A"
+    },
+    {
+      "id": "sausage",
+      "name": "腊肠片",
+      "unlockCost": 60,
+      "defaultUnlocked": false,
+      "color": "#C84B31"
+    },
+    {
+      "id": "pork",
+      "name": "五花肉片",
+      "unlockCost": 80,
+      "defaultUnlocked": false,
+      "color": "#D98276"
+    },
+    {
+      "id": "beef",
+      "name": "牛肉片",
+      "unlockCost": 100,
+      "defaultUnlocked": false,
+      "color": "#8C4A3B"
+    },
+    {
+      "id": "shrimp",
+      "name": "虾仁",
+      "unlockCost": 120,
+      "defaultUnlocked": false,
+      "color": "#FF9A76"
+    },
+    {
+      "id": "tofu",
+      "name": "香干丁",
+      "unlockCost": 50,
+      "defaultUnlocked": false,
+      "color": "#B88652"
+    }
+  ],
+  "seasonings": [
+    {
+      "id": "scallion_garlic",
+      "name": "葱蒜",
+      "unlockCost": 0,
+      "defaultUnlocked": true,
+      "color": "#5CA454"
+    },
+    {
+      "id": "dark_soy",
+      "name": "老抽",
+      "unlockCost": 0,
+      "defaultUnlocked": true,
+      "color": "#4A2C2A"
+    },
+    {
+      "id": "chili_oil",
+      "name": "辣椒油",
+      "unlockCost": 30,
+      "defaultUnlocked": false,
+      "color": "#D63228"
+    },
+    {
+      "id": "oyster_sauce",
+      "name": "蚝油",
+      "unlockCost": 50,
+      "defaultUnlocked": false,
+      "color": "#5E3A32"
+    },
+    {
+      "id": "thirteen_spice",
+      "name": "十三香",
+      "unlockCost": 60,
+      "defaultUnlocked": false,
+      "color": "#A67C52"
+    },
+    {
+      "id": "cumin",
+      "name": "孜然粉",
+      "unlockCost": 80,
+      "defaultUnlocked": false,
+      "color": "#C49A45"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "golden_egg_fried_rice",
+      "name": "黄金蛋炒饭",
+      "rarity": "common",
+      "staple": "rice",
+      "requiredIngredients": [
+        "egg"
+      ],
+      "requiredSeasonings": [
+        "scallion_garlic"
+      ],
+      "baseReward": 12,
+      "plateColor": "#FFD15C",
+      "description": "粒粒分明，猫掌颠出了锅气。"
+    },
+    {
+      "id": "yangzhou_fried_rice",
+      "name": "豪华扬州炒饭",
+      "rarity": "epic",
+      "staple": "rice",
+      "requiredIngredients": [
+        "egg",
+        "ham",
+        "shrimp"
+      ],
+      "requiredSeasonings": [
+        "scallion_garlic"
+      ],
+      "baseReward": 35,
+      "plateColor": "#FF9A76",
+      "description": "配料堆成小山，路过的流浪猫都馋哭了。"
+    },
+    {
+      "id": "cantonese_sausage_rice",
+      "name": "广式腊味炒饭",
+      "rarity": "rare",
+      "staple": "rice",
+      "requiredIngredients": [
+        "sausage",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "dark_soy"
+      ],
+      "baseReward": 22,
+      "plateColor": "#C84B31",
+      "description": "腊肠的油香全渗进了米粒里。"
+    },
+    {
+      "id": "soy_sauce_fried_rice",
+      "name": "老街酱油炒饭",
+      "rarity": "common",
+      "staple": "rice",
+      "requiredIngredients": [
+        "egg",
+        "pork"
+      ],
+      "requiredSeasonings": [
+        "dark_soy"
+      ],
+      "baseReward": 18,
+      "plateColor": "#6B443E",
+      "description": "黑亮油润，看着重口其实香得很。"
+    },
+    {
+      "id": "tomato_egg_rice",
+      "name": "茄汁蛋炒饭",
+      "rarity": "common",
+      "staple": "rice",
+      "requiredIngredients": [
+        "tomato",
+        "egg"
+      ],
+      "requiredSeasonings": [],
+      "baseReward": 15,
+      "plateColor": "#E85D4A",
+      "description": "酸甜开胃，猫猫偷舔了一口锅铲。"
+    },
+    {
+      "id": "street_fried_noodle",
+      "name": "夜市灵魂炒泡面",
+      "rarity": "common",
+      "staple": "instant_noodle",
+      "requiredIngredients": [
+        "egg",
+        "greens",
+        "ham"
+      ],
+      "requiredSeasonings": [
+        "thirteen_spice"
+      ],
+      "baseReward": 18,
+      "plateColor": "#F3D37A",
+      "description": "闻着味道就能找到摊位的深夜王者。"
+    },
+    {
+      "id": "spicy_beef_noodle",
+      "name": "爆辣牛肉炒泡面",
+      "rarity": "rare",
+      "staple": "instant_noodle",
+      "requiredIngredients": [
+        "beef",
+        "sprout"
+      ],
+      "requiredSeasonings": [
+        "chili_oil",
+        "cumin"
+      ],
+      "baseReward": 28,
+      "plateColor": "#D63228",
+      "description": "颠锅时猫猫打了个响亮的喷嚏。"
+    },
+    {
+      "id": "oyster_shrimp_noodle",
+      "name": "蚝油鲜虾炒泡面",
+      "rarity": "rare",
+      "staple": "instant_noodle",
+      "requiredIngredients": [
+        "shrimp",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "oyster_sauce"
+      ],
+      "baseReward": 26,
+      "plateColor": "#FF9A76",
+      "description": "鲜掉眉毛，甚至有点像猫罐头的味道。"
+    },
+    {
+      "id": "xinjiang_rice_noodle",
+      "name": "暴汗爆辣炒米粉",
+      "rarity": "rare",
+      "staple": "rice_noodle",
+      "requiredIngredients": [
+        "beef",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "chili_oil",
+        "scallion_garlic"
+      ],
+      "baseReward": 26,
+      "plateColor": "#D63228",
+      "description": "酱汁挂满米粉，吃完额头直冒汗。"
+    },
+    {
+      "id": "three_shred_rice_noodle",
+      "name": "三丝家常炒米粉",
+      "rarity": "common",
+      "staple": "rice_noodle",
+      "requiredIngredients": [
+        "egg",
+        "sprout",
+        "ham"
+      ],
+      "requiredSeasonings": [
+        "dark_soy"
+      ],
+      "baseReward": 16,
+      "plateColor": "#E6C79C",
+      "description": "火候刚好，一根都没粘锅。"
+    },
+    {
+      "id": "cumin_pork_rice_noodle",
+      "name": "孜然五花炒米粉",
+      "rarity": "rare",
+      "staple": "rice_noodle",
+      "requiredIngredients": [
+        "pork",
+        "tofu"
+      ],
+      "requiredSeasonings": [
+        "cumin",
+        "thirteen_spice"
+      ],
+      "baseReward": 24,
+      "plateColor": "#C49A45",
+      "description": "自带烧烤摊错觉的神奇米粉。"
+    },
+    {
+      "id": "dry_fried_beef_hefen",
+      "name": "广式干炒牛河",
+      "rarity": "epic",
+      "staple": "hefen",
+      "requiredIngredients": [
+        "beef",
+        "sprout"
+      ],
+      "requiredSeasonings": [
+        "dark_soy",
+        "scallion_garlic"
+      ],
+      "baseReward": 32,
+      "plateColor": "#8C4A3B",
+      "description": "考验猫猫大厨功力的终极试金石。"
+    },
+    {
+      "id": "egg_greens_hefen",
+      "name": "滑蛋青菜炒河粉",
+      "rarity": "common",
+      "staple": "hefen",
+      "requiredIngredients": [
+        "egg",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "oyster_sauce"
+      ],
+      "baseReward": 16,
+      "plateColor": "#6BBF59",
+      "description": "软滑爽口，适合加班后的宵夜。"
+    },
+    {
+      "id": "sausage_hefen",
+      "name": "腊肠豆芽炒河粉",
+      "rarity": "rare",
+      "staple": "hefen",
+      "requiredIngredients": [
+        "sausage",
+        "sprout"
+      ],
+      "requiredSeasonings": [
+        "dark_soy",
+        "chili_oil"
+      ],
+      "baseReward": 24,
+      "plateColor": "#C84B31",
+      "description": "咸香微辣，河粉吸饱了肉油。"
+    },
+    {
+      "id": "soy_pork_rice_cake",
+      "name": "浓油赤酱炒年糕",
+      "rarity": "rare",
+      "staple": "rice_cake",
+      "requiredIngredients": [
+        "pork",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "dark_soy",
+        "oyster_sauce"
+      ],
+      "baseReward": 25,
+      "plateColor": "#5E3A32",
+      "description": "年糕糯叽叽的，差点把锅铲粘住。"
+    },
+    {
+      "id": "spicy_rice_cake",
+      "name": "夜市香辣炒年糕",
+      "rarity": "common",
+      "staple": "rice_cake",
+      "requiredIngredients": [
+        "ham",
+        "tofu"
+      ],
+      "requiredSeasonings": [
+        "chili_oil",
+        "cumin"
+      ],
+      "baseReward": 20,
+      "plateColor": "#D63228",
+      "description": "外焦里糯，咬下去会发出咔滋声。"
+    },
+    {
+      "id": "shrimp_egg_rice_cake",
+      "name": "鲜虾滑蛋炒年糕",
+      "rarity": "epic",
+      "staple": "rice_cake",
+      "requiredIngredients": [
+        "shrimp",
+        "egg",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "scallion_garlic"
+      ],
+      "baseReward": 34,
+      "plateColor": "#FF9A76",
+      "description": "鲜甜弹牙，今天的招牌限定。"
+    },
+    {
+      "id": "classic_huibing",
+      "name": "老城三鲜炒烩饼",
+      "rarity": "common",
+      "staple": "huibing",
+      "requiredIngredients": [
+        "egg",
+        "sprout",
+        "greens"
+      ],
+      "requiredSeasonings": [
+        "scallion_garlic",
+        "thirteen_spice"
+      ],
+      "baseReward": 18,
+      "plateColor": "#E6C79C",
+      "description": "饼丝筋道，越嚼越香。"
+    },
+    {
+      "id": "tomato_beef_huibing",
+      "name": "番茄牛肉炒烩饼",
+      "rarity": "rare",
+      "staple": "huibing",
+      "requiredIngredients": [
+        "tomato",
+        "beef"
+      ],
+      "requiredSeasonings": [
+        "oyster_sauce"
+      ],
+      "baseReward": 28,
+      "plateColor": "#E85D4A",
+      "description": "每一根饼丝都裹满了浓郁茄汁。"
+    },
+    {
+      "id": "master_wok_special",
+      "name": "猫老板的隐藏特供",
+      "rarity": "epic",
+      "staple": null,
+      "requiredIngredients": [
+        "beef",
+        "shrimp",
+        "sausage"
+      ],
+      "requiredSeasonings": [
+        "chili_oil",
+        "thirteen_spice"
+      ],
+      "baseReward": 45,
+      "plateColor": "#FFD15C",
+      "description": "不计成本的豪华大杂烩，只有真爱粉才吃得到。"
+    }
+  ],
+  "fallbackRule": {
+    "nameTemplate": "家常炒{stapleName}",
+    "baseReward": 10,
+    "description": "虽然不在菜谱上，但猫猫颠锅很认真，味道居然不错。"
+  }
+}
