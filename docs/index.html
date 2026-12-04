@@ -2461,26 +2461,26 @@ document.getElementById('copy-mac-cmd').onclick = async e => {
 
 // --- Download route & GitHub Release dynamic resolver (preserved & enhanced) ---
 const REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const LATEST_TAG = 'v2.0.4';
-const FALLBACK = `https://github.com/${REPO}/releases/latest`;
+const LATEST_TAG = 'v2.0.3';
+const FALLBACK = `https://github.com/${REPO}/releases/tag/${LATEST_TAG}`;
 const RELEASE_DL = `https://github.com/${REPO}/releases/download/${LATEST_TAG}`;
 const CN_MIRROR_PREFIX = 'https://ghfast.top/';
 const CN_DIRECT_LINKS = {
-  winSetup: '', win7: '', macArm: '', macX64: '', kylinX64: '', kylinArm: ''
+  winPortable: '', winSetup: '', win7: '', macArm: '', macX64: '', kylinX64: '', kylinArm: ''
 };
 
 function detectOS() {
   const ua = navigator.userAgent || '';
   const plat = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
   if (/windows nt 6\.1/i.test(ua)) return { id: 'win7', name: 'Windows 7 专版' };
-  if (/win/i.test(plat) || /windows/i.test(ua)) return { id: 'winSetup', name: 'Windows 10/11 版' };
+  if (/win/i.test(plat) || /windows/i.test(ua)) return { id: 'winPortable', name: 'Windows 10/11 便携版' };
   if (/mac/i.test(plat) || /mac os x/i.test(ua)) return { id: 'macArm', name: 'macOS 版 (M 芯片)' };
   if (/linux|kylin|uos/i.test(plat) || /linux|kylin|uos/i.test(ua)) {
     return /aarch64|arm64/i.test(ua)
       ? { id: 'kylinArm', name: '麒麟 ARM64 版' }
       : { id: 'kylinX64', name: '麒麟 / Linux 版' };
   }
-  return { id: 'winSetup', name: '桌面端' };
+  return { id: 'winPortable', name: '桌面端' };
 }
 
 function isLikelyChina() {
@@ -2491,12 +2491,13 @@ function isLikelyChina() {
 let route = isLikelyChina() ? 'cn' : 'global';
 let tag = LATEST_TAG;
 let rawLinks = {
-  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.0.4-x64.exe`,
-  win7: `${RELEASE_DL}/MAOTAO-Win7-2.0.4-x64.exe`,
-  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.0.4-arm64.dmg`,
-  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.0.4-x64.dmg`,
-  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.0.4-x64.deb`,
-  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.0.4-arm64.deb`
+  winPortable: `${RELEASE_DL}/MAOTAO-Portable-2.0.3-x64.exe`,
+  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.0.3-x64.exe`,
+  win7: `${RELEASE_DL}/MAOTAO-Win7-2.0.3-x64.exe`,
+  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.0.3-arm64.dmg`,
+  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.0.3-x64.dmg`,
+  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.0.3-x64.deb`,
+  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.0.3-arm64.deb`
 };
 
 function resolveUrl(key) {
@@ -2528,12 +2529,12 @@ function renderDownloads() {
   dlVerBadge.textContent = tag ? `最新 ${tag}` : '自动匹配最新版';
   meta.textContent = `已自动识别为 ${det.name} · 当前：${routeLabel}`;
   document.getElementById('alt-links').innerHTML = [
-    `<a class="alt-btn" href="${resolveUrl('winSetup')}">Windows 10/11<span>2.2MB 安装版</span></a>`,
+    `<a class="alt-btn" href="${resolveUrl('winPortable')}">Windows 便携版<span>免安装单文件</span></a>`,
+    `<a class="alt-btn" href="${resolveUrl('winSetup')}">Windows 安装版<span>NSIS 安装包</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('win7')}">Windows 7 专版<span>免运行库</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('macArm')}">macOS M 芯片<span>arm64</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('macX64')}">macOS Intel<span>x64</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('kylinX64')}">麒麟 Linux x64<span>.deb</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('kylinArm')}">麒麟 ARM64<span>.deb</span></a>`,
   ].join('');
 }
 
@@ -2575,9 +2576,9 @@ function animateCount(el, target) {
     });
     if (!res.ok) throw 0;
     const all = (await res.json()).filter(r => !r.draft && !r.prerelease);
-    const rel = all[0];
+    const rel = all.find(r => r.tag_name === LATEST_TAG) || all[0];
     if (!rel) throw 0;
-    tag = rel.tag_name || '';
+    tag = rel.tag_name || LATEST_TAG;
     let totalDownloads = 0;
     for (const r of all) {
       for (const a of (r.assets || [])) {
@@ -2590,8 +2591,11 @@ function animateCount(el, target) {
 
     const assets = rel.assets || [];
     const pick = re => assets.find(a => re.test(a.name))?.browser_download_url || FALLBACK;
+    const setupUrl = pick(/Setup.*x64\.exe$/i);
+    const portableUrl = assets.find(a => /Portable.*x64\.exe$/i.test(a.name))?.browser_download_url;
     rawLinks = {
-      winSetup: pick(/Setup.*x64\.exe$/i),
+      winPortable: portableUrl || `${RELEASE_DL}/MAOTAO-Portable-2.0.3-x64.exe`,
+      winSetup: setupUrl,
       win7: pick(/Win7.*x64\.exe$/i),
       macArm: pick(/macOS.*arm64\.dmg$/i),
       macX64: pick(/macOS.*x64\.dmg$/i),
