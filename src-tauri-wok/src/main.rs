@@ -279,7 +279,8 @@ fn wok_drag_start(app: AppHandle, point: PointArg) {
 #[tauri::command]
 fn wok_drag_end(app: AppHandle) {
     let was_dragging = {
-        let Ok(mut g) = app.state::<AppState>().0.lock() else { return };
+        let st = app.state::<AppState>();
+        let Ok(mut g) = st.0.lock() else { return };
         g.drag.take().is_some()
     };
     if was_dragging {
