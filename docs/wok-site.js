@@ -1,7 +1,7 @@
 import { attachCatsWok3D } from './demo/wok-3d.js';
 
 const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const DIRECT_WIN_URL = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Portable-2.0.0-x64.exe';
+const DIRECT_WIN_URL = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Setup-2.0.0-x64.exe';
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
@@ -200,11 +200,12 @@ window.addEventListener('beforeunload', () => {
     const latest = rels[0];
     if (!latest) return;
     const assets = latest.assets || [];
-    const winAsset = assets.find(a => /Portable.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
+    const winAsset = assets.find(a => /Setup.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
     if (winAsset) {
       downloadBtn.href = winAsset.browser_download_url;
       heroDlBtn.href = winAsset.browser_download_url;
-      downloadStatus.textContent = `已同步 ${latest.tag_name} 官方便携包：${winAsset.name}`;
+      const mb = winAsset.size ? `${(winAsset.size / 1048576).toFixed(1)} MB` : '~2.5 MB';
+      downloadStatus.textContent = `已同步 ${latest.tag_name} 轻量安装包：${winAsset.name} (${mb})`;
     }
   } catch {
     downloadBtn.href = DIRECT_WIN_URL;
