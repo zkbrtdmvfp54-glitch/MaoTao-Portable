@@ -107,6 +107,87 @@
   }
   .nav-cta:hover { opacity: 0.9; transform: translateY(-1px); }
 
+  /* Product Switcher */
+  .product-switcher-wrap {
+    max-width: 1120px;
+    margin: 12px auto 0;
+    padding: 0 24px;
+    display: flex;
+    justify-content: center;
+  }
+  .product-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .product-switcher a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 15px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    transition: background-color 160ms, color 160ms, transform 140ms;
+  }
+  .product-switcher a:hover { background: var(--card); color: var(--ink); }
+  .product-switcher a[aria-current="page"] { background: var(--ink); color: #fffdf9; }
+  .product-switcher svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .product-note { opacity: 0.72; font-size: 11px; font-weight: 600; }
+
+  /* Parallel CatsWok Banner */
+  .parallel-card {
+    margin-top: 20px;
+    padding: 24px 28px;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .parallel-meta { max-width: 600px; }
+  .parallel-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--amber-soft);
+    color: #9e5f14;
+    font-size: 11.5px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .parallel-meta h3 { margin: 0 0 6px; font-size: 20px; font-weight: 850; letter-spacing: -0.02em; }
+  .parallel-meta p { margin: 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.65; }
+  .parallel-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .parallel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: transform 140ms, opacity 140ms;
+  }
+  .parallel-btn:hover { transform: translateY(-1px); opacity: 0.92; }
+  .parallel-btn-dark { background: var(--ink); color: #fff; }
+  .parallel-btn-soft { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
+
   /* Hero Interactive 3D Stage */
   .hero {
     max-width: 1040px;
@@ -1034,6 +1115,19 @@
   </nav>
 </header>
 
+<nav class="product-switcher-wrap" aria-label="毛桃桌面产品">
+  <div class="product-switcher">
+    <a href="index.html" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 11.2 5.5 5l4 3.2a7.8 7.8 0 0 1 5 0L18.5 5l1.5 6.2c.6 5.1-2.6 8.4-8 8.4s-8.6-3.3-8-8.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="13" r=".8" fill="currentColor"/><circle cx="15" cy="13" r=".8" fill="currentColor"/></svg>
+      <span>键盘小猫</span><span class="product-note">桌面陪伴</span>
+    </a>
+    <a href="wok.html">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 15c0-4 2.8-7 7-7s7 3 7 7M4 15h16M8 18h8M9 5c1-1 2-1 3 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>猫猫炒菜</span><span class="product-note">独立桌面版</span>
+    </a>
+  </div>
+</nav>
+
 <section class="hero">
   <div class="hero-badge"><i></i><span id="ver">毛桃桌面宠物 · 开源免费 · 离线零联网</span></div>
   <h1>屏幕一角，安静陪你。</h1>
@@ -1244,6 +1338,18 @@
         </ul>
       </div>
       <a class="cta-main cta-amber" href="#top">回到上方 3D 舞台试玩 ↑</a>
+    </div>
+  </div>
+
+  <div class="parallel-card" id="catswok-entry">
+    <div class="parallel-meta">
+      <span class="parallel-tag">🍳 并列独立桌面宠 · CatsWok</span>
+      <h3>猫猫炒炒炒（猫猫炒菜独立版）</h3>
+      <p>与键盘小猫并列安装的另一款开源桌宠：用按键开火、连续颠勺炒出五大风味江湖 35 道菜式，支持更换皮肤与头套装饰，Windows 单文件仅 2.43 MB。</p>
+    </div>
+    <div class="parallel-actions">
+      <a class="parallel-btn parallel-btn-dark" href="wok.html">进入猫猫炒菜试玩与下载 →</a>
+      <a class="parallel-btn parallel-btn-soft" href="./downloads/CatsWok-Windows-x64.exe" download="CatsWok-Windows-x64.exe">直下 Win 版 (2.43 MB)</a>
     </div>
   </div>
 
