@@ -7,9 +7,9 @@ const STORAGE_KEY = 'maotao_wok_save_v1';
 
 const wardrobe = {
   coats: [
-    { id: 'maotao', name: '灰白虎斑', cost: 0 },
-    { id: 'solidblack', name: '曜石黑猫', cost: 20 },
-    { id: 'orange', name: '奶油橘猫', cost: 25 },
+    { id: 'silvertabby', name: '银虎斑（毛桃）', cost: 0 },
+    { id: 'solidblack', name: '黑猫', cost: 20 },
+    { id: 'orange', name: '橘猫', cost: 25 },
     { id: 'calico', name: '三花猫', cost: 35 }
   ],
   hats: [
@@ -33,7 +33,7 @@ const defaultSave = {
     staples: ['rice', 'instant_noodle'],
     ingredients: ['egg', 'greens'],
     seasonings: ['scallion_garlic', 'dark_soy'],
-    coats: ['maotao'],
+    coats: ['silvertabby'],
     hats: ['none', 'chef'],
     woks: ['iron_wok'],
     spatulas: ['iron_spatula']
@@ -43,7 +43,7 @@ const defaultSave = {
     ingredients: ['egg', 'greens'],
     seasonings: ['scallion_garlic', 'dark_soy']
   },
-  equipped: { coat: 'maotao', hat: 'chef', wok: 'iron_wok', spatula: 'iron_spatula' },
+  equipped: { coat: 'silvertabby', hat: 'chef', wok: 'iron_wok', spatula: 'iron_spatula' },
   favoriteRecipeId: null,
   cookbook: {}
 };
@@ -594,9 +594,10 @@ function initModel(preferences) {
   try {
     if (typeof window.createCat !== 'function' || !window.THREE) throw new Error('本地 3D 猫模型未载入');
     catApi = window.createCat(els.catHost, {
-      coat: save.equipped.coat,
+      coat: save.equipped.coat === 'maotao' ? 'silvertabby' : (save.equipped.coat || 'silvertabby'),
       eyeColor: preferences?.eyeColor || 'auto',
-      accessory: 'none',
+      accessory: 'chefhat',
+      neckAccessory: 'apron',
       keyboardStyle: 'cream',
       sleepMinutes: 0,
       focusMode: false
@@ -605,9 +606,11 @@ function initModel(preferences) {
     catApi.setOptions({
       showKeyboard: false,
       showMouse: false,
+      showMug: false,
       followKeys: false,
       showKeyLabels: false,
-      accessory: 'none',
+      accessory: 'chefhat',
+      neckAccessory: 'apron',
       sleepMinutes: 0
     });
   } catch (error) {
@@ -625,11 +628,10 @@ async function start() {
   recipes = data;
   save = loadSave();
   initModel(preferences);
-  if (catApi && typeof window.WokScene === 'function') {
-    // Let the cat renderer set its camera and canvas size before projecting the cookware into its scene.
+  if (catApi && typeof window.createDesktopWokScene === 'function') {
     await new Promise(resolve => requestAnimationFrame(resolve));
     try {
-      wokScene = new window.WokScene(catApi.getSceneContext());
+      wokScene = window.createDesktopWokScene(catApi);
     } catch (error) {
       console.error('猫猫炒菜的 3D 道具场景启动失败', error);
       showToast('3D 厨具载入失败，请重启炒菜版。', 2800);
