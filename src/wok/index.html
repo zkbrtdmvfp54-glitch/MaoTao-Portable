@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>猫猫炒菜 · 毛桃桌面宠物</title>
+  <link rel="stylesheet" href="wok.css">
+</head>
+<body>
+  <main id="pet-scene" aria-label="毛桃猫猫炒菜桌面宠物">
+    <div id="cat-host" aria-label="毛桃大厨">
+      <img id="cat-fallback" src="../../assets/pet/processed/cat.svg" alt="毛桃大厨" hidden>
+    </div>
+
+    <button id="kitchen-toggle" class="pet-control" type="button" aria-expanded="false" aria-controls="kitchen-drawer" aria-label="打开后厨">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5h16M6.5 10.5v6.8c0 1.2 1 2.2 2.2 2.2h6.6c1.2 0 2.2-1 2.2-2.2v-6.8M8 6c1.3-1 2.7-1 4 0s2.7 1 4 0"/></svg>
+      <span>后厨</span>
+    </button>
+
+    <section id="kitchen-drawer" class="kitchen-drawer" aria-label="后厨管理" hidden>
+      <header class="drawer-header">
+        <div><p class="drawer-eyebrow">MAOTAO WOK</p><h1>后厨</h1></div>
+        <div class="drawer-wallet"><span class="coin-dot" aria-hidden="true"></span><strong id="coin-count">50</strong><span>金币</span></div>
+        <button id="kitchen-close" class="close-button" type="button" aria-label="关闭后厨"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </header>
+      <nav class="drawer-tabs" role="tablist" aria-label="后厨分类">
+        <button type="button" role="tab" aria-selected="true" data-tab="staples">主食</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="ingredients">食材</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="seasonings">调味</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="wardrobe">装扮</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="cookbook">图鉴 <span id="recipe-count">0/20</span></button>
+      </nav>
+      <div id="drawer-content" class="drawer-content" role="tabpanel" tabindex="0"></div>
+      <p id="drawer-note" class="drawer-note" aria-live="polite">选择的主食、食材和调味会保存在本地。</p>
+    </section>
+
+    <div id="progress-pill" class="progress-pill" aria-live="polite">
+      <span id="progress-label">按键或点锅开火 · 0/100</span>
+      <span class="progress-track" aria-hidden="true"><span id="progress-fill"></span></span>
+    </div>
+    <div id="pet-toast" class="pet-toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <script src="tauri-bridge.js"></script>
+  <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+  <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+  <script src="wok-scene.js" defer></script>
+  <script src="wok.js" defer></script>
+</body>
+</html>
