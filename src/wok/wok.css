@@ -71,7 +71,10 @@ button { font: inherit; }
 }
 .pet-control svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pet-control:hover { background: #f1e9dc; }
+.stow-control { right: 82px; }
+.stow-control[aria-pressed="true"] { border-color: rgba(243, 156, 43, 0.45); background: #151412; color: #fffdf8; }
 .pet-control:focus-visible, .drawer-tabs button:focus-visible, .close-button:focus-visible, .drawer-content button:focus-visible { outline: 2px solid #f39c2b; outline-offset: 2px; }
+.is-stowed .progress-pill, .is-stowed .pet-toast { display: none !important; }
 
 .kitchen-drawer {
   position: absolute;
@@ -122,6 +125,10 @@ button { font: inherit; }
 .check-mark { display: inline-block; width: 7px; height: 4px; transform: rotate(-45deg) translateY(-1px); border-bottom: 1.7px solid currentColor; border-left: 1.7px solid currentColor; }
 .wardrobe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .wardrobe-section { padding: 8px; border: 1px solid rgba(21, 20, 18, 0.11); border-radius: 12px; background: #fbf7ed; }
+.wardrobe-size { grid-column: 1 / -1; }
+.wardrobe-size-row { display: flex; align-items: center; gap: 10px; }
+.wardrobe-size-row input { min-width: 0; flex: 1; accent-color: #e79a43; }
+.wardrobe-size-row output { width: 38px; color: var(--brown); font-size: 9px; font-weight: 800; text-align: right; }
 .wardrobe-section h2 { margin: 0 0 6px; color: #464039; font-size: 10px; font-weight: 800; }
 .wardrobe-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .wardrobe-option { min-height: 25px; padding: 0 9px; border: 1px solid rgba(21, 20, 18, 0.12); border-radius: 999px; background: #fffdf8; color: #464039; cursor: pointer; font-size: 9px; font-weight: 700; }

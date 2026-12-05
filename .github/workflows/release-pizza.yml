@@ -1,0 +1,63 @@
+name: Release MAOTAO Pizza Independent Tauri v2 (Windows)
+
+on:
+  push:
+    tags:
+      - 'pizza-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Target release tag (e.g. pizza-v1.0.0)'
+        required: true
+        default: 'pizza-v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri-pizza -> target'
+
+      - name: Prepare lightweight Pizza frontend
+        run: node scripts/prepare-pizza-web.cjs
+
+      - name: Build Windows x64 Lightweight NSIS Setup
+        working-directory: src-tauri-pizza
+        shell: pwsh
+        run: |
+          $ver = (Get-Content tauri.conf.json | ConvertFrom-Json).version
+          npx --yes @tauri-apps/cli@2 build --bundles nsis
+          New-Item -ItemType Directory -Force -Path ../dist-pizza-release | Out-Null
+          $nsis = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS setup exe not found" }
+          Copy-Item $nsis.FullName "../dist-pizza-release/MAOTAO-Pizza-Setup-$ver-x64.exe" -Force
+          Get-ChildItem ../dist-pizza-release | Select-Object Name, Length
+
+      - name: Publish Pizza Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: MAOTAO 猫猫烤披萨 ${{ inputs.tag || github.ref_name }} (轻量 Tauri 版)
+          make_latest: false
+          body: |
+            毛桃猫猫烤披萨独立桌面版（Tauri v2 轻量包，约 2–3 MB）：
+            - 原生 3D 毛桃猫模型、24 次铺料与柴烧窑炉烘烤循环
+            - 支持 2.0.8 共享猫模型与独立金币、花色存档
+            - 安装后双击即可与「键盘小猫」并列运行
+          files: dist-pizza-release/MAOTAO-Pizza-Setup-*-x64.exe

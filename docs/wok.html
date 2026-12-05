@@ -165,6 +165,10 @@
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 15c0-4 2.8-7 7-7s7 3 7 7M4 15h16M8 18h8M9 5c1-1 2-1 3 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span>猫猫炒菜</span><span class="product-note">独立桌面版</span>
         </a>
+        <a href="pizza.html">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 21 20H3L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="9" cy="16" r="1" fill="currentColor"/><circle cx="15" cy="16" r="1" fill="currentColor"/></svg>
+          <span>猫猫烤披萨</span><span class="product-note">独立桌面版</span>
+        </a>
       </div>
       <a class="nav-cta" href="#download">获取安装包</a>
     </nav>
@@ -173,19 +177,19 @@
   <main class="page">
     <section class="hero" aria-labelledby="hero-title">
       <div>
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>并列独立桌面宠 · MAOTAO 猫猫炒菜 v2.0.0</p>
+        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>并列独立桌面宠 · MAOTAO 猫猫炒菜</p>
         <h1 id="hero-title">这次，让毛桃掌勺。</h1>
         <p class="hero-copy">与「键盘小猫」并列安装的另一款开源桌宠：用你的毛桃 3D 猫模型，按键开火、连续颠勺与重颠，炒出五大风味江湖 35 道菜式，支持全套花色与配饰衣柜。</p>
         <div class="hero-actions">
-          <a class="button button-primary" id="wok-hero-dl" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Setup-2.0.0-x64.exe">下载毛桃炒菜 Win 版 (~2.5 MB)</a>
+          <a class="button button-primary" id="wok-hero-dl" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?q=wok-">查看猫猫炒菜安装包</a>
           <a class="button button-secondary" href="#download">查看完整安装窗口 ↓</a>
         </div>
-        <p class="download-note" id="hero-dl-note">当前发布：Windows x64 Tauri v2 轻量安装包（仅约 2.5 MB）</p>
+        <p class="download-note" id="hero-dl-note">自动同步最新猫猫炒菜发行版；不同游戏使用独立安装包。</p>
       </div>
 
       <div class="hero-visual">
-        <div class="preview-stage" id="wok-preview" title="移动鼠标晃动铁锅，快速甩动或按空格键大颠勺！">
-          <div class="wok-toast" id="wok-toast">移动鼠标控制铁锅 · 按任意键加料开炒！</div>
+        <div class="preview-stage" id="wok-preview" title="按键或点击加入食材；翻炒完成后连续按键四次颠锅">
+          <div class="wok-toast" id="wok-toast">按键或点击逐次取料 · 连按 4 次完成颠锅</div>
           <svg class="preview-art preview-back" viewBox="0 0 800 540" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             <g fill="none" stroke="#CBD0A4" stroke-width="1.5" opacity=".12"><path d="M72 0v540m168-540v540m161-540v540m164-540v540m157-540v540"/><path d="M0 110h800M0 236h800M0 357h800"/></g>
             <ellipse cx="400" cy="450" rx="250" ry="26" fill="#0d130e" opacity=".48"/>
@@ -199,7 +203,7 @@
           <svg class="preview-art preview-hud" viewBox="0 0 800 540" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             <rect x="270" y="476" width="260" height="30" rx="15" fill="#231914" fill-opacity=".88" stroke="#ffffff24"/>
             <rect id="wok-progress-bar" x="280" y="500" width="24" height="3.5" rx="1.75" fill="#F4B95C"/>
-            <text id="wok-progress-text" x="400" y="495" text-anchor="middle" fill="#FFF8E9" font-size="12" font-weight="700">翻炒进度 0% · 按键加料 / 甩动颠勺</text>
+            <text id="wok-progress-text" x="400" y="495" text-anchor="middle" fill="#FFF8E9" font-size="12" font-weight="700">翻炒进度 0% · 按键加料 / 连按 4 次颠锅</text>
           </svg>
           <span class="preview-caption" id="wok-dish-badge">当前菜系：寻常巷陌</span>
           <div class="served-card" id="served-card" aria-live="polite">
@@ -284,7 +288,7 @@
           <div>
             <div class="card-top">
               <h3 class="card-title">毛桃猫猫炒菜安装包</h3>
-              <span class="pill-badge" id="wok-ver-badge">v2.0.0 · ~2.5 MB</span>
+              <span class="pill-badge" id="wok-ver-badge">正在同步版本…</span>
             </div>
             <div class="stat-box">
               <div>
@@ -293,17 +297,17 @@
               </div>
               <div style="width:1px;height:26px;background:var(--line-strong);"></div>
               <div>
-                <div class="stat-val" style="font-size:14px;font-weight:800;" id="wok-source-val">MAOTAO Wok v2.0.0</div>
-                <div class="stat-lbl">当前提供版本</div>
+                <div class="stat-val" style="font-size:14px;font-weight:800;" id="wok-source-val">MAOTAO Wok</div>
+                <div class="stat-lbl">当前可用发行版</div>
               </div>
             </div>
-            <a class="cta-main" id="wok-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Setup-2.0.0-x64.exe">立即下载 Windows 轻量版 (~2.5 MB)</a>
-            <div class="sub-meta" id="download-status">Tauri v2 轻量安装包 .exe · 安装后即可在桌面开炒</div>
+            <a class="cta-main" id="wok-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?q=wok-">查看当前 Windows 安装包</a>
+            <div class="sub-meta" id="download-status">正在查找最新猫猫炒菜发行版…</div>
           </div>
           <div>
             <div class="alt-grid">
-              <a class="alt-btn" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Setup-2.0.0-x64.exe">Windows 轻量版<span>~2.5 MB .exe</span></a>
-              <a class="alt-btn" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/tag/wok-v2.0.0" target="_blank" rel="noreferrer">GitHub Releases<span>wok-v2.0.0 发布页</span></a>
+              <a class="alt-btn" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?q=wok-">GitHub 猫猫炒菜发行版<span>选择最新版本</span></a>
+              <a class="alt-btn" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?q=wok-" target="_blank" rel="noreferrer">GitHub Releases<span>猫猫炒菜发行列表</span></a>
               <a class="alt-btn" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/actions/workflows/release-wok.yml" target="_blank" rel="noreferrer">云端编译状态<span>GitHub Actions</span></a>
               <a class="alt-btn" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable" target="_blank" rel="noreferrer">开源仓库主页<span>MaoTao-Portable</span></a>
             </div>
@@ -336,6 +340,7 @@
       <div><strong>毛桃桌面宠物 · 猫猫炒菜 (CatsWok)</strong> · 开源免费 · 离线桌面陪伴</div>
       <div style="display:flex;gap:16px;">
         <a href="index.html">键盘小猫主页</a>
+        <a href="pizza.html">猫猫烤披萨</a>
         <a href="https://github.com/Cjiang-dot/CatsWok" target="_blank" rel="noreferrer">CatsWok GitHub</a>
         <a href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable" target="_blank" rel="noreferrer">MaoTao GitHub</a>
       </div>

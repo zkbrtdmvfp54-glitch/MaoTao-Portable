@@ -9,7 +9,7 @@ on:
       tag:
         description: 'Target release tag (e.g. wok-v2.0.0)'
         required: true
-        default: 'wok-v2.0.0'
+        default: 'wok-v2.0.1'
 
 permissions:
   contents: write

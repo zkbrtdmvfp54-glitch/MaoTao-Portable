@@ -18,7 +18,6 @@ function copyDir(src, dst) {
   }
 }
 
-fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 copyDir(path.join(ROOT, 'src', 'wok'), path.join(OUT, 'src', 'wok'));

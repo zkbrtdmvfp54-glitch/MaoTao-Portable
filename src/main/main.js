@@ -8,6 +8,7 @@ const { StudioPreviewWindow } = require('./studio-preview-window');
 const { SettingsStore, localDate, WARDROBE_PRICES, resolveWardrobePreview } = require('./settings');
 const { setAutostart: configureAutostart } = require('./autostart');
 const { setupTray, buildMenu } = require('./tray');
+const { activateGame, deactivateGame, isActiveGame } = require('./active-game-owner');
 const pkg = require('../../package.json');
 
 const ORIGIN = 'maotao://app';
@@ -22,6 +23,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'maotao', privileges: {
 } }]);
 app.setName('MAOTAO Desktop Pet');
 app.setAppUserModelId('studio.maotao.desktop.pet');
+activateGame('keyboard');
 if (!app.isPackaged && process.env.MAOTAO_DEV_PROFILE) {
   app.setPath('userData', path.resolve(process.env.MAOTAO_DEV_PROFILE));
 }
@@ -226,7 +228,7 @@ if (!app.requestSingleInstanceLock()) {
       }
       sendPrefs();
     },
-    openMenu() { updateMenu(); menuWin?.showNear(); },
+    openMenu() { activateGame('keyboard'); updateMenu(); menuWin?.showNear(); },
     dock(side) {
       store.set('dock', side);
       store.set('position', null);
@@ -249,6 +251,7 @@ if (!app.requestSingleInstanceLock()) {
     },
     async toggleInput() {
       if (!inputReady() || store.prefs.standbyMode) return;
+      activateGame('keyboard');
       if (hook.active) return stopInput();
       if (actions.confirming) return;
       actions.confirming = true;
@@ -273,8 +276,9 @@ if (!app.requestSingleInstanceLock()) {
         updateMenu();
       }
     },
-    perform(action) { pet.show(); pet.send('pet:action', action); },
+    perform(action) { activateGame('keyboard'); pet.show(); pet.send('pet:action', action); },
     typing() {
+      activateGame('keyboard');
       pet.show();
       if (typing && !typing.isDestroyed()) return typing.focus();
       typing = new BrowserWindow({ width: 380, height: 178, resizable: false,
@@ -292,12 +296,14 @@ if (!app.requestSingleInstanceLock()) {
   }
   app.on('second-instance', () => {
     if (!pet) return;
+    activateGame('keyboard');
     pet.place('restore');
     pet.show();
   });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
     quitting = true;
+    deactivateGame('keyboard');
     clearPomodoroTimer();
     try { globalShortcut.unregisterAll(); } catch {}
     menuWin?.destroy();
@@ -330,9 +336,10 @@ if (!app.requestSingleInstanceLock()) {
       }
     }
     pet = new PetWindow(store, visible => {
-      if (!visible) stopInput();
-      else updateMenu();
+      if (!visible) { deactivateGame('keyboard'); stopInput(); }
+      else { activateGame('keyboard'); updateMenu(); }
     }, actions.quit);
+    pet.win.on('focus', () => activateGame('keyboard'));
     tray = setupTray(actions);
     let studioPreviewWin = new StudioPreviewWindow(STUDIO_PREVIEW_URL);
     menuWin = new MenuWindow(MENU_URL, getMenuState, () => {
@@ -346,7 +353,7 @@ if (!app.requestSingleInstanceLock()) {
     try {
       const { InputHook } = require('./input-hook');
       hook = new InputHook(
-        kind => (kind === 'mouse' ? !pet.ignored : pet.win.isFocused()) || Boolean(typing?.isFocused()),
+        kind => !isActiveGame('keyboard') || (kind === 'mouse' ? !pet.ignored : pet.win.isFocused()) || Boolean(typing?.isFocused()),
         input => {
           if (store.prefs.standbyMode) return;
           const before = store.wardrobe.fish;
@@ -361,6 +368,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     ipcMain.handle('pet:preferences', event =>
       fromWindow(event, pet.win, PET_URL) ? effectivePetPrefs() : null);
+    ipcMain.on('pet:claim-input-owner', event => {
+      if (fromWindow(event, pet?.win, PET_URL)) activateGame('keyboard');
+    });
     ipcMain.handle('menu:state', event =>
       fromWindow(event, menuWin?.win, MENU_URL) ? getMenuState() : null);
     ipcMain.handle('menu:autostart', (event, enabled) => {
@@ -513,6 +523,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('try:key', (event, input) => {
       if (!fromWindow(event, typing, TRY_URL) || typeof input?.code !== 'string' ||
           input.code.length > 32 || typeof input.key !== 'string' || input.key.length > 12) return;
+      activateGame('keyboard');
       if (store.prefs.standbyMode) return;
       pet.send('pet:input', { kind: 'local', code: input.code, key: input.key });
       const before = store.wardrobe.fish;

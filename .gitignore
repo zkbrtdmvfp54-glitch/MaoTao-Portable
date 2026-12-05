@@ -3,6 +3,13 @@ dist/
 dist-web/
 dist-release/
 dist-headphone-opt/
+dist-wok-web/
+dist-pizza-web/
+dist-wok-release/
+dist-pizza-release/
+src-tauri-wok/target/
+src-tauri-pizza/target/
+artifacts/review/
 src-tauri/target/
 __pycache__/
 *.pyc

@@ -9,6 +9,8 @@
     "start": "electron .",
     "test": "node --test scripts/*.test.cjs",
     "prepare:web": "node scripts/prepare-web.cjs",
+    "prepare:wok:web": "node scripts/prepare-wok-web.cjs",
+    "prepare:pizza:web": "node scripts/prepare-pizza-web.cjs",
     "tauri:dev": "npx --yes @tauri-apps/cli@2 dev",
     "tauri:build": "npx --yes @tauri-apps/cli@2 build",
     "dist": "npm run dist:win:x64",

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>猫猫烤披萨 · 毛桃桌面宠物</title>
+  <link rel="stylesheet" href="pizza.css">
+</head>
+<body>
+  <main id="pizza-scene" aria-label="毛桃猫猫烤披萨桌面宠物">
+    <div id="cat-host" aria-label="毛桃披萨师">
+      <img id="cat-fallback" src="../../assets/pet/processed/cat.svg" alt="毛桃披萨师" hidden>
+    </div>
+
+    <div class="brand-chip" aria-hidden="true">
+      <span class="brand-icon">🍕</span>
+      <span><strong>猫猫烤披萨</strong><small>MAOTAO PIZZA</small></span>
+    </div>
+    <div class="wallet-chip"><span class="coin-icon">✦</span><strong id="coin-count">0</strong><span>金币</span></div>
+    <button id="wardrobe-toggle" class="tool-button" type="button" aria-expanded="false" aria-controls="wardrobe-panel" aria-label="打开装扮与设置">装扮</button>
+
+    <section id="wardrobe-panel" class="wardrobe-panel" aria-label="披萨小猫装扮与设置" hidden>
+      <header><div><small>MAOTAO PIZZA</small><strong>披萨小猫</strong></div><button id="wardrobe-close" type="button" aria-label="关闭">×</button></header>
+      <p class="panel-hint">本游戏的花色、配饰、金币和记录单独保存。</p>
+      <div class="setting-block"><strong>毛色</strong><div id="coat-options" class="option-row"></div></div>
+      <div class="setting-block"><strong>头饰</strong><div id="hat-options" class="option-row"></div></div>
+      <label class="size-setting" for="cat-size"><span>小猫大小</span><output id="cat-size-value">100%</output><input id="cat-size" type="range" min="80" max="125" step="5" value="100"></label>
+      <div class="panel-wallet">累计披萨金币 <strong id="panel-coins">0</strong> ✦</div>
+    </section>
+
+    <div id="progress-pill" class="progress-pill" aria-live="polite">
+      <span id="progress-label">铺料 0/24 · 按键或轻点桌面</span>
+      <span class="progress-track" aria-hidden="true"><span id="progress-fill"></span></span>
+    </div>
+    <div id="pet-toast" class="pet-toast" role="status" aria-live="polite" hidden></div>
+    <div id="coin-float" class="coin-float" aria-hidden="true">+12 ✦</div>
+  </main>
+
+  <script src="tauri-bridge.js"></script>
+  <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+  <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+  <script type="module" src="bootstrap.js"></script>
+</body>
+</html>

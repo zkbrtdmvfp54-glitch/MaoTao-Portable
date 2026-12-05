@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod input_hook;
+#[path = "../../src-tauri-shared/active_game_owner.rs"]
+mod active_game_owner;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -175,6 +177,7 @@ fn place_wok(app: &AppHandle, mode: &str) {
 }
 
 fn show_kitchen(app: &AppHandle) {
+    active_game_owner::activate("wok");
     if let Some(win) = app.get_webview_window("wok") {
         let _ = win.show();
         let _ = win.set_focus();
@@ -186,7 +189,9 @@ fn toggle_wok_visible(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("wok") {
         if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
+            active_game_owner::deactivate("wok");
         } else {
+            active_game_owner::activate("wok");
             let _ = win.show();
             let _ = win.set_focus();
         }
@@ -214,6 +219,7 @@ fn handle_menu_action(app: &AppHandle, id: &str) {
         "center" => place_wok(app, "center"),
         "toggle_visible" => toggle_wok_visible(app),
         "quit" => {
+            active_game_owner::deactivate("wok");
             if let Ok(g) = app.state::<AppState>().0.lock() {
                 g.store.save();
             }
@@ -297,6 +303,7 @@ fn wok_drag_end(app: AppHandle) {
 
 #[tauri::command]
 fn wok_open_menu(app: AppHandle) {
+    active_game_owner::activate("wok");
     if let Some(win) = app.get_webview_window("wok") {
         let visible = win.is_visible().unwrap_or(true);
         if let Ok(menu) = build_context_menu(&app, visible) {
@@ -307,7 +314,13 @@ fn wok_open_menu(app: AppHandle) {
 
 #[tauri::command]
 fn wok_toggle_kitchen(app: AppHandle) {
+    active_game_owner::activate("wok");
     let _ = app.emit_to("wok", "wok:kitchen-toggle", ());
+}
+
+#[tauri::command]
+fn wok_claim_input_owner() {
+    active_game_owner::activate("wok");
 }
 
 fn start_poll_thread(app: AppHandle) {
@@ -399,8 +412,10 @@ fn main() {
             wok_drag_end,
             wok_open_menu,
             wok_toggle_kitchen,
+            wok_claim_input_owner,
         ])
         .setup(|app| {
+            active_game_owner::activate("wok");
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -419,7 +434,7 @@ fn main() {
 
             let hook_app = app.handle().clone();
             input_hook::init_hook(move |payload| {
-                if payload.kind != "key" {
+                if payload.kind != "key" || !active_game_owner::is_active("wok") {
                     return;
                 }
                 let Some(win) = hook_app.get_webview_window("wok") else {
@@ -463,8 +478,12 @@ fn main() {
                             if let Some(w) = close_app.get_webview_window("wok") {
                                 let _ = w.hide();
                             }
+                            active_game_owner::deactivate("wok");
+                        } else {
+                            active_game_owner::deactivate("wok");
                         }
                     }
+                    WindowEvent::Focused(true) => active_game_owner::activate("wok"),
                     WindowEvent::Focused(false) => {
                         if let Ok(mut g) = close_app.state::<AppState>().0.lock() {
                             g.drag = None;

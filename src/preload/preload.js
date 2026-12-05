@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   dragEnd: () => ipcRenderer.send('pet:drag-end'),
   exitEdgePeek: () => ipcRenderer.send('pet:edge-peek-exit'),
   openMenu: () => ipcRenderer.send('pet:menu'),
+  claimInputOwner: () => ipcRenderer.send('pet:claim-input-owner'),
   count: kind => {
     if (kind === 'keys' || kind === 'clicks' || kind === 'pets') ipcRenderer.send('pet:count', kind);
   },

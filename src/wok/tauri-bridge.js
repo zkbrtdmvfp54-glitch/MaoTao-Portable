@@ -12,6 +12,7 @@
   window.maotao = Object.freeze({
     getPreferences: () => invoke('wok_get_preferences'),
     getRecipes: () => invoke('wok_get_recipes'),
+    claimInputOwner: () => { invoke('wok_claim_input_owner').catch(() => {}); },
     setHitMask: bytes => {
       if (bytes instanceof Uint8Array && bytes.length === MASK_BYTES) {
         invoke('wok_set_mask', { mask: Array.from(bytes) }).catch(() => {});

@@ -16,6 +16,7 @@ const wardrobe = {
     { id: 'none', name: '不戴', cost: 0 },
     { id: 'chef', name: '厨师帽', cost: 0 },
     { id: 'fish', name: '咸鱼头带', cost: 20 },
+    { id: 'headphones', name: '猫猫耳机', cost: 35 },
     { id: 'pumpkin', name: '南瓜头套', cost: 30 }
   ],
   woks: [
@@ -29,6 +30,7 @@ const wardrobe = {
 };
 const defaultSave = {
   coins: 50,
+  catScale: 1,
   unlocked: {
     staples: ['rice', 'instant_noodle'],
     ingredients: ['egg', 'greens'],
@@ -55,6 +57,7 @@ const els = {
   progressPill: document.getElementById('progress-pill'),
   progressLabel: document.getElementById('progress-label'),
   progressFill: document.getElementById('progress-fill'),
+  stowToggle: document.getElementById('stow-toggle'),
   kitchenToggle: document.getElementById('kitchen-toggle'),
   kitchen: document.getElementById('kitchen-drawer'),
   kitchenClose: document.getElementById('kitchen-close'),
@@ -80,6 +83,7 @@ let toastTimer = null;
 let resetTimer = null;
 let maskFrame = 0;
 let dragStart = null;
+let isStowed = false;
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 function choose(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -97,6 +101,7 @@ function loadSave() {
   const result = copy(defaultSave);
   if (raw && typeof raw === 'object') {
     if (Number.isSafeInteger(raw.coins) && raw.coins >= 0) result.coins = raw.coins;
+    if (Number.isFinite(raw.catScale)) result.catScale = Math.max(0.8, Math.min(1.25, raw.catScale));
     for (const group of ['staples', 'ingredients', 'seasonings', ...Object.keys(wardrobe)]) {
       const valid = group in wardrobe
         ? new Set(wardrobe[group].map(item => item.id))
@@ -156,18 +161,24 @@ function trayDisplayItems(group, max) {
     ...items.filter(item => enabled.has(item.id)),
     ...items.filter(item => unlocked.has(item.id) && !enabled.has(item.id)),
     ...items.filter(item => !unlocked.has(item.id))
-  ].slice(0, max).map(item => ({ item, enabled: enabled.has(item.id) }));
+  ].slice(0, max).map(item => ({ item, category: group, enabled: enabled.has(item.id) }));
 }
 
 function combinedTrayItems(max) {
-  const items = [...recipes.staples, ...recipes.ingredients];
-  const unlocked = new Set([...save.unlocked.staples, ...save.unlocked.ingredients]);
-  const enabled = new Set([...save.enabled.staples, ...save.enabled.ingredients]);
+  const ordered = group => {
+    const enabled = new Set(save.enabled[group] || []);
+    const unlocked = new Set(save.unlocked[group] || []);
+    return (recipes[group] || []).map(item => ({ item, category: group, enabled: enabled.has(item.id), unlocked: unlocked.has(item.id) }))
+      .sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(b.unlocked) - Number(a.unlocked));
+  };
+  // Reserve two physical spots for staples and six for ingredients so the
+  // current batch can always be fetched from a visible tray on either side.
+  const stapleSlots = Math.min(2, Math.ceil(max / 4));
+  const ingredientSlots = Math.max(0, max - stapleSlots);
   return [
-    ...items.filter(item => enabled.has(item.id)),
-    ...items.filter(item => unlocked.has(item.id) && !enabled.has(item.id)),
-    ...items.filter(item => !unlocked.has(item.id))
-  ].slice(0, max).map(item => ({ item, enabled: enabled.has(item.id) }));
+    ...ordered('staples').slice(0, stapleSlots),
+    ...ordered('ingredients').slice(0, ingredientSlots)
+  ].map(({ item, category, enabled }) => ({ item, category, enabled }));
 }
 
 function redrawTrays() {
@@ -187,9 +198,11 @@ function activeItems(group) {
 }
 
 function prepareBatch() {
-  const staples = activeItems('staples');
-  const ingredients = activeItems('ingredients');
-  const seasonings = activeItems('seasonings');
+  // Keep every item used by a batch visible in one of the physical prep trays.
+  const visible = combinedTrayItems(8).filter(entry => entry.enabled);
+  const staples = visible.filter(entry => entry.category === 'staples').map(entry => entry.item);
+  const ingredients = visible.filter(entry => entry.category === 'ingredients').map(entry => entry.item);
+  const seasonings = trayDisplayItems('seasonings', 6).filter(entry => entry.enabled).map(entry => entry.item);
   if (!staples.length || !ingredients.length || !seasonings.length) {
     showToast('先到后厨各勾选至少一项主食、食材和调味。');
     return null;
@@ -201,9 +214,8 @@ function prepareBatch() {
   };
 }
 
-function addIngredientDrop(side) {
-  if (!batch) return null;
-  const item = choose([...batch.ingredients, ...batch.seasonings]);
+function addIngredientDrop(item, side) {
+  if (!item) return null;
   return wokScene?.stir(item, side) || null;
 }
 
@@ -243,7 +255,7 @@ function getBatchRecipe() {
 }
 
 function showServedFood(recipe, reward) {
-  wokScene?.serve(recipe, batch.ingredients);
+  wokScene?.serve(recipe, batch);
   showToast(`${recipe.name} · 金币 +${reward}`, 1450);
   els.progressLabel.textContent = `${recipe.name} · +${reward} 金币`;
 }
@@ -270,20 +282,22 @@ function finishCook() {
 }
 
 function cookAction() {
-  if (!save || els.kitchen.hidden === false) return;
+  if (!save || isStowed || els.kitchen.hidden === false) return;
+  api.claimInputOwner?.();
   if (gameState === 'COOKING') {
     if (!batch) {
       batch = prepareBatch();
       if (!batch) return;
-      wokScene?.addPanFood(batch.staple);
+      wokScene?.setBatch(batch);
     }
     progress = Math.min(100, progress + 7);
     stirCount += 1;
     updateProgressLabel();
     const side = stirCount % 2 ? 'left' : 'right';
-    const reachTarget = addIngredientDrop(side);
-    if (reachTarget) catApi?.reachForWok?.(side, reachTarget, 760);
-    catApi?.petHappy?.(530);
+    const batchOrder = [batch.staple, ...batch.ingredients, ...batch.seasonings];
+    const item = batchOrder[(stirCount - 1) % batchOrder.length];
+    addIngredientDrop(item, side);
+    wokScene?.setCookLevel(progress / 100);
     if (progress >= 100) {
       gameState = 'TOSSING';
       tosses = 0;
@@ -297,7 +311,8 @@ function cookAction() {
   if (gameState === 'TOSSING') {
     tosses += 1;
     updateProgressLabel();
-    catApi?.petHappy?.(620);
+    // Reuse the 2.03 cat's built-in anger response. No added shut-eye or sweat face.
+    catApi?.anger?.();
     wokScene?.toss(tosses);
     if (tosses >= 4) finishCook();
   }
@@ -394,8 +409,39 @@ function renderWardrobe() {
     section.append(heading, options);
     grid.appendChild(section);
   }
+  const sizeSection = document.createElement('section');
+  sizeSection.className = 'wardrobe-section wardrobe-size';
+  const sizeHeading = document.createElement('h2');
+  sizeHeading.textContent = '小猫大小';
+  const sizeRow = document.createElement('label');
+  sizeRow.className = 'wardrobe-size-row';
+  sizeRow.htmlFor = 'wok-cat-size';
+  const sizeInput = document.createElement('input');
+  sizeInput.id = 'wok-cat-size';
+  sizeInput.type = 'range';
+  sizeInput.min = '80';
+  sizeInput.max = '125';
+  sizeInput.step = '5';
+  sizeInput.value = String(Math.round((save.catScale || 1) * 100));
+  sizeInput.dataset.action = 'cat-scale';
+  const sizeValue = document.createElement('output');
+  sizeValue.id = 'wok-cat-size-value';
+  sizeValue.textContent = sizeInput.value + '%';
+  sizeRow.append(sizeInput, sizeValue);
+  sizeSection.append(sizeHeading, sizeRow);
+  grid.appendChild(sizeSection);
   els.drawerContent.replaceChildren(grid);
-  els.drawerNote.textContent = '新花色、头套和厨具可用金币解锁，点击已拥有的装扮即可穿戴。';
+  els.drawerNote.textContent = '花色、头套和厨具使用炒菜版独立金币；可拖动滑杆调整猫咪大小。';
+}
+
+function handleDrawerInput(event) {
+  if (event.target?.dataset.action !== 'cat-scale') return;
+  save.catScale = Math.max(0.8, Math.min(1.25, Number(event.target.value) / 100));
+  const value = document.getElementById('wok-cat-size-value');
+  if (value) value.textContent = Math.round(save.catScale * 100) + '%';
+  const context = catApi?.getWokContext?.();
+  context?.cat?.scale.setScalar(save.catScale);
+  persist();
 }
 
 function renderCookbook() {
@@ -516,14 +562,16 @@ function scheduleMask() {
   const revision = ++maskFrame;
   requestAnimationFrame(() => {
     if (revision !== maskFrame) return;
-    const zones = [
-      [285, 90, 230, 260],
-      [250, 280, 300, 145],
-      [104, 260, 174, 172],
-      [526, 254, 200, 180],
-      [676, 0, 124, 65],
-      [270, 428, 260, 54]
-    ];
+    const zones = isStowed
+      ? [[260, 25, 280, 370], [580, 0, 95, 65], [676, 0, 124, 65]]
+      : [
+        [285, 90, 230, 260],
+        [250, 280, 300, 145],
+        [104, 260, 174, 172],
+        [526, 254, 200, 180],
+        [580, 0, 220, 65],
+        [270, 428, 260, 54]
+      ];
     if (!els.kitchen.hidden) zones.push([5, 5, WIDTH - 10, HEIGHT - 10]);
     const mask = new Uint8Array(MASK_WIDTH * MASK_HEIGHT);
     for (let y = 0; y < MASK_HEIGHT; y++) {
@@ -551,12 +599,23 @@ function pointerDown(event) {
   if (!els.kitchen.hidden || event.button !== 0 || event.target.closest('button, .kitchen-drawer')) return;
   const point = eventPoint(event);
   if (point.x >= 290 && point.x <= 510 && point.y >= 90 && point.y <= 330) {
-    dragStart = { x: event.clientX, y: event.clientY, point, moved: false };
+    dragStart = { x: event.clientX, y: event.clientY, point, moved: false, stowedBefore: isStowed };
+    if (!isStowed) setStowed(true);
     api.dragStart({ x: event.clientX, y: event.clientY });
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
   } else {
-    cookAction();
+    if (!isStowed) cookAction();
   }
+}
+
+function setStowed(value) {
+  isStowed = Boolean(value);
+  wokScene?.setStowed(isStowed);
+  els.stage.classList.toggle('is-stowed', isStowed);
+  els.stowToggle.setAttribute('aria-pressed', String(isStowed));
+  els.stowToggle.textContent = isStowed ? '展开' : '收纳';
+  els.stowToggle.setAttribute('aria-label', isStowed ? '展开炒菜工作台' : '收纳厨具，只显示小猫');
+  scheduleMask();
 }
 
 function pointerMove(event) {
@@ -567,9 +626,13 @@ function pointerMove(event) {
 function pointerUp(event) {
   if (!dragStart) return;
   const moved = dragStart.moved;
+  const stowedBefore = dragStart.stowedBefore;
   dragStart = null;
   api.dragEnd();
-  if (!moved) cookAction();
+  if (!moved) {
+    if (!stowedBefore) setStowed(false);
+    cookAction();
+  }
   try { els.stage.releasePointerCapture(event.pointerId); } catch {}
 }
 
@@ -613,6 +676,8 @@ function initModel(preferences) {
       neckAccessory: 'apron',
       sleepMinutes: 0
     });
+    const context = catApi.getWokContext?.();
+    context?.cat?.scale.setScalar(save.catScale || 1);
   } catch (error) {
     console.error('猫猫炒菜的 3D 模型启动失败', error);
     els.catHost.querySelectorAll('canvas').forEach(canvas => canvas.remove());
@@ -645,11 +710,14 @@ async function start() {
 
   els.kitchenToggle.addEventListener('click', () => toggleKitchen());
   els.kitchenClose.addEventListener('click', () => toggleKitchen(false));
+  els.stowToggle.addEventListener('click', () => setStowed(!isStowed));
+  els.stage.addEventListener('pointerdown', () => api.claimInputOwner?.(), true);
   els.drawerTabs.forEach(button => button.addEventListener('click', () => {
     currentTab = button.dataset.tab;
     renderDrawer();
   }));
   els.drawerContent.addEventListener('click', handleDrawerAction);
+  els.drawerContent.addEventListener('input', handleDrawerInput);
   els.stage.addEventListener('pointerdown', pointerDown);
   els.stage.addEventListener('pointermove', pointerMove);
   els.stage.addEventListener('pointerup', pointerUp);

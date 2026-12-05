@@ -55,6 +55,7 @@ export class InteractionController {
     const point = this.point(event);
     const zone = this.renderer.zone(point);
     if (zone === 'none') return;
+    this.api.claimInputOwner?.();
     this.api.count('clicks');
     if (this.edgePeek) {
       this.canvas.setPointerCapture(event.pointerId);
@@ -138,6 +139,7 @@ export class InteractionController {
   }
   keydown(event) {
     if (this.state.standbyMode) return;
+    this.api.claimInputOwner?.();
     const now = performance.now();
     if (event.repeat && now - this.lastKey < 28) return;
     if ((event.isComposing || event.key === 'Process') && !event.code.startsWith('Key')) return;

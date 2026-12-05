@@ -1,7 +1,10 @@
+import * as CANNON from './demo/vendor/cannon-es.js';
 import { attachCatsWok3D } from './demo/wok-3d.js';
 
+window.CANNON = CANNON;
+
 const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const DIRECT_WIN_URL = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.0/MAOTAO-Wok-Setup-2.0.0-x64.exe';
+const RELEASES_URL = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?q=wok-';
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
@@ -15,6 +18,9 @@ const servedDishSub = document.getElementById('served-dish-sub');
 const downloadBtn = document.getElementById('wok-download');
 const heroDlBtn = document.getElementById('wok-hero-dl');
 const downloadStatus = document.getElementById('download-status');
+const versionBadge = document.getElementById('wok-ver-badge');
+const versionValue = document.getElementById('wok-source-val');
+const sizeValue = document.getElementById('wok-size-val');
 
 const REGIONS = [
   { name: '寻常巷陌', dishes: ['素炒本味', '葱香家常炒', '金丝蛋炒', '清炒时蔬', '肉香家常炒'] },
@@ -29,7 +35,23 @@ const LEFT_KEYS = new Set(['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS
 let regionIdx = 0;
 let cookProgress = 0;
 let tossCount = 0;
-const REQUIRED_TOSSES = 3;
+let stirCount = 0;
+let serving = false;
+let servingTimer = null;
+const REQUIRED_TOSSES = 4;
+const DEMO_BATCH = {
+  staple: { id: 'rice', name: '米饭', color: '#FAF8F5' },
+  ingredients: [
+    { id: 'egg', name: '鸡蛋', color: '#FFD15C' },
+    { id: 'greens', name: '青菜段', color: '#6BBF59' },
+    { id: 'sausage', name: '腊肠片', color: '#C84B31' }
+  ],
+  seasonings: [
+    { id: 'scallion_garlic', name: '葱蒜', color: '#5CA454' },
+    { id: 'dark_soy', name: '老抽', color: '#4A2C2A' }
+  ]
+};
+const DEMO_ORDER = [DEMO_BATCH.staple, ...DEMO_BATCH.ingredients, ...DEMO_BATCH.seasonings];
 let toastTimer = null;
 let catApi = null;
 let wok3d = null;
@@ -47,32 +69,63 @@ function updateProgressUI() {
   const doneToss = Math.min(REQUIRED_TOSSES, tossCount);
   if (progressBar) progressBar.setAttribute('width', String(Math.round(24 + pct * 2.16)));
   if (progressText) {
-    progressText.textContent = pct >= 100 && doneToss < REQUIRED_TOSSES
-      ? `火候已足 · 还差 ${REQUIRED_TOSSES - doneToss} 次颠勺出锅！`
-      : `颠勺 ${doneToss}/${REQUIRED_TOSSES} · 翻炒进度 ${pct}%`;
+    progressText.textContent = serving
+      ? '金币 +12 · 新一锅马上开始'
+      : pct >= 100
+        ? '火候正好 · 颠锅 ' + doneToss + '/' + REQUIRED_TOSSES
+        : '翻炒进度 ' + pct + '% · 按键或点击取菜';
   }
 }
 
-function advanceProgress(amount, isToss = false, heavy = false) {
-  cookProgress = Math.min(100, cookProgress + amount);
-  if (isToss) tossCount += heavy ? 2 : 1;
-  if (cookProgress >= 100 && tossCount >= REQUIRED_TOSSES) {
+function serveDemoDish() {
+  if (serving) return;
+  serving = true;
+  const reg = REGIONS[regionIdx];
+  const dish = reg.dishes[Math.floor(Math.random() * reg.dishes.length)];
+  wok3d?.serve?.({ name: dish, plateColor: '#e9c477' }, DEMO_BATCH);
+  if (servedCard && servedDishName && servedDishSub) {
+    servedDishName.textContent = dish;
+    servedDishSub.textContent = reg.name + ' · 小鱼干 +12';
+    servedCard.classList.add('show');
+  }
+  showWokToast('🍽️ ' + dish + ' 出锅！小鱼干 +12');
+  updateProgressUI();
+  clearTimeout(servingTimer);
+  servingTimer = setTimeout(() => {
+    serving = false;
     cookProgress = 0;
     tossCount = 0;
-    const reg = REGIONS[regionIdx];
-    const dish = reg.dishes[Math.floor(Math.random() * reg.dishes.length)];
-    wok3d?.showServedBox?.();
-    if (servedCard && servedDishName && servedDishSub) {
-      servedDishName.textContent = dish;
-      servedDishSub.textContent = `${reg.name} · 刚刚出锅`;
-      servedCard.classList.add('show');
-      setTimeout(() => servedCard.classList.remove('show'), 3200);
-    }
-    showWokToast(`🥡 打包出锅！${reg.name} · ${dish}`);
-  } else if (heavy) {
-    showWokToast('⚡ 大火重颠！食材飞起中 ~');
+    stirCount = 0;
+    wok3d?.reset?.();
+    servedCard?.classList.remove('show');
+    updateProgressUI();
+  }, 1500);
+}
+
+function cookDemoAction(heavy = false) {
+  if (!wok3d || serving) return;
+  if (cookProgress < 100) {
+    const item = DEMO_ORDER[stirCount % DEMO_ORDER.length];
+    const left = stirCount % 2 === 0;
+    stirCount += 1;
+    wok3d.triggerKey(item, left);
+    cookProgress = Math.min(100, cookProgress + 7);
+    wok3d.setCookLevel?.(cookProgress / 100);
+    if (cookProgress === 100) showWokToast('火候正好，继续按键颠锅 4 次！');
+  } else {
+    wok3d.triggerToss(heavy);
   }
   updateProgressUI();
+}
+
+function onDemoToss() {
+  if (serving || cookProgress < 100) return;
+  tossCount = Math.min(REQUIRED_TOSSES, tossCount + 1);
+  if (tossCount >= REQUIRED_TOSSES) serveDemoDish();
+  else {
+    showWokToast('颠锅 ' + tossCount + '/' + REQUIRED_TOSSES + ' · 再来几下！');
+    updateProgressUI();
+  }
 }
 
 try {
@@ -100,10 +153,26 @@ try {
     sleepMinutes: 60
   });
   wok3d = attachCatsWok3D(catApi, {
-    onToss(heavy) {
-      advanceProgress(heavy ? 30 : 16, true, heavy);
-    }
+    onToss: onDemoToss
   });
+  wok3d.setTrays?.({
+    ingredients: [
+      DEMO_BATCH.staple,
+      { id: 'instant_noodle', name: '泡面面饼', color: '#F3D37A' },
+      { id: 'rice_noodle', name: '米粉', color: '#F7F4EB' },
+      { id: 'hefen', name: '宽河粉', color: '#EFECE4' },
+      ...DEMO_BATCH.ingredients,
+      { id: 'sprout', name: '黄豆芽', color: '#F5E28C' }
+    ].map(item => ({ item, enabled: true })),
+    seasonings: [
+      ...DEMO_BATCH.seasonings,
+      { id: 'chili_oil', name: '辣椒油', color: '#D63228' },
+      { id: 'oyster_sauce', name: '蚝油', color: '#5E3A32' },
+      { id: 'cumin', name: '孜然粉', color: '#C49A45' },
+      { id: 'thirteen_spice', name: '十三香', color: '#A67C52' }
+    ].map(item => ({ item, enabled: true }))
+  });
+  wok3d.setBatch?.(DEMO_BATCH);
 } catch (error) {
   console.error('猫猫炒菜官网 3D 预览降级', error);
   modelHost.querySelectorAll('canvas').forEach(c => c.remove());
@@ -111,10 +180,10 @@ try {
 }
 
 document.getElementById('btn-wok-toss')?.addEventListener('click', () => {
-  wok3d?.triggerToss(false);
+  cookDemoAction(false);
 });
 document.getElementById('btn-wok-heavy')?.addEventListener('click', () => {
-  wok3d?.triggerToss(true);
+  cookDemoAction(true);
 });
 document.getElementById('btn-wok-region')?.addEventListener('click', () => {
   regionIdx = (regionIdx + 1) % REGIONS.length;
@@ -123,17 +192,12 @@ document.getElementById('btn-wok-region')?.addEventListener('click', () => {
   wok3d?.setRegionTheme?.(regionIdx);
   showWokToast(`已切换至「${reg.name}」`);
 });
-stage?.addEventListener('click', () => wok3d?.triggerToss(false));
+stage?.addEventListener('click', () => cookDemoAction(false));
 
 window.addEventListener('keydown', e => {
-  if (e.repeat || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-  if (e.code === 'Space' || e.code === 'Enter') {
-    e.preventDefault();
-    wok3d?.triggerToss(e.code === 'Space');
-  } else {
-    wok3d?.triggerKey(LEFT_KEYS.has(e.code));
-    advanceProgress(12, false, false);
-  }
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  if (e.code === 'Space') e.preventDefault();
+  cookDemoAction(false);
 });
 
 const HEAD_ITEMS = [
@@ -189,26 +253,41 @@ window.addEventListener('beforeunload', () => {
   catApi?.destroy();
 }, { once: true });
 
-// Check MaoTao-Portable GitHub Releases for wok-* builds; fall back to wok-v2.0.0 portable exe
+// Check MaoTao-Portable GitHub Releases for the newest independent wok-* build.
 (async function checkCatsWokRelease() {
   try {
     const res = await fetch(`https://api.github.com/repos/${WOK_REPO}/releases?per_page=15`, {
       headers: { Accept: 'application/vnd.github+json' }
     });
-    if (!res.ok) return;
+    if (!res.ok) throw new Error('GitHub Releases unavailable');
     const rels = (await res.json()).filter(r => !r.draft && !r.prerelease && /^wok-/i.test(r.tag_name));
     const latest = rels[0];
-    if (!latest) return;
+    if (!latest) throw new Error('No Wok releases found');
     const assets = latest.assets || [];
     const winAsset = assets.find(a => /Setup.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
+    const releaseLabel = latest.tag_name.replace(/^wok-/i, '');
     if (winAsset) {
       downloadBtn.href = winAsset.browser_download_url;
       heroDlBtn.href = winAsset.browser_download_url;
       const mb = winAsset.size ? `${(winAsset.size / 1048576).toFixed(1)} MB` : '~2.5 MB';
+      if (versionBadge) versionBadge.textContent = `${latest.tag_name} · ${mb}`;
+      if (versionValue) versionValue.textContent = `MAOTAO Wok ${releaseLabel}`;
+      if (sizeValue) sizeValue.textContent = mb;
       downloadStatus.textContent = `已同步 ${latest.tag_name} 轻量安装包：${winAsset.name} (${mb})`;
+    } else {
+      downloadBtn.href = RELEASES_URL;
+      heroDlBtn.href = RELEASES_URL;
+      if (versionBadge) versionBadge.textContent = `${latest.tag_name} · 无 Windows 安装包`;
+      if (versionValue) versionValue.textContent = `MAOTAO Wok ${releaseLabel}`;
+      if (sizeValue) sizeValue.textContent = '暂无安装包';
+      downloadStatus.textContent = '当前版本暂未找到 Windows 安装包，请查看 GitHub 独立发行版本。';
     }
   } catch {
-    downloadBtn.href = DIRECT_WIN_URL;
-    heroDlBtn.href = DIRECT_WIN_URL;
+    downloadBtn.href = RELEASES_URL;
+    heroDlBtn.href = RELEASES_URL;
+    if (versionBadge) versionBadge.textContent = '版本查询暂不可用';
+    if (versionValue) versionValue.textContent = 'MAOTAO Wok';
+    if (sizeValue) sizeValue.textContent = '请查看 Releases';
+    downloadStatus.textContent = '无法读取最新发布信息，请打开 GitHub Releases 选择当前炒菜版。';
   }
 })();

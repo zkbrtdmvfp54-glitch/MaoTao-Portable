@@ -13,6 +13,7 @@
       <img id="cat-fallback" src="../../assets/pet/processed/cat.svg" alt="毛桃大厨" hidden>
     </div>
 
+    <button id="stow-toggle" class="pet-control stow-control" type="button" aria-pressed="false" aria-label="收纳厨具，只显示小猫">收纳</button>
     <button id="kitchen-toggle" class="pet-control" type="button" aria-expanded="false" aria-controls="kitchen-drawer" aria-label="打开后厨">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5h16M6.5 10.5v6.8c0 1.2 1 2.2 2.2 2.2h6.6c1.2 0 2.2-1 2.2-2.2v-6.8M8 6c1.3-1 2.7-1 4 0s2.7 1 4 0"/></svg>
       <span>后厨</span>
@@ -46,7 +47,6 @@
   <script src="tauri-bridge.js"></script>
   <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
   <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
-  <script src="wok-3d.js" defer></script>
-  <script src="wok.js" defer></script>
+  <script type="module" src="bootstrap.js"></script>
 </body>
 </html>

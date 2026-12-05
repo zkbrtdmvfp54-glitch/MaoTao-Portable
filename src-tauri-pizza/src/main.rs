@@ -1,0 +1,523 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod input_hook;
+#[path = "../../src-tauri-shared/active_game_owner.rs"]
+mod active_game_owner;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::image::Image;
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewWindow, WindowEvent,
+};
+
+const PET_W: f64 = 620.0;
+const PET_H: f64 = 403.0;
+const MASK_W: usize = 80;
+const MASK_H: usize = 52;
+const RECIPES_JSON: &str = "{}";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Position {
+    pub x: i32,
+    pub y: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PizzaPreferences {
+    pub top: bool,
+    pub coat: String,
+    pub eye_color: String,
+    pub accessory: String,
+    pub neck_accessory: String,
+    pub hide_on_close: bool,
+    pub position: Option<Position>,
+}
+
+impl Default for PizzaPreferences {
+    fn default() -> Self {
+        Self {
+            top: true,
+            coat: "silvertabby".into(),
+            eye_color: "auto".into(),
+            accessory: "chefhat".into(),
+            neck_accessory: "apron".into(),
+            hide_on_close: true,
+            position: None,
+        }
+    }
+}
+
+struct PrefStore {
+    path: PathBuf,
+    prefs: PizzaPreferences,
+}
+
+impl PrefStore {
+    fn load(dir: &Path) -> Self {
+        let _ = fs::create_dir_all(dir);
+        let path = dir.join("pizza-preferences.json");
+        let prefs = fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<PizzaPreferences>(&s).ok())
+            .unwrap_or_default();
+        Self { path, prefs }
+    }
+
+    fn save(&self) {
+        if let Ok(json) = serde_json::to_string_pretty(&self.prefs) {
+            let _ = fs::write(&self.path, json);
+        }
+    }
+}
+
+#[derive(Clone)]
+struct PetDrag {
+    cursor_x: f64,
+    cursor_y: f64,
+    win_x: i32,
+    win_y: i32,
+    win_w: u32,
+    win_h: u32,
+}
+
+struct InnerState {
+    store: PrefStore,
+    mask: Option<Vec<u8>>,
+    ignored: bool,
+    drag: Option<PetDrag>,
+    last_cursor: Option<(f64, f64)>,
+    last_sent: Instant,
+}
+
+struct AppState(Mutex<InnerState>);
+
+#[derive(Debug, Deserialize)]
+struct PointArg {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct CursorPayload {
+    x: f64,
+    y: f64,
+    inside: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct PizzaInputPayload {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    side: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    category: Option<&'static str>,
+}
+
+fn monitor_work_area(win: &WebviewWindow) -> (i32, i32, i32, i32) {
+    let mon = win
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| win.primary_monitor().ok().flatten());
+    if let Some(m) = mon {
+        let wa = m.work_area();
+        return (wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32);
+    }
+    (0, 0, 1920, 1080)
+}
+
+fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
+    let max_x = wx + (ww - w).max(0);
+    let max_y = wy + (wh - h).max(0);
+    (x.clamp(wx, max_x), y.clamp(wy, max_y))
+}
+
+fn place_pizza(app: &AppHandle, mode: &str) {
+    let Some(win) = app.get_webview_window("pizza") else { return };
+    let size = win
+        .outer_size()
+        .unwrap_or(tauri::PhysicalSize::new(PET_W as u32, PET_H as u32));
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let (wx, wy, ww, wh) = monitor_work_area(&win);
+
+    let saved_pos = if mode == "restore" {
+        app.state::<AppState>()
+            .0
+            .lock()
+            .ok()
+            .and_then(|g| g.store.prefs.position.clone())
+    } else {
+        None
+    };
+
+    let (tx, ty) = if let Some(p) = saved_pos {
+        (p.x, p.y)
+    } else if mode == "center" {
+        (wx + (ww - w) / 2, wy + (wh - h) / 2)
+    } else {
+        (wx + ww - w - 28, wy + wh - h - 18)
+    };
+
+    let (nx, ny) = fit_position(tx, ty, w, h, wx, wy, ww, wh);
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.store.prefs.position = Some(Position { x: nx, y: ny });
+        g.store.save();
+    }
+}
+
+fn show_kitchen(app: &AppHandle) {
+    active_game_owner::activate("pizza");
+    if let Some(win) = app.get_webview_window("pizza") {
+        let _ = win.show();
+        let _ = win.set_focus();
+        let _ = app.emit_to("pizza", "pizza:panel-open", ());
+    }
+}
+
+fn toggle_pizza_visible(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("pizza") {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.hide();
+            active_game_owner::deactivate("pizza");
+        } else {
+            active_game_owner::activate("pizza");
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+    }
+}
+
+fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let open_item = MenuItemBuilder::with_id("open_panel", "打开装扮与设置").build(app)?;
+    let center_item = MenuItemBuilder::with_id("center", "移动到屏幕中央").build(app)?;
+    let vis_label = if visible { "隐藏毛桃" } else { "显示毛桃" };
+    let vis_item = MenuItemBuilder::with_id("toggle_visible", vis_label).build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "退出猫猫烤披萨").build(app)?;
+    MenuBuilder::new(app)
+        .item(&open_item)
+        .item(&center_item)
+        .separator()
+        .item(&vis_item)
+        .item(&quit_item)
+        .build()
+}
+
+fn handle_menu_action(app: &AppHandle, id: &str) {
+    match id {
+        "open_panel" => show_kitchen(app),
+        "center" => place_pizza(app, "center"),
+        "toggle_visible" => toggle_pizza_visible(app),
+        "quit" => {
+            active_game_owner::deactivate("pizza");
+            if let Ok(g) = app.state::<AppState>().0.lock() {
+                g.store.save();
+            }
+            app.exit(0);
+        }
+        _ => {}
+    }
+}
+
+#[tauri::command]
+fn pizza_get_preferences(app: AppHandle) -> PizzaPreferences {
+    app.state::<AppState>().0.lock().unwrap().store.prefs.clone()
+}
+
+#[tauri::command]
+fn pizza_get_recipes() -> Value {
+    serde_json::from_str(RECIPES_JSON).unwrap_or(Value::Null)
+}
+
+#[tauri::command]
+fn pizza_set_mask(app: AppHandle, mask: Vec<u8>) {
+    if mask.len() != MASK_W * MASK_H {
+        return;
+    }
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.mask = Some(mask);
+    }
+}
+
+#[tauri::command]
+fn pizza_drag_start(app: AppHandle, point: PointArg) {
+    if !point.x.is_finite()
+        || !point.y.is_finite()
+        || point.x < 0.0
+        || point.x > PET_W
+        || point.y < 0.0
+        || point.y > PET_H
+    {
+        return;
+    }
+    let Some(win) = app.get_webview_window("pizza") else { return };
+    if !win.is_visible().unwrap_or(false) {
+        return;
+    }
+    let Ok(pos) = win.outer_position() else { return };
+    let Ok(size) = win.inner_size() else { return };
+    let cursor_x = pos.x as f64 + point.x * size.width as f64 / PET_W;
+    let cursor_y = pos.y as f64 + point.y * size.height as f64 / PET_H;
+    let _ = win.set_ignore_cursor_events(false);
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.ignored = false;
+        g.drag = Some(PetDrag {
+            cursor_x,
+            cursor_y,
+            win_x: pos.x,
+            win_y: pos.y,
+            win_w: size.width,
+            win_h: size.height,
+        });
+    }
+}
+
+#[tauri::command]
+fn pizza_drag_end(app: AppHandle) {
+    let was_dragging = {
+        let st = app.state::<AppState>();
+        let Ok(mut g) = st.0.lock() else { return };
+        g.drag.take().is_some()
+    };
+    if was_dragging {
+        if let Some(win) = app.get_webview_window("pizza") {
+            if let Ok(pos) = win.outer_position() {
+                if let Ok(mut g) = app.state::<AppState>().0.lock() {
+                    g.store.prefs.position = Some(Position { x: pos.x, y: pos.y });
+                    g.store.save();
+                }
+            }
+        }
+    }
+}
+
+#[tauri::command]
+fn pizza_open_menu(app: AppHandle) {
+    active_game_owner::activate("pizza");
+    if let Some(win) = app.get_webview_window("pizza") {
+        let visible = win.is_visible().unwrap_or(true);
+        if let Ok(menu) = build_context_menu(&app, visible) {
+            let _ = win.popup_menu(&menu);
+        }
+    }
+}
+
+#[tauri::command]
+fn pizza_toggle_kitchen(app: AppHandle) {
+    active_game_owner::activate("pizza");
+    let _ = app.emit_to("pizza", "pizza:panel-toggle", ());
+}
+
+#[tauri::command]
+fn pizza_claim_input_owner() {
+    active_game_owner::activate("pizza");
+}
+
+fn start_poll_thread(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(16));
+
+        let Some(win) = app.get_webview_window("pizza") else {
+            continue;
+        };
+        if !win.is_visible().unwrap_or(false) {
+            continue;
+        }
+        let Ok(cursor) = win.cursor_position() else {
+            continue;
+        };
+
+        let pet_drag = app.state::<AppState>().0.lock().ok().and_then(|g| g.drag.clone());
+        if let Some(d) = pet_drag {
+            let (wx, wy, ww, wh) = monitor_work_area(&win);
+            let target_x = (d.win_x as f64 + cursor.x - d.cursor_x).round() as i32;
+            let target_y = (d.win_y as f64 + cursor.y - d.cursor_y).round() as i32;
+            let (nx, ny) = fit_position(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);
+            if let Ok(cur) = win.outer_position() {
+                if cur.x != nx || cur.y != ny {
+                    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+                }
+            }
+            continue;
+        }
+
+        let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) else {
+            continue;
+        };
+        if size.width == 0 || size.height == 0 {
+            continue;
+        }
+        let x = (cursor.x - pos.x as f64) * PET_W / size.width as f64;
+        let y = (cursor.y - pos.y as f64) * PET_H / size.height as f64;
+        let inside = x >= 0.0 && x < PET_W && y >= 0.0 && y < PET_H;
+
+        let (need_ignore_change, next_ignore, emit_cursor) = {
+            let st = app.state::<AppState>();
+            let Ok(mut g) = st.0.lock() else { continue };
+            let hit = if inside {
+                let col = ((x * MASK_W as f64 / PET_W).floor() as isize).clamp(0, (MASK_W - 1) as isize) as usize;
+                let row = ((y * MASK_H as f64 / PET_H).floor() as isize).clamp(0, (MASK_H - 1) as isize) as usize;
+                let idx = row * MASK_W + col;
+                g.mask.as_ref().and_then(|m| m.get(idx).copied()).unwrap_or(0) != 0
+            } else {
+                false
+            };
+            let next_ignore = !inside || !hit;
+            let changed = g.ignored != next_ignore;
+            if changed {
+                g.ignored = next_ignore;
+            }
+            let moved = g
+                .last_cursor
+                .map_or(true, |(lx, ly)| (lx - x).abs() > 0.25 || (ly - y).abs() > 0.25);
+            let emit = if moved && g.last_sent.elapsed() >= Duration::from_millis(16) {
+                g.last_cursor = Some((x, y));
+                g.last_sent = Instant::now();
+                true
+            } else {
+                false
+            };
+            (changed, next_ignore, emit)
+        };
+
+        if need_ignore_change {
+            let _ = win.set_ignore_cursor_events(next_ignore);
+        }
+        if emit_cursor {
+            let _ = app.emit_to("pizza", "pet:cursor", CursorPayload { x, y, inside });
+        }
+    });
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_kitchen(app);
+        }))
+        .invoke_handler(tauri::generate_handler![
+            pizza_get_preferences,
+            pizza_get_recipes,
+            pizza_set_mask,
+            pizza_drag_start,
+            pizza_drag_end,
+            pizza_open_menu,
+            pizza_toggle_kitchen,
+            pizza_claim_input_owner,
+        ])
+        .setup(|app| {
+            active_game_owner::activate("pizza");
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("maotao-pizza"));
+            let store = PrefStore::load(&data_dir);
+            let initial_top = store.prefs.top;
+
+            app.manage(AppState(Mutex::new(InnerState {
+                store,
+                mask: None,
+                ignored: true,
+                drag: None,
+                last_cursor: None,
+                last_sent: Instant::now(),
+            })));
+
+            let hook_app = app.handle().clone();
+            input_hook::init_hook(move |payload| {
+                if payload.kind != "key" || !active_game_owner::is_active("pizza") {
+                    return;
+                }
+                let Some(win) = hook_app.get_webview_window("pizza") else {
+                    return;
+                };
+                if !win.is_visible().unwrap_or(false) || win.is_focused().unwrap_or(false) {
+                    return;
+                }
+                let _ = hook_app.emit_to(
+                    "pizza",
+                    "pizza:input",
+                    PizzaInputPayload {
+                        kind: "key",
+                        side: payload.side,
+                        category: payload.category,
+                    },
+                );
+            });
+            if input_hook::unavailable_reason().is_empty() {
+                let _ = input_hook::set_active(true);
+            }
+
+            let handle = app.handle().clone();
+            place_pizza(&handle, "restore");
+            if let Some(win) = app.get_webview_window("pizza") {
+                let _ = win.set_ignore_cursor_events(true);
+                let _ = win.set_visible_on_all_workspaces(true);
+                let _ = win.show();
+                let _ = win.set_always_on_top(initial_top);
+                let close_app = handle.clone();
+                win.on_window_event(move |event| match event {
+                    WindowEvent::CloseRequested { api, .. } => {
+                        let hide = close_app
+                            .state::<AppState>()
+                            .0
+                            .lock()
+                            .map(|g| g.store.prefs.hide_on_close)
+                            .unwrap_or(true);
+                        if hide {
+                            api.prevent_close();
+                            if let Some(w) = close_app.get_webview_window("pizza") {
+                                let _ = w.hide();
+                            }
+                            active_game_owner::deactivate("pizza");
+                        } else {
+                            active_game_owner::deactivate("pizza");
+                        }
+                    }
+                    WindowEvent::Focused(true) => active_game_owner::activate("pizza"),
+                    WindowEvent::Focused(false) => {
+                        if let Ok(mut g) = close_app.state::<AppState>().0.lock() {
+                            g.drag = None;
+                        }
+                    }
+                    _ => {}
+                });
+            }
+
+            let tray_menu = build_context_menu(&handle, true)?;
+            let tray_img = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
+            let _tray = TrayIconBuilder::with_id("pizza-tray")
+                .icon(tray_img)
+                .tooltip("猫猫烤披萨 · 毛桃大厨")
+                .menu(&tray_menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| {
+                    handle_menu_action(app, event.id().as_ref());
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        toggle_pizza_visible(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+
+            start_poll_thread(handle);
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running MAOTAO Pizza");
+}
