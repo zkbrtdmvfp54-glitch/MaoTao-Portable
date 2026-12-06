@@ -10,26 +10,36 @@
   <div class="shell">
     <header class="header" id="drag-header">
       <div class="brand">
-        <span class="brand-mark">🍳</span>
+        <span class="brand-dot" id="brand-dot" aria-hidden="true"></span>
         <div>
-          <div class="brand-sub">MAOTAO WOK · 桌面厨神</div>
-          <div class="brand-title">后厨管理</div>
+          <div class="brand-row">
+            <span class="brand-title">毛桃猫猫炒菜</span>
+            <span class="ver-pill">v2.0.5</span>
+          </div>
+          <div class="status-line">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="status-text">联动中 · 图鉴 0/40</span>
+          </div>
         </div>
       </div>
-      <div class="header-right">
-        <div class="wallet-pill"><span class="coin-dot"></span><strong id="coin-count">50</strong><span>金币</span></div>
-        <button class="close-btn" id="close-btn" type="button" aria-label="关闭">×</button>
-      </div>
+      <button class="close-btn" id="close-btn" type="button" aria-label="关闭">×</button>
     </header>
+
     <nav class="tabs" role="tablist">
-      <button type="button" role="tab" aria-selected="true" data-tab="staples">主食</button>
-      <button type="button" role="tab" aria-selected="false" data-tab="ingredients">食材</button>
-      <button type="button" role="tab" aria-selected="false" data-tab="seasonings">调味</button>
-      <button type="button" role="tab" aria-selected="false" data-tab="wardrobe">装扮</button>
-      <button type="button" role="tab" aria-selected="false" data-tab="cookbook">图鉴 <span id="recipe-count">0/40</span></button>
+      <button type="button" class="tab active" data-tab="appearance">外观</button>
+      <button type="button" class="tab" data-tab="prep">备菜</button>
+      <button type="button" class="tab" data-tab="wardrobe">衣柜 <span class="coin-chip">🪙 <span id="coin-count">50</span></span></button>
+      <button type="button" class="tab" data-tab="cookbook">图鉴</button>
+      <button type="button" class="tab" data-tab="settings">设置</button>
     </nav>
+
     <main class="panel" id="panel-content"></main>
-    <footer class="footer-note" id="footer-note">按住顶部栏可在桌面任意位置拖动后厨；选择的主食、食材和装扮实时生效。</footer>
+
+    <footer class="footer">
+      <button type="button" class="footer-btn" id="btn-hide">隐藏宠物</button>
+      <button type="button" class="footer-btn" id="btn-stow">收纳厨具</button>
+      <button type="button" class="quit-btn" id="btn-quit">退出</button>
+    </footer>
   </div>
   <script src="tauri-bridge.js"></script>
   <script type="module" src="menu.js"></script>

@@ -1,9 +1,11 @@
+import { catPreviewSvg } from './cat-preview.js';
+
 const api = window.maotao;
 const SAVE_KEY = 'maotao_pizza_save_v1';
 
 const wardrobe = {
   coats: [
-    { id: 'silvertabby', name: '银虎斑（毛桃）', cost: 0 },
+    { id: 'silvertabby', name: '银虎斑', cost: 0 },
     { id: 'solidblack', name: '黑猫', cost: 0 },
     { id: 'black', name: '奶牛猫', cost: 20 },
     { id: 'orange', name: '橘猫', cost: 25 },
@@ -18,57 +20,57 @@ const wardrobe = {
   ],
   hats: [
     { id: 'none', name: '不戴', cost: 0 },
-    { id: 'headphones', name: '经典头戴', cost: 0 },
+    { id: 'headphones', name: '经典头戴', cost: 0, defaultHex: '#83b29a' },
     { id: 'chefhat', name: '厨师帽', cost: 0 },
-    { id: 'crown', name: '迷你皇冠', cost: 0 },
-    { id: 'xmas', name: '圣诞帽', cost: 0 },
-    { id: 'birthday', name: '生日派对帽', cost: 0 },
-    { id: 'sprout', name: '小嫩芽', cost: 10 },
-    { id: 'flower', name: '小雏菊', cost: 10 },
-    { id: 'beret', name: '画家贝雷帽', cost: 15 },
-    { id: 'star', name: '伴星发卡', cost: 15 },
-    { id: 'fish', name: '嘴叼鱼干', cost: 15 },
-    { id: 'retro', name: '复古细梁', cost: 15 },
-    { id: 'glasses', name: '金丝眼镜', cost: 15 },
-    { id: 'shades', name: '酷盖墨镜', cost: 20 },
-    { id: 'wizard', name: '巫师尖帽', cost: 20 },
-    { id: 'dizzy', name: '眩晕星星', cost: 20 },
-    { id: 'halo', name: '天使光环', cost: 25 },
-    { id: 'shark', name: '小鲨鱼头套', cost: 20 },
-    { id: 'bunny', name: '兔兔头套', cost: 20 },
-    { id: 'bear', name: '小熊头套', cost: 20 },
-    { id: 'egg', name: '荷包蛋头套', cost: 20 },
-    { id: 'panda', name: '熊猫头套', cost: 20 },
-    { id: 'chick', name: '小鸡头套', cost: 20 },
-    { id: 'frog', name: '青蛙头套', cost: 20 },
-    { id: 'puppy', name: '小狗头套', cost: 20 },
-    { id: 'saltedfish', name: '咸鱼头套', cost: 20 },
-    { id: 'crystalcrown', name: '雪花水晶冠', cost: 25 },
-    { id: 'hollybow', name: '冬青蝴蝶结', cost: 15 },
-    { id: 'heartarrow', name: '爱心箭穿头', cost: 20 },
-    { id: 'rose', name: '嘴叼玫瑰', cost: 15 },
-    { id: 'xmas_star', name: '圣诞星帽子', cost: 35 }
+    { id: 'crown', name: '迷你皇冠', cost: 0, defaultHex: '#f5c547' },
+    { id: 'xmas', name: '圣诞帽', cost: 0, badge: '节日', defaultHex: '#d9483b' },
+    { id: 'birthday', name: '生日派对帽', cost: 0, badge: '节日', defaultHex: '#6eb2e6' },
+    { id: 'sprout', name: '小嫩芽', cost: 10, defaultHex: '#78c668' },
+    { id: 'flower', name: '小雏菊', cost: 10, defaultHex: '#fff9eb' },
+    { id: 'beret', name: '画家贝雷帽', cost: 15, defaultHex: '#c4453d' },
+    { id: 'star', name: '伴星发卡', cost: 15, defaultHex: '#f4c443' },
+    { id: 'fish', name: '嘴叼鱼干', cost: 15, defaultHex: '#e39a4c' },
+    { id: 'retro', name: '复古细梁', cost: 15, defaultHex: '#77a687' },
+    { id: 'glasses', name: '金丝眼镜', cost: 15, defaultHex: '#d9a441' },
+    { id: 'shades', name: '酷盖墨镜', cost: 20, defaultHex: '#262628' },
+    { id: 'wizard', name: '巫师尖帽', cost: 20, defaultHex: '#2d3561' },
+    { id: 'dizzy', name: '眩晕星星', cost: 20, badge: '特效', defaultHex: '#ffea45' },
+    { id: 'halo', name: '天使光环', cost: 25, badge: '特效', defaultHex: '#ffe270' },
+    { id: 'shark', name: '小鲨鱼头套', cost: 20, badge: '头套', defaultHex: '#6d92ad' },
+    { id: 'bunny', name: '兔兔头套', cost: 20, badge: '头套', defaultHex: '#fcfaf6' },
+    { id: 'bear', name: '小熊头套', cost: 20, badge: '头套', defaultHex: '#cc8846' },
+    { id: 'egg', name: '荷包蛋头套', cost: 20, badge: '头套', defaultHex: '#f7b529' },
+    { id: 'panda', name: '熊猫头套', cost: 20, badge: '头套', defaultHex: '#222428' },
+    { id: 'chick', name: '小鸡头套', cost: 20, badge: '头套', defaultHex: '#f9d85c' },
+    { id: 'frog', name: '青蛙头套', cost: 20, badge: '头套', defaultHex: '#7ec868' },
+    { id: 'puppy', name: '小狗头套', cost: 20, badge: '头套', defaultHex: '#f4e2c6' },
+    { id: 'saltedfish', name: '咸鱼头套', cost: 20, badge: '头套', defaultHex: '#7b9fb8' },
+    { id: 'crystalcrown', name: '雪花水晶冠', cost: 25, badge: '圣诞', defaultHex: '#9ee0ff' },
+    { id: 'hollybow', name: '冬青蝴蝶结', cost: 15, badge: '圣诞', defaultHex: '#c93438' },
+    { id: 'heartarrow', name: '爱心箭穿头', cost: 20, defaultHex: '#e84364' },
+    { id: 'rose', name: '嘴叼玫瑰', cost: 15, defaultHex: '#d92b45' },
+    { id: 'xmas_star', name: '圣诞星帽子', cost: 35, badge: '圣诞', defaultHex: '#f4c443' }
   ],
   necks: [
     { id: 'none', name: '不戴', cost: 0 },
-    { id: 'bell', name: '铃铛项圈', cost: 0 },
-    { id: 'bowtie', name: '小领结', cost: 15 },
-    { id: 'bib', name: '小鱼围兜', cost: 15 },
-    { id: 'lace', name: '蕾丝领', cost: 15 },
-    { id: 'pearl', name: '珍珠项链', cost: 15 },
-    { id: 'scarf', name: '暖冬围巾', cost: 20 },
-    { id: 'tie', name: '程序员领带', cost: 25 },
-    { id: 'omamori', name: '招财御守', cost: 15 },
-    { id: 'workbadge', name: '摸鱼工牌', cost: 15 },
-    { id: 'camera', name: '复古相机', cost: 20 },
-    { id: 'magiccape', name: '魔法披风', cost: 25 },
-    { id: 'xmascape', name: '圣诞斗篷', cost: 0 },
-    { id: 'butterflywings', name: '琉璃蝶翼', cost: 25 },
-    { id: 'snowwings', name: '冰晶雪翼', cost: 25 },
-    { id: 'angelwings', name: '天使羽翼', cost: 25 },
-    { id: 'cone', name: '伊丽莎白圈', cost: 20 },
-    { id: 'donut', name: '甜甜圈颈圈', cost: 25 },
-    { id: 'xmas_tree', name: '圣诞树衣服', cost: 40 }
+    { id: 'bell', name: '铃铛项圈', cost: 0, defaultHex: '#e04a42' },
+    { id: 'bowtie', name: '小领结', cost: 15, defaultHex: '#d9483b' },
+    { id: 'bib', name: '小鱼围兜', cost: 15, defaultHex: '#f3a8b8' },
+    { id: 'lace', name: '蕾丝领', cost: 15, defaultHex: '#fffaf2' },
+    { id: 'pearl', name: '珍珠项链', cost: 15, defaultHex: '#fff8eb' },
+    { id: 'scarf', name: '暖冬围巾', cost: 20, defaultHex: '#d6453d' },
+    { id: 'tie', name: '程序员领带', cost: 25, defaultHex: '#2e4a76' },
+    { id: 'omamori', name: '招财御守', cost: 15, defaultHex: '#d63d42' },
+    { id: 'workbadge', name: '摸鱼工牌', cost: 15, defaultHex: '#4b89c8' },
+    { id: 'camera', name: '复古相机', cost: 20, defaultHex: '#7b4c30' },
+    { id: 'magiccape', name: '魔法披风', cost: 25, defaultHex: '#2e3c78' },
+    { id: 'xmascape', name: '圣诞斗篷', cost: 0, badge: '节日', defaultHex: '#cf383c' },
+    { id: 'butterflywings', name: '琉璃蝶翼', cost: 25, defaultHex: '#8be4f5' },
+    { id: 'snowwings', name: '冰晶雪翼', cost: 25, badge: '圣诞', defaultHex: '#aee6ff' },
+    { id: 'angelwings', name: '天使羽翼', cost: 25, defaultHex: '#fffdf8' },
+    { id: 'cone', name: '伊丽莎白圈', cost: 20, defaultHex: '#ffffff' },
+    { id: 'donut', name: '甜甜圈颈圈', cost: 25, defaultHex: '#c89a6a' },
+    { id: 'xmas_tree', name: '圣诞树衣服', cost: 40, badge: '圣诞', defaultHex: '#1e5a34' }
   ]
 };
 
@@ -80,11 +82,19 @@ const defaultSave = {
 };
 
 let save = null;
+let currentTab = 'appearance';
+let wardrobeSub = 'head';
+
 const els = {
   header: document.getElementById('drag-header'),
   closeBtn: document.getElementById('close-btn'),
+  statusText: document.getElementById('status-text'),
   coinCount: document.getElementById('coin-count'),
-  panel: document.getElementById('panel-content')
+  tabs: [...document.querySelectorAll('.tabs .tab')],
+  panel: document.getElementById('panel-content'),
+  btnHide: document.getElementById('btn-hide'),
+  btnStow: document.getElementById('btn-stow'),
+  btnQuit: document.getElementById('btn-quit')
 };
 
 function copy(v) { return JSON.parse(JSON.stringify(v)); }
@@ -113,42 +123,90 @@ function persistAndSync() {
   api?.syncSave?.(save);
 }
 
+function renderAppearance() {
+  const frag = document.createDocumentFragment();
+  const h = document.createElement('div');
+  h.className = 'section-head';
+  h.innerHTML = '<span>选择花色</span><span>全系 12 款</span>';
+  const grid = document.createElement('div');
+  grid.className = 'coat-grid';
+  for (const c of wardrobe.coats) {
+    const owned = save.unlockedCoats.includes(c.id);
+    const active = save.coat === c.id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `coat-swatch-item${active ? ' active' : ''}`;
+    btn.dataset.group = 'coats';
+    btn.dataset.id = c.id;
+    btn.disabled = !owned && save.coins < c.cost;
+    btn.innerHTML = `<span class="coat-swatch-circle">${catPreviewSvg(c.id, 'coat')}</span><span class="coat-swatch-name">${c.name}</span>${owned ? '' : `<span class="coat-swatch-cost">🪙 ${c.cost}</span>`}`;
+    grid.appendChild(btn);
+  }
+  frag.append(h, grid);
+  els.panel.replaceChildren(frag);
+}
+
+function renderWardrobe() {
+  const frag = document.createDocumentFragment();
+  const sub = document.createElement('div');
+  sub.className = 'wardrobe-subtabs';
+  sub.innerHTML = `
+    <button type="button" class="wardrobe-tab${wardrobeSub === 'head' ? ' active' : ''}" data-sub="head"><span>🎩</span><span>头饰</span></button>
+    <button type="button" class="wardrobe-tab${wardrobeSub === 'neck' ? ' active' : ''}" data-sub="neck"><span>🎀</span><span>颈部</span></button>
+  `;
+  const grid = document.createElement('div');
+  grid.className = 'wardrobe-grid';
+  const group = wardrobeSub === 'head' ? 'hats' : 'necks';
+  const unlockKey = wardrobeSub === 'head' ? 'unlockedHats' : 'unlockedNecks';
+  const slot = wardrobeSub === 'head' ? 'hat' : 'neck';
+  const coatId = save.coat || 'silvertabby';
+  for (const item of wardrobe[group]) {
+    const owned = save[unlockKey].includes(item.id);
+    const active = save[slot] === item.id;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `w-card${active ? ' active' : ''}`;
+    card.dataset.group = group;
+    card.dataset.id = item.id;
+    card.disabled = !owned && save.coins < item.cost;
+    const badgeHtml = item.badge ? `<span class="w-badge">${item.badge}</span>` : '';
+    const meta = active ? '佩戴中' : owned ? (item.id === 'none' ? '未佩戴' : '已拥有') : `🪙 ${item.cost}`;
+    card.innerHTML = `${badgeHtml}<span class="w-thumb">${catPreviewSvg(coatId, wardrobeSub, item)}</span><span class="w-name">${item.name}</span><span class="w-meta">${meta}</span>`;
+    grid.appendChild(card);
+  }
+  frag.append(sub, grid);
+  els.panel.replaceChildren(frag);
+}
+
+function renderSettings() {
+  const pct = Math.round((save.scale || 1) * 100);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `
+    <div class="setting-card">
+      <div class="setting-top"><span>整体大小</span><span id="size-pct">${pct}%</span></div>
+      <input id="cat-size-range" type="range" min="55" max="145" step="5" value="${pct}">
+      <div class="preset-row">
+        ${[75, 100, 125, 145].map(v => `<button type="button" class="preset-btn${pct === v ? ' active' : ''}" data-size="${v}">${v}%</button>`).join('')}
+      </div>
+    </div>
+    <div class="setting-card">
+      <div class="setting-top"><span>桌面窗口</span><span>快捷键 · 右键</span></div>
+      <div class="preset-row" style="grid-template-columns: repeat(2, 1fr);">
+        <button type="button" class="preset-btn" data-win="center">移动到屏幕中央</button>
+        <button type="button" class="preset-btn" data-win="stow">收纳 / 恢复厨具</button>
+      </div>
+    </div>
+  `;
+  els.panel.replaceChildren(wrap);
+}
+
 function render() {
   els.coinCount.textContent = String(save.coins);
-  const wrap = document.createElement('div');
-  wrap.className = 'wardrobe-sections';
-  const defs = [
-    { key: 'coats', unlockKey: 'unlockedCoats', slot: 'coat', title: '猫猫花色' },
-    { key: 'hats', unlockKey: 'unlockedHats', slot: 'hat', title: '头饰 / 头套' },
-    { key: 'necks', unlockKey: 'unlockedNecks', slot: 'neck', title: '颈饰 / 衣服' }
-  ];
-  for (const def of defs) {
-    const sec = document.createElement('section');
-    sec.className = 'section-card';
-    const h2 = document.createElement('h2');
-    h2.textContent = def.title;
-    const row = document.createElement('div');
-    row.className = 'pill-row';
-    for (const c of wardrobe[def.key]) {
-      const unlocked = save[def.unlockKey].includes(c.id);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pill-btn';
-      btn.dataset.group = def.key;
-      btn.dataset.id = c.id;
-      btn.textContent = unlocked ? c.name : `${c.name} · ${c.cost}`;
-      btn.setAttribute('aria-pressed', String(save[def.slot] === c.id));
-      btn.disabled = !unlocked && save.coins < c.cost;
-      row.appendChild(btn);
-    }
-    sec.append(h2, row);
-    wrap.appendChild(sec);
-  }
-  const sizeSec = document.createElement('section');
-  sizeSec.className = 'section-card';
-  sizeSec.innerHTML = `<h2>小猫与烤炉大小</h2><label class="size-row"><input id="cat-size-range" type="range" min="55" max="145" step="5" value="${Math.round((save.scale || 1) * 100)}"><output id="cat-size-out">${Math.round((save.scale || 1) * 100)}%</output></label>`;
-  wrap.appendChild(sizeSec);
-  els.panel.replaceChildren(wrap);
+  els.statusText.textContent = `联动中 · 已烤 ${save.pies} 张披萨`;
+  for (const b of els.tabs) b.classList.toggle('active', b.dataset.tab === currentTab);
+  if (currentTab === 'appearance') renderAppearance();
+  else if (currentTab === 'wardrobe') renderWardrobe();
+  else renderSettings();
 }
 
 save = loadSave();
@@ -158,7 +216,27 @@ els.header.addEventListener('pointerdown', e => {
   if (e.button === 0 && !e.target.closest('button')) api?.menuDragStart?.();
 });
 els.closeBtn.addEventListener('click', () => api?.closeMenu?.());
+els.btnHide.addEventListener('click', () => api?.toggleVisible?.());
+els.btnStow.addEventListener('click', () => api?.toggleStow?.());
+els.btnQuit.addEventListener('click', () => api?.quitApp?.());
+els.tabs.forEach(b => b.addEventListener('click', () => { currentTab = b.dataset.tab; render(); }));
+
 els.panel.addEventListener('click', e => {
+  const subBtn = e.target.closest('[data-sub]');
+  if (subBtn) { wardrobeSub = subBtn.dataset.sub; render(); return; }
+  const sizeBtn = e.target.closest('[data-size]');
+  if (sizeBtn) {
+    save.scale = Number(sizeBtn.dataset.size) / 100;
+    persistAndSync();
+    render();
+    return;
+  }
+  const winBtn = e.target.closest('[data-win]');
+  if (winBtn) {
+    if (winBtn.dataset.win === 'center') api?.centerPet?.();
+    else api?.toggleStow?.();
+    return;
+  }
   const btn = e.target.closest('button[data-group]');
   if (!btn || btn.disabled) return;
   const { group, id } = btn.dataset;
@@ -178,12 +256,14 @@ els.panel.addEventListener('click', e => {
   persistAndSync();
   render();
 });
+
 els.panel.addEventListener('input', e => {
   if (e.target?.id !== 'cat-size-range') return;
   save.scale = Math.max(0.55, Math.min(1.45, Number(e.target.value) / 100));
-  const out = document.getElementById('cat-size-out');
-  if (out) out.textContent = `${Math.round(save.scale * 100)}%`;
+  const pctEl = document.getElementById('size-pct');
+  if (pctEl) pctEl.textContent = `${Math.round(save.scale * 100)}%`;
   persistAndSync();
 });
+
 api?.onMenuOpen?.(() => { save = loadSave(); render(); });
 api?.onSaveSync?.(next => { if (next) { save = next; render(); } });

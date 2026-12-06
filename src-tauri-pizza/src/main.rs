@@ -136,6 +136,33 @@ fn monitor_work_area(win: &WebviewWindow) -> (i32, i32, i32, i32) {
     (0, 0, 1920, 1080)
 }
 
+fn monitor_work_area_at(win: &WebviewWindow, cx: f64, cy: f64) -> (i32, i32, i32, i32) {
+    if let Ok(monitors) = win.available_monitors() {
+        for m in monitors {
+            let p = m.position();
+            let s = m.size();
+            let rx = p.x as f64;
+            let ry = p.y as f64;
+            if cx >= rx && cx < rx + s.width as f64 && cy >= ry && cy < ry + s.height as f64 {
+                let wa = m.work_area();
+                return (wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32);
+            }
+        }
+    }
+    monitor_work_area(win)
+}
+
+fn fit_pet_drag(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
+    let pad_x = (w as f64 * 0.34).round() as i32;
+    let pad_top = (h as f64 * 0.14).round() as i32;
+    let pad_bot = (h as f64 * 0.22).round() as i32;
+    let min_x = wx - pad_x;
+    let max_x = wx + ww - (w - pad_x);
+    let min_y = wy - pad_top;
+    let max_y = wy + wh - (h - pad_bot);
+    (x.clamp(min_x, max_x.max(min_x)), y.clamp(min_y, max_y.max(min_y)))
+}
+
 fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
     let max_x = wx + (ww - w).max(0);
     let max_y = wy + (wh - h).max(0);
@@ -183,7 +210,7 @@ fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
     }
     let win = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("/src/pizza/menu.html".into()))
         .title("毛桃猫猫烤披萨 · 控制面板")
-        .inner_size(600.0, 500.0)
+        .inner_size(388.0, 626.0)
         .resizable(false)
         .decorations(false)
         .transparent(true)
@@ -213,8 +240,8 @@ fn show_kitchen(app: &AppHandle) {
             if let Some(pet_win) = app.get_webview_window("pizza") {
                 if let (Ok(pos), Ok(size)) = (pet_win.outer_position(), pet_win.inner_size()) {
                     let (wx, wy, ww, wh) = monitor_work_area(&pet_win);
-                    let mw = 600;
-                    let mh = 500;
+                    let mw = 388;
+                    let mh = 626;
                     let tx = pos.x + (size.width as i32 - mw) / 2;
                     let ty = pos.y - 40;
                     let (nx, ny) = fit_position(tx, ty, mw, mh, wx, wy, ww, wh);
@@ -389,6 +416,26 @@ fn pizza_sync_save(app: AppHandle, payload: Value) {
     let _ = app.emit_to("menu", "pizza:save-sync", payload);
 }
 
+#[tauri::command]
+fn pizza_toggle_stow(app: AppHandle) {
+    let _ = app.emit_to("pizza", "pizza:stow-toggle", ());
+}
+
+#[tauri::command]
+fn pizza_toggle_visible(app: AppHandle) {
+    toggle_pizza_visible(&app);
+}
+
+#[tauri::command]
+fn pizza_center(app: AppHandle) {
+    place_pizza(&app, "center");
+}
+
+#[tauri::command]
+fn pizza_quit(app: AppHandle) {
+    handle_menu_action(&app, "quit");
+}
+
 fn start_poll_thread(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(16));
@@ -405,10 +452,10 @@ fn start_poll_thread(app: AppHandle) {
 
         let pet_drag = app.state::<AppState>().0.lock().ok().and_then(|g| g.drag.clone());
         if let Some(d) = pet_drag {
-            let (wx, wy, ww, wh) = monitor_work_area(&win);
+            let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
             let target_x = (d.win_x as f64 + cursor.x - d.cursor_x).round() as i32;
             let target_y = (d.win_y as f64 + cursor.y - d.cursor_y).round() as i32;
-            let (nx, ny) = fit_position(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);
+            let (nx, ny) = fit_pet_drag(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);
             if let Ok(cur) = win.outer_position() {
                 if cur.x != nx || cur.y != ny {
                     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
@@ -482,6 +529,10 @@ fn main() {
             pizza_menu_drag_start,
             pizza_close_menu,
             pizza_sync_save,
+            pizza_toggle_stow,
+            pizza_toggle_visible,
+            pizza_center,
+            pizza_quit,
         ])
         .setup(|app| {
             active_game_owner::activate("pizza");
