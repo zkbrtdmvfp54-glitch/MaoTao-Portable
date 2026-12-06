@@ -206,11 +206,15 @@ function persist() {
   catch (error) { console.warn('猫猫炒菜存档写入失败', error); }
   api?.syncSave?.(save);
 }
-function showToast(message, duration = 1500) {
+function showToast(message, duration = 1500, servingToast = false) {
   els.toast.textContent = message;
+  els.toast.classList.toggle('is-serving-toast', Boolean(servingToast));
   els.toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { els.toast.hidden = true; }, duration);
+  toastTimer = setTimeout(() => {
+    els.toast.hidden = true;
+    els.toast.classList.remove('is-serving-toast');
+  }, duration);
 }
 function updateCoinCount() {
   els.coinCount.textContent = String(save.coins);
@@ -341,7 +345,7 @@ function getBatchRecipe() {
 
 function showServedFood(recipe, reward) {
   wokScene?.serve(recipe, batch);
-  showToast(`${recipe.name} · 金币 +${reward}`, 1450);
+  showToast(`🍲 ${recipe.name} · +${reward} 金币`, 1800, true);
   els.progressLabel.textContent = `${recipe.name} · +${reward} 金币`;
 }
 
@@ -752,9 +756,16 @@ function pointerDown(event) {
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
     return;
   }
-  // The cat's own parts answer a press: the tail and the nose, and the head pets itself.
+  // The cat's own parts answer a stationary click, while dragging (> 5px) moves the cat window.
   const part = wokScene?.hitPart?.(event.clientX, event.clientY, els.catHost);
-  if (part) { wokScene?.poke?.(part); return; }
+  const point = eventPoint(event);
+  const sc = save?.catScale || 1;
+  const inCatBody = Math.abs(point.x - 400) <= 130 * sc && point.y >= 260 - 210 * sc && point.y <= 260 + 95 * sc;
+  if (part || inCatBody) {
+    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part };
+    try { els.stage.setPointerCapture(event.pointerId); } catch {}
+    return;
+  }
   // A press on the pan starts a mouse toss: push it out, flick it back.
   if (wokScene?.hitWok?.(event.clientX, event.clientY, els.catHost)) {
     const ndc = stageNdc(event);
@@ -763,12 +774,9 @@ function pointerDown(event) {
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
     return;
   }
-  const point = eventPoint(event);
-  if (point.x >= 290 && point.x <= 510 && point.y >= 90 && point.y <= 330) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed };
-    try { els.stage.setPointerCapture(event.pointerId); } catch {}
-  } else {
-    if (!isStowed) cookAction();
+  if (!isStowed) {
+    if (gameState === 'TOSSING') tossAction(false);
+    else cookAction();
   }
 }
 
@@ -798,14 +806,17 @@ function pointerUp(event) {
     const moved = wokDrag.moved;
     wokDrag = null;
     const tossed = wokScene?.wokDragEnd?.();
-    if (!tossed && !moved && !isStowed) cookAction();
+    if (!tossed && !moved && !isStowed) {
+      if (gameState === 'TOSSING') tossAction(false);
+      else cookAction();
+    }
     try { els.stage.releasePointerCapture(event.pointerId); } catch {}
     return;
   }
   if (!dragStart) return;
   clearTimeout(peekPressTimer);
   peekPressTimer = null;
-  const { moved, stowedBefore, tucked } = dragStart;
+  const { moved, stowedBefore, tucked, part } = dragStart;
   dragStart = null;
   if (tucked) api.edgePeekPress?.(false);
   if (moved) {
@@ -815,12 +826,19 @@ function pointerUp(event) {
     if (!edgePeekSide && !stowedBefore) setStowed(false);
   } else if (tucked) {
     wokScene?.poke?.('head');
+  } else if (part) {
+    if (!stowedBefore) setStowed(false);
+    wokScene?.poke?.(part);
   } else {
     if (!stowedBefore) setStowed(false);
-    cookAction();
+    if (gameState === 'TOSSING') tossAction(false);
+    else cookAction();
   }
   try { els.stage.releasePointerCapture(event.pointerId); } catch {}
 }
+
+let lastShakeCursor = null;
+let shakeCooldownUntil = 0;
 
 function trackCursor(point) {
   if (!catApi || !point || point.inside === false) return;
@@ -829,6 +847,19 @@ function trackCursor(point) {
   const x = Math.max(-1.4, Math.min(1.4, point.x / WIDTH * 2 - 1));
   const y = Math.max(-1.4, Math.min(1.4, 1 - point.y / HEIGHT * 2));
   catApi.setPointerNdc(x, y);
+
+  const now = performance.now();
+  if (lastShakeCursor) {
+    const dt = now - lastShakeCursor.t;
+    const dx = point.x - lastShakeCursor.x;
+    const dy = point.y - lastShakeCursor.y;
+    const dist = Math.hypot(dx, dy);
+    if (dt > 0 && dt < 220 && dist >= 36 && now > shakeCooldownUntil && gameState === 'TOSSING' && !isStowed && els.kitchen.hidden) {
+      shakeCooldownUntil = now + 260;
+      tossAction(false);
+    }
+  }
+  lastShakeCursor = { x: point.x, y: point.y, t: now };
 }
 
 function keyboardAction(event) {

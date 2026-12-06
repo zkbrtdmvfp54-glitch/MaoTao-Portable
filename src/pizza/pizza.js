@@ -368,12 +368,13 @@ function pointerDown(event) {
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
     return;
   }
-  // The cat's own parts answer a press: the tail and the nose, and the head pets itself.
+  // The cat's own parts answer a stationary click, while dragging (> 5px) moves the cat window.
   const part = pizza3d?.hitPart?.(event.clientX, event.clientY, els.host);
-  if (part) { pizza3d?.poke?.(part); return; }
   const point = eventPoint(event);
-  if (point.x >= 262 && point.x <= 542 && point.y >= 40 && point.y <= 262) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed };
+  const sc = save?.scale || 1;
+  const inCatBody = Math.abs(point.x - 400) <= 145 * sc && point.y >= 260 - 220 * sc && point.y <= 260 + 50 * sc;
+  if (part || inCatBody) {
+    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
   } else {
     if (!isStowed) gameAction();
@@ -387,7 +388,7 @@ function pointerUp(event) {
   if (!dragStart) return;
   clearTimeout(peekPressTimer);
   peekPressTimer = null;
-  const { moved, stowedBefore, tucked } = dragStart;
+  const { moved, stowedBefore, tucked, part } = dragStart;
   dragStart = null;
   if (tucked) api.edgePeekPress?.(false);
   if (moved) {
@@ -397,6 +398,9 @@ function pointerUp(event) {
     if (!edgePeekSide && !stowedBefore) setStowed(false);
   } else if (tucked) {
     pizza3d?.poke?.('head');
+  } else if (part) {
+    if (!stowedBefore) setStowed(false);
+    pizza3d?.poke?.(part);
   } else {
     if (!stowedBefore) setStowed(false);
     gameAction();

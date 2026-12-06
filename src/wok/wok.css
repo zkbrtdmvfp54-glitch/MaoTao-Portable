@@ -75,6 +75,26 @@ button { font: inherit; }
 .stow-control[aria-pressed="true"] { border-color: rgba(243, 156, 43, 0.45); background: #151412; color: #fffdf8; }
 .pet-control:focus-visible, .drawer-tabs button:focus-visible, .close-button:focus-visible, .drawer-content button:focus-visible { outline: 2px solid #f39c2b; outline-offset: 2px; }
 .pet-control, .progress-pill, .pet-toast { display: none !important; }
+.pet-toast.is-serving-toast {
+  position: absolute;
+  z-index: 9;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(21, 20, 18, 0.9);
+  border: 1.5px solid rgba(243, 156, 43, 0.72);
+  box-shadow: 0 8px 20px rgba(21, 20, 18, 0.24);
+  color: #fffdf8;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 .kitchen-drawer {
   position: absolute;
