@@ -106,6 +106,14 @@ button { font: inherit; }
 .coat-swatch-name { font-size: 10.5px; font-weight: 700; color: var(--ink); line-height: 1.15; }
 .coat-swatch-cost { font-size: 9.5px; color: var(--accent-text); font-weight: 700; }
 
+.eye-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.eye-swatch {
+  width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line);
+  cursor: pointer; padding: 0; transition: transform 110ms, border-color 120ms, box-shadow 120ms;
+}
+.eye-swatch:hover { transform: scale(1.08); }
+.eye-swatch.active { border: 2.5px solid #151412; box-shadow: 0 0 0 2px #f39c2b; }
+
 .wardrobe-subtabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
 .wardrobe-tab {
   height: 54px; border-radius: 13px; border: 1.5px solid var(--line);

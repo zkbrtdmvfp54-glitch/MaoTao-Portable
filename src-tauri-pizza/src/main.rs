@@ -153,7 +153,7 @@ fn monitor_work_area_at(win: &WebviewWindow, cx: f64, cy: f64) -> (i32, i32, i32
 }
 
 fn fit_pet_drag(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
-    let pad_x = (w as f64 * 0.34).round() as i32;
+    let pad_x = (w as f64 * 0.44).round() as i32;
     let pad_top = (h as f64 * 0.14).round() as i32;
     let pad_bot = (h as f64 * 0.22).round() as i32;
     let min_x = wx - pad_x;
@@ -364,9 +364,29 @@ fn pizza_drag_end(app: AppHandle) {
     };
     if was_dragging {
         if let Some(win) = app.get_webview_window("pizza") {
-            if let Ok(pos) = win.outer_position() {
+            if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
+                let cx = pos.x as f64 + size.width as f64 * 0.5;
+                let cy = pos.y as f64 + size.height as f64 * 0.5;
+                let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);
+                let w = size.width as i32;
+                let pad_x = (w as f64 * 0.44).round() as i32;
+                let left_snap_x = wx - pad_x;
+                let right_snap_x = wx + ww - (w - pad_x);
+                let mut final_x = pos.x;
+                let mut peek: Option<&str> = None;
+                if pos.x <= left_snap_x + 32 {
+                    final_x = left_snap_x;
+                    peek = Some("left");
+                } else if pos.x >= right_snap_x - 32 {
+                    final_x = right_snap_x;
+                    peek = Some("right");
+                }
+                if final_x != pos.x {
+                    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(final_x, pos.y)));
+                }
+                let _ = app.emit_to("pizza", "pizza:edge-peek", peek);
                 if let Ok(mut g) = app.state::<AppState>().0.lock() {
-                    g.store.prefs.position = Some(Position { x: pos.x, y: pos.y });
+                    g.store.prefs.position = Some(Position { x: final_x, y: pos.y });
                     g.store.save();
                 }
             }

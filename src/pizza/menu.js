@@ -74,8 +74,19 @@ const wardrobe = {
   ]
 };
 
+const EYES = [
+  { id: 'auto', title: '跟随毛色', bg: 'conic-gradient(#45a3e5, #e8b838, #5ec27e, #e688a8, #45a3e5)' },
+  { id: 'gold', title: '金色', bg: '#f2c240' },
+  { id: 'emerald', title: '翠绿色', bg: '#5ec27e' },
+  { id: 'blue', title: '蓝宝石', bg: '#45a3e5' },
+  { id: 'amber', title: '琥珀色', bg: '#e89c32' },
+  { id: 'odd', title: '鸳鸯眼', bg: 'linear-gradient(90deg, #45a3e5 50%, #e8b838 50%)' },
+  { id: 'violet', title: '紫罗兰', bg: '#9a7ee0' },
+  { id: 'rose', title: '樱花粉', bg: '#e688a8' }
+];
+
 const defaultSave = {
-  coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', scale: 1,
+  coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', eyeColor: 'auto', scale: 1,
   unlockedCoats: ['silvertabby', 'solidblack'],
   unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
   unlockedNecks: ['none', 'bell', 'xmascape']
@@ -112,6 +123,7 @@ function loadSave() {
       if (wardrobe.coats.some(x => x.id === raw.coat) && result.unlockedCoats.includes(raw.coat)) result.coat = raw.coat;
       if (wardrobe.hats.some(x => x.id === raw.hat) && result.unlockedHats.includes(raw.hat)) result.hat = raw.hat;
       if (wardrobe.necks.some(x => x.id === raw.neck) && result.unlockedNecks.includes(raw.neck)) result.neck = raw.neck;
+      if (typeof raw.eyeColor === 'string' && EYES.some(e => e.id === raw.eyeColor)) result.eyeColor = raw.eyeColor;
       if (Number.isFinite(raw.scale)) result.scale = Math.max(0.55, Math.min(1.45, raw.scale));
     }
   } catch {}
@@ -143,6 +155,22 @@ function renderAppearance() {
     grid.appendChild(btn);
   }
   frag.append(h, grid);
+  const eh = document.createElement('div');
+  eh.className = 'section-head';
+  const curEye = EYES.find(e => e.id === (save.eyeColor || 'auto')) || EYES[0];
+  eh.innerHTML = `<span>眼睛颜色</span><span>${curEye.title}</span>`;
+  const eyeRow = document.createElement('div');
+  eyeRow.className = 'eye-row';
+  for (const e of EYES) {
+    const eb = document.createElement('button');
+    eb.type = 'button';
+    eb.className = `eye-swatch${(save.eyeColor || 'auto') === e.id ? ' active' : ''}`;
+    eb.dataset.eye = e.id;
+    eb.title = e.title;
+    eb.style.background = e.bg;
+    eyeRow.appendChild(eb);
+  }
+  frag.append(eh, eyeRow);
   els.panel.replaceChildren(frag);
 }
 
@@ -224,6 +252,8 @@ els.tabs.forEach(b => b.addEventListener('click', () => { currentTab = b.dataset
 els.panel.addEventListener('click', e => {
   const subBtn = e.target.closest('[data-sub]');
   if (subBtn) { wardrobeSub = subBtn.dataset.sub; render(); return; }
+  const eyeBtn = e.target.closest('[data-eye]');
+  if (eyeBtn) { save.eyeColor = eyeBtn.dataset.eye; persistAndSync(); render(); return; }
   const sizeBtn = e.target.closest('[data-size]');
   if (sizeBtn) {
     save.scale = Number(sizeBtn.dataset.size) / 100;

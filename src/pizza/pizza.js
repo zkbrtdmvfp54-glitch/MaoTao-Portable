@@ -387,7 +387,7 @@ async function start() {
   const preferences = await api.getPreferences();
   catApi = window.createCat(els.host, {
     coat: save.coat || preferences?.coat || 'silvertabby',
-    eyeColor: preferences?.eyeColor || 'auto',
+    eyeColor: save.eyeColor || preferences?.eyeColor || 'auto',
     accessory: save.hat,
     neckAccessory: save.neck || 'none',
     keyboardStyle: 'cream',
@@ -446,7 +446,7 @@ async function start() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
     if (catApi) {
       if (save.coat !== prevCoat && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.coat);
-      catApi.setOptions({ coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none' });
+      catApi.setOptions({ coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none', eyeColor: save.eyeColor || 'auto' });
     }
     applyPizzaScale();
     updateCoins();

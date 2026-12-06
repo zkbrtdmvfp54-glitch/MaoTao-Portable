@@ -311,7 +311,10 @@ function updateCookVisuals() {
   wokScene.setWok(save.equipped.wok);
   wokScene.setSpatula(save.equipped.spatula);
   setHat(save.equipped.hat);
-  catApi?.setOptions?.({ neckAccessory: save.equipped.neck || 'apron' });
+  catApi?.setOptions?.({
+    neckAccessory: save.equipped.neck || 'apron',
+    eyeColor: save.eyeColor || 'auto'
+  });
 }
 
 function getBatchRecipe() {
@@ -845,7 +848,7 @@ function initModel(preferences) {
     if (typeof window.createCat !== 'function' || !window.THREE) throw new Error('本地 3D 猫模型未载入');
     catApi = window.createCat(els.catHost, {
       coat: save.equipped.coat === 'maotao' ? 'silvertabby' : (save.equipped.coat || 'silvertabby'),
-      eyeColor: preferences?.eyeColor || 'auto',
+      eyeColor: save.eyeColor || preferences?.eyeColor || 'auto',
       accessory: 'chefhat',
       neckAccessory: save.equipped.neck || 'apron',
       keyboardStyle: 'cream',

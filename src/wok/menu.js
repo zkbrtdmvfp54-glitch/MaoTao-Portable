@@ -83,9 +83,21 @@ const wardrobe = {
   ]
 };
 
+const EYES = [
+  { id: 'auto', title: '跟随毛色', bg: 'conic-gradient(#45a3e5, #e8b838, #5ec27e, #e688a8, #45a3e5)' },
+  { id: 'gold', title: '金色', bg: '#f2c240' },
+  { id: 'emerald', title: '翠绿色', bg: '#5ec27e' },
+  { id: 'blue', title: '蓝宝石', bg: '#45a3e5' },
+  { id: 'amber', title: '琥珀色', bg: '#e89c32' },
+  { id: 'odd', title: '鸳鸯眼', bg: 'linear-gradient(90deg, #45a3e5 50%, #e8b838 50%)' },
+  { id: 'violet', title: '紫罗兰', bg: '#9a7ee0' },
+  { id: 'rose', title: '樱花粉', bg: '#e688a8' }
+];
+
 const defaultSave = {
   coins: 50,
   catScale: 1,
+  eyeColor: 'auto',
   unlocked: {
     staples: ['rice', 'instant_noodle'],
     ingredients: ['egg', 'greens'],
@@ -132,6 +144,7 @@ function loadSave() {
   if (raw && typeof raw === 'object') {
     if (Number.isSafeInteger(raw.coins) && raw.coins >= 0) result.coins = raw.coins;
     if (Number.isFinite(raw.catScale)) result.catScale = Math.max(0.55, Math.min(1.45, raw.catScale));
+    if (typeof raw.eyeColor === 'string' && EYES.some(e => e.id === raw.eyeColor)) result.eyeColor = raw.eyeColor;
     for (const group of ['staples', 'ingredients', 'seasonings', ...Object.keys(wardrobe)]) {
       const valid = group in wardrobe
         ? new Set(wardrobe[group].map(item => item.id))
@@ -197,6 +210,23 @@ function renderAppearance() {
     grid.appendChild(btn);
   }
   frag.append(h, grid);
+
+  const eh = document.createElement('div');
+  eh.className = 'section-head';
+  const curEye = EYES.find(e => e.id === (save.eyeColor || 'auto')) || EYES[0];
+  eh.innerHTML = `<span>眼睛颜色</span><span>${curEye.title}</span>`;
+  const eyeRow = document.createElement('div');
+  eyeRow.className = 'eye-row';
+  for (const e of EYES) {
+    const eb = document.createElement('button');
+    eb.type = 'button';
+    eb.className = `eye-swatch${(save.eyeColor || 'auto') === e.id ? ' active' : ''}`;
+    eb.dataset.eye = e.id;
+    eb.title = e.title;
+    eb.style.background = e.bg;
+    eyeRow.appendChild(eb);
+  }
+  frag.append(eh, eyeRow);
 
   for (const [group, title, slot] of [['woks', '炒锅款式', 'wok'], ['spatulas', '锅铲款式', 'spatula']]) {
     const sh = document.createElement('div');
@@ -356,6 +386,8 @@ async function init() {
   els.panel.addEventListener('click', e => {
     const subBtn = e.target.closest('[data-sub]');
     if (subBtn) { wardrobeSub = subBtn.dataset.sub; render(); return; }
+    const eyeBtn = e.target.closest('[data-eye]');
+    if (eyeBtn) { save.eyeColor = eyeBtn.dataset.eye; persistAndSync(); render(); return; }
     const sizeBtn = e.target.closest('[data-size]');
     if (sizeBtn) {
       save.catScale = Number(sizeBtn.dataset.size) / 100;

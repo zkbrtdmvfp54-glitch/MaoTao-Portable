@@ -39,6 +39,7 @@
     onKitchenToggle: callback => on('wok:kitchen-toggle', callback),
     onMenuOpen: callback => on('wok:menu-open', callback),
     onSaveSync: callback => on('wok:save-sync', callback),
-    onStowToggle: callback => on('wok:stow-toggle', callback)
+    onStowToggle: callback => on('wok:stow-toggle', callback),
+    onEdgePeek: callback => on('wok:edge-peek', callback)
   });
 })();

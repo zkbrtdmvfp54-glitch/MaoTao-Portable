@@ -33,6 +33,7 @@
     onPanelToggle: callback => on('pizza:panel-toggle', callback),
     onMenuOpen: callback => on('pizza:menu-open', callback),
     onSaveSync: callback => on('pizza:save-sync', callback),
-    onStowToggle: callback => on('pizza:stow-toggle', callback)
+    onStowToggle: callback => on('pizza:stow-toggle', callback),
+    onEdgePeek: callback => on('pizza:edge-peek', callback)
   });
 })();
