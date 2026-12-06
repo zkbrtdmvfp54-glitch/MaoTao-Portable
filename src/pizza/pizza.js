@@ -75,6 +75,8 @@ const necks = [
 ];
 const defaultSave = {
   coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', scale: 1,
+  eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
+  favoritePizzaId: null, cookbook: {},
   unlockedCoats: ['silvertabby', 'solidblack'],
   unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
   unlockedNecks: ['none', 'bell', 'xmascape']
@@ -135,6 +137,15 @@ function loadSave() {
       result.neck = raw.neck;
     }
     if (Number.isFinite(raw?.scale)) result.scale = Math.max(0.55, Math.min(1.45, raw.scale));
+    if (typeof raw?.eyeColor === 'string') result.eyeColor = raw.eyeColor;
+    if (typeof raw?.eyeHighlight === 'string') result.eyeHighlight = raw.eyeHighlight;
+    if (typeof raw?.eyeStyle === 'string') result.eyeStyle = raw.eyeStyle;
+    if (typeof raw?.favoritePizzaId === 'string') result.favoritePizzaId = raw.favoritePizzaId;
+    if (raw?.cookbook && typeof raw.cookbook === 'object') {
+      for (const [k, v] of Object.entries(raw.cookbook)) {
+        if (Number.isSafeInteger(v?.count) && v.count > 0) result.cookbook[k] = { count: v.count };
+      }
+    }
   } catch {}
   return result;
 }
@@ -173,9 +184,12 @@ function showCoinFloat(reward) {
 }
 function finishPizza() {
   if (gameState !== 'BAKING') return;
+  const recipeId = pizza3d?.recipeId || 'margherita';
   const recipeName = pizza3d?.recipeName || '披萨';
   gameState = 'SERVED';
   save.pies += 1;
+  save.cookbook = save.cookbook || {};
+  save.cookbook[recipeId] = { count: (save.cookbook[recipeId]?.count || 0) + 1 };
   const reward = save.pies % 3 === 0 ? 18 : 12;
   save.coins += reward;
   persist();
@@ -189,7 +203,8 @@ function finishPizza() {
     toppings = 0;
     gameState = 'ADDING';
     pizza3d?.reset();
-    pizza3d?.setRecipe(save.pies);
+    const nextTarget = save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies;
+    pizza3d?.setRecipe(nextTarget);
     updateProgress();
   }, 1500);
 }
@@ -330,6 +345,7 @@ function beginCatDrag() {
   peekPressTimer = null;
   dragStart.moved = true;
   catApi?.setDragging?.(true);
+  pizza3d?.setDragging?.(true);
   if (!isStowed) setStowed(true);
   if (dragStart.tucked) api.dragStartFromEdgePeek?.();
   else api.dragStart?.(dragStart.point);
@@ -370,6 +386,7 @@ function pointerUp(event) {
   if (moved) {
     api.dragEnd?.();
     catApi?.setDragging?.(false);
+    pizza3d?.setDragging?.(false);
     if (!edgePeekSide && !stowedBefore) setStowed(false);
   } else if (tucked) {
     pizza3d?.poke?.('head');
@@ -414,7 +431,7 @@ async function start() {
   });
   applyPizzaScale();
   pizza3d = window.attachMaoTaoPizza3D(catApi, { onBaked: finishPizza });
-  pizza3d?.setRecipe(save.pies);
+  pizza3d?.setRecipe(save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies);
   updateProgress();
   els.toggle.addEventListener('click', () => setPanel(els.panel.hidden));
   els.close.addEventListener('click', () => setPanel(false));
@@ -467,6 +484,10 @@ async function start() {
       });
     }
     applyPizzaScale();
+    if (gameState === 'ADDING' && toppings === 0 && pizza3d) {
+      pizza3d.setRecipe(save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies);
+      updateProgress();
+    }
     updateCoins();
     scheduleMask();
   });

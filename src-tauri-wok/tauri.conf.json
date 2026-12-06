@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MAOTAO 猫猫炒菜",
   "mainBinaryName": "MAOTAO-Wok",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "identifier": "studio.maotao.desktop.wok",
   "build": {
     "frontendDist": "../dist-wok-web"

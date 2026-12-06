@@ -119,3 +119,29 @@ export function catPreviewSvg(coatId, slot, item) {
   const vb = isCoat ? '7 4 50 50' : '0 0 64 64';
   return `<svg viewBox="${vb}" aria-hidden="true">${defs}${bustWhite}${halo}${bust}${neckBack}${head}${neckOv}${headOv}</svg>`;
 }
+
+export function pizzaIconSvg(recipe, unlocked = true) {
+  if (!unlocked) {
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="19" fill="#d9cfc0" stroke="#9e9284" stroke-width="1.6"/>
+      <circle cx="24" cy="24" r="14.5" fill="#e6ddd0" stroke="#b5aa9c" stroke-width="1.2" stroke-dasharray="3 2"/>
+      <text x="24" y="29" text-anchor="middle" font-size="14" font-weight="800" fill="#8b7f72">?</text>
+    </svg>`;
+  }
+  const toppingsMap = {
+    margherita: '<circle cx="18" cy="18" r="3.4" fill="#d94f3f"/><circle cx="30" cy="20" r="3.4" fill="#d94f3f"/><circle cx="22" cy="30" r="3.4" fill="#d94f3f"/><ellipse cx="26" cy="25" rx="3.2" ry="1.8" transform="rotate(-25 26 25)" fill="#4c8c4a"/><ellipse cx="17" cy="26" rx="2.8" ry="1.6" transform="rotate(20 17 26)" fill="#4c8c4a"/>',
+    pepperoni: '<circle cx="18" cy="18" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="30" cy="19" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="24" cy="28" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="17" cy="28" r="2.8" fill="#c73d32"/><circle cx="31" cy="29" r="2.8" fill="#c73d32"/>',
+    hawaiian: '<rect x="15" y="16" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><rect x="27" y="18" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><rect x="21" y="27" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><ellipse cx="22" cy="18" rx="3.2" ry="2.2" fill="#d98c79"/><ellipse cx="29" cy="28" rx="3.2" ry="2.2" fill="#d98c79"/>',
+    garden: '<circle cx="18" cy="19" r="3" fill="none" stroke="#4f994b" stroke-width="2.2"/><circle cx="29" cy="27" r="3" fill="none" stroke="#4f994b" stroke-width="2.2"/><circle cx="28" cy="18" r="2.6" fill="#b77b9d"/><circle cx="18" cy="29" r="2.8" fill="#d94f3f"/><circle cx="24" cy="24" r="2.4" fill="#9c7e63"/>',
+    seafood: '<path d="M16 19c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966" stroke="#993d2d" stroke-width=".9"/><path d="M26 26c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966" stroke="#993d2d" stroke-width=".9"/><circle cx="28" cy="18" r="2" fill="#f0ce5e"/><circle cx="19" cy="28" r="2" fill="#f0ce5e"/><circle cx="23" cy="23" r="1.8" fill="#f0ce5e"/>',
+    chicken: '<rect x="16" y="16" width="5.5" height="4.5" rx="1.2" fill="#bd8252" stroke="#6b4221" stroke-width=".9"/><rect x="26" y="25" width="5.5" height="4.5" rx="1.2" fill="#bd8252" stroke="#6b4221" stroke-width=".9"/><circle cx="29" cy="18" r="2.8" fill="#9c836e"/><circle cx="18" cy="28" r="2.8" fill="#9c836e"/><ellipse cx="24" cy="23" rx="2.6" ry="1.5" fill="#4c8c4a"/>',
+    mexican: '<circle cx="18" cy="19" r="3.2" fill="#c73d32"/><circle cx="29" cy="27" r="3.2" fill="#c73d32"/><path d="M25 16c3-1 5 1 4 4" fill="none" stroke="#3c8a3e" stroke-width="2.2" stroke-linecap="round"/><path d="M16 27c3-1 5 1 4 4" fill="none" stroke="#3c8a3e" stroke-width="2.2" stroke-linecap="round"/><circle cx="23" cy="24" r="2" fill="#f0ce5e"/>',
+    'ham-corn': '<ellipse cx="18" cy="18" rx="3.6" ry="2.4" fill="#d98c79" stroke="#8a4d3f" stroke-width=".9"/><ellipse cx="29" cy="26" rx="3.6" ry="2.4" fill="#d98c79" stroke="#8a4d3f" stroke-width=".9"/><circle cx="28" cy="17" r="2" fill="#f0ce5e"/><circle cx="19" cy="28" r="2" fill="#f0ce5e"/><circle cx="24" cy="23" r="2" fill="#f0ce5e"/>'
+  };
+  return `<svg viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="19" fill="#d4924c" stroke="#2c1d13" stroke-width="1.8"/>
+    <circle cx="24" cy="24" r="15.2" fill="#f3cb68" stroke="#b57128" stroke-width="1"/>
+    <path d="M24 9v30M9 24h30M13.4 13.4l21.2 21.2M34.6 13.4L13.4 34.6" stroke="#d49c3b" stroke-width=".9" opacity=".55"/>
+    ${toppingsMap[recipe?.id] || toppingsMap.margherita}
+  </svg>`;
+}

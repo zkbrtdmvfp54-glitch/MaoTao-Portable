@@ -1,7 +1,18 @@
-import { catPreviewSvg } from './cat-preview.js';
+import { catPreviewSvg, pizzaIconSvg } from './cat-preview.js';
 
 const api = window.maotao;
 const SAVE_KEY = 'maotao_pizza_save_v1';
+
+const PIZZA_RECIPES = [
+  { id: 'margherita', name: '玛格丽特披萨', desc: '经典意式红酱打底，番茄片、芝士粒与罗勒叶交织浓郁香气' },
+  { id: 'pepperoni', name: '意式腊肠披萨', desc: '满满萨拉米腊肠片配橄榄与拉丝芝士，窑炉现烤焦香扑鼻' },
+  { id: 'hawaiian', name: '夏威夷风情披萨', desc: '香甜菠萝块遇上嫩火腿片与玉米粒，酸甜爽口' },
+  { id: 'garden', name: '田园蔬菜披萨', desc: '彩椒圈、褐蘑菇、紫洋葱与罗勒叶，清新满分的蔬菜盛宴' },
+  { id: 'seafood', name: '海鲜玉米披萨', desc: '鲜嫩大虾仁搭配甜玉米粒与浓香芝士，大海的味道' },
+  { id: 'chicken', name: '烤鸡蘑菇披萨', desc: '炙烤鸡丁与切片褐蘑菇佐以罗勒，肉香与菌香完美融合' },
+  { id: 'mexican', name: '墨西哥辣味披萨', desc: '彩椒圈、意式腊肠与玉米粒的热情碰撞，微辣开胃' },
+  { id: 'ham-corn', name: '火腿玉米披萨', desc: '火腿片、金黄甜玉米与菠萝块，大人小孩都爱的经典口味' }
+];
 
 const wardrobe = {
   coats: [
@@ -102,6 +113,7 @@ const EYE_STYLES = [
 
 const defaultSave = {
   coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto', scale: 1,
+  favoritePizzaId: null, cookbook: {},
   unlockedCoats: ['silvertabby', 'solidblack'],
   unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
   unlockedNecks: ['none', 'bell', 'xmascape']
@@ -142,6 +154,13 @@ function loadSave() {
       if (typeof raw.eyeHighlight === 'string' && EYE_HIGHLIGHTS.some(e => e.id === raw.eyeHighlight)) result.eyeHighlight = raw.eyeHighlight;
       if (typeof raw.eyeStyle === 'string' && EYE_STYLES.some(e => e.id === raw.eyeStyle)) result.eyeStyle = raw.eyeStyle;
       if (Number.isFinite(raw.scale)) result.scale = Math.max(0.55, Math.min(1.45, raw.scale));
+      if (typeof raw.favoritePizzaId === 'string' && PIZZA_RECIPES.some(r => r.id === raw.favoritePizzaId)) result.favoritePizzaId = raw.favoritePizzaId;
+      if (raw.cookbook && typeof raw.cookbook === 'object') {
+        for (const r of PIZZA_RECIPES) {
+          const count = raw.cookbook[r.id]?.count;
+          if (Number.isSafeInteger(count) && count > 0) result.cookbook[r.id] = { count };
+        }
+      }
     }
   } catch {}
   return result;
@@ -253,6 +272,28 @@ function renderWardrobe() {
   els.panel.replaceChildren(frag);
 }
 
+function renderCookbook() {
+  const list = document.createElement('div');
+  list.className = 'recipe-list';
+  for (const r of PIZZA_RECIPES) {
+    const known = Boolean(save.cookbook?.[r.id]);
+    const row = document.createElement('article');
+    row.className = `recipe-row${known ? ' is-known' : ''}`;
+    row.innerHTML = `<span class="recipe-icon-box">${pizzaIconSvg(r, known)}</span><div><div class="recipe-title">${known ? r.name : '尚未发现的披萨'}</div><div class="recipe-sub">${known ? `出炉 ${save.cookbook[r.id].count} 次 · ${r.desc}` : '首次烘烤出炉解锁 · 轮换配方'}</div></div>`;
+    const fav = document.createElement('button');
+    fav.type = 'button';
+    fav.className = 'fav-btn';
+    fav.dataset.action = 'favorite';
+    fav.dataset.id = r.id;
+    fav.disabled = !known;
+    fav.setAttribute('aria-pressed', String(save.favoritePizzaId === r.id));
+    fav.textContent = save.favoritePizzaId === r.id ? '偏爱中' : known ? '偏爱' : '未解锁';
+    row.appendChild(fav);
+    list.appendChild(row);
+  }
+  els.panel.replaceChildren(list);
+}
+
 function renderSettings() {
   const pct = Math.round((save.scale || 1) * 100);
   const wrap = document.createElement('div');
@@ -277,10 +318,12 @@ function renderSettings() {
 
 function render() {
   els.coinCount.textContent = String(save.coins);
-  els.statusText.textContent = `联动中 · 已烤 ${save.pies} 张披萨`;
+  const unlockedCount = Object.keys(save.cookbook || {}).length;
+  els.statusText.textContent = `联动中 · 图鉴 ${unlockedCount}/${PIZZA_RECIPES.length} · 已烤 ${save.pies} 张`;
   for (const b of els.tabs) b.classList.toggle('active', b.dataset.tab === currentTab);
   if (currentTab === 'appearance') renderAppearance();
   else if (currentTab === 'wardrobe') renderWardrobe();
+  else if (currentTab === 'cookbook') renderCookbook();
   else renderSettings();
 }
 
@@ -316,6 +359,14 @@ els.panel.addEventListener('click', e => {
   if (winBtn) {
     if (winBtn.dataset.win === 'center') api?.centerPet?.();
     else api?.toggleStow?.();
+    return;
+  }
+  const favBtn = e.target.closest('button[data-action="favorite"]');
+  if (favBtn && !favBtn.disabled) {
+    const id = favBtn.dataset.id;
+    save.favoritePizzaId = save.favoritePizzaId === id ? null : id;
+    persistAndSync();
+    render();
     return;
   }
   const btn = e.target.closest('button[data-group]');

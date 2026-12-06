@@ -736,6 +736,7 @@ function beginCatDrag() {
   peekPressTimer = null;
   dragStart.moved = true;
   catApi?.setDragging?.(true);
+  wokScene?.setDragging?.(true);
   if (!isStowed) setStowed(true);
   if (dragStart.tucked) api.dragStartFromEdgePeek?.();
   else api.dragStart?.(dragStart.point);
@@ -810,6 +811,7 @@ function pointerUp(event) {
   if (moved) {
     api.dragEnd?.();
     catApi?.setDragging?.(false);
+    wokScene?.setDragging?.(false);
     if (!edgePeekSide && !stowedBefore) setStowed(false);
   } else if (tucked) {
     wokScene?.poke?.('head');

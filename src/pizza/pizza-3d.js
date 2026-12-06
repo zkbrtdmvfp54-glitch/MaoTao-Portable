@@ -20,15 +20,17 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
   // layout is authored for the 0.8 preview scale and the app default is 1.0.
   const KITCHEN_POS = new THREE.Vector3(0, 0, 0.94);
   const CAT_REF = 0.8;
+  let dragging = false;
   const applyView = () => {
     const cp = cat.position, k = cat.scale.x / CAT_REF;
     kitchen.position.set(cp.x + (KITCHEN_POS.x - cp.x) * k, cp.y + (KITCHEN_POS.y - cp.y) * k, cp.z + (KITCHEN_POS.z - cp.z) * k);
     kitchen.scale.setScalar(k);
     // Above the app default the camera backs off most of the way, so a bigger cat
     // still grows on screen without pushing its head or the trays out of the window.
-    const back = k > 1.25 ? Math.pow(k / 1.25, 0.75) : 1;
+    const back = (k > 1.25 ? Math.pow(k / 1.25, 0.75) : 1) * (dragging ? 1.12 : 1);
+    const dragLookY = dragging ? 0.36 : 0;
     camera.position.set(cp.x + (VIEW_POS.x - cp.x) * k * back, cp.y + (VIEW_POS.y - cp.y) * k * back, cp.z + (VIEW_POS.z - cp.z) * k * back);
-    camera.lookAt(cp.x + (VIEW_LOOK.x - cp.x) * k, cp.y + (VIEW_LOOK.y - cp.y) * k, cp.z + (VIEW_LOOK.z - cp.z) * k);
+    camera.lookAt(cp.x + (VIEW_LOOK.x - cp.x) * k, cp.y + (VIEW_LOOK.y + dragLookY - cp.y) * k, cp.z + (VIEW_LOOK.z - cp.z) * k);
   };
   applyView();
   // Illustration style: every prop is a flat fill under a dark ink outline, with no
@@ -781,6 +783,8 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
   }
   return {
     queueTopping, bake, serve, reset, destroy, toppingTypes, pizzaRecipes, setRecipe, setStowed, hitPart, poke,
+    setDragging(value) { dragging = Boolean(value); applyView(); },
+    get recipeId() { return currentRecipe.id; },
     get recipeName() { return currentRecipe.name; },
     get recipeCount() { return pizzaRecipes.length; }
   };

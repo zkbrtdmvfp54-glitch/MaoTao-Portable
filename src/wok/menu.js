@@ -318,11 +318,11 @@ function renderPrep() {
       card.innerHTML = `<span class="icon-box">${foodIconSvg(item.id)}</span><div><div class="prep-name">${item.name}</div><div class="prep-desc">${unlocked ? (enabled ? '已摆上桌面' : '已拥有') : `🪙 ${item.unlockCost}`}</div></div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `prep-btn${unlocked ? ' is-check' : ''}`;
+      btn.className = `prep-btn${unlocked ? (enabled ? ' is-check is-active' : ' is-check') : ''}`;
       btn.dataset.action = 'item';
       btn.dataset.group = group;
       btn.dataset.id = item.id;
-      btn.textContent = unlocked ? (enabled ? '✓' : '') : String(item.unlockCost);
+      btn.textContent = unlocked ? (enabled ? '✓' : '') : `🪙 ${item.unlockCost}`;
       btn.disabled = !unlocked && save.coins < item.unlockCost;
       card.appendChild(btn);
       grid.appendChild(card);
