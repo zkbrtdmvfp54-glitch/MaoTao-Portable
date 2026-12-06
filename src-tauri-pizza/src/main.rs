@@ -369,15 +369,15 @@ fn pizza_drag_end(app: AppHandle) {
                 let cy = pos.y as f64 + size.height as f64 * 0.5;
                 let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);
                 let w = size.width as i32;
-                let pad_x = (w as f64 * 0.44).round() as i32;
-                let left_snap_x = wx - pad_x;
-                let right_snap_x = wx + ww - (w - pad_x);
+                let visible = (w as f64 * 216.0 / 420.0).round() as i32;
+                let left_snap_x = wx - w + visible;
+                let right_snap_x = wx + ww - visible;
                 let mut final_x = pos.x;
                 let mut peek: Option<&str> = None;
-                if pos.x <= left_snap_x + 32 {
+                if pos.x <= left_snap_x + 36 {
                     final_x = left_snap_x;
                     peek = Some("left");
-                } else if pos.x >= right_snap_x - 32 {
+                } else if pos.x >= right_snap_x - 36 {
                     final_x = right_snap_x;
                     peek = Some("right");
                 }

@@ -4,8 +4,8 @@ import { attachCatsWok3D } from './demo/wok-3d.js';
 window.CANNON = CANNON;
 
 const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const FALLBACK_WOK_TAG = 'wok-v2.0.9';
-const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.9-x64.exe';
+const FALLBACK_WOK_TAG = 'wok-v2.0.10';
+const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.10-x64.exe';
 const FALLBACK_WOK_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/${FALLBACK_WOK_FILE}`;
 const isChinaNet = (() => {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
