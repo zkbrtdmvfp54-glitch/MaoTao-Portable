@@ -82,6 +82,8 @@ button { font: inherit; }
   top: 8px;
   right: 8px;
   left: 8px;
+  width: min(640px, calc(100% - 16px));
+  margin: 0 auto;
   display: flex;
   max-height: min(334px, calc(100% - 16px));
   flex-direction: column;
@@ -93,7 +95,8 @@ button { font: inherit; }
   color: #151412;
   backdrop-filter: blur(12px);
 }
-.drawer-header { display: flex; min-height: 46px; align-items: center; gap: 9px; padding: 8px 13px; border-bottom: 1px solid rgba(21, 20, 18, 0.09); }
+.drawer-header { display: flex; min-height: 46px; align-items: center; gap: 9px; padding: 8px 13px; border-bottom: 1px solid rgba(21, 20, 18, 0.09); cursor: grab; user-select: none; }
+.drawer-header.is-dragging { cursor: grabbing; }
 .brand-dot { width: 26px; height: 26px; flex: 0 0 auto; border-radius: 50%; background: #111111; border: 2px solid #f1e9dc; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.78); }
 .drawer-eyebrow { margin: 0 0 1px; color: #a65205; font-size: 8px; font-weight: 800; letter-spacing: .12em; }
 .drawer-header h1 { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.1; color: #151412; }

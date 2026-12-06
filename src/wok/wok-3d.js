@@ -706,6 +706,8 @@ window.attachCatsWok3D = function attachCatsWok3D(catApi, callbacks = {}) {
   const trayItems = new Map();
   function makeTray(entry, slot, groupName) {
     const item = entry?.item || null;
+    const enabled = entry?.enabled !== false;
+    if (!item || !enabled) return;
     const tg = new THREE.Group();
     const positions = TRAY_SLOTS[groupName] || TRAY_SLOTS.ingredients;
     const p = positions[slot % positions.length];
@@ -713,8 +715,7 @@ window.attachCatsWok3D = function attachCatsWok3D(catApi, callbacks = {}) {
     tg.position.set(p[0] + inwardOffset, p[1], p[2]);
     tg.rotation.set(TRAY_TILT, 0, 0);
     tg.scale.setScalar(TRAY_SCALE);
-    const enabled = entry?.enabled !== false;
-    const baseColor = enabled && item ? foodColor(item) : '#8b8881';
+    const baseColor = foodColor(item);
     // Steel prep box: pale top, mid front, darker flanks, all inside one ink outline.
     const W = 0.32, H = 0.086, D = 0.27, T = 0.015;
     const boxMats = [
@@ -1207,7 +1208,7 @@ window.attachCatsWok3D = function attachCatsWok3D(catApi, callbacks = {}) {
     servingGroup.scale.set(1, 1, 1);
   }
   function setHat(id) {
-    const map = { none: 'none', chef: 'chefhat', fish: 'saltedfish', headphones: 'headphones', pumpkin: 'egg' };
+    const map = { none: 'none', chef: 'chefhat', pumpkin: 'egg' };
     catApi?.setOptions?.({ accessory: map[id] || id || 'chefhat' });
   }
   function setStowed(stowed) {

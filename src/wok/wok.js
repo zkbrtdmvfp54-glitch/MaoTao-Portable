@@ -9,15 +9,71 @@ const wardrobe = {
   coats: [
     { id: 'silvertabby', name: '银虎斑（毛桃）', cost: 0 },
     { id: 'solidblack', name: '黑猫', cost: 20 },
+    { id: 'black', name: '奶牛猫', cost: 20 },
     { id: 'orange', name: '橘猫', cost: 25 },
-    { id: 'calico', name: '三花猫', cost: 35 }
+    { id: 'bluegrey', name: '蓝灰猫', cost: 25 },
+    { id: 'white', name: '白猫', cost: 25 },
+    { id: 'calico', name: '三花猫', cost: 35 },
+    { id: 'siamese', name: '暹罗猫', cost: 35 },
+    { id: 'ragdoll', name: '布偶猫', cost: 40 },
+    { id: 'lihua', name: '狸花猫', cost: 35 },
+    { id: 'goldenshaded', name: '金渐层', cost: 45 },
+    { id: 'silvershaded', name: '银渐层', cost: 45 }
   ],
   hats: [
     { id: 'none', name: '不戴', cost: 0 },
     { id: 'chef', name: '厨师帽', cost: 0 },
-    { id: 'fish', name: '咸鱼头带', cost: 20 },
-    { id: 'headphones', name: '猫猫耳机', cost: 35 },
-    { id: 'pumpkin', name: '南瓜头套', cost: 30 }
+    { id: 'crown', name: '迷你皇冠', cost: 0 },
+    { id: 'headphones', name: '经典头戴', cost: 0 },
+    { id: 'xmas', name: '圣诞帽', cost: 0 },
+    { id: 'birthday', name: '生日派对帽', cost: 0 },
+    { id: 'sprout', name: '小嫩芽', cost: 10 },
+    { id: 'flower', name: '小雏菊', cost: 10 },
+    { id: 'beret', name: '画家贝雷帽', cost: 15 },
+    { id: 'star', name: '伴星发卡', cost: 15 },
+    { id: 'fish', name: '嘴叼鱼干', cost: 15 },
+    { id: 'retro', name: '复古细梁', cost: 15 },
+    { id: 'glasses', name: '金丝眼镜', cost: 15 },
+    { id: 'shades', name: '酷盖墨镜', cost: 20 },
+    { id: 'wizard', name: '巫师尖帽', cost: 20 },
+    { id: 'dizzy', name: '眩晕星星', cost: 20 },
+    { id: 'halo', name: '天使光环', cost: 25 },
+    { id: 'shark', name: '小鲨鱼头套', cost: 20 },
+    { id: 'bunny', name: '兔兔头套', cost: 20 },
+    { id: 'bear', name: '小熊头套', cost: 20 },
+    { id: 'egg', name: '荷包蛋头套', cost: 20 },
+    { id: 'panda', name: '熊猫头套', cost: 20 },
+    { id: 'chick', name: '小鸡头套', cost: 20 },
+    { id: 'frog', name: '青蛙头套', cost: 20 },
+    { id: 'puppy', name: '小狗头套', cost: 20 },
+    { id: 'saltedfish', name: '咸鱼头套', cost: 20 },
+    { id: 'crystalcrown', name: '雪花水晶冠', cost: 25 },
+    { id: 'hollybow', name: '冬青蝴蝶结', cost: 15 },
+    { id: 'heartarrow', name: '爱心箭穿头', cost: 20 },
+    { id: 'rose', name: '嘴叼玫瑰', cost: 15 },
+    { id: 'xmas_star', name: '圣诞星帽子', cost: 35 }
+  ],
+  necks: [
+    { id: 'none', name: '不戴', cost: 0 },
+    { id: 'apron', name: '厨师围裙', cost: 0 },
+    { id: 'bell', name: '铃铛项圈', cost: 0 },
+    { id: 'bowtie', name: '小领结', cost: 15 },
+    { id: 'bib', name: '小鱼围兜', cost: 15 },
+    { id: 'lace', name: '蕾丝领', cost: 15 },
+    { id: 'pearl', name: '珍珠项链', cost: 15 },
+    { id: 'scarf', name: '暖冬围巾', cost: 20 },
+    { id: 'tie', name: '程序员领带', cost: 25 },
+    { id: 'omamori', name: '招财御守', cost: 15 },
+    { id: 'workbadge', name: '摸鱼工牌', cost: 15 },
+    { id: 'camera', name: '复古相机', cost: 20 },
+    { id: 'magiccape', name: '魔法披风', cost: 25 },
+    { id: 'xmascape', name: '圣诞斗篷', cost: 0 },
+    { id: 'butterflywings', name: '琉璃蝶翼', cost: 25 },
+    { id: 'snowwings', name: '冰晶雪翼', cost: 25 },
+    { id: 'angelwings', name: '天使羽翼', cost: 25 },
+    { id: 'cone', name: '伊丽莎白圈', cost: 20 },
+    { id: 'donut', name: '甜甜圈颈圈', cost: 25 },
+    { id: 'xmas_tree', name: '圣诞树衣服', cost: 40 }
   ],
   woks: [
     { id: 'iron_wok', name: '铸铁炒锅', cost: 0 },
@@ -36,7 +92,8 @@ const defaultSave = {
     ingredients: ['egg', 'greens'],
     seasonings: ['scallion_garlic', 'dark_soy'],
     coats: ['silvertabby'],
-    hats: ['none', 'chef'],
+    hats: ['none', 'chef', 'crown', 'headphones', 'xmas', 'birthday'],
+    necks: ['none', 'apron', 'bell', 'xmascape'],
     woks: ['iron_wok'],
     spatulas: ['iron_spatula']
   },
@@ -45,7 +102,7 @@ const defaultSave = {
     ingredients: ['egg', 'greens'],
     seasonings: ['scallion_garlic', 'dark_soy']
   },
-  equipped: { coat: 'silvertabby', hat: 'chef', wok: 'iron_wok', spatula: 'iron_spatula' },
+  equipped: { coat: 'silvertabby', hat: 'chef', neck: 'apron', wok: 'iron_wok', spatula: 'iron_spatula' },
   favoriteRecipeId: null,
   cookbook: {}
 };
@@ -106,7 +163,7 @@ function loadSave() {
   const result = copy(defaultSave);
   if (raw && typeof raw === 'object') {
     if (Number.isSafeInteger(raw.coins) && raw.coins >= 0) result.coins = raw.coins;
-    if (Number.isFinite(raw.catScale)) result.catScale = Math.max(0.8, Math.min(1.25, raw.catScale));
+    if (Number.isFinite(raw.catScale)) result.catScale = Math.max(0.55, Math.min(1.45, raw.catScale));
     for (const group of ['staples', 'ingredients', 'seasonings', ...Object.keys(wardrobe)]) {
       const valid = group in wardrobe
         ? new Set(wardrobe[group].map(item => item.id))
@@ -126,10 +183,12 @@ function loadSave() {
         }
       }
     }
+    const equipMap = { coats: 'coat', hats: 'hat', necks: 'neck', woks: 'wok', spatulas: 'spatula' };
     for (const [key, choices] of Object.entries(wardrobe)) {
-      const equipped = raw.equipped?.[{ coats: 'coat', hats: 'hat', woks: 'wok', spatulas: 'spatula' }[key]];
+      const slotKey = equipMap[key];
+      const equipped = raw.equipped?.[slotKey];
       if (choices.some(item => item.id === equipped) && result.unlocked[key].includes(equipped)) {
-        result.equipped[{ coats: 'coat', hats: 'hat', woks: 'wok', spatulas: 'spatula' }[key]] = equipped;
+        result.equipped[slotKey] = equipped;
       }
     }
     if (recipes.recipes.some(recipe => recipe.id === raw.favoriteRecipeId)) result.favoriteRecipeId = raw.favoriteRecipeId;
@@ -162,28 +221,28 @@ function trayDisplayItems(group, max) {
   const items = recipes[group] || [];
   const unlocked = new Set(save.unlocked[group] || []);
   const enabled = new Set(save.enabled[group] || []);
-  return [
-    ...items.filter(item => enabled.has(item.id)),
-    ...items.filter(item => unlocked.has(item.id) && !enabled.has(item.id)),
-    ...items.filter(item => !unlocked.has(item.id))
-  ].slice(0, max).map(item => ({ item, category: group, enabled: enabled.has(item.id) }));
+  return items
+    .filter(item => unlocked.has(item.id) && enabled.has(item.id))
+    .slice(0, max)
+    .map(item => ({ item, category: group, enabled: true }));
 }
 
 function combinedTrayItems(max) {
   const ordered = group => {
     const enabled = new Set(save.enabled[group] || []);
     const unlocked = new Set(save.unlocked[group] || []);
-    return (recipes[group] || []).map(item => ({ item, category: group, enabled: enabled.has(item.id), unlocked: unlocked.has(item.id) }))
-      .sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(b.unlocked) - Number(a.unlocked));
+    return (recipes[group] || [])
+      .filter(item => unlocked.has(item.id) && enabled.has(item.id))
+      .map(item => ({ item, category: group, enabled: true }));
   };
-  // Reserve two physical spots for staples and six for ingredients so the
-  // current batch can always be fetched from a visible tray on either side.
-  const stapleSlots = Math.min(2, Math.ceil(max / 4));
+  const stapleList = ordered('staples');
+  const ingredientList = ordered('ingredients');
+  const stapleSlots = Math.min(stapleList.length, Math.max(1, Math.min(2, Math.ceil(max / 4))));
   const ingredientSlots = Math.max(0, max - stapleSlots);
   return [
-    ...ordered('staples').slice(0, stapleSlots),
-    ...ordered('ingredients').slice(0, ingredientSlots)
-  ].map(({ item, category, enabled }) => ({ item, category, enabled }));
+    ...stapleList.slice(0, stapleSlots),
+    ...ingredientList.slice(0, ingredientSlots)
+  ];
 }
 
 function redrawTrays() {
@@ -235,11 +294,23 @@ function updateProgressLabel() {
   else els.progressLabel.textContent = '出锅啦 · 下一锅马上开始';
 }
 
+function applyCatScale() {
+  const scale = save?.catScale || 1;
+  const context = catApi?.getWokContext?.();
+  if (context?.camera) {
+    context.camera.zoom = scale;
+    context.camera.updateProjectionMatrix();
+  } else {
+    context?.cat?.scale.setScalar(scale);
+  }
+}
+
 function updateCookVisuals() {
   if (!wokScene) return;
   wokScene.setWok(save.equipped.wok);
   wokScene.setSpatula(save.equipped.spatula);
   setHat(save.equipped.hat);
+  catApi?.setOptions?.({ neckAccessory: save.equipped.neck || 'apron' });
 }
 
 function getBatchRecipe() {
@@ -412,8 +483,8 @@ function renderItems(group) {
 function renderWardrobe() {
   const grid = document.createElement('div');
   grid.className = 'wardrobe-grid';
-  const keyMap = { coats: 'coat', hats: 'hat', woks: 'wok', spatulas: 'spatula' };
-  const titles = { coats: '猫猫花色', hats: '头套', woks: '炒锅', spatulas: '锅铲' };
+  const keyMap = { coats: 'coat', hats: 'hat', necks: 'neck', woks: 'wok', spatulas: 'spatula' };
+  const titles = { coats: '猫猫花色', hats: '头饰 / 头套', necks: '颈饰 / 衣服', woks: '炒锅', spatulas: '锅铲' };
   for (const [group, choices] of Object.entries(wardrobe)) {
     const section = document.createElement('section');
     section.className = 'wardrobe-section';
@@ -447,8 +518,8 @@ function renderWardrobe() {
   const sizeInput = document.createElement('input');
   sizeInput.id = 'wok-cat-size';
   sizeInput.type = 'range';
-  sizeInput.min = '80';
-  sizeInput.max = '125';
+  sizeInput.min = '55';
+  sizeInput.max = '145';
   sizeInput.step = '5';
   sizeInput.value = String(Math.round((save.catScale || 1) * 100));
   sizeInput.dataset.action = 'cat-scale';
@@ -459,16 +530,16 @@ function renderWardrobe() {
   sizeSection.append(sizeHeading, sizeRow);
   grid.appendChild(sizeSection);
   els.drawerContent.replaceChildren(grid);
-  els.drawerNote.textContent = '花色、头套和厨具使用炒菜版独立金币；可拖动滑杆调整猫咪大小。';
+  els.drawerNote.textContent = '全系花色与装扮已同步；可拖动滑杆调整小猫与灶台大小，按住顶部栏可拖动后厨。';
 }
 
 function handleDrawerInput(event) {
   if (event.target?.dataset.action !== 'cat-scale') return;
-  save.catScale = Math.max(0.8, Math.min(1.25, Number(event.target.value) / 100));
+  save.catScale = Math.max(0.55, Math.min(1.45, Number(event.target.value) / 100));
   const value = document.getElementById('wok-cat-size-value');
   if (value) value.textContent = Math.round(save.catScale * 100) + '%';
-  const context = catApi?.getWokContext?.();
-  context?.cat?.scale.setScalar(save.catScale);
+  applyCatScale();
+  scheduleMask();
   persist();
 }
 
@@ -550,7 +621,7 @@ function handleDrawerAction(event) {
   }
   if (action === 'wardrobe') {
     const item = wardrobe[group]?.find(candidate => candidate.id === id);
-    const key = { coats: 'coat', hats: 'hat', woks: 'wok', spatulas: 'spatula' }[group];
+    const key = { coats: 'coat', hats: 'hat', necks: 'neck', woks: 'wok', spatulas: 'spatula' }[group];
     if (!item || !key) return;
     if (!save.unlocked[group].includes(id)) {
       if (save.coins < item.cost) return showToast('金币不够，再炒几锅攒一攒。');
@@ -590,17 +661,35 @@ function scheduleMask() {
   const revision = ++maskFrame;
   requestAnimationFrame(() => {
     if (revision !== maskFrame) return;
+    const sc = save?.catScale || 1;
+    const scaleZone = ([left, top, width, height]) => {
+      const cx = 400, cy = 260;
+      return [cx + (left - cx) * sc, cy + (top - cy) * sc, width * sc, height * sc];
+    };
     const zones = isStowed
-      ? [[260, 25, 280, 370], [580, 0, 95, 65], [676, 0, 124, 65]]
+      ? [scaleZone([260, 25, 280, 370]), [580, 0, 95, 65], [676, 0, 124, 65]]
       : [
-        [285, 90, 230, 260],
-        [250, 280, 300, 145],
-        [104, 260, 174, 172],
-        [526, 254, 200, 180],
+        scaleZone([285, 90, 230, 260]),
+        scaleZone([250, 280, 300, 145]),
+        scaleZone([104, 260, 174, 172]),
+        scaleZone([526, 254, 200, 180]),
         [580, 0, 220, 65],
         [270, 428, 260, 54]
       ];
-    if (!els.kitchen.hidden) zones.push([5, 5, WIDTH - 10, HEIGHT - 10]);
+    if (!els.kitchen.hidden) {
+      const kr = els.kitchen.getBoundingClientRect();
+      const sr = els.stage.getBoundingClientRect();
+      if (sr.width > 0 && sr.height > 0) {
+        zones.push([
+          (kr.left - sr.left) * WIDTH / sr.width,
+          (kr.top - sr.top) * HEIGHT / sr.height,
+          kr.width * WIDTH / sr.width,
+          kr.height * HEIGHT / sr.height
+        ]);
+      } else {
+        zones.push([5, 5, WIDTH - 10, HEIGHT - 10]);
+      }
+    }
     const mask = new Uint8Array(MASK_WIDTH * MASK_HEIGHT);
     for (let y = 0; y < MASK_HEIGHT; y++) {
       for (let x = 0; x < MASK_WIDTH; x++) {
@@ -759,7 +848,7 @@ function initModel(preferences) {
       coat: save.equipped.coat === 'maotao' ? 'silvertabby' : (save.equipped.coat || 'silvertabby'),
       eyeColor: preferences?.eyeColor || 'auto',
       accessory: 'chefhat',
-      neckAccessory: 'apron',
+      neckAccessory: save.equipped.neck || 'apron',
       keyboardStyle: 'cream',
       sleepMinutes: 0,
       focusMode: false
@@ -772,11 +861,10 @@ function initModel(preferences) {
       followKeys: false,
       showKeyLabels: false,
       accessory: 'chefhat',
-      neckAccessory: 'apron',
+      neckAccessory: save.equipped.neck || 'apron',
       sleepMinutes: 0
     });
-    const context = catApi.getWokContext?.();
-    context?.cat?.scale.setScalar(save.catScale || 1);
+    applyCatScale();
   } catch (error) {
     console.error('猫猫炒菜的 3D 模型启动失败', error);
     els.catHost.querySelectorAll('canvas').forEach(canvas => canvas.remove());
@@ -809,6 +897,36 @@ async function start() {
 
   els.kitchenToggle.addEventListener('click', () => toggleKitchen());
   els.kitchenClose.addEventListener('click', () => toggleKitchen(false));
+  const drawerHeader = els.kitchen.querySelector('.drawer-header');
+  let drawerOffset = { x: 0, y: 0 };
+  let drawerDrag = null;
+  drawerHeader?.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    drawerDrag = { startX: event.clientX, startY: event.clientY, baseX: drawerOffset.x, baseY: drawerOffset.y };
+    drawerHeader.classList.add('is-dragging');
+    try { drawerHeader.setPointerCapture(event.pointerId); } catch {}
+    event.preventDefault();
+  });
+  drawerHeader?.addEventListener('pointermove', event => {
+    if (!drawerDrag) return;
+    const sr = els.stage.getBoundingClientRect();
+    const kr = els.kitchen.getBoundingClientRect();
+    const maxX = Math.max(0, (sr.width - kr.width) / 2);
+    const maxY = Math.max(0, sr.height - kr.height - 16);
+    drawerOffset.x = Math.max(-maxX, Math.min(maxX, drawerDrag.baseX + event.clientX - drawerDrag.startX));
+    drawerOffset.y = Math.max(0, Math.min(maxY, drawerDrag.baseY + event.clientY - drawerDrag.startY));
+    els.kitchen.style.transform = `translate3d(${drawerOffset.x}px, ${drawerOffset.y}px, 0)`;
+    scheduleMask();
+  });
+  const endDrawerDrag = event => {
+    if (!drawerDrag) return;
+    drawerDrag = null;
+    drawerHeader?.classList.remove('is-dragging');
+    try { drawerHeader?.releasePointerCapture(event.pointerId); } catch {}
+    scheduleMask();
+  };
+  drawerHeader?.addEventListener('pointerup', endDrawerDrag);
+  drawerHeader?.addEventListener('pointercancel', endDrawerDrag);
   els.stowToggle.addEventListener('click', () => setStowed(!isStowed));
   els.stage.addEventListener('pointerdown', () => api.claimInputOwner?.(), true);
   els.drawerTabs.forEach(button => button.addEventListener('click', () => {
