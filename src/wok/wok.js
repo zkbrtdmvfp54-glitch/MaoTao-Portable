@@ -149,6 +149,27 @@ const MIN_STIRS = 3;   // 出锅前至少要翻炒几下
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 function choose(list) { return list[Math.floor(Math.random() * list.length)]; }
+function normalizeCreativeRecipe(id, value) {
+  if (!id.startsWith('mix_') || !value || value.id !== id || typeof value.name !== 'string') return null;
+  const stapleIds = new Set((recipes.staples || []).map(item => item.id));
+  const ingredientIds = new Set((recipes.ingredients || []).map(item => item.id));
+  const seasoningIds = new Set((recipes.seasonings || []).map(item => item.id));
+  if (!stapleIds.has(value.staple)) return null;
+  const validIds = (values, allowed) => [...new Set((Array.isArray(values) ? values : []).filter(item => allowed.has(item)))];
+  const color = typeof value.plateColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.plateColor) ? value.plateColor : '#e6c79c';
+  return {
+    id,
+    name: value.name.slice(0, 48),
+    rarity: ['common', 'rare', 'epic'].includes(value.rarity) ? value.rarity : 'common',
+    staple: value.staple,
+    requiredIngredients: validIds(value.requiredIngredients, ingredientIds),
+    requiredSeasonings: validIds(value.requiredSeasonings, seasoningIds),
+    baseReward: Number.isSafeInteger(value.baseReward) ? Math.max(1, Math.min(99, value.baseReward)) : 16,
+    plateColor: color,
+    description: typeof value.description === 'string' ? value.description.slice(0, 120) : '毛桃大厨的随机创作。'
+  };
+}
+
 function sample(list, count) {
   const pool = [...list];
   for (let i = pool.length - 1; i > 0; i--) {
@@ -191,13 +212,19 @@ function loadSave() {
         result.equipped[slotKey] = equipped;
       }
     }
-    if (recipes.recipes.some(recipe => recipe.id === raw.favoriteRecipeId)) result.favoriteRecipeId = raw.favoriteRecipeId;
     if (raw.cookbook && typeof raw.cookbook === 'object') {
       for (const recipe of recipes.recipes) {
         const count = raw.cookbook[recipe.id]?.count;
         if (Number.isSafeInteger(count) && count > 0) result.cookbook[recipe.id] = { count };
       }
+      for (const [id, entry] of Object.entries(raw.cookbook)) {
+        if (recipes.recipes.some(recipe => recipe.id === id)) continue;
+        const count = entry?.count;
+        const recipe = normalizeCreativeRecipe(id, entry?.recipe);
+        if (recipe && Number.isSafeInteger(count) && count > 0) result.cookbook[id] = { count, recipe };
+      }
     }
+    if (recipes.recipes.some(recipe => recipe.id === raw.favoriteRecipeId)) result.favoriteRecipeId = raw.favoriteRecipeId;
   }
   return result;
 }
@@ -230,8 +257,9 @@ function showToast(message, duration = 1500, servingToast = false) {
 }
 function updateCoinCount() {
   els.coinCount.textContent = String(save.coins);
-  const known = Object.keys(save.cookbook).length;
-  els.recipeCount.textContent = `${known}/${recipes.recipes.length}`;
+  const known = recipes.recipes.filter(recipe => save.cookbook[recipe.id]).length;
+  const creativeCount = Object.values(save.cookbook).filter(entry => entry?.recipe).length;
+  els.recipeCount.textContent = `${known}/${recipes.recipes.length}${creativeCount ? `+${creativeCount}` : ''}`;
 }
 
 function trayDisplayItems(group, max) {
@@ -274,12 +302,9 @@ function setHat(id) {
   wokScene?.setHat(id);
 }
 
-function activeItems(group) {
-  return (recipes[group] || []).filter(item => save.enabled[group]?.includes(item.id));
-}
-
 function prepareBatch() {
-  // Keep every item used by a batch visible in one of the physical prep trays.
+  // Keep the meal genuinely random: the cat picks from the materials currently
+  // enabled in the visible prep trays. Unmatched combinations become creative dishes.
   const visible = combinedTrayItems(8).filter(entry => entry.enabled);
   const staples = visible.filter(entry => entry.category === 'staples').map(entry => entry.item);
   const ingredients = visible.filter(entry => entry.category === 'ingredients').map(entry => entry.item);
@@ -336,6 +361,7 @@ function updateCookVisuals() {
 }
 
 function getBatchRecipe() {
+  if (!batch) return null;
   const favorite = recipes.recipes.find(recipe => recipe.id === save.favoriteRecipeId);
   const batchIngredients = new Set(batch.ingredients.map(item => item.id));
   const batchSeasonings = new Set(batch.seasonings.map(item => item.id));
@@ -355,30 +381,90 @@ function getBatchRecipe() {
   return matches[0] || null;
 }
 
-function showServedFood(recipe, reward) {
+function makeCreativeRecipe() {
+  if (!batch?.staple) return null;
+  const sortedIds = values => values.map(value => typeof value === 'string' ? value : value.id).sort();
+  const sameIds = (left, right) => {
+    const a = sortedIds(left), b = sortedIds(right);
+    return a.length === b.length && a.every((id, index) => id === b[index]);
+  };
+  const ingredientIds = sortedIds(batch.ingredients);
+  const seasoningIds = sortedIds(batch.seasonings);
+  const exactKnownRecipe = recipes.recipes.some(recipe =>
+    recipe.staple === batch.staple.id
+      && sameIds(recipe.requiredIngredients, ingredientIds)
+      && sameIds(recipe.requiredSeasonings, seasoningIds)
+  );
+  if (exactKnownRecipe) return null;
+
+  const key = ids => ids.length ? ids.join('+') : 'none';
+  const id = `mix_${batch.staple.id}__${key(ingredientIds)}__${key(seasoningIds)}`;
+  const existing = save.cookbook[id]?.recipe;
+  if (existing) return existing;
+
+  const ingredientItems = [...batch.ingredients].sort((a, b) => a.id.localeCompare(b.id));
+  const seasoningItems = [...batch.seasonings].sort((a, b) => a.id.localeCompare(b.id));
+  const ingredientLabels = ingredientItems.map(item => item.name.replace(/(段|块|片|丁)$/u, ''));
+  const stapleLabels = {
+    rice: '米饭', instant_noodle: '泡面', rice_noodle: '米粉', hefen: '河粉', rice_cake: '年糕', huibing: '烩饼'
+  };
+  const seasoningStyles = {
+    chili_oil: '香辣', cumin: '孜然', dark_soy: '酱香', oyster_sauce: '蚝香',
+    scallion_garlic: '葱香', thirteen_spice: '十三香'
+  };
+  const seasoningStyle = seasoningItems.map(item => seasoningStyles[item.id]).find(Boolean) || '';
+  const ingredientTitle = ingredientLabels.slice(0, 2).join('') + (ingredientLabels.length > 2 ? '什锦' : '');
+  const stapleName = stapleLabels[batch.staple.id] || batch.staple.name;
+  const name = `${seasoningStyle}${ingredientTitle}炒${stapleName}`;
+  const costOf = item => item.unlockCost || 0;
+  const costScore = [...ingredientItems, ...seasoningItems].reduce((sum, item) => sum + costOf(item), 0);
+  const rarity = costScore >= 140 || ingredientItems.length + seasoningItems.length >= 6
+    ? 'epic'
+    : costScore >= 50 || ingredientItems.length + seasoningItems.length >= 4 ? 'rare' : 'common';
+  return {
+    id,
+    name,
+    rarity,
+    staple: batch.staple.id,
+    requiredIngredients: ingredientIds,
+    requiredSeasonings: seasoningIds,
+    baseReward: 12 + ingredientItems.length * 2 + seasoningItems.length * 2 + Math.floor(costScore / 30),
+    plateColor: ingredientItems[0]?.color || batch.staple.color || '#e6c79c',
+    description: `食材：${ingredientItems.map(item => item.name).join('、')}；调味：${seasoningItems.map(item => item.name).join('、')}`
+  };
+}
+
+function showServedFood(recipe, reward, newlyDiscovered) {
   wokScene?.serve(recipe, batch);
-  showToast(recipe.name, 2000, true);
+  showToast(newlyDiscovered ? `${recipe.name} · 图鉴解锁` : recipe.name, 2000, true);
   els.progressLabel.textContent = `${recipe.name} · +${reward} 金币`;
 }
 
 function finishCook() {
   const matched = getBatchRecipe();
-  const recipe = matched || {
-    id: null,
-    name: `家常炒${batch.staple.name}`,
-    baseReward: 10,
-    description: '毛桃用手边的食材炒出了一锅热乎饭。'
-  };
-  const reward = matched ? recipe.baseReward : 10;
+  const creative = makeCreativeRecipe();
+  const recipe = creative || matched;
+  if (!recipe) {
+    showToast('这锅没有对应菜谱，请到后厨调整已启用的备菜。', 2200);
+    resetCook();
+    return;
+  }
+  const reward = recipe.baseReward;
   save.coins += reward;
+  let newlyDiscovered = false;
   if (matched) {
-    save.cookbook[recipe.id] = { count: (save.cookbook[recipe.id]?.count || 0) + 1 };
+    newlyDiscovered ||= !save.cookbook[matched.id];
+    save.cookbook[matched.id] = { count: (save.cookbook[matched.id]?.count || 0) + 1 };
+  }
+  if (creative) {
+    newlyDiscovered ||= !save.cookbook[creative.id];
+    save.cookbook[creative.id] = { count: (save.cookbook[creative.id]?.count || 0) + 1, recipe: creative };
   }
   persist();
   updateCoinCount();
   gameState = 'SERVING';
   updateProgressLabel();
-  showServedFood(recipe, reward);
+  showServedFood(recipe, reward, newlyDiscovered);
   resetTimer = setTimeout(resetCook, 2000);
 }
 
@@ -564,34 +650,47 @@ function handleDrawerInput(event) {
 function renderCookbook() {
   const grid = document.createElement('div');
   grid.className = 'recipe-grid';
-  for (const recipe of recipes.recipes) {
-    const known = Boolean(save.cookbook[recipe.id]);
+  const appendRecipe = (recipe, creative = false) => {
+    const entry = save.cookbook[recipe.id];
+    const known = Boolean(entry);
     const card = document.createElement('article');
-    card.className = `recipe-card${known ? ' is-known' : ''}`;
+    card.className = `recipe-card${known ? ' is-known' : ''}${creative ? ' is-creative' : ''}`;
     const plate = document.createElement('span');
     plate.className = 'recipe-plate';
+    if (recipe.plateColor) plate.style.backgroundColor = recipe.plateColor;
     const copy = document.createElement('div');
     const name = document.createElement('div');
     name.className = 'recipe-name';
     name.textContent = known ? recipe.name : '尚未发现的菜谱';
     const meta = document.createElement('div');
     meta.className = 'recipe-meta';
-    meta.textContent = known ? `出锅 ${save.cookbook[recipe.id].count} 次 · ${recipe.rarity}` : `首次出锅可解锁 · ${recipe.rarity}`;
+    meta.textContent = creative
+      ? `随机创作 · 出锅 ${entry.count} 次 · ${recipe.rarity}`
+      : known ? `出锅 ${entry.count} 次 · ${recipe.rarity}` : `首次出锅可解锁 · ${recipe.rarity}`;
     copy.append(name, meta);
     const favorite = document.createElement('button');
     favorite.type = 'button';
     favorite.className = 'favorite-button';
     favorite.dataset.action = 'favorite';
     favorite.dataset.id = recipe.id;
-    favorite.textContent = save.favoriteRecipeId === recipe.id ? '偏爱中' : known ? '偏爱' : '未发现';
-    favorite.disabled = !known;
-    favorite.setAttribute('aria-pressed', String(save.favoriteRecipeId === recipe.id));
+    favorite.textContent = creative ? '创意菜' : save.favoriteRecipeId === recipe.id ? '偏爱中' : known ? '偏爱' : '未发现';
+    favorite.disabled = creative || !known;
+    favorite.setAttribute('aria-pressed', String(!creative && save.favoriteRecipeId === recipe.id));
     card.append(plate, copy, favorite);
     grid.appendChild(card);
+  };
+  for (const recipe of recipes.recipes) appendRecipe(recipe);
+  const creativeRecipes = Object.values(save.cookbook).map(entry => entry?.recipe).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  if (creativeRecipes.length) {
+    const heading = document.createElement('h2');
+    heading.className = 'recipe-section-heading';
+    heading.textContent = `随机创作 · ${creativeRecipes.length} 道`;
+    grid.appendChild(heading);
+    for (const recipe of creativeRecipes) appendRecipe(recipe, true);
   }
   els.drawerContent.replaceChildren(grid);
-  const known = Object.keys(save.cookbook).length;
-  els.drawerNote.textContent = `已发现 ${known}/${recipes.recipes.length} 道菜；偏爱的菜谱在满足条件时更容易出锅。`;
+  const known = recipes.recipes.filter(recipe => save.cookbook[recipe.id]).length;
+  els.drawerNote.textContent = `已发现 ${known}/${recipes.recipes.length} 道固定菜谱 · 收录 ${creativeRecipes.length} 道随机创作；重复组合会累计出锅次数。`;
 }
 
 function renderDrawer() {
@@ -743,11 +842,21 @@ function dragScenePoint(event) {
   };
 }
 function requestWindowDrag(session) {
-  if (!session || session.nativeDragRequested || typeof api?.dragStart !== 'function') return;
+  const start = session?.tucked ? api?.dragStartFromEdgePeek : api?.dragStart;
+  if (!session || session.nativeDragRequested || typeof start !== 'function') return;
   session.nativeDragRequested = true;
-  session.nativeDragPromise = Promise.resolve(api.dragStart(session.point))
+  session.nativeDragPromise = Promise.resolve(session.tucked ? start(session.edgeDelta || { x: 0, y: 0 }) : start(session.point))
     .then(started => {
-      if (started === false) console.warn('猫猫炒菜窗口拖动未启动');
+      if (started === false) {
+        console.warn('猫猫炒菜窗口拖动未启动');
+        if (session.tucked) {
+          edgePeekSide = session.tuckSide || null;
+          catApi?.setEdgePeek?.(edgePeekSide);
+          setStowed(Boolean(edgePeekSide), false);
+          catApi?.setDragging?.(false);
+          wokScene?.setDragging?.(false);
+        }
+      }
       return started;
     })
     .catch(error => {
@@ -770,9 +879,19 @@ function pointerScreenPoint(event) {
   };
 }
 
-function beginCatDrag() {
+function beginCatDrag(event) {
   if (!dragStart || dragStart.moved) return;
+  if (dragStart.tucked && event) {
+    const point = pointerScreenPoint(event);
+    const scale = window.devicePixelRatio || 1;
+    dragStart.edgeDelta = { x: (point.x - dragStart.x) * scale, y: (point.y - dragStart.y) * scale };
+  }
   dragStart.moved = true;
+  if (dragStart.tucked || edgePeekSide || isStowed) {
+    edgePeekSide = null;
+    catApi?.setEdgePeek?.(null);
+    setStowed(false, false);
+  }
   catApi?.setDragging?.(true);
   wokScene?.setDragging?.(true);
   requestWindowDrag(dragStart);
@@ -781,9 +900,8 @@ function pointerDown(event) {
   if (!els.kitchen.hidden || event.button !== 0 || event.target.closest('button, .kitchen-drawer')) return;
   const screenPoint = pointerScreenPoint(event);
   if (edgePeekSide) {
-    dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: true, stowedBefore: isStowed };
+    dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: true, tuckSide: edgePeekSide, stowedBefore: isStowed, pointerId: event.pointerId };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
-    requestWindowDrag(dragStart);
     return;
   }
   // Start native tracking on press so the transparent hit-mask cannot drop the drag;
@@ -795,7 +913,7 @@ function pointerDown(event) {
   const sc = save?.catScale || 1;
   const inCatBody = Math.abs(point.x - 400) <= 130 * sc && point.y >= 260 - 210 * sc && point.y <= 260 + 95 * sc;
   if (part || inCatBody) {
-    dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part, pointerType };
+    dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part, pointerType, pointerId: event.pointerId };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
     requestWindowDrag(dragStart);
     return;
@@ -819,14 +937,24 @@ function pointerDown(event) {
   }
 }
 
-function setStowed(value) {
-  isStowed = Boolean(value);
+function setStowed(value, moveWindow = true) {
+  const next = Boolean(value);
+  const changed = next !== isStowed;
+  isStowed = next;
   wokScene?.setStowed(isStowed);
   els.stage.classList.toggle('is-stowed', isStowed);
   els.stowToggle.setAttribute('aria-pressed', String(isStowed));
   els.stowToggle.textContent = isStowed ? '展开' : '收纳';
   els.stowToggle.setAttribute('aria-label', isStowed ? '展开炒菜工作台' : '收纳厨具，只显示小猫');
   scheduleMask();
+  if (!moveWindow || !changed) return;
+  if (isStowed) {
+    api.stowAtEdge?.();
+  } else {
+    edgePeekSide = null;
+    catApi?.setEdgePeek?.(null);
+    api.restoreFromEdge?.();
+  }
 }
 
 function pointerMove(event) {
@@ -838,7 +966,7 @@ function pointerMove(event) {
   }
   if (!dragStart || dragStart.moved) return;
   const point = pointerScreenPoint(event);
-  if (Math.hypot(point.x - dragStart.x, point.y - dragStart.y) > 5) beginCatDrag();
+  if (Math.hypot(point.x - dragStart.x, point.y - dragStart.y) > 5) beginCatDrag(event);
 }
 
 function pointerUp(event) {
@@ -964,6 +1092,10 @@ async function start() {
   recipes = data;
   save = loadSave();
   initModel(preferences);
+  edgePeekSide = preferences?.edgePeekSide === 'left' || preferences?.edgePeekSide === 'right'
+    ? preferences.edgePeekSide
+    : null;
+  catApi?.setEdgePeek?.(edgePeekSide);
   if (catApi && typeof window.createDesktopWokScene === 'function') {
     await new Promise(resolve => requestAnimationFrame(resolve));
     try {
@@ -973,6 +1105,7 @@ async function start() {
       showToast('3D 厨具载入失败，请重启炒菜版。', 2800);
     }
   }
+  setStowed(Boolean(edgePeekSide), false);
   redrawTrays();
   updateCookVisuals();
   updateProgressLabel();
@@ -1033,7 +1166,20 @@ async function start() {
   api.onEdgePeek?.(side => {
     edgePeekSide = side === 'left' || side === 'right' ? side : null;
     catApi?.setEdgePeek?.(edgePeekSide);
-    setStowed(Boolean(edgePeekSide));
+    setStowed(Boolean(edgePeekSide), false);
+  });
+  api.onDragStarted?.(() => {
+    if (dragStart && !dragStart.moved) beginCatDrag();
+  });
+  api.onDragEnded?.(payload => {
+    const session = dragStart;
+    if (payload?.moved && session) {
+      session.moved = true;
+      dragStart = null;
+      try { els.stage.releasePointerCapture(session.pointerId); } catch {}
+    }
+    catApi?.setDragging?.(false);
+    wokScene?.setDragging?.(false);
   });
   api.onInput(() => cookAction());
   api.onKitchenOpen(() => toggleKitchen(true));

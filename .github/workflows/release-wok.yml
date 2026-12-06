@@ -57,7 +57,7 @@ jobs:
           make_latest: false
           body: |
             毛桃猫猫炒菜独立桌面版（Tauri v2 轻量包，约 2–3 MB）：
-            - 原生 3D 毛桃猫模型、5 大风味菜系 35 道菜式
+            - 原生 3D 毛桃猫模型、40 道固定菜谱与随机创作图鉴
             - 支持 12 款花色与 2.03 全套衣柜配饰
             - 安装后双击即可与「键盘小猫」并列运行
           files: dist-wok-release/MAOTAO-Wok-Setup-*-x64.exe

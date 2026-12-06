@@ -17,6 +17,8 @@ use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
+#[cfg(target_os = "windows")]
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 
 const PET_W: f64 = 620.0;
 const PET_H: f64 = 403.0;
@@ -40,6 +42,7 @@ pub struct WokPreferences {
     pub neck_accessory: String,
     pub hide_on_close: bool,
     pub position: Option<Position>,
+    pub edge_peek_side: Option<String>,
 }
 
 impl Default for WokPreferences {
@@ -52,6 +55,7 @@ impl Default for WokPreferences {
             neck_accessory: "apron".into(),
             hide_on_close: true,
             position: None,
+            edge_peek_side: None,
         }
     }
 }
@@ -87,6 +91,9 @@ struct PetDrag {
     win_y: i32,
     win_w: u32,
     win_h: u32,
+    started: bool,
+    edge_peek_side: Option<String>,
+    restore_position: Option<Position>,
 }
 
 struct InnerState {
@@ -121,6 +128,11 @@ struct WokInputPayload {
     side: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     category: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct DragEndedPayload {
+    moved: bool,
 }
 
 fn monitor_work_area(win: &WebviewWindow) -> (i32, i32, i32, i32) {
@@ -164,6 +176,25 @@ fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i
     (x.clamp(wx, max_x), y.clamp(wy, max_y))
 }
 
+fn tucked_x(side: &str, w: i32, wx: i32, ww: i32) -> i32 {
+    let visible = (w as f64 * 216.0 / 420.0).round() as i32;
+    if side == "left" { wx - w + visible } else { wx + ww - visible }
+}
+
+fn drag_threshold(win: &WebviewWindow) -> f64 {
+    5.0 * win.scale_factor().unwrap_or(1.0)
+}
+
+#[cfg(target_os = "windows")]
+fn left_button_is_down() -> bool {
+    unsafe { GetAsyncKeyState(VK_LBUTTON as i32) < 0 }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn left_button_is_down() -> bool {
+    true
+}
+
 fn place_wok(app: &AppHandle, mode: &str) {
     let Some(win) = app.get_webview_window("wok") else { return };
     let size = win
@@ -171,32 +202,54 @@ fn place_wok(app: &AppHandle, mode: &str) {
         .unwrap_or(tauri::PhysicalSize::new(PET_W as u32, PET_H as u32));
     let w = size.width as i32;
     let h = size.height as i32;
-    let (wx, wy, ww, wh) = monitor_work_area(&win);
+    let prefs = app.state::<AppState>().0.lock().ok().map(|g| g.store.prefs.clone()).unwrap_or_default();
+    let saved_pos = if mode == "restore" { prefs.position.clone() } else { None };
+    let (wx, wy, ww, wh) = saved_pos.as_ref().map_or_else(
+        || monitor_work_area(&win),
+        |p| monitor_work_area_at(&win, p.x as f64 + w as f64 * 0.5, p.y as f64 + h as f64 * 0.5),
+    );
 
-    let saved_pos = if mode == "restore" {
-        app.state::<AppState>()
-            .0
-            .lock()
-            .ok()
-            .and_then(|g| g.store.prefs.position.clone())
+    let mut peek_side = if mode == "restore" { prefs.edge_peek_side.clone() } else { None };
+    if peek_side.is_none() {
+        if let Some(p) = saved_pos.as_ref() {
+            // Upgrade old installs that saved the partially hidden x coordinate
+            // instead of a separate peek-side preference.
+            if p.x < wx { peek_side = Some("left".into()); }
+            else if p.x + w > wx + ww { peek_side = Some("right".into()); }
+        }
+    }
+
+    let restore_position = saved_pos.as_ref().map_or_else(
+        || {
+            let (x, y) = if mode == "center" {
+                (wx + (ww - w) / 2, wy + (wh - h) / 2)
+            } else {
+                (wx + ww - w - 28, wy + wh - h - 18)
+            };
+            let (x, y) = fit_position(x, y, w, h, wx, wy, ww, wh);
+            Position { x, y }
+        },
+        |p| {
+            let (x, y) = fit_position(p.x, p.y, w, h, wx, wy, ww, wh);
+            Position { x, y }
+        },
+    );
+    let (nx, ny) = if mode == "restore" {
+        if let Some(side) = peek_side.as_deref() {
+            (tucked_x(side, w, wx, ww), restore_position.y)
+        } else {
+            (restore_position.x, restore_position.y)
+        }
     } else {
-        None
+        (restore_position.x, restore_position.y)
     };
-
-    let (tx, ty) = if let Some(p) = saved_pos {
-        (p.x, p.y)
-    } else if mode == "center" {
-        (wx + (ww - w) / 2, wy + (wh - h) / 2)
-    } else {
-        (wx + ww - w - 28, wy + wh - h - 18)
-    };
-
-    let (nx, ny) = fit_position(tx, ty, w, h, wx, wy, ww, wh);
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
-        g.store.prefs.position = Some(Position { x: nx, y: ny });
+        g.store.prefs.position = Some(restore_position);
+        g.store.prefs.edge_peek_side = if mode == "restore" { peek_side.clone() } else { None };
         g.store.save();
     }
+    let _ = app.emit_to("wok", "wok:edge-peek", if mode == "restore" { peek_side } else { None });
 }
 
 fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -339,6 +392,8 @@ fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
     let _ = win.set_ignore_cursor_events(false);
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.ignored = false;
+        let edge_peek_side = g.store.prefs.edge_peek_side.clone();
+        let restore_position = g.store.prefs.position.clone();
         g.drag = Some(PetDrag {
             cursor_x,
             cursor_y,
@@ -346,6 +401,9 @@ fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
             win_y: pos.y,
             win_w: size.width,
             win_h: size.height,
+            started: false,
+            edge_peek_side,
+            restore_position,
         });
         true
     } else {
@@ -354,48 +412,114 @@ fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
 }
 
 #[tauri::command]
-fn wok_drag_end(app: AppHandle) {
+fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool {
+    if !delta.x.is_finite() || !delta.y.is_finite() {
+        return false;
+    }
+    let Some(win) = app.get_webview_window("wok") else { return false };
+    if !win.is_visible().unwrap_or(false) { return false; }
+    let (Ok(cursor), Ok(current), Ok(size)) = (win.cursor_position(), win.outer_position(), win.inner_size()) else { return false };
+    let (side, saved_restore) = match app.state::<AppState>().0.lock() {
+        Ok(g) => (g.store.prefs.edge_peek_side.clone(), g.store.prefs.position.clone()),
+        Err(_) => return false,
+    };
+    let Some(side) = side else { return false };
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
+    let y = saved_restore.as_ref().map_or(current.y, |p| p.y).clamp(wy, wy + (wh - h).max(0));
+    let x = if side == "left" { wx } else { wx + (ww - w).max(0) };
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+    let _ = win.set_ignore_cursor_events(false);
+    let restore_position = saved_restore.clone().or(Some(Position { x, y }));
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.ignored = false;
+        g.store.prefs.position = Some(Position { x, y });
+        g.store.prefs.edge_peek_side = None;
+        g.store.save();
+        g.drag = Some(PetDrag {
+            cursor_x: cursor.x - delta.x,
+            cursor_y: cursor.y - delta.y,
+            win_x: x,
+            win_y: y,
+            win_w: size.width,
+            win_h: size.height,
+            started: false,
+            edge_peek_side: Some(side),
+            restore_position,
+        });
+        drop(g);
+        let _ = app.emit_to("wok", "wok:edge-peek", Option::<String>::None);
+        true
+    } else {
+        false
+    }
+}
+
+fn finish_wok_drag(app: &AppHandle) {
     let drag = {
         let st = app.state::<AppState>();
         let Ok(mut g) = st.0.lock() else { return };
         g.drag.take()
     };
-    if let Some(drag) = drag {
-        if let Some(win) = app.get_webview_window("wok") {
-            if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
-                // Start tracking on pointer-down so click-through cannot swallow
-                // the move event at the edge of the hit mask. A stationary click
-                // must still behave like a click, so only snap/save after movement.
-                if pos.x == drag.win_x && pos.y == drag.win_y {
-                    return;
-                }
-                let cx = pos.x as f64 + size.width as f64 * 0.5;
-                let cy = pos.y as f64 + size.height as f64 * 0.5;
-                let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);
-                let w = size.width as i32;
-                let visible = (w as f64 * 216.0 / 420.0).round() as i32;
-                let left_snap_x = wx - w + visible;
-                let right_snap_x = wx + ww - visible;
-                let mut final_x = pos.x;
-                let mut peek: Option<&str> = None;
-                if (pos.x - wx).abs() <= 36 {
-                    final_x = left_snap_x;
-                    peek = Some("left");
-                } else if (pos.x + w - (wx + ww)).abs() <= 36 {
-                    final_x = right_snap_x;
-                    peek = Some("right");
-                }
-                if final_x != pos.x {
-                    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(final_x, pos.y)));
-                }
-                let _ = app.emit_to("wok", "wok:edge-peek", peek);
-                if let Ok(mut g) = app.state::<AppState>().0.lock() {
-                    g.store.prefs.position = Some(Position { x: final_x, y: pos.y });
-                    g.store.save();
+    let Some(drag) = drag else { return };
+    let Some(win) = app.get_webview_window("wok") else { return };
+    if let Ok(cursor) = win.cursor_position() {
+        let dx = cursor.x - drag.cursor_x;
+        let dy = cursor.y - drag.cursor_y;
+        if dx.hypot(dy) > drag_threshold(&win) {
+            let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
+            let target_x = (drag.win_x as f64 + dx).round() as i32;
+            let target_y = (drag.win_y as f64 + dy).round() as i32;
+            let (nx, ny) = fit_pet_drag(target_x, target_y, drag.win_w as i32, drag.win_h as i32, wx, wy, ww, wh);
+            if let Ok(current) = win.outer_position() {
+                if current.x != nx || current.y != ny {
+                    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
                 }
             }
         }
     }
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let moved = pos.x != drag.win_x || pos.y != drag.win_y;
+    if !moved {
+        let _ = app.emit_to("wok", "wok:drag-ended", DragEndedPayload { moved: false });
+        return;
+    }
+
+    let cx = pos.x as f64 + size.width as f64 * 0.5;
+    let cy = pos.y as f64 + size.height as f64 * 0.5;
+    let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);
+    let w = size.width as i32;
+    let mut final_x = pos.x;
+    let mut peek_side: Option<String> = None;
+    if (pos.x - wx).abs() <= 36 {
+        final_x = tucked_x("left", w, wx, ww);
+        peek_side = Some("left".into());
+    } else if (pos.x + w - (wx + ww)).abs() <= 36 {
+        final_x = tucked_x("right", w, wx, ww);
+        peek_side = Some("right".into());
+    }
+    if final_x != pos.x {
+        let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(final_x, pos.y)));
+    }
+
+    let restore_position = if drag.edge_peek_side.as_deref() == peek_side.as_deref() && peek_side.is_some() {
+        drag.restore_position.unwrap_or(Position { x: pos.x, y: pos.y })
+    } else {
+        Position { x: pos.x, y: pos.y }
+    };
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.store.prefs.position = Some(restore_position);
+        g.store.prefs.edge_peek_side = peek_side.clone();
+        g.store.save();
+    }
+    let _ = app.emit_to("wok", "wok:edge-peek", peek_side);
+    let _ = app.emit_to("wok", "wok:drag-ended", DragEndedPayload { moved: true });
+}
+
+#[tauri::command]
+fn wok_drag_end(app: AppHandle) {
+    finish_wok_drag(&app);
 }
 
 #[tauri::command]
@@ -446,6 +570,52 @@ fn wok_toggle_stow(app: AppHandle) {
 }
 
 #[tauri::command]
+fn wok_stow_at_edge(app: AppHandle) {
+    let Some(win) = app.get_webview_window("wok") else { return };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let (wx, wy, ww, wh) = monitor_work_area_at(&win, pos.x as f64 + w as f64 * 0.5, pos.y as f64 + h as f64 * 0.5);
+    let y = pos.y.clamp(wy, wy + (wh - h).max(0));
+    let left_gap = (pos.x - wx).abs();
+    let right_gap = (pos.x + w - (wx + ww)).abs();
+    let side = if left_gap <= right_gap { "left" } else { "right" };
+    let x = tucked_x(side, w, wx, ww);
+
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        if g.store.prefs.edge_peek_side.is_some() { return; }
+        g.store.prefs.position = Some(Position { x: pos.x, y });
+        g.store.prefs.edge_peek_side = Some(side.into());
+        g.store.save();
+    }
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+    let _ = app.emit_to("wok", "wok:edge-peek", Some(side));
+}
+
+#[tauri::command]
+fn wok_restore_from_edge(app: AppHandle) {
+    let Some(win) = app.get_webview_window("wok") else { return };
+    let (Ok(current), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let (saved, had_peek) = match app.state::<AppState>().0.lock() {
+        Ok(g) => (g.store.prefs.position.clone(), g.store.prefs.edge_peek_side.is_some()),
+        Err(_) => return,
+    };
+    if !had_peek { return; }
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let restore = saved.unwrap_or(Position { x: current.x, y: current.y });
+    let (wx, wy, ww, wh) = monitor_work_area_at(&win, restore.x as f64 + w as f64 * 0.5, restore.y as f64 + h as f64 * 0.5);
+    let (x, y) = fit_position(restore.x, restore.y, w, h, wx, wy, ww, wh);
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.store.prefs.position = Some(Position { x, y });
+        g.store.prefs.edge_peek_side = None;
+        g.store.save();
+    }
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+    let _ = app.emit_to("wok", "wok:edge-peek", Option::<String>::None);
+}
+
+#[tauri::command]
 fn wok_toggle_visible(app: AppHandle) {
     toggle_wok_visible(&app);
 }
@@ -470,24 +640,44 @@ fn start_poll_thread(app: AppHandle) {
         if !win.is_visible().unwrap_or(false) {
             continue;
         }
-        let Ok(cursor) = win.cursor_position() else {
-            continue;
-        };
-
         let pet_drag = app.state::<AppState>().0.lock().ok().and_then(|g| g.drag.clone());
         if let Some(d) = pet_drag {
+            if !left_button_is_down() {
+                finish_wok_drag(&app);
+                continue;
+            }
+            let Ok(cursor) = win.cursor_position() else {
+                continue;
+            };
             let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
-            let target_x = (d.win_x as f64 + cursor.x - d.cursor_x).round() as i32;
-            let target_y = (d.win_y as f64 + cursor.y - d.cursor_y).round() as i32;
+            let dx = cursor.x - d.cursor_x;
+            let dy = cursor.y - d.cursor_y;
+            let moved_enough = dx.hypot(dy) > drag_threshold(&win);
+            let target_x = if moved_enough { (d.win_x as f64 + dx).round() as i32 } else { d.win_x };
+            let target_y = if moved_enough { (d.win_y as f64 + dy).round() as i32 } else { d.win_y };
             let (nx, ny) = fit_pet_drag(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);
+            let announce_drag = if !d.started && moved_enough {
+                app.state::<AppState>().0.lock().ok().and_then(|mut g| {
+                    let drag = g.drag.as_mut()?;
+                    if drag.started { return None; }
+                    drag.started = true;
+                    Some(())
+                }).is_some()
+            } else { false };
             if let Ok(cur) = win.outer_position() {
                 if cur.x != nx || cur.y != ny {
                     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
                 }
             }
+            if announce_drag {
+                let _ = app.emit_to("wok", "wok:drag-started", ());
+            }
             continue;
         }
 
+        let Ok(cursor) = win.cursor_position() else {
+            continue;
+        };
         let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) else {
             continue;
         };
@@ -546,6 +736,7 @@ fn main() {
             wok_get_recipes,
             wok_set_mask,
             wok_drag_start,
+            wok_drag_start_from_edge_peek,
             wok_drag_end,
             wok_open_menu,
             wok_toggle_kitchen,
@@ -554,6 +745,8 @@ fn main() {
             wok_close_menu,
             wok_sync_save,
             wok_toggle_stow,
+            wok_stow_at_edge,
+            wok_restore_from_edge,
             wok_toggle_visible,
             wok_center,
             wok_quit,

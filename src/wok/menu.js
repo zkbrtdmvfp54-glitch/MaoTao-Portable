@@ -154,6 +154,26 @@ const els = {
 
 function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
+function normalizeCreativeRecipe(id, value) {
+  if (!id.startsWith('mix_') || !value || value.id !== id || typeof value.name !== 'string') return null;
+  const stapleIds = new Set((recipes.staples || []).map(item => item.id));
+  const ingredientIds = new Set((recipes.ingredients || []).map(item => item.id));
+  const seasoningIds = new Set((recipes.seasonings || []).map(item => item.id));
+  if (!stapleIds.has(value.staple)) return null;
+  const validIds = (values, allowed) => [...new Set((Array.isArray(values) ? values : []).filter(item => allowed.has(item)))];
+  return {
+    id,
+    name: value.name.slice(0, 48),
+    rarity: ['common', 'rare', 'epic'].includes(value.rarity) ? value.rarity : 'common',
+    staple: value.staple,
+    requiredIngredients: validIds(value.requiredIngredients, ingredientIds),
+    requiredSeasonings: validIds(value.requiredSeasonings, seasoningIds),
+    baseReward: Number.isSafeInteger(value.baseReward) ? Math.max(1, Math.min(99, value.baseReward)) : 16,
+    plateColor: typeof value.plateColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.plateColor) ? value.plateColor : '#e6c79c',
+    description: typeof value.description === 'string' ? value.description.slice(0, 120) : '毛桃大厨的随机创作。'
+  };
+}
+
 function loadSave() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
@@ -187,13 +207,19 @@ function loadSave() {
         result.equipped[slotKey] = equipped;
       }
     }
-    if (recipes.recipes.some(r => r.id === raw.favoriteRecipeId)) result.favoriteRecipeId = raw.favoriteRecipeId;
     if (raw.cookbook && typeof raw.cookbook === 'object') {
       for (const r of recipes.recipes) {
         const count = raw.cookbook[r.id]?.count;
         if (Number.isSafeInteger(count) && count > 0) result.cookbook[r.id] = { count };
       }
+      for (const [id, entry] of Object.entries(raw.cookbook)) {
+        if (recipes.recipes.some(recipe => recipe.id === id)) continue;
+        const count = entry?.count;
+        const recipe = normalizeCreativeRecipe(id, entry?.recipe);
+        if (recipe && Number.isSafeInteger(count) && count > 0) result.cookbook[id] = { count, recipe };
+      }
     }
+    if (recipes.recipes.some(r => r.id === raw.favoriteRecipeId)) result.favoriteRecipeId = raw.favoriteRecipeId;
   }
   return result;
 }
@@ -205,7 +231,9 @@ function persistAndSync() {
 
 function updateHeader() {
   els.coinCount.textContent = String(save.coins);
-  els.statusText.textContent = `联动中 · 图鉴 ${Object.keys(save.cookbook).length}/${recipes.recipes.length}`;
+  const known = recipes.recipes.filter(recipe => save.cookbook[recipe.id]).length;
+  const creativeCount = Object.values(save.cookbook).filter(entry => entry?.recipe).length;
+  els.statusText.textContent = `联动中 · 图鉴 ${known}/${recipes.recipes.length}${creativeCount ? ` · 随机创作 ${creativeCount}` : ''}`;
 }
 
 function renderAppearance() {
@@ -367,21 +395,51 @@ function renderWardrobe() {
 function renderCookbook() {
   const list = document.createElement('div');
   list.className = 'recipe-list';
-  for (const r of recipes.recipes) {
-    const known = Boolean(save.cookbook[r.id]);
+  const appendRecipe = (recipe, creative = false) => {
+    const entry = save.cookbook[recipe.id];
+    const known = Boolean(entry);
     const row = document.createElement('article');
-    row.className = `recipe-row${known ? ' is-known' : ''}`;
-    row.innerHTML = `<span class="recipe-icon-box">${dishIconSvg(r, known)}</span><div><div class="recipe-title">${known ? r.name : '尚未发现的菜谱'}</div><div class="recipe-sub">${known ? `出锅 ${save.cookbook[r.id].count} 次 · ${r.description}` : `首次出锅解锁 · ${r.rarity}`}</div></div>`;
-    const fav = document.createElement('button');
-    fav.type = 'button';
-    fav.className = 'fav-btn';
-    fav.dataset.action = 'favorite';
-    fav.dataset.id = r.id;
-    fav.disabled = !known;
-    fav.setAttribute('aria-pressed', String(save.favoriteRecipeId === r.id));
-    fav.textContent = save.favoriteRecipeId === r.id ? '偏爱中' : known ? '偏爱' : '未解锁';
-    row.appendChild(fav);
+    row.className = `recipe-row${known ? ' is-known' : ''}${creative ? ' is-creative' : ''}`;
+    const icon = document.createElement('span');
+    icon.className = 'recipe-icon-box';
+    icon.innerHTML = dishIconSvg(recipe, known);
+    const details = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'recipe-title';
+    title.textContent = known ? recipe.name : '尚未发现的菜谱';
+    const subtitle = document.createElement('div');
+    subtitle.className = 'recipe-sub';
+    subtitle.textContent = creative
+      ? `随机创作 · 出锅 ${entry.count} 次 · ${recipe.description}`
+      : known ? `出锅 ${entry.count} 次 · ${recipe.description}` : `首次出锅解锁 · ${recipe.rarity}`;
+    details.append(title, subtitle);
+    row.append(icon, details);
+    if (creative) {
+      const badge = document.createElement('span');
+      badge.className = 'creative-badge';
+      badge.textContent = '创意菜';
+      row.appendChild(badge);
+    } else {
+      const fav = document.createElement('button');
+      fav.type = 'button';
+      fav.className = 'fav-btn';
+      fav.dataset.action = 'favorite';
+      fav.dataset.id = recipe.id;
+      fav.disabled = !known;
+      fav.setAttribute('aria-pressed', String(save.favoriteRecipeId === recipe.id));
+      fav.textContent = save.favoriteRecipeId === recipe.id ? '偏爱中' : known ? '偏爱' : '未解锁';
+      row.appendChild(fav);
+    }
     list.appendChild(row);
+  };
+  for (const recipe of recipes.recipes) appendRecipe(recipe);
+  const creativeRecipes = Object.values(save.cookbook).map(entry => entry?.recipe).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  if (creativeRecipes.length) {
+    const heading = document.createElement('h2');
+    heading.className = 'recipe-section-heading';
+    heading.textContent = `随机创作 · ${creativeRecipes.length} 道`;
+    list.appendChild(heading);
+    for (const recipe of creativeRecipes) appendRecipe(recipe, true);
   }
   els.panel.replaceChildren(list);
 }

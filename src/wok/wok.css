@@ -162,6 +162,8 @@ button { font: inherit; }
 .recipe-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
 .recipe-card { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 6px; min-height: 46px; padding: 6px 8px; border: 1px solid rgba(21, 20, 18, 0.11); border-radius: 12px; background: #fbf7ed; }
 .recipe-card.is-known { border-color: rgba(243, 156, 43, 0.5); background: #fff8eb; }
+.recipe-card.is-creative { border-color: rgba(96, 139, 92, 0.45); background: #f3f7ed; }
+.recipe-section-heading { grid-column: 1 / -1; margin: 5px 2px 0; color: #645744; font-size: 9px; font-weight: 800; }
 .recipe-plate { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid rgba(21, 20, 18, 0.14); border-radius: 50%; background: #fffdf8; }
 .recipe-plate::after { width: 12px; height: 12px; border: 1.5px solid #a65205; border-radius: 50%; content: ""; }
 .recipe-name { overflow: hidden; color: #151412; font-size: 9px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }

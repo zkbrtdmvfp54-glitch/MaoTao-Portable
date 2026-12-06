@@ -24,6 +24,7 @@
       }
       return Promise.resolve(false);
     },
+    dragStartFromEdgePeek: delta => invoke('wok_drag_start_from_edge_peek', { delta }),
     dragEnd: () => { invoke('wok_drag_end').catch(() => {}); },
     openMenu: () => { invoke('wok_open_menu').catch(() => {}); },
     toggleKitchen: () => { invoke('wok_toggle_kitchen').catch(() => {}); },
@@ -31,6 +32,8 @@
     closeMenu: () => { invoke('wok_close_menu').catch(() => {}); },
     syncSave: payload => { invoke('wok_sync_save', { payload }).catch(() => {}); },
     toggleStow: () => { invoke('wok_toggle_stow').catch(() => {}); },
+    stowAtEdge: () => { invoke('wok_stow_at_edge').catch(() => {}); },
+    restoreFromEdge: () => { invoke('wok_restore_from_edge').catch(() => {}); },
     toggleVisible: () => { invoke('wok_toggle_visible').catch(() => {}); },
     centerPet: () => { invoke('wok_center').catch(() => {}); },
     quitApp: () => { invoke('wok_quit').catch(() => {}); },
@@ -41,6 +44,8 @@
     onMenuOpen: callback => on('wok:menu-open', callback),
     onSaveSync: callback => on('wok:save-sync', callback),
     onStowToggle: callback => on('wok:stow-toggle', callback),
-    onEdgePeek: callback => on('wok:edge-peek', callback)
+    onEdgePeek: callback => on('wok:edge-peek', callback),
+    onDragStarted: callback => on('wok:drag-started', callback),
+    onDragEnded: callback => on('wok:drag-ended', callback)
   });
 })();
