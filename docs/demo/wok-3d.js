@@ -1198,6 +1198,25 @@ export function attachCatsWok3D(catApi, callbacks = {}) {
     serveAge = 0;
     spawnSteam(7);
   }
+  function getServedLabelPosition() {
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(servingGroup);
+    if (bounds.isEmpty()) return { x: 0.5, y: 0.84 };
+    const min = bounds.min, max = bounds.max;
+    const corners = [
+      [min.x, min.y, min.z], [min.x, min.y, max.z], [min.x, max.y, min.z], [min.x, max.y, max.z],
+      [max.x, min.y, min.z], [max.x, min.y, max.z], [max.x, max.y, min.z], [max.x, max.y, max.z]
+    ];
+    let left = 1, right = 0, bottom = 0;
+    for (const [x, y, z] of corners) {
+      const point = new THREE.Vector3(x, y, z).project(camera);
+      left = Math.min(left, (point.x + 1) * 0.5);
+      right = Math.max(right, (point.x + 1) * 0.5);
+      bottom = Math.max(bottom, (1 - point.y) * 0.5);
+    }
+    return { x: (left + right) * 0.5, y: Math.min(0.94, bottom + 0.018) };
+  }
   function reset() {
     clearFood();
     currentBatch = null;
@@ -1409,7 +1428,7 @@ export function attachCatsWok3D(catApi, callbacks = {}) {
       serveAge += d;
       const pulse = serveAge < 0.55 ? Math.sin(serveAge * 24) * Math.exp(-serveAge * 5) * 0.14 : 0;
       servingGroup.scale.set(1 - pulse * 0.5, 1 + pulse, 1);
-      if (serveAge > 1.5) { servingGroup.visible = false; serveAge = -1; }
+      if (serveAge > 2.1) { servingGroup.visible = false; serveAge = -1; }
     }
 
     scene.updateMatrixWorld(true);
@@ -1457,7 +1476,7 @@ export function attachCatsWok3D(catApi, callbacks = {}) {
   return {
     triggerToss, triggerKey, setPointer, setTrays, setBatch, setCookLevel, setRegionTheme,
     setWok, setSpatula, setSteam, setHat, setStowed, stir, toss, serve, reset,
-    hitPart, hitWok, poke, wokDragStart, wokDragMove, wokDragEnd,
+    hitPart, hitWok, poke, wokDragStart, wokDragMove, wokDragEnd, getServedLabelPosition,
     showServedBox() { serve({ name: '家常炒饭', plateColor: '#e9c477' }, currentBatch); },
     destroy
   };

@@ -68,7 +68,8 @@
     .hero-visual { position: relative; min-width: 0; }
     .preview-stage { position: relative; width: 100%; aspect-ratio: 800 / 540; overflow: hidden; border: 1px solid #e4d9c8; border-radius: 25px; background: radial-gradient(circle at 50% 42%, #3a4734 0%, #1d261e 72%, #131a14 100%); box-shadow: var(--shadow); isolation: isolate; cursor: grab; }
     .preview-stage:active { cursor: grabbing; }
-    .preview-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .preview-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 160ms ease; }
+    .preview-stage.is-serving .preview-hud, .preview-stage.is-serving .preview-caption { opacity: 0; }
     .preview-back { z-index: 0; }
     .preview-hud { z-index: 2; }
     .preview-model { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -81,9 +82,8 @@
     .preview-fallback ellipse { fill: #c98a8b; }
     .wok-toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%) translateY(-6px); z-index: 5; padding: 6px 14px; border-radius: 999px; background: rgba(25,24,22,.88); color: #fff8ea; font-size: 12px; font-weight: 700; opacity: 0; transition: opacity 180ms, transform 180ms; pointer-events: none; white-space: nowrap; }
     .wok-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .served-card { position: absolute; left: 14px; bottom: 13px; z-index: 4; display: inline-flex; align-items: center; gap: 9px; padding: 7px 12px; border-radius: 14px; background: rgba(255,253,249,.94); border: 1px solid rgba(25,24,22,.14); box-shadow: 0 8px 22px rgba(0,0,0,.18); color: var(--ink); font-size: 11.5px; font-weight: 800; opacity: 0; transform: translateY(8px); transition: opacity 180ms, transform 180ms; pointer-events: none; }
-    .served-card.show { opacity: 1; transform: translateY(0); }
-    .served-card small { display: block; font-size: 10px; font-weight: 600; color: var(--ink-muted); }
+    .served-card { position: absolute; left: var(--served-x, 50%); top: var(--served-y, 84%); z-index: 4; display: inline-flex; align-items: center; max-width: calc(100% - 16px); overflow: hidden; padding: 1px 4px; border-radius: 999px; background: rgba(35,25,18,.62); color: #fffaf0; font-size: 7px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transform: translate(-50%,-50%) scale(.96); transition: opacity 160ms, transform 160ms; pointer-events: none; }
+    .served-card.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
     .preview-caption { position: absolute; right: 14px; bottom: 13px; z-index: 3; padding: 6px 11px; border: 1px solid #ffffff38; border-radius: 999px; background: #172019d9; color: #fff9ed; font-size: 11px; font-weight: 700; }
 
     /* Stage Controls Dock */
@@ -161,7 +161,7 @@
     .preview-stage { aspect-ratio: 800 / 540; border-color: var(--line-strong); border-radius: 28px; background: linear-gradient(180deg, #fffdf9 0%, #f3ede1 100%); box-shadow: 0 14px 40px rgba(25,24,22,.08); }
     .preview-back ellipse { fill: #554a3d; opacity: .12; }
     .preview-caption { border-color: var(--line); background: rgba(255,253,249,.94); color: var(--ink); box-shadow: 0 4px 14px rgba(25,24,22,.08); }
-    .served-card { box-shadow: 0 5px 16px rgba(25,24,22,.09); }
+    .served-card { box-shadow: none; }
     .wok-controls { max-width: 760px; margin: 14px auto 0; text-align: left; box-shadow: 0 8px 24px rgba(25,24,22,.035); }
     .button:focus-visible, .nav a:focus-visible, .product-switcher a:focus-visible, .chip-btn:focus-visible, select:focus-visible { outline: 3px solid rgba(224,126,38,.42); outline-offset: 3px; }
     @media (max-width: 820px) { .nav-links { display: none; } }
@@ -225,8 +225,8 @@
       </div>
 
       <div class="hero-visual">
-        <div class="preview-stage" id="wok-preview" title="按键或点击加入食材；翻炒完成后连续按键四次颠锅">
-          <div class="wok-toast" id="wok-toast">按键或点击逐次取料 · 连按 4 次完成颠锅</div>
+        <div class="preview-stage" id="wok-preview" title="敲键盘逐次放菜（手机轻点）；火候到后点击或晃动鼠标颠锅（共 4 次）">
+          <div class="wok-toast" id="wok-toast">敲键盘逐次放菜（手机轻点）· 火候到后点击或晃动鼠标颠锅</div>
           <div class="preview-model" id="preview-model"></div>
           <svg class="preview-fallback" id="preview-fallback" viewBox="0 0 240 260" aria-hidden="true" hidden>
             <path class="cat" d="M42 112 49 47l48 32a83 83 0 0 1 46 0l48-32 7 65c6 72-28 118-78 118s-84-46-78-118Z"/>
@@ -236,17 +236,10 @@
           <svg class="preview-art preview-hud" viewBox="0 0 800 540" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             <rect x="270" y="476" width="260" height="30" rx="15" fill="#231914" fill-opacity=".88" stroke="#ffffff24"/>
             <rect id="wok-progress-bar" x="280" y="500" width="24" height="3.5" rx="1.75" fill="#F4B95C"/>
-            <text id="wok-progress-text" x="400" y="495" text-anchor="middle" fill="#FFF8E9" font-size="12" font-weight="700">翻炒进度 0% · 按键加料 / 连按 4 次颠锅</text>
+            <text id="wok-progress-text" x="400" y="495" text-anchor="middle" fill="#FFF8E9" font-size="12" font-weight="700">翻炒进度 0% · 敲键盘加料 / 火候到后点击或晃动鼠标颠锅</text>
           </svg>
           <span class="preview-caption" id="wok-dish-badge">当前菜系：家常烟火</span>
-          <div class="served-card" id="served-card" aria-live="polite">
-            <svg width="26" height="22" viewBox="0 0 36 30" fill="none" aria-hidden="true">
-              <path d="M4 15h28l-3 10H7L4 15Z" fill="#eceadd" stroke="#5c5c52" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M6 15c2-7 8-10 12-10s10 3 12 10" fill="#f2d394" stroke="#6b4d26" stroke-width="2"/>
-              <circle cx="15" cy="11" r="2.2" fill="#ffd248"/><circle cx="21" cy="12" r="2" fill="#5ec456"/><circle cx="18" cy="9" r="1.8" fill="#e63c2c"/>
-            </svg>
-            <div><span id="served-dish-name">金丝蛋炒</span><small id="served-dish-sub">家常烟火 · 刚刚出锅</small></div>
-          </div>
+          <div class="served-card" id="served-card" aria-live="polite"><span id="served-dish-name">金丝蛋炒</span></div>
         </div>
 
         <div class="wok-controls">

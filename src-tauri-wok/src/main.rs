@@ -153,14 +153,9 @@ fn monitor_work_area_at(win: &WebviewWindow, cx: f64, cy: f64) -> (i32, i32, i32
 }
 
 fn fit_pet_drag(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
-    let pad_x = (w as f64 * 0.44).round() as i32;
-    let pad_top = (h as f64 * 0.14).round() as i32;
-    let pad_bot = (h as f64 * 0.22).round() as i32;
-    let min_x = wx - pad_x;
-    let max_x = wx + ww - (w - pad_x);
-    let min_y = wy - pad_top;
-    let max_y = wy + wh - (h - pad_bot);
-    (x.clamp(min_x, max_x.max(min_x)), y.clamp(min_y, max_y.max(min_y)))
+    let max_x = wx + (ww - w).max(0);
+    let max_y = wy + (wh - h).max(0);
+    (x.clamp(wx, max_x), y.clamp(wy, max_y))
 }
 
 fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
@@ -374,10 +369,10 @@ fn wok_drag_end(app: AppHandle) {
                 let right_snap_x = wx + ww - visible;
                 let mut final_x = pos.x;
                 let mut peek: Option<&str> = None;
-                if pos.x <= left_snap_x + 36 {
+                if (pos.x - wx).abs() <= 36 {
                     final_x = left_snap_x;
                     peek = Some("left");
-                } else if pos.x >= right_snap_x - 36 {
+                } else if (pos.x + w - (wx + ww)).abs() <= 36 {
                     final_x = right_snap_x;
                     peek = Some("right");
                 }

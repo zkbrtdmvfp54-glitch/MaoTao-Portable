@@ -21,7 +21,6 @@ const progressText = document.getElementById('wok-progress-text');
 const dishBadge = document.getElementById('wok-dish-badge');
 const servedCard = document.getElementById('served-card');
 const servedDishName = document.getElementById('served-dish-name');
-const servedDishSub = document.getElementById('served-dish-sub');
 const downloadBtn = document.getElementById('wok-download');
 const heroDlBtn = document.getElementById('wok-hero-dl');
 const downloadStatus = document.getElementById('download-status');
@@ -45,6 +44,8 @@ let tossCount = 0;
 let stirCount = 0;
 let serving = false;
 let servingTimer = null;
+let lastShakePoint = null;
+let shakeCooldownUntil = 0;
 const REQUIRED_TOSSES = 4;
 const MIN_STIRS = 3;   // 出锅前至少要翻炒几下
 const DEMO_BATCH = {
@@ -110,10 +111,11 @@ function showWokToast(msg) {
 function updateProgressUI() {
   const pct = Math.min(100, cookProgress);
   const doneToss = Math.min(REQUIRED_TOSSES, tossCount);
+  stage?.classList.toggle('is-serving', serving);
   if (progressBar) progressBar.setAttribute('width', String(Math.round(24 + pct * 2.16)));
   if (progressText) {
     progressText.textContent = serving
-      ? '金币 +12 · 新一锅马上开始'
+      ? ''
       : pct >= 100
         ? '火候正好 · 颠锅 ' + doneToss + '/' + REQUIRED_TOSSES
         : '翻炒进度 ' + pct + '% · 已炒 ' + stirCount + ' 下' + (stirCount < MIN_STIRS ? '（至少 ' + MIN_STIRS + ' 下）' : '');
@@ -130,12 +132,17 @@ function serveDemoDish() {
     { name: dish, plateColor: spec?.plateColor || '#e9c477' },
     spec ? { staple: spec.staple, ingredients: spec.ingredients, seasonings: spec.seasonings } : DEMO_BATCH
   );
-  if (servedCard && servedDishName && servedDishSub) {
+  if (servedCard && servedDishName) {
     servedDishName.textContent = dish;
-    servedDishSub.textContent = reg.name + ' · 小鱼干 +12';
+    const point = wok3d?.getServedLabelPosition?.();
+    if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
+      servedCard.style.setProperty('--served-x', `${Math.max(0.12, Math.min(0.88, point.x)) * 100}%`);
+      servedCard.style.setProperty('--served-y', `${Math.max(0.08, Math.min(0.94, point.y)) * 100}%`);
+    }
     servedCard.classList.add('show');
   }
-  showWokToast('🍽️ ' + dish + ' 出锅！小鱼干 +12');
+  clearTimeout(toastTimer);
+  toastEl?.classList.remove('show');
   updateProgressUI();
   clearTimeout(servingTimer);
   servingTimer = setTimeout(() => {
@@ -145,17 +152,23 @@ function serveDemoDish() {
     stirCount = 0;
     wok3d?.reset?.();
     servedCard?.classList.remove('show');
+    servedCard?.style.removeProperty('--served-x');
+    servedCard?.style.removeProperty('--served-y');
     updateProgressUI();
-  }, 1500);
+  }, 2000);
 }
 
 function demoToss(heavy = false) {
-  if (!wok3d || serving) return;
-  wok3d.triggerToss(heavy);
+  if (!wok3d || serving) return false;
+  if (cookProgress < 100 || stirCount < MIN_STIRS) {
+    showWokToast(cookProgress >= 100 ? '再敲几下完成翻炒，再点击颠锅。' : '先敲键盘放菜，火候到了再点击颠锅。');
+    return false;
+  }
+  return wok3d.triggerToss(heavy) !== false;
 }
 
 function cookDemoAction(heavy = false) {
-  if (!wok3d || serving) return;
+  if (!wok3d || serving || cookProgress >= 100) return;
   // 至少翻炒 MIN_STIRS 下才能颠锅出锅
   if (cookProgress < 100 || stirCount < MIN_STIRS) {
     // 每样食材只下锅一次；之后的按键都是翻炒，两只爪子留在原位，铲子才能完整地划一遍
@@ -166,9 +179,7 @@ function cookDemoAction(heavy = false) {
     cookProgress = Math.min(100, cookProgress + 7);
     wok3d.setCookLevel?.(cookProgress / 100);
     if (stirCount === DEMO_ORDER.length) showWokToast('食材都下锅了，接下来连按翻炒！');
-    else if (cookProgress === 100) showWokToast('火候正好，继续按键颠锅 4 次！');
-  } else {
-    wok3d.triggerToss(heavy);
+    else if (cookProgress === 100) showWokToast('火候正好，点击或晃动鼠标颠锅 4 次！');
   }
   updateProgressUI();
 }
@@ -246,36 +257,67 @@ document.getElementById('btn-wok-region')?.addEventListener('click', () => {
   showWokToast(`已切换至「${reg.name}」`);
 });
 // Pointer: the cat's own parts react to a press, the pan can be pushed out and
-// flicked back to toss, and anything else on the stage adds an ingredient.
+// flicked back to toss. Desktop typing adds food; touch taps remain usable on phones.
 let wokDrag = null;
 let catDrag = null;
 const stageNdc = event => {
   const rect = stage.getBoundingClientRect();
   return { x: (event.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (event.clientY - rect.top) / rect.height * 2 };
 };
+function hitCatBody(clientX, clientY) {
+  const rect = stage.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
+  const x = (clientX - rect.left) / rect.width;
+  const y = (clientY - rect.top) / rect.height;
+  const scale = catApi?.getWokContext?.().cat?.scale?.x || 1;
+  return Math.abs(x - 0.5) <= 0.17 * scale && y >= 0.43 - 0.36 * scale && y <= 0.43 + 0.35 * scale;
+}
 stage?.addEventListener('pointerdown', event => {
   if (!wok3d || event.button !== 0) return;
-  if (wok3d.hitWok?.(event.clientX, event.clientY, modelHost)) {
-    const p = stageNdc(event);
-    wokDrag = { x: event.clientX, y: event.clientY, moved: false };
-    wok3d.wokDragStart?.(p.x, p.y);
-    try { stage.setPointerCapture(event.pointerId); } catch {}
-    return;
-  }
   const part = wok3d.hitPart?.(event.clientX, event.clientY, modelHost);
-  if (part || catApi?.headSideAt?.(event.clientX, event.clientY)) {
-    catDrag = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, part };
+  if (part || catApi?.headSideAt?.(event.clientX, event.clientY) || hitCatBody(event.clientX, event.clientY)) {
+    catDrag = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, part, pointerType: event.pointerType || 'mouse' };
     try { stage.setPointerCapture(event.pointerId); } catch {}
     return;
   }
-  cookDemoAction(false);
+  if (wok3d.hitWok?.(event.clientX, event.clientY, modelHost)) {
+    if (cookProgress >= 100 && stirCount >= MIN_STIRS) {
+      const p = stageNdc(event);
+      wokDrag = { x: event.clientX, y: event.clientY, moved: false, pointerType: event.pointerType || 'mouse' };
+      wok3d.wokDragStart?.(p.x, p.y);
+      try { stage.setPointerCapture(event.pointerId); } catch {}
+    } else if (event.pointerType === 'touch' && !serving) {
+      cookDemoAction();
+    } else if (!serving) {
+      showWokToast('敲键盘放菜（手机轻点）；火候到后点击或晃动鼠标颠锅。');
+    }
+    return;
+  }
+  if (cookProgress >= 100 && stirCount >= MIN_STIRS) demoToss(false);
+  else if (event.pointerType === 'touch' && !serving) cookDemoAction();
+  else if (!serving) showWokToast('敲键盘逐次放菜（手机可轻点屏幕）。');
 });
+function trackMouseShake(event) {
+  if (event.pointerType === 'touch' || serving || cookProgress < 100 || stirCount < MIN_STIRS) {
+    lastShakePoint = null;
+    return;
+  }
+  const now = performance.now();
+  if (lastShakePoint) {
+    const dt = now - lastShakePoint.t;
+    const dist = Math.hypot(event.clientX - lastShakePoint.x, event.clientY - lastShakePoint.y);
+    if (dt > 0 && dt < 220 && dist >= 36 && now > shakeCooldownUntil) {
+      shakeCooldownUntil = now + 260;
+      demoToss(false);
+    }
+  }
+  lastShakePoint = { x: event.clientX, y: event.clientY, t: now };
+}
 stage?.addEventListener('pointermove', event => {
   if (catDrag) {
     if (!catDrag.moved && Math.hypot(event.clientX - catDrag.x, event.clientY - catDrag.y) > 6) {
       catDrag.moved = true;
       catApi?.setDragging?.(true);
-      wok3d?.setStowed?.(true);
     }
     if (catDrag.moved) {
       const dx = event.clientX - catDrag.lastX;
@@ -284,7 +326,7 @@ stage?.addEventListener('pointermove', event => {
       catDrag.lastY = event.clientY;
       catApi?.dragImpulse?.(dx, dy);
       const ox = Math.max(-140, Math.min(140, event.clientX - catDrag.x));
-      const oy = Math.max(-24, Math.min(64, event.clientY - catDrag.y));
+      const oy = Math.max(-84, Math.min(64, event.clientY - catDrag.y));
       if (modelHost) {
         modelHost.style.transition = 'none';
         modelHost.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
@@ -292,7 +334,10 @@ stage?.addEventListener('pointermove', event => {
     }
     return;
   }
-  if (!wokDrag) return;
+  if (!wokDrag) {
+    trackMouseShake(event);
+    return;
+  }
   if (Math.hypot(event.clientX - wokDrag.x, event.clientY - wokDrag.y) > 4) wokDrag.moved = true;
   const p = stageNdc(event);
   wok3d?.wokDragMove?.(p.x, p.y);
@@ -303,15 +348,17 @@ const endStageDrag = event => {
     catDrag = null;
     if (drag.moved) {
       catApi?.setDragging?.(false);
-      wok3d?.setStowed?.(false);
       if (modelHost) {
         modelHost.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
         modelHost.style.transform = '';
       }
     } else if (drag.part) {
-      wok3d.poke?.(drag.part);
+      if (cookProgress >= 100 && stirCount >= MIN_STIRS) demoToss(false);
+      else if (drag.pointerType === 'touch' || drag.pointerType === 'pen') cookDemoAction();
+      else wok3d.poke?.(drag.part);
     } else {
-      cookDemoAction(false);
+      if (cookProgress >= 100 && stirCount >= MIN_STIRS) demoToss(false);
+      else if (drag.pointerType === 'touch' || drag.pointerType === 'pen') cookDemoAction();
     }
     try { stage.releasePointerCapture(event.pointerId); } catch {}
     return;
@@ -320,24 +367,18 @@ const endStageDrag = event => {
   const moved = wokDrag.moved;
   wokDrag = null;
   const tossed = wok3d?.wokDragEnd?.();
-  if (!tossed && !moved) cookDemoAction(false);
+  if (cookProgress >= 100 && stirCount >= MIN_STIRS) {
+    if (!tossed) demoToss(false);
+  } else if (!moved && event.pointerType === 'touch') cookDemoAction();
   try { stage.releasePointerCapture(event.pointerId); } catch {}
 };
 stage?.addEventListener('pointerup', endStageDrag);
 stage?.addEventListener('pointercancel', endStageDrag);
 
-// Space is the toss key: a tap flips the pan, holding it charges a heavy toss.
-let spaceDownAt = 0;
 window.addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-  if (e.code === 'Space') { e.preventDefault(); spaceDownAt = performance.now(); demoToss(false); return; }
-  cookDemoAction(false);
-});
-window.addEventListener('keyup', e => {
-  if (e.code !== 'Space' || !spaceDownAt) return;
-  const held = performance.now() - spaceDownAt;
-  spaceDownAt = 0;
-  if (held >= 300) demoToss(true);
+  if (e.code === 'Space') e.preventDefault();
+  cookDemoAction();
 });
 
 const HEAD_ITEMS = [

@@ -78,20 +78,23 @@ button { font: inherit; }
 .pet-toast.is-serving-toast {
   position: absolute;
   z-index: 9;
-  bottom: 16px;
   left: 50%;
-  transform: translateX(-50%);
+  top: 78%;
+  transform: translate(-50%, -50%);
   display: inline-flex !important;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  padding: 1px 4px;
   border-radius: 999px;
-  background: rgba(21, 20, 18, 0.9);
-  border: 1.5px solid rgba(243, 156, 43, 0.72);
-  box-shadow: 0 8px 20px rgba(21, 20, 18, 0.24);
+  background: rgba(21, 20, 18, 0.62);
+  border: 0;
+  box-shadow: none;
   color: #fffdf8;
-  font-size: 12px;
-  font-weight: 800;
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
 }
