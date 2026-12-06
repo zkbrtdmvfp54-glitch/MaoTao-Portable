@@ -4,7 +4,14 @@ import { attachCatsWok3D } from './demo/wok-3d.js';
 window.CANNON = CANNON;
 
 const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const RELEASES_URL = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?q=wok-';
+const FALLBACK_WOK_TAG = 'wok-v2.0.5';
+const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.5-x64.exe';
+const FALLBACK_WOK_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/${FALLBACK_WOK_FILE}`;
+const isChinaNet = (() => {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  return /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
+})();
+const directUrl = url => (isChinaNet ? `https://ghfast.top/${url}` : url);
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
@@ -402,41 +409,32 @@ window.addEventListener('beforeunload', () => {
   catApi?.destroy();
 }, { once: true });
 
-// Check MaoTao-Portable GitHub Releases for the newest independent wok-* build.
+// Resolve newest direct Windows installer URL (always direct download, never links to GitHub repo UI).
 (async function checkCatsWokRelease() {
+  if (downloadBtn) downloadBtn.href = directUrl(FALLBACK_WOK_URL);
+  if (heroDlBtn) heroDlBtn.href = directUrl(FALLBACK_WOK_URL);
   try {
     const res = await fetch(`https://api.github.com/repos/${WOK_REPO}/releases?per_page=15`, {
       headers: { Accept: 'application/vnd.github+json' }
     });
-    if (!res.ok) throw new Error('GitHub Releases unavailable');
+    if (!res.ok) return;
     const rels = (await res.json()).filter(r => !r.draft && !r.prerelease && /^wok-/i.test(r.tag_name));
     const latest = rels[0];
-    if (!latest) throw new Error('No Wok releases found');
-    const assets = latest.assets || [];
+    const assets = latest?.assets || [];
     const winAsset = assets.find(a => /Setup.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
+    if (!winAsset) return;
     const releaseLabel = latest.tag_name.replace(/^wok-/i, '');
-    if (winAsset) {
-      downloadBtn.href = winAsset.browser_download_url;
-      heroDlBtn.href = winAsset.browser_download_url;
-      const mb = winAsset.size ? `${(winAsset.size / 1048576).toFixed(1)} MB` : '~2.5 MB';
-      if (versionBadge) versionBadge.textContent = `${latest.tag_name} · ${mb}`;
-      if (versionValue) versionValue.textContent = `MAOTAO Wok ${releaseLabel}`;
-      if (sizeValue) sizeValue.textContent = mb;
-      downloadStatus.textContent = `已同步 ${latest.tag_name} 轻量安装包：${winAsset.name} (${mb})`;
-    } else {
-      downloadBtn.href = RELEASES_URL;
-      heroDlBtn.href = RELEASES_URL;
-      if (versionBadge) versionBadge.textContent = `${latest.tag_name} · 无 Windows 安装包`;
-      if (versionValue) versionValue.textContent = `MAOTAO Wok ${releaseLabel}`;
-      if (sizeValue) sizeValue.textContent = '暂无安装包';
-      downloadStatus.textContent = '当前版本暂未找到 Windows 安装包，请查看 GitHub 独立发行版本。';
+    const href = directUrl(winAsset.browser_download_url);
+    if (downloadBtn) {
+      downloadBtn.href = href;
+      downloadBtn.setAttribute('download', winAsset.name);
+      downloadBtn.textContent = '立即下载 Windows 安装包';
     }
-  } catch {
-    downloadBtn.href = RELEASES_URL;
-    heroDlBtn.href = RELEASES_URL;
-    if (versionBadge) versionBadge.textContent = '版本查询暂不可用';
-    if (versionValue) versionValue.textContent = 'MAOTAO Wok';
-    if (sizeValue) sizeValue.textContent = '请查看 Releases';
-    downloadStatus.textContent = '无法读取最新发布信息，请打开 GitHub Releases 选择当前炒菜版。';
-  }
+    if (heroDlBtn) heroDlBtn.href = href;
+    const mb = winAsset.size ? `${(winAsset.size / 1048576).toFixed(1)} MB` : '~1.5 MB';
+    if (versionBadge) versionBadge.textContent = `${releaseLabel} · ${mb}`;
+    if (versionValue) versionValue.textContent = `MAOTAO Wok ${releaseLabel}`;
+    if (sizeValue) sizeValue.textContent = mb;
+    if (downloadStatus) downloadStatus.textContent = `直接下载安装：${winAsset.name} (${mb})`;
+  } catch {}
 })();

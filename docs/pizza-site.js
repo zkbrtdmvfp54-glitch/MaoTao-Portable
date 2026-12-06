@@ -166,6 +166,13 @@ window.addEventListener('beforeunload', () => {
 }, { once: true });
 
 (async () => {
+  const button = document.getElementById('pizza-download');
+  const note = document.getElementById('pizza-release-note');
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  const isChina = /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
+  const wrapUrl = url => (isChina ? `https://ghfast.top/${url}` : url);
+  const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.4/MAOTAO-Pizza-Setup-1.0.4-x64.exe`;
+  if (button) button.href = wrapUrl(fallback);
   try {
     const response = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=20', {
       headers: { Accept: 'application/vnd.github+json' }
@@ -174,11 +181,10 @@ window.addEventListener('beforeunload', () => {
     const releases = (await response.json()).filter(release => !release.draft && !release.prerelease && /^pizza-v/i.test(release.tag_name));
     const latest = releases[0];
     const asset = latest?.assets?.find(file => /MAOTAO-Pizza-Setup-.*-x64\.exe$/i.test(file.name));
-    if (!asset) return;
-    const button = document.getElementById('pizza-download');
-    const note = document.getElementById('pizza-release-note');
-    button.href = asset.browser_download_url;
-    button.textContent = '下载披萨独立版';
-    note.textContent = latest.tag_name + ' · ' + asset.name;
+    if (!asset || !button) return;
+    button.href = wrapUrl(asset.browser_download_url);
+    button.setAttribute('download', asset.name);
+    button.textContent = '立即下载 Windows 安装包';
+    if (note) note.textContent = latest.tag_name.replace(/^pizza-/i, '') + ' · ' + asset.name;
   } catch {}
 })();
