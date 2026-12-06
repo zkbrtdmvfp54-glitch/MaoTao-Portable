@@ -171,7 +171,7 @@ window.addEventListener('beforeunload', () => {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   const isChina = /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
   const wrapUrl = url => (isChina ? `https://ghfast.top/${url}` : url);
-  const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.7/MAOTAO-Pizza-Setup-1.0.7-x64.exe`;
+  const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.8/MAOTAO-Pizza-Setup-1.0.8-x64.exe`;
   if (button) button.href = wrapUrl(fallback);
   try {
     const response = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=20', {

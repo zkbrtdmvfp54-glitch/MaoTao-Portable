@@ -25,6 +25,12 @@ if (fs.existsSync(catSvg)) {
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.copyFileSync(catSvg, dst);
 }
+const audioSrc = path.join(ROOT, 'assets', 'pet', 'audio', 'handover-laowu.mp3');
+if (fs.existsSync(audioSrc)) {
+  const dst = path.join(OUT, 'assets', 'pet', 'audio', 'handover-laowu.mp3');
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(audioSrc, dst);
+}
 
 const iconDir = path.join(ROOT, 'src-tauri-pizza', 'icons');
 fs.mkdirSync(iconDir, { recursive: true });

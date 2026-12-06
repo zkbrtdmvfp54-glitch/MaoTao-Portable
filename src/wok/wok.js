@@ -860,6 +860,17 @@ function initModel(preferences) {
       focusMode: false
     });
     if (!catApi) throw new Error('WebGL 初始化失败');
+    const handoverAudio = typeof Audio !== 'undefined' ? new Audio('../../assets/pet/audio/handover-laowu.mp3') : null;
+    if (handoverAudio) handoverAudio.preload = 'auto';
+    catApi.setOnHandoverStage?.(stage => {
+      if (stage !== 'argue-in' || !handoverAudio) return;
+      try {
+        handoverAudio.pause();
+        handoverAudio.currentTime = 0;
+        handoverAudio.volume = 0.7;
+        handoverAudio.play().catch(() => {});
+      } catch {}
+    });
     catApi.setOptions({
       showKeyboard: false,
       showMouse: false,

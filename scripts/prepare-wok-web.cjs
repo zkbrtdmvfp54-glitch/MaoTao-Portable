@@ -28,6 +28,11 @@ if (fs.existsSync(catSvgSrc)) {
   fs.mkdirSync(path.join(OUT, 'assets', 'pet', 'processed'), { recursive: true });
   fs.copyFileSync(catSvgSrc, path.join(OUT, 'assets', 'pet', 'processed', 'cat.svg'));
 }
+const audioSrc = path.join(ROOT, 'assets', 'pet', 'audio', 'handover-laowu.mp3');
+if (fs.existsSync(audioSrc)) {
+  fs.mkdirSync(path.join(OUT, 'assets', 'pet', 'audio'), { recursive: true });
+  fs.copyFileSync(audioSrc, path.join(OUT, 'assets', 'pet', 'audio', 'handover-laowu.mp3'));
+}
 
 // Strip Electron-only main/preload files from frontendDist
 for (const electronOnly of ['main.js', 'preload.js']) {

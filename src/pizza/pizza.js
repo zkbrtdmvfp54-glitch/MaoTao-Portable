@@ -397,6 +397,17 @@ async function start() {
     focusMode: false
   });
   if (!catApi) throw new Error('WebGL 初始化失败');
+  const handoverAudio = typeof Audio !== 'undefined' ? new Audio('../../assets/pet/audio/handover-laowu.mp3') : null;
+  if (handoverAudio) handoverAudio.preload = 'auto';
+  catApi.setOnHandoverStage?.(stage => {
+    if (stage !== 'argue-in' || !handoverAudio) return;
+    try {
+      handoverAudio.pause();
+      handoverAudio.currentTime = 0;
+      handoverAudio.volume = 0.7;
+      handoverAudio.play().catch(() => {});
+    } catch {}
+  });
   catApi.setOptions({
     showKeyboard: false, showMouse: false, showMug: false, followKeys: false,
     showKeyLabels: false, coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none', sleepMinutes: 0
@@ -447,9 +458,11 @@ async function start() {
     save = next;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
     if (catApi) {
-      if (save.coat !== prevCoat && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.coat);
+      const coatChanged = save.coat !== prevCoat;
+      if (coatChanged && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.coat);
       catApi.setOptions({
-        coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none',
+        ...(coatChanged && catApi.switchCoatWithHandover ? {} : { coat: save.coat }),
+        accessory: save.hat, neckAccessory: save.neck || 'none',
         eyeColor: save.eyeColor || 'auto', eyeHighlight: save.eyeHighlight || 'sparkle', eyeStyle: save.eyeStyle || 'auto'
       });
     }
