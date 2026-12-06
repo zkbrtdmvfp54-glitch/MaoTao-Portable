@@ -34,7 +34,7 @@ button { font: inherit; }
 .tool-button:hover, .wardrobe-panel button:hover { background: #f3e2c7; }
 .stow-control { right: 66px; }
 .stow-control[aria-pressed="true"] { border-color: rgba(243, 156, 43, .45); background: #151412; color: #fffdf8; }
-.is-stowed .progress-pill, .is-stowed .pet-toast, .is-stowed .coin-float { display: none !important; }
+.brand-chip, .wallet-chip, .tool-button, .progress-pill, .pet-toast, .coin-float { display: none !important; }
 .progress-pill {
   position: absolute; z-index: 5; bottom: 8px; left: 50%; display: grid; width: min(270px, 72vw);
   gap: 5px; padding: 7px 12px; transform: translateX(-50%); border: 1px solid rgba(43, 30, 24, .22);

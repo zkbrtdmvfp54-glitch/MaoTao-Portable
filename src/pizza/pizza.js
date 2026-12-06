@@ -8,22 +8,76 @@ const TARGET_TOPPINGS = 24;
 const coats = [
   { id: 'silvertabby', name: '银虎斑', cost: 0 },
   { id: 'solidblack', name: '黑猫', cost: 0 },
-  { id: 'orange', name: '橘猫', cost: 30 },
-  { id: 'calico', name: '三花', cost: 40 },
-  { id: 'siamese', name: '暹罗', cost: 35 },
-  { id: 'white', name: '异瞳白', cost: 50 }
+  { id: 'black', name: '奶牛猫', cost: 20 },
+  { id: 'orange', name: '橘猫', cost: 25 },
+  { id: 'bluegrey', name: '蓝灰猫', cost: 25 },
+  { id: 'white', name: '白猫', cost: 25 },
+  { id: 'calico', name: '三花猫', cost: 35 },
+  { id: 'siamese', name: '暹罗猫', cost: 35 },
+  { id: 'ragdoll', name: '布偶猫', cost: 40 },
+  { id: 'lihua', name: '狸花猫', cost: 35 },
+  { id: 'goldenshaded', name: '金渐层', cost: 45 },
+  { id: 'silvershaded', name: '银渐层', cost: 45 }
 ];
 const hats = [
-  { id: 'headphones', name: '蓝绿耳机', cost: 0 },
+  { id: 'none', name: '不戴', cost: 0 },
+  { id: 'headphones', name: '经典头戴', cost: 0 },
   { id: 'chefhat', name: '厨师帽', cost: 0 },
-  { id: 'beret', name: '披萨贝雷帽', cost: 20 },
-  { id: 'sprout', name: '小嫩芽', cost: 20 },
-  { id: 'fish', name: '咸鱼发箍', cost: 30 }
+  { id: 'crown', name: '迷你皇冠', cost: 0 },
+  { id: 'xmas', name: '圣诞帽', cost: 0 },
+  { id: 'birthday', name: '生日派对帽', cost: 0 },
+  { id: 'sprout', name: '小嫩芽', cost: 10 },
+  { id: 'flower', name: '小雏菊', cost: 10 },
+  { id: 'beret', name: '画家贝雷帽', cost: 15 },
+  { id: 'star', name: '伴星发卡', cost: 15 },
+  { id: 'fish', name: '嘴叼鱼干', cost: 15 },
+  { id: 'retro', name: '复古细梁', cost: 15 },
+  { id: 'glasses', name: '金丝眼镜', cost: 15 },
+  { id: 'shades', name: '酷盖墨镜', cost: 20 },
+  { id: 'wizard', name: '巫师尖帽', cost: 20 },
+  { id: 'dizzy', name: '眩晕星星', cost: 20 },
+  { id: 'halo', name: '天使光环', cost: 25 },
+  { id: 'shark', name: '小鲨鱼头套', cost: 20 },
+  { id: 'bunny', name: '兔兔头套', cost: 20 },
+  { id: 'bear', name: '小熊头套', cost: 20 },
+  { id: 'egg', name: '荷包蛋头套', cost: 20 },
+  { id: 'panda', name: '熊猫头套', cost: 20 },
+  { id: 'chick', name: '小鸡头套', cost: 20 },
+  { id: 'frog', name: '青蛙头套', cost: 20 },
+  { id: 'puppy', name: '小狗头套', cost: 20 },
+  { id: 'saltedfish', name: '咸鱼头套', cost: 20 },
+  { id: 'crystalcrown', name: '雪花水晶冠', cost: 25 },
+  { id: 'hollybow', name: '冬青蝴蝶结', cost: 15 },
+  { id: 'heartarrow', name: '爱心箭穿头', cost: 20 },
+  { id: 'rose', name: '嘴叼玫瑰', cost: 15 },
+  { id: 'xmas_star', name: '圣诞星帽子', cost: 35 }
+];
+const necks = [
+  { id: 'none', name: '不戴', cost: 0 },
+  { id: 'bell', name: '铃铛项圈', cost: 0 },
+  { id: 'bowtie', name: '小领结', cost: 15 },
+  { id: 'bib', name: '小鱼围兜', cost: 15 },
+  { id: 'lace', name: '蕾丝领', cost: 15 },
+  { id: 'pearl', name: '珍珠项链', cost: 15 },
+  { id: 'scarf', name: '暖冬围巾', cost: 20 },
+  { id: 'tie', name: '程序员领带', cost: 25 },
+  { id: 'omamori', name: '招财御守', cost: 15 },
+  { id: 'workbadge', name: '摸鱼工牌', cost: 15 },
+  { id: 'camera', name: '复古相机', cost: 20 },
+  { id: 'magiccape', name: '魔法披风', cost: 25 },
+  { id: 'xmascape', name: '圣诞斗篷', cost: 0 },
+  { id: 'butterflywings', name: '琉璃蝶翼', cost: 25 },
+  { id: 'snowwings', name: '冰晶雪翼', cost: 25 },
+  { id: 'angelwings', name: '天使羽翼', cost: 25 },
+  { id: 'cone', name: '伊丽莎白圈', cost: 20 },
+  { id: 'donut', name: '甜甜圈颈圈', cost: 25 },
+  { id: 'xmas_tree', name: '圣诞树衣服', cost: 40 }
 ];
 const defaultSave = {
-  coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', scale: 1,
+  coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', scale: 1,
   unlockedCoats: ['silvertabby', 'solidblack'],
-  unlockedHats: ['headphones', 'chefhat']
+  unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
+  unlockedNecks: ['none', 'bell', 'xmascape']
 };
 const els = {
   stage: document.getElementById('pizza-scene'),
@@ -76,13 +130,18 @@ function loadSave() {
     }
     if (Array.isArray(raw?.unlockedCoats)) result.unlockedCoats = [...new Set([...result.unlockedCoats, ...raw.unlockedCoats.filter(id => coats.some(item => item.id === id))])];
     if (Array.isArray(raw?.unlockedHats)) result.unlockedHats = [...new Set([...result.unlockedHats, ...raw.unlockedHats.filter(id => hats.some(item => item.id === id))])];
-    if (Number.isFinite(raw?.scale)) result.scale = Math.max(0.8, Math.min(1.25, raw.scale));
+    if (Array.isArray(raw?.unlockedNecks)) result.unlockedNecks = [...new Set([...result.unlockedNecks, ...raw.unlockedNecks.filter(id => necks.some(item => item.id === id))])];
+    if (raw && necks.some(item => item.id === raw.neck) && result.unlockedNecks.includes(raw.neck)) {
+      result.neck = raw.neck;
+    }
+    if (Number.isFinite(raw?.scale)) result.scale = Math.max(0.55, Math.min(1.45, raw.scale));
   } catch {}
   return result;
 }
 function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
   catch (error) { console.warn('猫猫披萨存档写入失败', error); }
+  api?.syncSave?.(save);
 }
 function showToast(message, duration = 1500) {
   els.toast.textContent = message;
@@ -197,20 +256,32 @@ function changeStyle(event) {
   updateCoins();
   renderOptions();
 }
+function applyPizzaScale() {
+  const sc = save?.scale || 1;
+  const context = catApi?.getWokContext?.();
+  if (context?.camera) {
+    context.camera.zoom = sc;
+    context.camera.updateProjectionMatrix();
+  } else {
+    context?.cat?.scale.setScalar(sc);
+  }
+}
+
 function scheduleMask() {
   const current = ++maskFrame;
   requestAnimationFrame(() => {
     if (current !== maskFrame) return;
+    const sc = save?.scale || 1;
+    const scaleZone = ([left, top, width, height]) => {
+      const cx = 400, cy = 260;
+      return [cx + (left - cx) * sc, cy + (top - cy) * sc, width * sc, height * sc];
+    };
     const zones = isStowed
-      ? [[252, 35, 300, 235], [596, 0, 204, 56]]
+      ? [scaleZone([252, 35, 300, 235])]
       : [
-        [252, 35, 300, 235],
-        [30, 160, 740, 206],
-        [0, 0, 176, 54],
-        [596, 0, 204, 56],
-        [245, 458, 310, 62]
+        scaleZone([252, 35, 300, 235]),
+        scaleZone([30, 160, 740, 206])
       ];
-    if (!els.panel.hidden) zones.push([5, 5, WIDTH - 10, HEIGHT - 10]);
     const mask = new Uint8Array(MASK_WIDTH * MASK_HEIGHT);
     for (let y = 0; y < MASK_HEIGHT; y++) {
       for (let x = 0; x < MASK_WIDTH; x++) {
@@ -318,7 +389,7 @@ async function start() {
     coat: save.coat || preferences?.coat || 'silvertabby',
     eyeColor: preferences?.eyeColor || 'auto',
     accessory: save.hat,
-    neckAccessory: 'apron',
+    neckAccessory: save.neck || 'none',
     keyboardStyle: 'cream',
     sleepMinutes: 0,
     focusMode: false
@@ -326,10 +397,9 @@ async function start() {
   if (!catApi) throw new Error('WebGL 初始化失败');
   catApi.setOptions({
     showKeyboard: false, showMouse: false, showMug: false, followKeys: false,
-    showKeyLabels: false, coat: save.coat, accessory: save.hat, neckAccessory: 'apron', sleepMinutes: 0
+    showKeyLabels: false, coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none', sleepMinutes: 0
   });
-  const context = catApi.getWokContext();
-  context.cat.scale.setScalar(save.scale);
+  applyPizzaScale();
   pizza3d = window.attachMaoTaoPizza3D(catApi, { onBaked: finishPizza });
   pizza3d?.setRecipe(save.pies);
   updateProgress();
@@ -368,6 +438,20 @@ async function start() {
   api.onInput(payload => { if (payload?.type === 'key') gameAction(); });
   api.onPanelOpen(() => setPanel(true));
   api.onPanelToggle(() => setPanel(els.panel.hidden));
+  api.onStowToggle?.(() => setStowed(!isStowed));
+  api.onSaveSync?.(next => {
+    if (!next || typeof next !== 'object') return;
+    const prevCoat = save.coat;
+    save = next;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+    if (catApi) {
+      if (save.coat !== prevCoat && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.coat);
+      catApi.setOptions({ coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none' });
+    }
+    applyPizzaScale();
+    updateCoins();
+    scheduleMask();
+  });
   scheduleMask();
   window.addEventListener('beforeunload', () => {
     clearTimeout(resetTimer);

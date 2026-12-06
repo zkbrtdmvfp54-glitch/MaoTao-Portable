@@ -204,6 +204,7 @@ function loadSave() {
 function persist() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); }
   catch (error) { console.warn('猫猫炒菜存档写入失败', error); }
+  api?.syncSave?.(save);
 }
 function showToast(message, duration = 1500) {
   els.toast.textContent = message;
@@ -667,14 +668,12 @@ function scheduleMask() {
       return [cx + (left - cx) * sc, cy + (top - cy) * sc, width * sc, height * sc];
     };
     const zones = isStowed
-      ? [scaleZone([260, 25, 280, 370]), [580, 0, 95, 65], [676, 0, 124, 65]]
+      ? [scaleZone([260, 25, 280, 370])]
       : [
         scaleZone([285, 90, 230, 260]),
         scaleZone([250, 280, 300, 145]),
         scaleZone([104, 260, 174, 172]),
-        scaleZone([526, 254, 200, 180]),
-        [580, 0, 220, 65],
-        [270, 428, 260, 54]
+        scaleZone([526, 254, 200, 180])
       ];
     if (!els.kitchen.hidden) {
       const kr = els.kitchen.getBoundingClientRect();
@@ -955,6 +954,22 @@ async function start() {
   api.onInput(payload => { if (payload?.category === 'space') tossAction(false); else cookAction(); });
   api.onKitchenOpen(() => toggleKitchen(true));
   api.onKitchenToggle(() => toggleKitchen());
+  api.onStowToggle?.(() => setStowed(!isStowed));
+  api.onSaveSync?.(next => {
+    if (!next || typeof next !== 'object') return;
+    const prevCoat = save.equipped.coat;
+    save = next;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch {}
+    if (catApi && save.equipped.coat !== prevCoat) {
+      if (catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.equipped.coat);
+      else catApi.setOptions({ coat: save.equipped.coat });
+    }
+    redrawTrays();
+    updateCookVisuals();
+    applyCatScale();
+    updateCoinCount();
+    scheduleMask();
+  });
   window.addEventListener('beforeunload', () => {
     clearTimeout(toastTimer);
     clearTimeout(resetTimer);

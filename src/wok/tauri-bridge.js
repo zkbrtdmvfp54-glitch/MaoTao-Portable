@@ -26,9 +26,15 @@
     dragEnd: () => { invoke('wok_drag_end').catch(() => {}); },
     openMenu: () => { invoke('wok_open_menu').catch(() => {}); },
     toggleKitchen: () => { invoke('wok_toggle_kitchen').catch(() => {}); },
+    menuDragStart: () => { invoke('wok_menu_drag_start').catch(() => {}); },
+    closeMenu: () => { invoke('wok_close_menu').catch(() => {}); },
+    syncSave: payload => { invoke('wok_sync_save', { payload }).catch(() => {}); },
     onCursor: callback => on('pet:cursor', callback),
     onInput: callback => on('wok:input', callback),
     onKitchenOpen: callback => on('wok:kitchen-open', callback),
-    onKitchenToggle: callback => on('wok:kitchen-toggle', callback)
+    onKitchenToggle: callback => on('wok:kitchen-toggle', callback),
+    onMenuOpen: callback => on('wok:menu-open', callback),
+    onSaveSync: callback => on('wok:save-sync', callback),
+    onStowToggle: callback => on('wok:stow-toggle', callback)
   });
 })();

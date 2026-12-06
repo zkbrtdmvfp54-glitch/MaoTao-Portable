@@ -14,7 +14,8 @@ use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
 
 const PET_W: f64 = 620.0;
@@ -176,12 +177,54 @@ fn place_pizza(app: &AppHandle, mode: &str) {
     }
 }
 
+fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
+    if let Some(win) = app.get_webview_window("menu") {
+        return Some(win);
+    }
+    let win = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("/src/pizza/menu.html".into()))
+        .title("毛桃猫猫烤披萨 · 控制面板")
+        .inner_size(600.0, 500.0)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .shadow(false)
+        .visible(false)
+        .build()
+        .ok()?;
+    let win_clone = win.clone();
+    win.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = win_clone.hide();
+        }
+    });
+    Some(win)
+}
+
 fn show_kitchen(app: &AppHandle) {
     active_game_owner::activate("pizza");
     if let Some(win) = app.get_webview_window("pizza") {
         let _ = win.show();
-        let _ = win.set_focus();
-        let _ = app.emit_to("pizza", "pizza:panel-open", ());
+    }
+    if let Some(menu_win) = ensure_menu_window(app) {
+        if !menu_win.is_visible().unwrap_or(false) {
+            if let Some(pet_win) = app.get_webview_window("pizza") {
+                if let (Ok(pos), Ok(size)) = (pet_win.outer_position(), pet_win.inner_size()) {
+                    let (wx, wy, ww, wh) = monitor_work_area(&pet_win);
+                    let mw = 600;
+                    let mh = 500;
+                    let tx = pos.x + (size.width as i32 - mw) / 2;
+                    let ty = pos.y - 40;
+                    let (nx, ny) = fit_position(tx, ty, mw, mh, wx, wy, ww, wh);
+                    let _ = menu_win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+                }
+            }
+        }
+        let _ = menu_win.show();
+        let _ = menu_win.set_focus();
+        let _ = app.emit_to("menu", "pizza:menu-open", ());
     }
 }
 
@@ -200,12 +243,14 @@ fn toggle_pizza_visible(app: &AppHandle) {
 
 fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let open_item = MenuItemBuilder::with_id("open_panel", "打开装扮与设置").build(app)?;
+    let stow_item = MenuItemBuilder::with_id("stow_toggle", "收纳 / 恢复厨具").build(app)?;
     let center_item = MenuItemBuilder::with_id("center", "移动到屏幕中央").build(app)?;
     let vis_label = if visible { "隐藏毛桃" } else { "显示毛桃" };
     let vis_item = MenuItemBuilder::with_id("toggle_visible", vis_label).build(app)?;
     let quit_item = MenuItemBuilder::with_id("quit", "退出猫猫烤披萨").build(app)?;
     MenuBuilder::new(app)
         .item(&open_item)
+        .item(&stow_item)
         .item(&center_item)
         .separator()
         .item(&vis_item)
@@ -216,6 +261,7 @@ fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::me
 fn handle_menu_action(app: &AppHandle, id: &str) {
     match id {
         "open_panel" => show_kitchen(app),
+        "stow_toggle" => { let _ = app.emit_to("pizza", "pizza:stow-toggle", ()); }
         "center" => place_pizza(app, "center"),
         "toggle_visible" => toggle_pizza_visible(app),
         "quit" => {
@@ -323,6 +369,26 @@ fn pizza_claim_input_owner() {
     active_game_owner::activate("pizza");
 }
 
+#[tauri::command]
+fn pizza_menu_drag_start(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("menu") {
+        let _ = win.start_dragging();
+    }
+}
+
+#[tauri::command]
+fn pizza_close_menu(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("menu") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+fn pizza_sync_save(app: AppHandle, payload: Value) {
+    let _ = app.emit_to("pizza", "pizza:save-sync", payload.clone());
+    let _ = app.emit_to("menu", "pizza:save-sync", payload);
+}
+
 fn start_poll_thread(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(16));
@@ -413,6 +479,9 @@ fn main() {
             pizza_open_menu,
             pizza_toggle_kitchen,
             pizza_claim_input_owner,
+            pizza_menu_drag_start,
+            pizza_close_menu,
+            pizza_sync_save,
         ])
         .setup(|app| {
             active_game_owner::activate("pizza");

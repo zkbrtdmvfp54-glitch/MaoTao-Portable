@@ -74,7 +74,7 @@ button { font: inherit; }
 .stow-control { right: 82px; }
 .stow-control[aria-pressed="true"] { border-color: rgba(243, 156, 43, 0.45); background: #151412; color: #fffdf8; }
 .pet-control:focus-visible, .drawer-tabs button:focus-visible, .close-button:focus-visible, .drawer-content button:focus-visible { outline: 2px solid #f39c2b; outline-offset: 2px; }
-.is-stowed .progress-pill, .is-stowed .pet-toast { display: none !important; }
+.pet-control, .progress-pill, .pet-toast { display: none !important; }
 
 .kitchen-drawer {
   position: absolute;

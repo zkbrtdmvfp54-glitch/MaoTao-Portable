@@ -14,7 +14,8 @@ use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
 
 const PET_W: f64 = 620.0;
@@ -176,12 +177,54 @@ fn place_wok(app: &AppHandle, mode: &str) {
     }
 }
 
+fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
+    if let Some(win) = app.get_webview_window("menu") {
+        return Some(win);
+    }
+    let win = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("/src/wok/menu.html".into()))
+        .title("毛桃猫猫炒菜 · 后厨")
+        .inner_size(640.0, 520.0)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .shadow(false)
+        .visible(false)
+        .build()
+        .ok()?;
+    let win_clone = win.clone();
+    win.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = win_clone.hide();
+        }
+    });
+    Some(win)
+}
+
 fn show_kitchen(app: &AppHandle) {
     active_game_owner::activate("wok");
     if let Some(win) = app.get_webview_window("wok") {
         let _ = win.show();
-        let _ = win.set_focus();
-        let _ = app.emit_to("wok", "wok:kitchen-open", ());
+    }
+    if let Some(menu_win) = ensure_menu_window(app) {
+        if !menu_win.is_visible().unwrap_or(false) {
+            if let Some(pet_win) = app.get_webview_window("wok") {
+                if let (Ok(pos), Ok(size)) = (pet_win.outer_position(), pet_win.inner_size()) {
+                    let (wx, wy, ww, wh) = monitor_work_area(&pet_win);
+                    let mw = 640;
+                    let mh = 520;
+                    let tx = pos.x + (size.width as i32 - mw) / 2;
+                    let ty = pos.y - 40;
+                    let (nx, ny) = fit_position(tx, ty, mw, mh, wx, wy, ww, wh);
+                    let _ = menu_win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+                }
+            }
+        }
+        let _ = menu_win.show();
+        let _ = menu_win.set_focus();
+        let _ = app.emit_to("menu", "wok:menu-open", ());
     }
 }
 
@@ -200,12 +243,14 @@ fn toggle_wok_visible(app: &AppHandle) {
 
 fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let open_item = MenuItemBuilder::with_id("open_kitchen", "打开后厨").build(app)?;
+    let stow_item = MenuItemBuilder::with_id("stow_toggle", "收纳 / 恢复厨具").build(app)?;
     let center_item = MenuItemBuilder::with_id("center", "移动到屏幕中央").build(app)?;
     let vis_label = if visible { "隐藏毛桃" } else { "显示毛桃" };
     let vis_item = MenuItemBuilder::with_id("toggle_visible", vis_label).build(app)?;
     let quit_item = MenuItemBuilder::with_id("quit", "退出猫猫炒菜").build(app)?;
     MenuBuilder::new(app)
         .item(&open_item)
+        .item(&stow_item)
         .item(&center_item)
         .separator()
         .item(&vis_item)
@@ -216,6 +261,7 @@ fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::me
 fn handle_menu_action(app: &AppHandle, id: &str) {
     match id {
         "open_kitchen" => show_kitchen(app),
+        "stow_toggle" => { let _ = app.emit_to("wok", "wok:stow-toggle", ()); }
         "center" => place_wok(app, "center"),
         "toggle_visible" => toggle_wok_visible(app),
         "quit" => {
@@ -323,6 +369,26 @@ fn wok_claim_input_owner() {
     active_game_owner::activate("wok");
 }
 
+#[tauri::command]
+fn wok_menu_drag_start(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("menu") {
+        let _ = win.start_dragging();
+    }
+}
+
+#[tauri::command]
+fn wok_close_menu(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("menu") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+fn wok_sync_save(app: AppHandle, payload: Value) {
+    let _ = app.emit_to("wok", "wok:save-sync", payload.clone());
+    let _ = app.emit_to("menu", "wok:save-sync", payload);
+}
+
 fn start_poll_thread(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(16));
@@ -413,6 +479,9 @@ fn main() {
             wok_open_menu,
             wok_toggle_kitchen,
             wok_claim_input_owner,
+            wok_menu_drag_start,
+            wok_close_menu,
+            wok_sync_save,
         ])
         .setup(|app| {
             active_game_owner::activate("wok");

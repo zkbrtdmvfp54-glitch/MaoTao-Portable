@@ -20,9 +20,15 @@
     dragEnd: () => { invoke('pizza_drag_end').catch(() => {}); },
     openMenu: () => { invoke('pizza_open_menu').catch(() => {}); },
     togglePanel: () => { invoke('pizza_toggle_panel').catch(() => {}); },
+    menuDragStart: () => { invoke('pizza_menu_drag_start').catch(() => {}); },
+    closeMenu: () => { invoke('pizza_close_menu').catch(() => {}); },
+    syncSave: payload => { invoke('pizza_sync_save', { payload }).catch(() => {}); },
     onCursor: callback => on('pet:cursor', callback),
     onInput: callback => on('pizza:input', callback),
     onPanelOpen: callback => on('pizza:panel-open', callback),
-    onPanelToggle: callback => on('pizza:panel-toggle', callback)
+    onPanelToggle: callback => on('pizza:panel-toggle', callback),
+    onMenuOpen: callback => on('pizza:menu-open', callback),
+    onSaveSync: callback => on('pizza:save-sync', callback),
+    onStowToggle: callback => on('pizza:stow-toggle', callback)
   });
 })();
