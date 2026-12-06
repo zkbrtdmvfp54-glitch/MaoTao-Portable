@@ -171,7 +171,7 @@ window.addEventListener('beforeunload', () => {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   const isChina = /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
   const wrapUrl = url => (isChina ? `https://ghfast.top/${url}` : url);
-  const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.11/MAOTAO-Pizza-Setup-1.0.11-x64.exe`;
+  const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.12/MAOTAO-Pizza-Setup-1.0.12-x64.exe`;
   if (button) button.href = wrapUrl(fallback);
   try {
     const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
