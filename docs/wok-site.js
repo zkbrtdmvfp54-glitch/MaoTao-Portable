@@ -414,11 +414,19 @@ window.addEventListener('beforeunload', () => {
   if (downloadBtn) downloadBtn.href = directUrl(FALLBACK_WOK_URL);
   if (heroDlBtn) heroDlBtn.href = directUrl(FALLBACK_WOK_URL);
   try {
-    const res = await fetch(`https://api.github.com/repos/${WOK_REPO}/releases?per_page=15`, {
+    const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
+    const cmpVer = (a, b) => {
+      const va = parseVer(a.tag_name), vb = parseVer(b.tag_name);
+      for (let i = 0; i < 3; i++) if (vb[i] !== va[i]) return vb[i] - va[i];
+      return 0;
+    };
+    const res = await fetch(`https://api.github.com/repos/${WOK_REPO}/releases?per_page=50`, {
       headers: { Accept: 'application/vnd.github+json' }
     });
     if (!res.ok) return;
-    const rels = (await res.json()).filter(r => !r.draft && !r.prerelease && /^wok-/i.test(r.tag_name));
+    const rels = (await res.json())
+      .filter(r => !r.draft && !r.prerelease && /^wok-/i.test(r.tag_name))
+      .sort(cmpVer);
     const latest = rels[0];
     const assets = latest?.assets || [];
     const winAsset = assets.find(a => /Setup.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));

@@ -174,11 +174,19 @@ window.addEventListener('beforeunload', () => {
   const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.11/MAOTAO-Pizza-Setup-1.0.11-x64.exe`;
   if (button) button.href = wrapUrl(fallback);
   try {
-    const response = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=20', {
+    const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
+    const cmpVer = (a, b) => {
+      const va = parseVer(a.tag_name), vb = parseVer(b.tag_name);
+      for (let i = 0; i < 3; i++) if (vb[i] !== va[i]) return vb[i] - va[i];
+      return 0;
+    };
+    const response = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=50', {
       headers: { Accept: 'application/vnd.github+json' }
     });
     if (!response.ok) return;
-    const releases = (await response.json()).filter(release => !release.draft && !release.prerelease && /^pizza-v/i.test(release.tag_name));
+    const releases = (await response.json())
+      .filter(release => !release.draft && !release.prerelease && /^pizza-v/i.test(release.tag_name))
+      .sort(cmpVer);
     const latest = releases[0];
     const asset = latest?.assets?.find(file => /MAOTAO-Pizza-Setup-.*-x64\.exe$/i.test(file.name));
     if (!asset || !button) return;
