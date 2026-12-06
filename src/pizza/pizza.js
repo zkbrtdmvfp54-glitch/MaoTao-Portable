@@ -388,6 +388,8 @@ async function start() {
   catApi = window.createCat(els.host, {
     coat: save.coat || preferences?.coat || 'silvertabby',
     eyeColor: save.eyeColor || preferences?.eyeColor || 'auto',
+    eyeHighlight: save.eyeHighlight || preferences?.eyeHighlight || 'sparkle',
+    eyeStyle: save.eyeStyle || preferences?.eyeStyle || 'auto',
     accessory: save.hat,
     neckAccessory: save.neck || 'none',
     keyboardStyle: 'cream',
@@ -446,7 +448,10 @@ async function start() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
     if (catApi) {
       if (save.coat !== prevCoat && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.coat);
-      catApi.setOptions({ coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none', eyeColor: save.eyeColor || 'auto' });
+      catApi.setOptions({
+        coat: save.coat, accessory: save.hat, neckAccessory: save.neck || 'none',
+        eyeColor: save.eyeColor || 'auto', eyeHighlight: save.eyeHighlight || 'sparkle', eyeStyle: save.eyeStyle || 'auto'
+      });
     }
     applyPizzaScale();
     updateCoins();

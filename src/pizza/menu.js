@@ -85,8 +85,23 @@ const EYES = [
   { id: 'rose', title: '樱花粉', bg: '#e688a8' }
 ];
 
+const EYE_HIGHLIGHTS = [
+  { id: 'none', name: '无高光' },
+  { id: 'classic', name: '经典高光' },
+  { id: 'sparkle', name: '闪亮' }
+];
+const EYE_STYLES = [
+  { id: 'auto', name: '跟随皮肤' },
+  { id: 'cat', name: '灵动猫瞳' },
+  { id: 'ring', name: '空心环' },
+  { id: 'round', name: '圆溜大眼' },
+  { id: 'slit', name: '高冷竖瞳' },
+  { id: 'sleepy', name: '慵懒半眯' },
+  { id: 'star', name: '星星眼' }
+];
+
 const defaultSave = {
-  coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', eyeColor: 'auto', scale: 1,
+  coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto', scale: 1,
   unlockedCoats: ['silvertabby', 'solidblack'],
   unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
   unlockedNecks: ['none', 'bell', 'xmascape']
@@ -124,6 +139,8 @@ function loadSave() {
       if (wardrobe.hats.some(x => x.id === raw.hat) && result.unlockedHats.includes(raw.hat)) result.hat = raw.hat;
       if (wardrobe.necks.some(x => x.id === raw.neck) && result.unlockedNecks.includes(raw.neck)) result.neck = raw.neck;
       if (typeof raw.eyeColor === 'string' && EYES.some(e => e.id === raw.eyeColor)) result.eyeColor = raw.eyeColor;
+      if (typeof raw.eyeHighlight === 'string' && EYE_HIGHLIGHTS.some(e => e.id === raw.eyeHighlight)) result.eyeHighlight = raw.eyeHighlight;
+      if (typeof raw.eyeStyle === 'string' && EYE_STYLES.some(e => e.id === raw.eyeStyle)) result.eyeStyle = raw.eyeStyle;
       if (Number.isFinite(raw.scale)) result.scale = Math.max(0.55, Math.min(1.45, raw.scale));
     }
   } catch {}
@@ -171,6 +188,36 @@ function renderAppearance() {
     eyeRow.appendChild(eb);
   }
   frag.append(eh, eyeRow);
+
+  const hlRow = document.createElement('div');
+  hlRow.className = 'pill-row';
+  hlRow.style.marginBottom = '10px';
+  for (const hItem of EYE_HIGHLIGHTS) {
+    const hb = document.createElement('button');
+    hb.type = 'button';
+    hb.className = 'pill-btn';
+    hb.dataset.eyehl = hItem.id;
+    hb.textContent = hItem.name;
+    hb.setAttribute('aria-pressed', String((save.eyeHighlight || 'sparkle') === hItem.id));
+    hlRow.appendChild(hb);
+  }
+  const shEye = document.createElement('div');
+  shEye.className = 'section-head';
+  const curStyle = EYE_STYLES.find(s => s.id === (save.eyeStyle || 'auto')) || EYE_STYLES[0];
+  shEye.innerHTML = `<span>眼睛神态</span><span>${curStyle.name}</span>`;
+  const styleRow = document.createElement('div');
+  styleRow.className = 'pill-row';
+  styleRow.style.marginBottom = '12px';
+  for (const stItem of EYE_STYLES) {
+    const sb = document.createElement('button');
+    sb.type = 'button';
+    sb.className = 'pill-btn';
+    sb.dataset.eyestyle = stItem.id;
+    sb.textContent = stItem.name;
+    sb.setAttribute('aria-pressed', String((save.eyeStyle || 'auto') === stItem.id));
+    styleRow.appendChild(sb);
+  }
+  frag.append(hlRow, shEye, styleRow);
   els.panel.replaceChildren(frag);
 }
 
@@ -254,6 +301,10 @@ els.panel.addEventListener('click', e => {
   if (subBtn) { wardrobeSub = subBtn.dataset.sub; render(); return; }
   const eyeBtn = e.target.closest('[data-eye]');
   if (eyeBtn) { save.eyeColor = eyeBtn.dataset.eye; persistAndSync(); render(); return; }
+  const hlBtn = e.target.closest('[data-eyehl]');
+  if (hlBtn) { save.eyeHighlight = hlBtn.dataset.eyehl; persistAndSync(); render(); return; }
+  const stBtn = e.target.closest('[data-eyestyle]');
+  if (stBtn) { save.eyeStyle = stBtn.dataset.eyestyle; persistAndSync(); render(); return; }
   const sizeBtn = e.target.closest('[data-size]');
   if (sizeBtn) {
     save.scale = Number(sizeBtn.dataset.size) / 100;

@@ -313,7 +313,9 @@ function updateCookVisuals() {
   setHat(save.equipped.hat);
   catApi?.setOptions?.({
     neckAccessory: save.equipped.neck || 'apron',
-    eyeColor: save.eyeColor || 'auto'
+    eyeColor: save.eyeColor || 'auto',
+    eyeHighlight: save.eyeHighlight || 'sparkle',
+    eyeStyle: save.eyeStyle || 'auto'
   });
 }
 
@@ -849,6 +851,8 @@ function initModel(preferences) {
     catApi = window.createCat(els.catHost, {
       coat: save.equipped.coat === 'maotao' ? 'silvertabby' : (save.equipped.coat || 'silvertabby'),
       eyeColor: save.eyeColor || preferences?.eyeColor || 'auto',
+      eyeHighlight: save.eyeHighlight || preferences?.eyeHighlight || 'sparkle',
+      eyeStyle: save.eyeStyle || preferences?.eyeStyle || 'auto',
       accessory: 'chefhat',
       neckAccessory: save.equipped.neck || 'apron',
       keyboardStyle: 'cream',
