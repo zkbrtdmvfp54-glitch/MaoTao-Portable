@@ -478,6 +478,14 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
     kitchen.add(puff);
     smokePuffs.push(puff);
   }
+  function spawnPizzaSteam() {
+    const puff = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: '#fff8ef', transparent: true, opacity: 0.45, depthWrite: false }));
+    puff.position.set(PIZZA_REST.x + (Math.random() - 0.5) * 0.58, PIZZA_REST.y + 0.14, PIZZA_REST.z + (Math.random() - 0.5) * 0.36);
+    puff.userData = { age: 0, life: 1.15 + Math.random() * 0.45, drift: (Math.random() - 0.5) * 0.18 };
+    kitchen.add(puff);
+    smokePuffs.push(puff);
+  }
+  let bakedSteamTimer = 0;
 
   const actionQueue = [];
   const crumbs = [];
@@ -515,6 +523,8 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
     baked = true;
     bakeRequested = false;
     bakeAge = -1;
+    bakedSteamTimer = 0;
+    for (let s = 0; s < 4; s++) spawnPizzaSteam();
     ovenHeat = 0;
     ovenFlame.visible = false;
     posePizza(BAKE_TOTAL);
@@ -681,6 +691,13 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
       cheese.material.color.lerpColors(new THREE.Color('#f4dc9a'), new THREE.Color('#d69a3e'), bakeMix);
       if (inOven && Math.floor(bakeAge / 0.16) !== Math.floor((bakeAge - d) / 0.16)) spawnSmoke();
       if (bakeAge >= BAKE_TOTAL) finishBake();
+    }
+    if (baked && kitchen.visible) {
+      bakedSteamTimer += d;
+      if (bakedSteamTimer >= 0.18) {
+        bakedSteamTimer = 0;
+        spawnPizzaSteam();
+      }
     }
     for (let i = smokePuffs.length - 1; i >= 0; i--) {
       const puff = smokePuffs[i];
