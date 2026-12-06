@@ -20,8 +20,9 @@
     },
     dragStart: point => {
       if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) {
-        invoke('wok_drag_start', { point }).catch(() => {});
+        return invoke('wok_drag_start', { point });
       }
+      return Promise.resolve(false);
     },
     dragEnd: () => { invoke('wok_drag_end').catch(() => {}); },
     openMenu: () => { invoke('wok_open_menu').catch(() => {}); },

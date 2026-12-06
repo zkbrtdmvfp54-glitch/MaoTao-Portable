@@ -318,7 +318,7 @@ fn wok_set_mask(app: AppHandle, mask: Vec<u8>) {
 }
 
 #[tauri::command]
-fn wok_drag_start(app: AppHandle, point: PointArg) {
+fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
     if !point.x.is_finite()
         || !point.y.is_finite()
         || point.x < 0.0
@@ -326,14 +326,14 @@ fn wok_drag_start(app: AppHandle, point: PointArg) {
         || point.y < 0.0
         || point.y > PET_H
     {
-        return;
+        return false;
     }
-    let Some(win) = app.get_webview_window("wok") else { return };
+    let Some(win) = app.get_webview_window("wok") else { return false };
     if !win.is_visible().unwrap_or(false) {
-        return;
+        return false;
     }
-    let Ok(pos) = win.outer_position() else { return };
-    let Ok(size) = win.inner_size() else { return };
+    let Ok(pos) = win.outer_position() else { return false };
+    let Ok(size) = win.inner_size() else { return false };
     let cursor_x = pos.x as f64 + point.x * size.width as f64 / PET_W;
     let cursor_y = pos.y as f64 + point.y * size.height as f64 / PET_H;
     let _ = win.set_ignore_cursor_events(false);
@@ -347,19 +347,28 @@ fn wok_drag_start(app: AppHandle, point: PointArg) {
             win_w: size.width,
             win_h: size.height,
         });
+        true
+    } else {
+        false
     }
 }
 
 #[tauri::command]
 fn wok_drag_end(app: AppHandle) {
-    let was_dragging = {
+    let drag = {
         let st = app.state::<AppState>();
         let Ok(mut g) = st.0.lock() else { return };
-        g.drag.take().is_some()
+        g.drag.take()
     };
-    if was_dragging {
+    if let Some(drag) = drag {
         if let Some(win) = app.get_webview_window("wok") {
             if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
+                // Start tracking on pointer-down so click-through cannot swallow
+                // the move event at the edge of the hit mask. A stationary click
+                // must still behave like a click, so only snap/save after movement.
+                if pos.x == drag.win_x && pos.y == drag.win_y {
+                    return;
+                }
                 let cx = pos.x as f64 + size.width as f64 * 0.5;
                 let cy = pos.y as f64 + size.height as f64 * 0.5;
                 let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);

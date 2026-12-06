@@ -145,7 +145,6 @@ let dragStart = null;
 let wokDrag = null;
 let isStowed = false;
 let edgePeekSide = null;
-let peekPressTimer = null;
 const MIN_STIRS = 3;   // 出锅前至少要翻炒几下
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
@@ -743,28 +742,52 @@ function dragScenePoint(event) {
     y: Math.max(0, Math.min(PET_HEIGHT, (event.clientY - rect.top) * PET_HEIGHT / h))
   };
 }
+function requestWindowDrag(session) {
+  if (!session || session.nativeDragRequested || typeof api?.dragStart !== 'function') return;
+  session.nativeDragRequested = true;
+  session.nativeDragPromise = Promise.resolve(api.dragStart(session.point))
+    .then(started => {
+      if (started === false) console.warn('猫猫炒菜窗口拖动未启动');
+      return started;
+    })
+    .catch(error => {
+      console.warn('猫猫炒菜窗口拖动启动失败', error);
+      return false;
+    });
+}
+
+function finishWindowDrag(session) {
+  if (!session?.nativeDragRequested) return;
+  const finish = () => api.dragEnd?.();
+  if (session.nativeDragPromise) session.nativeDragPromise.then(finish);
+  else finish();
+}
+
+function pointerScreenPoint(event) {
+  return {
+    x: Number.isFinite(event.screenX) ? event.screenX : event.clientX,
+    y: Number.isFinite(event.screenY) ? event.screenY : event.clientY
+  };
+}
+
 function beginCatDrag() {
   if (!dragStart || dragStart.moved) return;
-  clearTimeout(peekPressTimer);
-  peekPressTimer = null;
   dragStart.moved = true;
   catApi?.setDragging?.(true);
   wokScene?.setDragging?.(true);
-  if (dragStart.tucked) api.dragStartFromEdgePeek?.();
-  else api.dragStart?.(dragStart.point);
+  requestWindowDrag(dragStart);
 }
 function pointerDown(event) {
   if (!els.kitchen.hidden || event.button !== 0 || event.target.closest('button, .kitchen-drawer')) return;
+  const screenPoint = pointerScreenPoint(event);
   if (edgePeekSide) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: true, stowedBefore: isStowed };
-    api.edgePeekPress?.(true);
-    peekPressTimer = setTimeout(() => {
-      if (dragStart?.tucked && !dragStart.moved) beginCatDrag();
-    }, 380);
+    dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: true, stowedBefore: isStowed };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
+    requestWindowDrag(dragStart);
     return;
   }
-  // The cat's own parts answer a stationary click, while dragging (> 5px) moves the cat window.
+  // Start native tracking on press so the transparent hit-mask cannot drop the drag;
+  // stationary releases still trigger the same click or cooking action.
   const pointerType = event.pointerType || 'mouse';
   const touchLike = pointerType === 'touch' || pointerType === 'pen';
   const part = wokScene?.hitPart?.(event.clientX, event.clientY, els.catHost);
@@ -772,8 +795,9 @@ function pointerDown(event) {
   const sc = save?.catScale || 1;
   const inCatBody = Math.abs(point.x - 400) <= 130 * sc && point.y >= 260 - 210 * sc && point.y <= 260 + 95 * sc;
   if (part || inCatBody) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part, pointerType };
+    dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part, pointerType };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
+    requestWindowDrag(dragStart);
     return;
   }
   // A pan click/flick is a toss gesture only after the cooking stage is ready.
@@ -813,7 +837,8 @@ function pointerMove(event) {
     return;
   }
   if (!dragStart || dragStart.moved) return;
-  if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 5) beginCatDrag();
+  const point = pointerScreenPoint(event);
+  if (Math.hypot(point.x - dragStart.x, point.y - dragStart.y) > 5) beginCatDrag();
 }
 
 function pointerUp(event) {
@@ -831,13 +856,11 @@ function pointerUp(event) {
     return;
   }
   if (!dragStart) return;
-  clearTimeout(peekPressTimer);
-  peekPressTimer = null;
-  const { moved, stowedBefore, tucked, part, pointerType } = dragStart;
+  const session = dragStart;
+  const { moved, stowedBefore, tucked, part, pointerType } = session;
   dragStart = null;
-  if (tucked) api.edgePeekPress?.(false);
+  finishWindowDrag(session);
   if (moved) {
-    api.dragEnd?.();
     catApi?.setDragging?.(false);
     wokScene?.setDragging?.(false);
   } else if (tucked) {

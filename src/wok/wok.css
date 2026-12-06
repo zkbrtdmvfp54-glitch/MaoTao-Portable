@@ -16,7 +16,7 @@ body { color: var(--ink); font-family: "Microsoft YaHei UI", "PingFang SC", "Seg
 button { font: inherit; }
 [hidden] { display: none !important; }
 
-#pet-scene { position: relative; width: 100%; height: 100%; overflow: hidden; background: transparent; touch-action: manipulation; }
+#pet-scene { position: relative; width: 100%; height: 100%; overflow: hidden; background: transparent; touch-action: none; }
 #cat-host { position: absolute; inset: 0; z-index: 1; overflow: visible; pointer-events: none; }
 #cat-host > canvas { display: block; width: 100%; height: 100%; }
 #cat-host > .zzz { display: none !important; }
