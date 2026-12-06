@@ -229,9 +229,9 @@
 
   .stage-shell {
     position: relative;
-    width: 440px;
+    width: 620px;
     max-width: 92vw;
-    height: 356px;
+    aspect-ratio: 620 / 403;
     flex-shrink: 0;
     margin: 4px auto 12px;
     user-select: none;
@@ -1261,7 +1261,7 @@
 <section class="section" id="features">
   <div class="eyebrow-num">01 · 特色与花色</div>
   <div class="sec-head">
-    <h2>十五款萌猫 + 捏猫工坊，有脾气也有陪伴</h2>
+    <h2>十二款萌猫 + 捏猫工坊，有脾气也有陪伴</h2>
     <p>基于本地程序化 3D 模型构建，零贴图依赖、极低内存占用，支持全品种毛色、15 项可组合花纹与照片取色。</p>
   </div>
   <div class="feature-box">
@@ -1355,18 +1355,6 @@
     <div class="parallel-actions">
       <a class="parallel-btn parallel-btn-dark" href="wok.html">进入猫猫炒菜试玩与下载 →</a>
       <a class="parallel-btn parallel-btn-soft" href="wok.html#download">查看当前炒菜版安装包 →</a>
-    </div>
-  </div>
-
-  <div class="parallel-card" id="catspizza-entry">
-    <div class="parallel-meta">
-      <span class="parallel-tag">🍕 并列独立桌面宠 · MAOTAO PIZZA</span>
-      <h3>毛桃猫猫烤披萨（独立桌面版）</h3>
-      <p>复用键盘小猫 2.0.8 的毛桃模型与画风，猫爪从配料盒取料铺上面饼，再送进窑炉烘烤。拥有独立安装标识、桌面窗口、金币与装扮存档。</p>
-    </div>
-    <div class="parallel-actions">
-      <a class="parallel-btn parallel-btn-dark" href="pizza.html">进入猫猫烤披萨试玩与下载 →</a>
-      <a class="parallel-btn parallel-btn-soft" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/actions/workflows/release-pizza.yml">查看披萨版独立构建 →</a>
     </div>
   </div>
 
@@ -1516,6 +1504,7 @@
 
 <script src="./demo/three.min.js"></script>
 <script src="./demo/7paws.js"></script>
+<script src="./demo/cat-hoods.js"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js';
 
@@ -1636,6 +1625,11 @@ let currentAccessoryColor = 'auto';
 let currentNeckAccessory = 'none';
 let currentNeckColor = 'auto';
 let currentKbStyle = 'cream';
+let currentKbNeon = false;
+function syncNeonChip() {
+  const chip = document.getElementById('tog-neon');
+  if (chip) chip.classList.toggle('active', currentKbNeon);
+}
 let webWTab = 'head';
 
 const WEB_WARDROBE = {
@@ -1668,7 +1662,8 @@ const WEB_WARDROBE = {
     { id: 'crystalcrown', name: '雪花水晶冠', price: 25 },
     { id: 'hollybow', name: '冬青蝴蝶结', price: 15 },
     { id: 'heartarrow', name: '爱心箭穿头', price: 20 },
-    { id: 'rose', name: '嘴叼玫瑰', price: 15 }
+    { id: 'rose', name: '嘴叼玫瑰', price: 15 },
+    { id: 'xmas_star', name: '圣诞星帽子', price: 35 }
   ],
   neck: [
     { id: 'none', name: '不戴', price: 0 },
@@ -1695,9 +1690,23 @@ const WEB_WARDROBE = {
     { id: 'strawberry', name: '草莓甜心', price: 15 },
     { id: 'sakura', name: '樱花奶白', price: 15 },
     { id: 'obsidian', name: '极夜暗黑', price: 15 },
-    { id: 'ocean', name: '海盐小鱼', price: 20 }
+    { id: 'ocean', name: '海盐小鱼', price: 20 },
+    { id: 'neon', name: '霓虹键盘', price: 0 }
   ]
 };
+// 新头套（demo/cat-hoods.js 注册的）自动并入头饰栏；已存在的 id（如 shark）沿用原卡片
+if (window.CatHoods) {
+  // 新头套排在「不戴」之后、原有头饰之前，打开衣柜就能看到
+  const fresh = window.CatHoods.LIST
+    .filter(h => !WEB_WARDROBE.head.some(i => i.id === h.id))
+    .map(h => ({ id: h.id, name: h.name, price: 0 }));
+  WEB_WARDROBE.head.splice(1, 0, ...fresh);
+  // 新颈饰（伊丽莎白圈 / 甜甜圈颈圈）同样并入颈部栏，排在「不戴」之后
+  const freshNeck = (window.CatHoods.NECK || [])
+    .filter(n => !WEB_WARDROBE.neck.some(i => i.id === n.id))
+    .map(n => ({ id: n.id, name: n.name, price: 0 }));
+  WEB_WARDROBE.neck.splice(1, 0, ...freshNeck);
+}
 const WEB_SWATCHES = [
   { id: 'auto', bg: 'conic-gradient(#f4c44e,#d6453d,#2d3561,#77a687,#f4c44e)' },
   { id: 'crimson', bg: '#d9483b' },
@@ -1734,7 +1743,8 @@ function applyWebPreviewToCat() {
     const [slot, id] = webTrial.key.split(':');
     if (slot === 'head') catApi?.setOptions?.({ accessory: id, accessoryColor: webTrial.colorId || currentAccessoryColor });
     else if (slot === 'neck') catApi?.setOptions?.({ neckAccessory: id, neckColor: webTrial.colorId || currentNeckColor });
-    else catApi?.setOptions?.({ keyboardStyle: id });
+    else if (id === 'neon') catApi?.setOptions?.({ keyboardStyle: currentKbStyle, keyboardNeon: true });
+    else catApi?.setOptions?.({ keyboardStyle: id, keyboardNeon: false });
   } else {
     catApi?.setOptions?.({
       accessory: currentAccessory,
@@ -1754,7 +1764,7 @@ function cancelWebTrial() {
 function renderWebWardrobe() {
   const grid = document.getElementById('web-w-grid');
   if (!grid) return;
-  const activeId = webWTab === 'head' ? currentAccessory : webWTab === 'neck' ? currentNeckAccessory : currentKbStyle;
+  const activeId = webWTab === 'head' ? currentAccessory : webWTab === 'neck' ? currentNeckAccessory : (currentKbNeon ? 'neon' : currentKbStyle);
   const activeCol = webWTab === 'head' ? currentAccessoryColor : webWTab === 'neck' ? currentNeckColor : 'auto';
   grid.innerHTML = '';
   for (const item of WEB_WARDROBE[webWTab]) {
@@ -1769,7 +1779,11 @@ function renderWebWardrobe() {
     metaEl.className = 'web-w-meta';
     metaEl.textContent = active ? (webWTab === 'desk' ? '使用中' : '佩戴中') : '点击试戴';
     card.append(nameEl, metaEl);
-    if (active && webWTab !== 'desk' && item.id !== 'none') {
+    // 新头套 / 新颈饰不做配色染色，所以不显示色卡
+    const catHoodsNoTint = !!window.CatHoods && (webWTab === 'neck'
+      ? (window.CatHoods.hasNeck(item.id) && !window.CatHoods.neckTintable(item.id))
+      : window.CatHoods.has(item.id));
+    if (active && webWTab !== 'desk' && item.id !== 'none' && !catHoodsNoTint) {
       const swRow = document.createElement('div');
       swRow.className = 'web-w-swatches';
       for (const sw of WEB_SWATCHES) {
@@ -1796,10 +1810,16 @@ function renderWebWardrobe() {
         currentNeckAccessory = item.id;
         catApi?.setOptions?.({ neckAccessory: item.id, neckColor: currentNeckColor });
         const sel = document.getElementById('sel-neck'); if (sel) sel.value = item.id;
+      } else if (item.id === 'neon') {
+        currentKbNeon = true;
+        catApi?.setOptions?.({ keyboardNeon: true });
+        syncNeonChip();
       } else {
         currentKbStyle = item.id;
-        catApi?.setOptions?.({ keyboardStyle: item.id });
+        currentKbNeon = false;
+        catApi?.setOptions?.({ keyboardStyle: item.id, keyboardNeon: false });
         const sel = document.getElementById('sel-kbstyle'); if (sel) sel.value = item.id;
+        syncNeonChip();
       }
       renderWebWardrobe();
     };
@@ -2245,7 +2265,9 @@ if (selNeckEl) selNeckEl.onchange = e => {
 const selKbEl = document.getElementById('sel-kbstyle');
 if (selKbEl) selKbEl.onchange = e => {
   currentKbStyle = e.target.value;
-  catApi?.setOptions?.({ keyboardStyle: currentKbStyle });
+  currentKbNeon = false;
+  catApi?.setOptions?.({ keyboardStyle: currentKbStyle, keyboardNeon: false });
+  syncNeonChip();
   renderWebWardrobe();
 };
 renderWebWardrobe();
@@ -2302,12 +2324,12 @@ togMug.onclick = () => {
   catApi?.setOptions?.({ showMug: mugOn });
 };
 const togNeon = document.getElementById('tog-neon');
-let neonOn = false;
 if (togNeon) {
   togNeon.onclick = () => {
-    neonOn = !neonOn;
-    togNeon.classList.toggle('active', neonOn);
-    catApi?.setOptions?.({ keyboardNeon: neonOn });
+    currentKbNeon = !currentKbNeon;
+    togNeon.classList.toggle('active', currentKbNeon);
+    catApi?.setOptions?.({ keyboardNeon: currentKbNeon });
+    renderWebWardrobe();
   };
 }
 const togComp = document.getElementById('tog-companion');
@@ -2487,7 +2509,7 @@ document.getElementById('copy-mac-cmd').onclick = async e => {
 
 // --- Download route & GitHub Release dynamic resolver (preserved & enhanced) ---
 const REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const LATEST_TAG = 'v2.0.8';
+const LATEST_TAG = 'v2.0.9';
 const FALLBACK = `https://github.com/${REPO}/releases/latest`;
 const RELEASE_DL = `https://github.com/${REPO}/releases/download/${LATEST_TAG}`;
 const CN_MIRROR_PREFIX = 'https://ghfast.top/';

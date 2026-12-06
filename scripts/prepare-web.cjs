@@ -27,6 +27,10 @@ copyDir(path.join(ROOT, 'assets', 'pet', 'processed'), path.join(OUT, 'assets', 
 copyDir(path.join(ROOT, 'assets', 'pet', 'animations'), path.join(OUT, 'assets', 'pet', 'animations'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws'), path.join(OUT, 'assets', 'pet', 'third-party', '7paws'));
 
+// 颈饰（伊丽莎白圈 / 甜甜圈颈圈）用到的头套模块：键盘小猫端只接管颈饰
+fs.mkdirSync(path.join(OUT, 'src', 'wok'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'src', 'wok', 'cat-hoods.js'), path.join(OUT, 'src', 'wok', 'cat-hoods.js'));
+
 const manifestSrc = path.join(ROOT, 'assets', 'pet', 'manifest.json');
 if (fs.existsSync(manifestSrc)) {
   fs.mkdirSync(path.join(OUT, 'assets', 'pet'), { recursive: true });

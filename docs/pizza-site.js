@@ -14,6 +14,7 @@ let catApi = null;
 let pizza3d = null;
 let toppings = 0;
 let coins = 0;
+let pizzas = 0;
 let state = 'ADDING';
 let nextTimer = null;
 let toastTimer = null;
@@ -25,22 +26,26 @@ function notify(message) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
 }
 function update() {
-  progressLabel.textContent = state === 'ADDING' ? '铺料 ' + toppings + '/24' : state === 'BAKING' ? '窑炉烘烤中…' : '披萨出炉啦';
+  const recipeName = pizza3d?.recipeName || '玛格丽特';
+  progressLabel.textContent = state === 'ADDING' ? recipeName + ' · 铺料 ' + toppings + '/24' : state === 'BAKING' ? recipeName + ' · 窑炉烘烤中…' : recipeName + '披萨出炉啦';
   coinLabel.textContent = '披萨金币 ' + coins + ' ✦';
 }
 function onBaked() {
   if (state !== 'BAKING') return;
+  const recipeName = pizza3d?.recipeName || '披萨';
   state = 'SERVED';
+  pizzas += 1;
   coins += 12;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ coins })); } catch {}
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ coins, pizzas })); } catch {}
   pizza3d?.serve();
   update();
-  notify('出炉啦！披萨金币 +12');
+  notify(recipeName + '披萨出炉啦！金币 +12');
   clearTimeout(nextTimer);
   nextTimer = setTimeout(() => {
     toppings = 0;
     state = 'ADDING';
     pizza3d?.reset();
+    pizza3d?.setRecipe(pizzas);
     update();
   }, 1500);
 }
@@ -59,6 +64,7 @@ function action() {
 try {
   const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
   if (Number.isSafeInteger(saved?.coins) && saved.coins >= 0) coins = saved.coins;
+  if (Number.isSafeInteger(saved?.pizzas) && saved.pizzas >= 0) pizzas = saved.pizzas;
 } catch {}
 update();
 try {
@@ -68,11 +74,15 @@ try {
     keyboardStyle: 'cream', sleepMinutes: 60, focusMode: false
   });
   if (!catApi) throw new Error('WebGL unavailable');
+  // Match the desktop app's default cat size so the preview frames like the real window.
+  catApi.getWokContext?.().cat?.scale.setScalar(1);
   catApi.setOptions({
     showKeyboard: false, showMouse: false, showMug: false, followKeys: false,
     showKeyLabels: false, accessory: 'headphones', neckAccessory: 'apron', sleepMinutes: 60
   });
   pizza3d = window.attachMaoTaoPizza3D(catApi, { onBaked });
+  pizza3d?.setRecipe(pizzas);
+  update();
 } catch (error) {
   console.error('Pizza preview could not start', error);
   host.querySelectorAll('canvas').forEach(canvas => canvas.remove());
@@ -80,7 +90,60 @@ try {
   notify('3D 预览暂不可用');
 }
 document.getElementById('pizza-step')?.addEventListener('click', action);
-stage?.addEventListener('click', action);
+// The cat's own parts answer a press: the tail and the nose, and the head pets itself.
+// Anywhere else on the stage adds a topping.
+let catDrag = null;
+stage?.addEventListener('pointerdown', event => {
+  if (!pizza3d || event.button !== 0) return;
+  const part = pizza3d.hitPart?.(event.clientX, event.clientY, host);
+  if (part || catApi?.headSideAt?.(event.clientX, event.clientY)) {
+    catDrag = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, part };
+    try { stage.setPointerCapture(event.pointerId); } catch {}
+    return;
+  }
+  action();
+});
+stage?.addEventListener('pointermove', event => {
+  if (!catDrag) return;
+  if (!catDrag.moved && Math.hypot(event.clientX - catDrag.x, event.clientY - catDrag.y) > 6) {
+    catDrag.moved = true;
+    catApi?.setDragging?.(true);
+    pizza3d?.setStowed?.(true);
+  }
+  if (catDrag.moved) {
+    const dx = event.clientX - catDrag.lastX;
+    const dy = event.clientY - catDrag.lastY;
+    catDrag.lastX = event.clientX;
+    catDrag.lastY = event.clientY;
+    catApi?.dragImpulse?.(dx, dy);
+    const ox = Math.max(-140, Math.min(140, event.clientX - catDrag.x));
+    const oy = Math.max(-24, Math.min(64, event.clientY - catDrag.y));
+    if (host) {
+      host.style.transition = 'none';
+      host.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
+    }
+  }
+});
+const endCatDrag = event => {
+  if (!catDrag) return;
+  const drag = catDrag;
+  catDrag = null;
+  if (drag.moved) {
+    catApi?.setDragging?.(false);
+    pizza3d?.setStowed?.(false);
+    if (host) {
+      host.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+      host.style.transform = '';
+    }
+  } else if (drag.part) {
+    pizza3d.poke?.(drag.part);
+  } else {
+    action();
+  }
+  try { stage.releasePointerCapture(event.pointerId); } catch {}
+};
+stage?.addEventListener('pointerup', endCatDrag);
+stage?.addEventListener('pointercancel', endCatDrag);
 stage?.addEventListener('keydown', event => {
   if (event.code === 'Enter' || event.code === 'Space') {
     event.preventDefault();

@@ -304,12 +304,14 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
         | "head:panda" | "head:chick" | "head:frog" | "head:puppy" | "head:saltedfish"
         | "head:heartarrow" => Some(20),
         "head:halo" | "head:crystalcrown" => Some(25),
+        "head:xmas_star" => Some(35),
         "neck:none" | "neck:bell" | "neck:xmascape" => Some(0),
         "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl"
         | "neck:omamori" | "neck:workbadge" => Some(15),
-        "neck:scarf" | "neck:camera" => Some(20),
-        "neck:tie" | "neck:magiccape"
+        "neck:scarf" | "neck:camera" | "neck:cone" => Some(20),
+        "neck:tie" | "neck:magiccape" | "neck:donut"
         | "neck:butterflywings" | "neck:snowwings" | "neck:angelwings" => Some(25),
+        "neck:xmas_tree" => Some(40),
         "desk:cream" | "desk:matcha" | "desk:custom" => Some(0),
         "desk:paw" | "desk:strawberry" | "desk:sakura" | "desk:obsidian" => Some(15),
         "desk:ocean" => Some(20),
@@ -767,6 +769,9 @@ impl SettingsStore {
                             | "butterflywings"
                             | "snowwings"
                             | "angelwings"
+                            | "cone"
+                            | "donut"
+                            | "xmas_tree"
                     )
                 })
                 .map(|v| self.prefs.neck_accessory = v.into())
@@ -860,7 +865,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
         "none" | "crown" | "headphones" | "retro" | "fish" | "wizard" | "star" | "flower"
             | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "birthday" | "halo" | "dizzy"
             | "shark" | "bunny" | "bear" | "egg" | "panda" | "chick" | "frog" | "puppy"
-            | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose"
+            | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose" | "xmas_star"
     ) {
         p.accessory = d.accessory;
     }
@@ -868,7 +873,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
         p.neck_accessory.as_str(),
         "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "tie"
             | "omamori" | "workbadge" | "camera" | "magiccape" | "xmascape"
-            | "butterflywings" | "snowwings" | "angelwings"
+            | "butterflywings" | "snowwings" | "angelwings" | "cone" | "donut" | "xmas_tree"
     ) {
         p.neck_accessory = d.neck_accessory;
     }

@@ -83,7 +83,12 @@ let toastTimer = null;
 let resetTimer = null;
 let maskFrame = 0;
 let dragStart = null;
+let wokDrag = null;
+let spaceDownAt = 0;
 let isStowed = false;
+let edgePeekSide = null;
+let peekPressTimer = null;
+const MIN_STIRS = 3;   // 出锅前至少要翻炒几下
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 function choose(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -215,15 +220,18 @@ function prepareBatch() {
 }
 
 function addIngredientDrop(item, side) {
-  if (!item) return null;
+  // item 为空表示食材都已下锅，这一下是纯翻炒：照样要让铲子划一遍、锅里的菜翻动起来
   return wokScene?.stir(item, side) || null;
 }
 
 function updateProgressLabel() {
   els.progressFill.style.width = `${progress}%`;
   els.progressPill.classList.toggle('is-tossing', gameState === 'TOSSING');
-  if (gameState === 'COOKING') els.progressLabel.textContent = progress === 0 ? '按键或点锅开火 · 0/100' : `翻炒进度 · ${progress}/100`;
-  else if (gameState === 'TOSSING') els.progressLabel.textContent = `火候正好 · 再颠锅 ${Math.max(0, 4 - tosses)} 次`;
+  if (gameState === 'COOKING') {
+    els.progressLabel.textContent = progress === 0
+      ? '按键或点锅开火 · 0/100'
+      : `翻炒进度 · ${progress}/100 · 已炒 ${stirCount} 下${stirCount < MIN_STIRS ? `（至少 ${MIN_STIRS} 下）` : ''}`;
+  } else if (gameState === 'TOSSING') els.progressLabel.textContent = `火候正好 · 再颠锅 ${Math.max(0, 4 - tosses)} 次`;
   else els.progressLabel.textContent = '出锅啦 · 下一锅马上开始';
 }
 
@@ -295,27 +303,47 @@ function cookAction() {
     updateProgressLabel();
     const side = stirCount % 2 ? 'left' : 'right';
     const batchOrder = [batch.staple, ...batch.ingredients, ...batch.seasonings];
-    const item = batchOrder[(stirCount - 1) % batchOrder.length];
+    // 每样食材只下锅一次；之后的按键都是翻炒，两只爪子留在原位，铲子才能完整地划一遍
+    const item = stirCount <= batchOrder.length ? batchOrder[stirCount - 1] : null;
     addIngredientDrop(item, side);
     wokScene?.setCookLevel(progress / 100);
-    if (progress >= 100) {
+    if (stirCount === batchOrder.length) showToast('食材都下锅了，接下来连按翻炒！', 1800);
+    // 至少翻炒 MIN_STIRS 下才能进入颠锅出锅
+    if (progress >= 100 && stirCount >= MIN_STIRS) {
       gameState = 'TOSSING';
       tosses = 0;
       wokScene?.setSteam(true);
       updateProgressLabel();
       showToast('火候正好，连按 4 次颠锅出锅！', 2200);
+    } else if (progress >= 100) {
+      showToast(`火候到了，再翻炒 ${MIN_STIRS - stirCount} 下才能颠锅`, 1800);
     }
     return;
   }
 
   if (gameState === 'TOSSING') {
+    // The pan only flips while the left paw is on its handle; a refused toss does not count.
+    if (wokScene?.toss(tosses) === false) return;
     tosses += 1;
     updateProgressLabel();
     // Reuse the 2.03 cat's built-in anger response. No added shut-eye or sweat face.
     catApi?.anger?.();
-    wokScene?.toss(tosses);
     if (tosses >= 4) finishCook();
   }
+}
+
+// Space and the mouse flick both land here. A toss only advances the dish once the
+// pan is ready for it; before that the pan still flips, it just does not count.
+function tossAction(heavy = false) {
+  if (!save || isStowed || els.kitchen.hidden === false) return;
+  api.claimInputOwner?.();
+  // The pan only flips while the left paw is on its handle; a refused toss does not count.
+  if (wokScene?.toss(heavy ? 4 : 1) === false) return;
+  if (gameState !== 'TOSSING') return;
+  tosses += 1;
+  updateProgressLabel();
+  catApi?.anger?.();
+  if (tosses >= 4) finishCook();
 }
 
 function resetCook() {
@@ -595,13 +623,55 @@ function eventPoint(event) {
   };
 }
 
+function stageNdc(event) {
+  const rect = els.stage.getBoundingClientRect();
+  return { x: (event.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (event.clientY - rect.top) / rect.height * 2 };
+}
+
+function dragScenePoint(event) {
+  const rect = els.stage.getBoundingClientRect();
+  const w = rect.width || WIDTH;
+  const h = rect.height || HEIGHT;
+  return {
+    x: Math.max(0, Math.min(420, (event.clientX - rect.left) * 420 / w)),
+    y: Math.max(0, Math.min(340, (event.clientY - rect.top) * 340 / h))
+  };
+}
+function beginCatDrag() {
+  if (!dragStart || dragStart.moved) return;
+  clearTimeout(peekPressTimer);
+  peekPressTimer = null;
+  dragStart.moved = true;
+  catApi?.setDragging?.(true);
+  if (!isStowed) setStowed(true);
+  if (dragStart.tucked) api.dragStartFromEdgePeek?.();
+  else api.dragStart?.(dragStart.point);
+}
 function pointerDown(event) {
   if (!els.kitchen.hidden || event.button !== 0 || event.target.closest('button, .kitchen-drawer')) return;
+  if (edgePeekSide) {
+    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: true, stowedBefore: isStowed };
+    api.edgePeekPress?.(true);
+    peekPressTimer = setTimeout(() => {
+      if (dragStart?.tucked && !dragStart.moved) beginCatDrag();
+    }, 380);
+    try { els.stage.setPointerCapture(event.pointerId); } catch {}
+    return;
+  }
+  // The cat's own parts answer a press: the tail and the nose, and the head pets itself.
+  const part = wokScene?.hitPart?.(event.clientX, event.clientY, els.catHost);
+  if (part) { wokScene?.poke?.(part); return; }
+  // A press on the pan starts a mouse toss: push it out, flick it back.
+  if (wokScene?.hitWok?.(event.clientX, event.clientY, els.catHost)) {
+    const ndc = stageNdc(event);
+    wokDrag = { x: event.clientX, y: event.clientY, moved: false };
+    wokScene.wokDragStart?.(ndc.x, ndc.y);
+    try { els.stage.setPointerCapture(event.pointerId); } catch {}
+    return;
+  }
   const point = eventPoint(event);
   if (point.x >= 290 && point.x <= 510 && point.y >= 90 && point.y <= 330) {
-    dragStart = { x: event.clientX, y: event.clientY, point, moved: false, stowedBefore: isStowed };
-    if (!isStowed) setStowed(true);
-    api.dragStart({ x: event.clientX, y: event.clientY });
+    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
   } else {
     if (!isStowed) cookAction();
@@ -619,17 +689,38 @@ function setStowed(value) {
 }
 
 function pointerMove(event) {
-  if (!dragStart) return;
-  if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 5) dragStart.moved = true;
+  if (wokDrag) {
+    if (Math.hypot(event.clientX - wokDrag.x, event.clientY - wokDrag.y) > 4) wokDrag.moved = true;
+    const ndc = stageNdc(event);
+    wokScene?.wokDragMove?.(ndc.x, ndc.y);
+    return;
+  }
+  if (!dragStart || dragStart.moved) return;
+  if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 5) beginCatDrag();
 }
 
 function pointerUp(event) {
+  if (wokDrag) {
+    const moved = wokDrag.moved;
+    wokDrag = null;
+    const tossed = wokScene?.wokDragEnd?.();
+    if (!tossed && !moved && !isStowed) cookAction();
+    try { els.stage.releasePointerCapture(event.pointerId); } catch {}
+    return;
+  }
   if (!dragStart) return;
-  const moved = dragStart.moved;
-  const stowedBefore = dragStart.stowedBefore;
+  clearTimeout(peekPressTimer);
+  peekPressTimer = null;
+  const { moved, stowedBefore, tucked } = dragStart;
   dragStart = null;
-  api.dragEnd();
-  if (!moved) {
+  if (tucked) api.edgePeekPress?.(false);
+  if (moved) {
+    api.dragEnd?.();
+    catApi?.setDragging?.(false);
+    if (!edgePeekSide && !stowedBefore) setStowed(false);
+  } else if (tucked) {
+    wokScene?.poke?.('head');
+  } else {
     if (!stowedBefore) setStowed(false);
     cookAction();
   }
@@ -650,7 +741,15 @@ function keyboardAction(event) {
   if (!els.kitchen.hidden) return;
   if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
   if (event.key === 'Escape') { toggleKitchen(false); return; }
+  // Space is the toss key: a tap flips the pan, holding it charges a heavy toss.
+  if (event.code === 'Space') { event.preventDefault(); spaceDownAt = performance.now(); tossAction(false); return; }
   cookAction();
+}
+function keyboardUp(event) {
+  if (event.code !== 'Space' || !spaceDownAt) return;
+  const held = performance.now() - spaceDownAt;
+  spaceDownAt = 0;
+  if (held >= 300) tossAction(true);
 }
 
 function initModel(preferences) {
@@ -724,9 +823,18 @@ async function start() {
   els.stage.addEventListener('pointercancel', pointerUp);
   els.stage.addEventListener('contextmenu', event => { event.preventDefault(); api.openMenu(); });
   window.addEventListener('keydown', keyboardAction);
+  window.addEventListener('keyup', keyboardUp);
   window.addEventListener('resize', scheduleMask, { passive: true });
   api.onCursor(trackCursor);
-  api.onInput(() => cookAction());
+  api.onDragMove?.(delta => {
+    if (delta && Number.isFinite(delta.dx)) catApi?.dragImpulse?.(delta.dx, delta.dy || 0);
+  });
+  api.onEdgePeek?.(side => {
+    edgePeekSide = side === 'left' || side === 'right' ? side : null;
+    catApi?.setEdgePeek?.(edgePeekSide);
+    setStowed(Boolean(edgePeekSide));
+  });
+  api.onInput(payload => { if (payload?.category === 'space') tossAction(false); else cookAction(); });
   api.onKitchenOpen(() => toggleKitchen(true));
   api.onKitchenToggle(() => toggleKitchen());
   window.addEventListener('beforeunload', () => {

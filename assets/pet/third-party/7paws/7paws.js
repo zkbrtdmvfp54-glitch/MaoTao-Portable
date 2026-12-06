@@ -1749,6 +1749,50 @@ let wizardHaloRing = null;
   star.add(starMesh, clipBar);
   accessoriesGroup.add(star); accessoryMap.star = star;
 
+  // 7b. 圣诞星帽子 (xmas_star — 更大号绿色圣诞树帽底 + 圆润立体 Q 版金色五角星 + 高光与灯点)
+  const xmasStar = new THREE.Group(); xmasStar.position.set(0, 0.56, 0.04);
+  const xmCapMat = flat('#1e5c35'), xmRimMat = back('#122d1b'), xmGoldMat = flat('#ffea45'), xmLightMat = flat('#fff6c8');
+  const xmCap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.44, 20), xmCapMat);
+  xmCap.position.set(0, 0.16, 0); xmCap.scale.set(1.06, 0.92, 0.94);
+  const xmCapRim = new THREE.Mesh(new THREE.ConeGeometry(0.575, 0.46, 20), xmRimMat);
+  xmCapRim.position.copy(xmCap.position); xmCapRim.scale.copy(xmCap.scale);
+  const xmTinsel = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.042, 10, 30), flat('#f4c443'));
+  xmTinsel.rotation.x = Math.PI * 0.5; xmTinsel.scale.set(1.05, 0.92, 1); xmTinsel.position.set(0, -0.02, 0);
+  const xmTinselRim = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.056, 8, 30), back('#6e4e0c'));
+  xmTinselRim.rotation.copy(xmTinsel.rotation); xmTinselRim.scale.copy(xmTinsel.scale); xmTinselRim.position.copy(xmTinsel.position);
+  xmasStar.add(xmCap, xmCapRim, xmTinsel, xmTinselRim);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 1.3 - Math.PI * 0.15;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), xmLightMat);
+    bulb.position.set(Math.cos(a) * 0.53, 0.02 + (i % 2) * 0.06, Math.sin(a) * 0.46 + 0.04);
+    xmasStar.add(bulb);
+  }
+  const xmPts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const r = i % 2 === 0 ? 0.28 : 0.16;
+    xmPts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  const xmMid = (p1, p2) => [(p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5];
+  const topStarShape = new THREE.Shape();
+  const xm0 = xmMid(xmPts[9], xmPts[0]);
+  topStarShape.moveTo(xm0[0], xm0[1]);
+  for (let i = 0; i < 10; i++) {
+    const cur = xmPts[i], nxt = xmPts[(i + 1) % 10], m = xmMid(cur, nxt);
+    topStarShape.quadraticCurveTo(cur[0], cur[1], m[0], m[1]);
+  }
+  topStarShape.closePath();
+  const topStarGeo = new THREE.ExtrudeGeometry(topStarShape, {
+    depth: 0.055, bevelEnabled: true, bevelThickness: 0.058, bevelSize: 0.036, bevelSegments: 5
+  });
+  topStarGeo.center();
+  const topStar = new THREE.Mesh(topStarGeo, xmGoldMat); topStar.position.set(0, 0.56, 0.03);
+  const topStarRim = new THREE.Mesh(topStarGeo, back('#7a590c')); topStarRim.position.copy(topStar.position); topStarRim.scale.set(1.13, 1.13, 1.22);
+  const topStarShine = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), flat('#ffffff'));
+  topStarShine.scale.set(1.15, 0.85, 0.5); topStarShine.position.set(-0.08, 0.64, 0.115);
+  xmasStar.add(topStar, topStarRim, topStarShine);
+  accessoriesGroup.add(xmasStar); accessoryMap.xmas_star = xmasStar;
+
   // 8. 酷盖墨镜 (shades — retro round charcoal frames + translucent dark lenses + // glare)
   const shades = new THREE.Group(); shades.position.set(0, 0.12, 0.72);
   const frameMat = flat('#262628'), lensMat = new THREE.MeshBasicMaterial({ color: '#14161a', transparent: true, opacity: 0.72, side: THREE.DoubleSide });

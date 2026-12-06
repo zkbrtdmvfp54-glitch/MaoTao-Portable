@@ -1,4 +1,6 @@
 (() => {
+  // 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
+  window.CatHoodsConfig = { head: false };
   const api = window.maotao;
   const stageEl = document.querySelector('#preview-stage');
   const stageBox = document.querySelector('#stage-box');

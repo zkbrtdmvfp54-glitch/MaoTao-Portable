@@ -23,11 +23,11 @@ const versionValue = document.getElementById('wok-source-val');
 const sizeValue = document.getElementById('wok-size-val');
 
 const REGIONS = [
-  { name: '寻常巷陌', dishes: ['素炒本味', '葱香家常炒', '金丝蛋炒', '清炒时蔬', '肉香家常炒'] },
+  { name: '家常烟火', dishes: ['素炒本味', '葱香家常炒', '金丝蛋炒', '清炒时蔬', '肉香家常炒'] },
   { name: '川湘赣 · 嗜辣江湖', dishes: ['微辣开胃炒', '红油浓辣炒', '湘味辣炒蛋', '川湘爆炒肉', '魔鬼喷火重锅'] },
-  { name: '粤港闽 · 镬气排档', dishes: ['豉油滑蛋炒', '蚝油鲜蔬炒', '粤式干炒粉面', '排档海鲜肉炒', '深夜排档重锅'] },
+  { name: '粤港闽 · 镬气排档', dishes: ['豉油滑蛋炒', '蚝油鲜蔬炒', '粤式干炒粉面', '排档海鲜炒', '深夜排档重锅'] },
   { name: '江浙沪 · 本帮寻鲜', dishes: ['猪油蒜香炒', '油香嫩蛋炒', '江南清鲜蔬炒', '本帮糯香粉糕', '江南鲜肉蟹炒'] },
-  { name: '京晋陕 · 酱醋胡同', dishes: ['酱醋咸香炒', '浓酱老醋炒', '胡同酱蛋炒', '铁板胡同饼面', '京味酱爆肉炒'] }
+  { name: '京晋陕 · 酱醋胡同', dishes: ['酱醋咸香炒', '浓酱老醋炒', '胡同酱炒蛋', '铁板胡同饼面', '京味酱爆肉炒'] }
 ];
 
 const LEFT_KEYS = new Set(['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']);
@@ -39,6 +39,7 @@ let stirCount = 0;
 let serving = false;
 let servingTimer = null;
 const REQUIRED_TOSSES = 4;
+const MIN_STIRS = 3;   // 出锅前至少要翻炒几下
 const DEMO_BATCH = {
   staple: { id: 'rice', name: '米饭', color: '#FAF8F5' },
   ingredients: [
@@ -52,6 +53,41 @@ const DEMO_BATCH = {
   ]
 };
 const DEMO_ORDER = [DEMO_BATCH.staple, ...DEMO_BATCH.ingredients, ...DEMO_BATCH.seasonings];
+// 演示用的菜名 → 实际配料：端出来的菜要和菜名对得上（川湘的菜得是红的，粤式的得是豉油色）
+const I = (id, name, color) => ({ id, name, color });
+const RICE = I('rice', '米饭', '#FAF8F5');
+const DEMO_DISH = {
+  // 家常烟火
+  '素炒本味': { plateColor: '#8FCB6B', staple: RICE, ingredients: [I('greens', '青菜段', '#6BBF59')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '葱香家常炒': { plateColor: '#FFD15C', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '金丝蛋炒': { plateColor: '#FFC93C', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C'), I('ham', '火腿肠', '#F08080')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '清炒时蔬': { plateColor: '#7CC46A', staple: RICE, ingredients: [I('greens', '青菜段', '#6BBF59'), I('sprout', '黄豆芽', '#F5E28C')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '肉香家常炒': { plateColor: '#E0A070', staple: RICE, ingredients: [I('pork', '五花肉片', '#D98276')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  // 川湘赣 · 嗜辣江湖
+  '微辣开胃炒': { plateColor: '#E8674A', staple: RICE, ingredients: [I('greens', '青菜段', '#6BBF59'), I('tomato', '番茄块', '#E85D4A')], seasonings: [I('chili_oil', '辣椒油', '#D63228')] },
+  '红油浓辣炒': { plateColor: '#D63228', staple: RICE, ingredients: [I('pork', '五花肉片', '#D98276')], seasonings: [I('chili_oil', '辣椒油', '#D63228')] },
+  '湘味辣炒蛋': { plateColor: '#E8853A', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C')], seasonings: [I('chili_oil', '辣椒油', '#D63228')] },
+  '川湘爆炒肉': { plateColor: '#C8281E', staple: RICE, ingredients: [I('pork', '五花肉片', '#D98276'), I('beef', '牛肉片', '#8C4A3B')], seasonings: [I('chili_oil', '辣椒油', '#D63228'), I('cumin', '孜然粉', '#C49A45')] },
+  '魔鬼喷火重锅': { plateColor: '#B3261E', staple: I('instant_noodle', '泡面面饼', '#F3D37A'), ingredients: [I('beef', '牛肉片', '#8C4A3B')], seasonings: [I('chili_oil', '辣椒油', '#D63228'), I('cumin', '孜然粉', '#C49A45'), I('thirteen_spice', '十三香', '#A67C52')] },
+  // 粤港闽 · 镬气排档
+  '豉油滑蛋炒': { plateColor: '#8C4A3B', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C')], seasonings: [I('dark_soy', '老抽', '#4A2C2A')] },
+  '蚝油鲜蔬炒': { plateColor: '#7BC47F', staple: I('hefen', '宽河粉', '#EFECE4'), ingredients: [I('greens', '青菜段', '#6BBF59')], seasonings: [I('oyster_sauce', '蚝油', '#5E3A32')] },
+  '粤式干炒粉面': { plateColor: '#8C4A3B', staple: I('hefen', '宽河粉', '#EFECE4'), ingredients: [I('beef', '牛肉片', '#8C4A3B'), I('sprout', '黄豆芽', '#F5E28C')], seasonings: [I('dark_soy', '老抽', '#4A2C2A')] },
+  '排档海鲜炒': { plateColor: '#FF9A76', staple: RICE, ingredients: [I('shrimp', '虾仁', '#FF9A76')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '深夜排档重锅': { plateColor: '#C84B31', staple: I('instant_noodle', '泡面面饼', '#F3D37A'), ingredients: [I('shrimp', '虾仁', '#FF9A76'), I('ham', '火腿肠', '#F08080')], seasonings: [I('oyster_sauce', '蚝油', '#5E3A32'), I('thirteen_spice', '十三香', '#A67C52')] },
+  // 江浙沪 · 本帮寻鲜
+  '猪油蒜香炒': { plateColor: '#A8D672', staple: RICE, ingredients: [I('greens', '青菜段', '#6BBF59')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '油香嫩蛋炒': { plateColor: '#FFD15C', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '江南清鲜蔬炒': { plateColor: '#86C97A', staple: RICE, ingredients: [I('greens', '青菜段', '#6BBF59'), I('sprout', '黄豆芽', '#F5E28C'), I('tomato', '番茄块', '#E85D4A')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  '本帮糯香粉糕': { plateColor: '#6B443E', staple: I('rice_cake', '年糕片', '#FFFFFF'), ingredients: [I('pork', '五花肉片', '#D98276')], seasonings: [I('dark_soy', '老抽', '#4A2C2A'), I('oyster_sauce', '蚝油', '#5E3A32')] },
+  '江南鲜肉蟹炒': { plateColor: '#F59A6C', staple: RICE, ingredients: [I('pork', '五花肉片', '#D98276'), I('shrimp', '虾仁', '#FF9A76')], seasonings: [I('scallion_garlic', '葱蒜', '#5CA454')] },
+  // 京晋陕 · 酱醋胡同
+  '酱醋咸香炒': { plateColor: '#7A4B3A', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C')], seasonings: [I('dark_soy', '老抽', '#4A2C2A'), I('thirteen_spice', '十三香', '#A67C52')] },
+  '浓酱老醋炒': { plateColor: '#5E3A32', staple: I('hefen', '宽河粉', '#EFECE4'), ingredients: [I('pork', '五花肉片', '#D98276')], seasonings: [I('dark_soy', '老抽', '#4A2C2A'), I('oyster_sauce', '蚝油', '#5E3A32')] },
+  '胡同酱炒蛋': { plateColor: '#C8553A', staple: RICE, ingredients: [I('egg', '鸡蛋', '#FFD15C'), I('tomato', '番茄块', '#E85D4A')], seasonings: [I('dark_soy', '老抽', '#4A2C2A')] },
+  '铁板胡同饼面': { plateColor: '#8C4A3B', staple: I('huibing', '烩饼', '#E6C79C'), ingredients: [I('beef', '牛肉片', '#8C4A3B')], seasonings: [I('dark_soy', '老抽', '#4A2C2A'), I('cumin', '孜然粉', '#C49A45')] },
+  '京味酱爆肉炒': { plateColor: '#7A4B3A', staple: RICE, ingredients: [I('pork', '五花肉片', '#D98276')], seasonings: [I('dark_soy', '老抽', '#4A2C2A'), I('scallion_garlic', '葱蒜', '#5CA454')] }
+};
 let toastTimer = null;
 let catApi = null;
 let wok3d = null;
@@ -73,7 +109,7 @@ function updateProgressUI() {
       ? '金币 +12 · 新一锅马上开始'
       : pct >= 100
         ? '火候正好 · 颠锅 ' + doneToss + '/' + REQUIRED_TOSSES
-        : '翻炒进度 ' + pct + '% · 按键或点击取菜';
+        : '翻炒进度 ' + pct + '% · 已炒 ' + stirCount + ' 下' + (stirCount < MIN_STIRS ? '（至少 ' + MIN_STIRS + ' 下）' : '');
   }
 }
 
@@ -82,7 +118,11 @@ function serveDemoDish() {
   serving = true;
   const reg = REGIONS[regionIdx];
   const dish = reg.dishes[Math.floor(Math.random() * reg.dishes.length)];
-  wok3d?.serve?.({ name: dish, plateColor: '#e9c477' }, DEMO_BATCH);
+  const spec = DEMO_DISH[dish];
+  wok3d?.serve?.(
+    { name: dish, plateColor: spec?.plateColor || '#e9c477' },
+    spec ? { staple: spec.staple, ingredients: spec.ingredients, seasonings: spec.seasonings } : DEMO_BATCH
+  );
   if (servedCard && servedDishName && servedDishSub) {
     servedDishName.textContent = dish;
     servedDishSub.textContent = reg.name + ' · 小鱼干 +12';
@@ -102,16 +142,24 @@ function serveDemoDish() {
   }, 1500);
 }
 
+function demoToss(heavy = false) {
+  if (!wok3d || serving) return;
+  wok3d.triggerToss(heavy);
+}
+
 function cookDemoAction(heavy = false) {
   if (!wok3d || serving) return;
-  if (cookProgress < 100) {
-    const item = DEMO_ORDER[stirCount % DEMO_ORDER.length];
+  // 至少翻炒 MIN_STIRS 下才能颠锅出锅
+  if (cookProgress < 100 || stirCount < MIN_STIRS) {
+    // 每样食材只下锅一次；之后的按键都是翻炒，两只爪子留在原位，铲子才能完整地划一遍
+    const item = stirCount < DEMO_ORDER.length ? DEMO_ORDER[stirCount] : null;
     const left = stirCount % 2 === 0;
     stirCount += 1;
-    wok3d.triggerKey(item, left);
+    wok3d.triggerKey(item, left, !item);
     cookProgress = Math.min(100, cookProgress + 7);
     wok3d.setCookLevel?.(cookProgress / 100);
-    if (cookProgress === 100) showWokToast('火候正好，继续按键颠锅 4 次！');
+    if (stirCount === DEMO_ORDER.length) showWokToast('食材都下锅了，接下来连按翻炒！');
+    else if (cookProgress === 100) showWokToast('火候正好，继续按键颠锅 4 次！');
   } else {
     wok3d.triggerToss(heavy);
   }
@@ -119,7 +167,7 @@ function cookDemoAction(heavy = false) {
 }
 
 function onDemoToss() {
-  if (serving || cookProgress < 100) return;
+  if (serving || cookProgress < 100 || stirCount < MIN_STIRS) return;
   tossCount = Math.min(REQUIRED_TOSSES, tossCount + 1);
   if (tossCount >= REQUIRED_TOSSES) serveDemoDish();
   else {
@@ -142,6 +190,8 @@ try {
     focusMode: false
   });
   if (!catApi) throw new Error('WebGL 暂不可用');
+  // Match the desktop app's default cat size so the preview frames like the real window.
+  catApi.getWokContext?.().cat?.scale.setScalar(1);
   catApi.setOptions({
     showKeyboard: false,
     showMouse: false,
@@ -179,12 +229,8 @@ try {
   fallback.hidden = false;
 }
 
-document.getElementById('btn-wok-toss')?.addEventListener('click', () => {
-  cookDemoAction(false);
-});
-document.getElementById('btn-wok-heavy')?.addEventListener('click', () => {
-  cookDemoAction(true);
-});
+document.getElementById('btn-wok-toss')?.addEventListener('click', () => demoToss(false));
+document.getElementById('btn-wok-heavy')?.addEventListener('click', () => demoToss(true));
 document.getElementById('btn-wok-region')?.addEventListener('click', () => {
   regionIdx = (regionIdx + 1) % REGIONS.length;
   const reg = REGIONS[regionIdx];
@@ -192,12 +238,99 @@ document.getElementById('btn-wok-region')?.addEventListener('click', () => {
   wok3d?.setRegionTheme?.(regionIdx);
   showWokToast(`已切换至「${reg.name}」`);
 });
-stage?.addEventListener('click', () => cookDemoAction(false));
+// Pointer: the cat's own parts react to a press, the pan can be pushed out and
+// flicked back to toss, and anything else on the stage adds an ingredient.
+let wokDrag = null;
+let catDrag = null;
+const stageNdc = event => {
+  const rect = stage.getBoundingClientRect();
+  return { x: (event.clientX - rect.left) / rect.width * 2 - 1, y: 1 - (event.clientY - rect.top) / rect.height * 2 };
+};
+stage?.addEventListener('pointerdown', event => {
+  if (!wok3d || event.button !== 0) return;
+  if (wok3d.hitWok?.(event.clientX, event.clientY, modelHost)) {
+    const p = stageNdc(event);
+    wokDrag = { x: event.clientX, y: event.clientY, moved: false };
+    wok3d.wokDragStart?.(p.x, p.y);
+    try { stage.setPointerCapture(event.pointerId); } catch {}
+    return;
+  }
+  const part = wok3d.hitPart?.(event.clientX, event.clientY, modelHost);
+  if (part || catApi?.headSideAt?.(event.clientX, event.clientY)) {
+    catDrag = { x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, part };
+    try { stage.setPointerCapture(event.pointerId); } catch {}
+    return;
+  }
+  cookDemoAction(false);
+});
+stage?.addEventListener('pointermove', event => {
+  if (catDrag) {
+    if (!catDrag.moved && Math.hypot(event.clientX - catDrag.x, event.clientY - catDrag.y) > 6) {
+      catDrag.moved = true;
+      catApi?.setDragging?.(true);
+      wok3d?.setStowed?.(true);
+    }
+    if (catDrag.moved) {
+      const dx = event.clientX - catDrag.lastX;
+      const dy = event.clientY - catDrag.lastY;
+      catDrag.lastX = event.clientX;
+      catDrag.lastY = event.clientY;
+      catApi?.dragImpulse?.(dx, dy);
+      const ox = Math.max(-140, Math.min(140, event.clientX - catDrag.x));
+      const oy = Math.max(-24, Math.min(64, event.clientY - catDrag.y));
+      if (modelHost) {
+        modelHost.style.transition = 'none';
+        modelHost.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
+      }
+    }
+    return;
+  }
+  if (!wokDrag) return;
+  if (Math.hypot(event.clientX - wokDrag.x, event.clientY - wokDrag.y) > 4) wokDrag.moved = true;
+  const p = stageNdc(event);
+  wok3d?.wokDragMove?.(p.x, p.y);
+});
+const endStageDrag = event => {
+  if (catDrag) {
+    const drag = catDrag;
+    catDrag = null;
+    if (drag.moved) {
+      catApi?.setDragging?.(false);
+      wok3d?.setStowed?.(false);
+      if (modelHost) {
+        modelHost.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+        modelHost.style.transform = '';
+      }
+    } else if (drag.part) {
+      wok3d.poke?.(drag.part);
+    } else {
+      cookDemoAction(false);
+    }
+    try { stage.releasePointerCapture(event.pointerId); } catch {}
+    return;
+  }
+  if (!wokDrag) return;
+  const moved = wokDrag.moved;
+  wokDrag = null;
+  const tossed = wok3d?.wokDragEnd?.();
+  if (!tossed && !moved) cookDemoAction(false);
+  try { stage.releasePointerCapture(event.pointerId); } catch {}
+};
+stage?.addEventListener('pointerup', endStageDrag);
+stage?.addEventListener('pointercancel', endStageDrag);
 
+// Space is the toss key: a tap flips the pan, holding it charges a heavy toss.
+let spaceDownAt = 0;
 window.addEventListener('keydown', e => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-  if (e.code === 'Space') e.preventDefault();
+  if (e.code === 'Space') { e.preventDefault(); spaceDownAt = performance.now(); demoToss(false); return; }
   cookDemoAction(false);
+});
+window.addEventListener('keyup', e => {
+  if (e.code !== 'Space' || !spaceDownAt) return;
+  const held = performance.now() - spaceDownAt;
+  spaceDownAt = 0;
+  if (held >= 300) demoToss(true);
 });
 
 const HEAD_ITEMS = [
@@ -210,6 +343,12 @@ const HEAD_ITEMS = [
   ['shark', '🦈 小鲨鱼头套'], ['crystalcrown', '❄️ 雪花水晶冠'], ['hollybow', '🎀 冬青蝴蝶结'],
   ['heartarrow', '💘 爱心箭穿头'], ['rose', '🌹 嘴叼玫瑰']
 ];
+// 新头套（demo/cat-hoods.js 注册的）自动并入头饰下拉
+if (window.CatHoods) {
+  for (const h of window.CatHoods.LIST) {
+    if (!HEAD_ITEMS.some(([v]) => v === h.id)) HEAD_ITEMS.push([h.id, h.name]);
+  }
+}
 const NECK_ITEMS = [
   ['none', '不戴颈饰'], ['apron', '🧑‍🍳 厨师围裙'], ['bell', '🔔 铃铛项圈'], ['bib', '🐟 小鱼围兜'], ['bowtie', '🎀 小领结'],
   ['scarf', '🧣 暖冬围巾'], ['lace', '🤍 蕾丝领'], ['pearl', '📿 珍珠项链'], ['tie', '👔 程序员领带'],
@@ -218,8 +357,18 @@ const NECK_ITEMS = [
   ['butterflywings', '🦋 琉璃蝶翼'], ['snowwings', '❄️ 冰晶雪翼']
 ];
 
+// 新颈饰（demo/cat-hoods.js 注册的）自动并入颈饰下拉
+if (window.CatHoods && window.CatHoods.NECK) {
+  for (const n of window.CatHoods.NECK) {
+    if (!NECK_ITEMS.some(([v]) => v === n.id)) NECK_ITEMS.push([n.id, n.name]);
+  }
+}
+
 const selHead = document.getElementById('wok-sel-head');
 const selNeck = document.getElementById('wok-sel-neck');
+const labelOf = (sel) => (sel && sel.parentElement ? sel.parentElement.querySelector('span') : null);
+if (labelOf(selHead)) labelOf(selHead).textContent = `头饰(${HEAD_ITEMS.length})`;
+if (labelOf(selNeck)) labelOf(selNeck).textContent = `颈饰/翅膀(${NECK_ITEMS.length})`;
 if (selHead) {
   selHead.innerHTML = HEAD_ITEMS.map(([v, l]) => `<option value="${v}"${v === 'chefhat' ? ' selected' : ''}>${l}</option>`).join('');
   selHead.addEventListener('change', () => catApi?.setOptions({ accessory: selHead.value }));

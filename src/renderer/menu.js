@@ -1,3 +1,6 @@
+// 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
+window.CatHoodsConfig = { head: false };
+
 const api = window.maotao;
 
 const COATS = [
@@ -67,7 +70,8 @@ const WARDROBE_CATALOG = {
     { id: 'crystalcrown', label: '雪花水晶冠', price: 25, badge: '圣诞', tintable: true, defaultHex: '#9ee0ff' },
     { id: 'hollybow', label: '冬青蝴蝶结', price: 15, badge: '圣诞', tintable: true, defaultHex: '#c93438' },
     { id: 'heartarrow', label: '爱心箭穿头', price: 20, badge: '趣玩', tintable: true, defaultHex: '#e84364' },
-    { id: 'rose', label: '嘴叼玫瑰', price: 15, badge: '浪漫', tintable: true, defaultHex: '#d92b45' }
+    { id: 'rose', label: '嘴叼玫瑰', price: 15, badge: '浪漫', tintable: true, defaultHex: '#d92b45' },
+    { id: 'xmas_star', label: '圣诞星帽子', price: 35, badge: '圣诞', tintable: false, defaultHex: '#f4c443' }
   ],
   neck: [
     { id: 'none', label: '不戴', price: 0, tintable: false },
@@ -85,7 +89,10 @@ const WARDROBE_CATALOG = {
     { id: 'xmascape', label: '圣诞斗篷', price: 0, badge: '节日', tintable: true, defaultHex: '#cf383c' },
     { id: 'butterflywings', label: '琉璃蝶翼', price: 25, badge: '背饰', tintable: true, defaultHex: '#8be4f5' },
     { id: 'snowwings', label: '冰晶雪翼', price: 25, badge: '圣诞', tintable: true, defaultHex: '#aee6ff' },
-    { id: 'angelwings', label: '天使羽翼', price: 25, badge: '背饰', tintable: true, defaultHex: '#fffdf8' }
+    { id: 'angelwings', label: '天使羽翼', price: 25, badge: '背饰', tintable: true, defaultHex: '#fffdf8' },
+    { id: 'cone', label: '伊丽莎白圈', price: 20, badge: '新品', tintable: true, defaultHex: '#ffffff' },
+    { id: 'donut', label: '甜甜圈颈圈', price: 25, badge: '新品', tintable: false, defaultHex: '#c89a6a' },
+    { id: 'xmas_tree', label: '圣诞树衣服', price: 40, badge: '圣诞', tintable: false, defaultHex: '#1e5a34' }
   ],
   desk: [
     { id: 'cream', label: '奶油复古', price: 0, palette: ['#1c1d1a', '#fbfbf3', '#e3dfce', '#f2b25c'] },
@@ -351,6 +358,26 @@ function coatPalette(id, customCfg = null, furLengthMode = 'auto') {
   };
 }
 
+function hexTone(hex, k) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const f = c => Math.max(0, Math.min(255, Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k))));
+  return '#' + ((1 << 24) + (f((n >> 16) & 255) << 16) + (f((n >> 8) & 255) << 8) + f(n & 255)).toString(16).slice(1);
+}
+function hexLum(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return 1;
+  const n = parseInt(m[1], 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+// 染色后仍要保住色阶：亮色往暗压、暗色往亮提（与 cat-hoods.js 的 tones 保持一致）
+function tintTones(hex) {
+  return hexLum(hex) > 0.32
+    ? [hexTone(hex, -0.16), hex, hexTone(hex, -0.07)]
+    : [hexTone(hex, 0.26), hex, hexTone(hex, 0.14)];
+}
+
 function catPreviewSvg(coatId, slot, item, colorHex, customCfg = draftCustom, furLen = 'auto', eyeHighlight = 'sparkle') {
   if (item?.id === 'none') {
     return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="16" fill="none" stroke="#ea5866" stroke-width="5"/><path d="M20.7 20.7L43.3 43.3" stroke="#ea5866" stroke-width="5" stroke-linecap="round"/></svg>';
@@ -467,6 +494,7 @@ function catPreviewSvg(coatId, slot, item, colorHex, customCfg = draftCustom, fu
       ${c.lightBib ? `<ellipse cx="32" cy="54" rx="10" ry="8" fill="${c.chest}"/>` : ''}`;
   }
 
+  let neckBack = '';
   let neckOverlay = '';
   if (slot === 'neck' && item) {
     if (item.id === 'bell') {
@@ -512,6 +540,17 @@ function catPreviewSvg(coatId, slot, item, colorHex, customCfg = draftCustom, fu
       neckOverlay = `<g opacity="0.94"><path d="M22 47L4 31l6 12-5 3 9 5-4 6 12-5z" fill="${fillCol}" stroke="#2f72a8" stroke-width="1.2" stroke-linejoin="round"/><path d="M42 47l18-16-6 12 5 3-9 5 4 6-12-5z" fill="${fillCol}" stroke="#2f72a8" stroke-width="1.2" stroke-linejoin="round"/><line x1="20" y1="45" x2="8" y2="35" stroke="#ffffff" stroke-width="1.2"/><line x1="44" y1="45" x2="56" y2="35" stroke="#ffffff" stroke-width="1.2"/><circle cx="7" cy="39" r="1.2" fill="#ffffff"/><circle cx="57" cy="39" r="1.2" fill="#ffffff"/></g>`;
     } else if (item.id === 'angelwings') {
       neckOverlay = `<g><path d="M22 47C16 40 8 38 5 42c-1 2.5 2 4.5 5 5-3 1.5-2 4.5 2 5-2 1.5 0 4 4 3.5 3-.4 5-3.5 6-6.5z" fill="${fillCol}" stroke="#8c7e70" stroke-width="1.3" stroke-linejoin="round"/><path d="M42 47c6-7 14-9 17-5 1 2.5-2 4.5-5 5 3 1.5 2 4.5-2 5 2 1.5 0 4-4 3.5-3-.4-5-3.5-6-6.5z" fill="${fillCol}" stroke="#8c7e70" stroke-width="1.3" stroke-linejoin="round"/><polygon points="6,36 7,38 9,38.5 7,39.2 6,41 5,39.2 3,38.5 5,38" fill="#f5c748"/><polygon points="58,36 59,38 61,38.5 59,39.2 58,41 57,39.2 55,38.5 57,38" fill="#f5c748"/></g>`;
+    } else if (item.id === 'cone') {
+      // 默认是白色圈身 + 中间一圈粉色；选了颜色就按主色出三个色阶
+      const [, coneMain, coneMid] = colorHex ? tintTones(colorHex) : ['#dcd8e6', '#ffffff', '#e9e6f0'];
+      const coneBand = colorHex ? '' : '<path d="M11.4 49.3A21.2 3.6 0 0 0 52.6 49.3" fill="none" stroke="#f8a9c6" stroke-width="3" stroke-linecap="round"/>';
+      neckBack = `<ellipse cx="32" cy="46.5" rx="22.5" ry="9.5" fill="${coneMid}" stroke="#1b1e26" stroke-width="1.4"/>`;
+      neckOverlay = `<path d="M9.5 46.5A4.4 4.4 0 0 0 13.8 52.1A4.4 4.4 0 0 0 25.1 55.5A4.4 4.4 0 0 0 38.9 55.5A4.4 4.4 0 0 0 50.2 52.1A4.4 4.4 0 0 0 54.5 46.5A22.5 3.4 0 0 1 9.5 46.5Z" fill="${coneMain}" stroke="#1b1e26" stroke-width="1.4" stroke-linejoin="round"/><path d="M13.5 48.4A19 3.4 0 0 0 50.5 48.4" fill="none" stroke="${coneMid}" stroke-width="1.8" stroke-linecap="round"/>${coneBand}`;
+    } else if (item.id === 'donut') {
+      neckBack = `<ellipse cx="32" cy="47" rx="21.5" ry="8.5" fill="#a87a4a" stroke="#1b1e26" stroke-width="1.4"/>`;
+      neckOverlay = `<path d="M10.5 47A21.5 8.5 0 0 0 53.5 47A21.5 3.2 0 0 1 10.5 47Z" fill="#c89a6a" stroke="#1b1e26" stroke-width="1.4" stroke-linejoin="round"/><path d="M12.2 49.6A20 7.2 0 0 0 51.8 49.6" fill="none" stroke="#f6f0e4" stroke-width="2.2" stroke-linecap="round"/><g stroke-width="1.6" stroke-linecap="round"><line x1="19.5" y1="50.2" x2="22" y2="51" stroke="#e8457a"/><line x1="27.5" y1="52.2" x2="30" y2="52.5" stroke="#ffffff"/><line x1="36" y1="52.3" x2="38.5" y2="51.8" stroke="#e8457a"/><line x1="43" y1="50.6" x2="45.3" y2="49.6" stroke="#ffffff"/></g>`;
+    } else if (item.id === 'xmas_tree') {
+      neckOverlay = `<path d="M16 46h32l5 12H11l5-12z" fill="#1e5a34" stroke="#122d1b" stroke-width="1.4" stroke-linejoin="round"/><path d="M18 45h28l3 7H15l3-7z" fill="#266b3f" stroke="#122d1b" stroke-width="1.3" stroke-linejoin="round"/><path d="M29 46l3 2 3-2v4l-3-2-3 2z" fill="#c93236" stroke="#541216" stroke-width="1"/><circle cx="23" cy="52" r="1.6" fill="#f4c443"/><circle cx="41" cy="52" r="1.6" fill="#fff7cc"/><circle cx="32" cy="54" r="1.6" fill="#f4c443"/>`;
     }
   }
 
@@ -521,6 +560,7 @@ function catPreviewSvg(coatId, slot, item, colorHex, customCfg = draftCustom, fu
     else if (item.id === 'headphones') headOverlay = `<path d="M15 35c0-11 8-18 17-18s17 7 17 18" fill="none" stroke="#242326" stroke-width="6" stroke-linecap="round"/><path d="M15 35c0-11 8-18 17-18s17 7 17 18" fill="none" stroke="${fillCol}" stroke-width="3.8" stroke-linecap="round"/><rect x="11" y="30" width="6" height="12" rx="3" fill="${fillCol}" stroke="#242326" stroke-width="1.4"/><rect x="47" y="30" width="6" height="12" rx="3" fill="${fillCol}" stroke="#242326" stroke-width="1.4"/>`;
     else if (item.id === 'retro') headOverlay = `<path d="M15 35c0-11 8-18 17-18s17 7 17 18" fill="none" stroke="#9aa4af" stroke-width="2" stroke-linecap="round"/><rect x="11.5" y="31" width="5.5" height="11" rx="2.5" fill="${fillCol}" stroke="#242326" stroke-width="1.4"/><rect x="47" y="31" width="5.5" height="11" rx="2.5" fill="${fillCol}" stroke="#242326" stroke-width="1.4"/>`;
     else if (item.id === 'xmas') headOverlay = `<path d="M20 24c4-11 15-15 24-9l-2 5-22 4z" fill="${fillCol}" stroke="#541a16" stroke-width="1.5" stroke-linejoin="round"/><ellipse cx="32" cy="24" rx="14" ry="3.8" fill="#fbf9f3" stroke="#541a16" stroke-width="1.3"/><circle cx="44.5" cy="16" r="3.4" fill="#fbf9f3" stroke="#541a16" stroke-width="1.3"/>`;
+    else if (item.id === 'xmas_star') headOverlay = `<path d="M21 24l11-11 11 11z" fill="#1e5c35" stroke="#122d1b" stroke-width="1.4" stroke-linejoin="round"/><path d="M20 24h24" stroke="#f4c443" stroke-width="2.6" stroke-linecap="round"/><polygon points="32,4 34,9 39,9.5 35,12.5 36.2,17.5 32,14.8 27.8,17.5 29,12.5 25,9.5 30,9" fill="#f4c443" stroke="#6e4e0c" stroke-width="1.1" stroke-linejoin="round"/>`;
     else if (item.id === 'birthday') headOverlay = `<path d="M23 24L32 7l9 17z" fill="${fillCol}" stroke="#33404f" stroke-width="1.5" stroke-linejoin="round"/><line x1="26" y1="18" x2="38" y2="18" stroke="#ee8fb4" stroke-width="2.5"/><line x1="28.5" y1="13" x2="35.5" y2="13" stroke="#93c255" stroke-width="2.2"/><circle cx="32" cy="6.5" r="2.6" fill="#f2c94c" stroke="#33404f" stroke-width="1.1"/>`;
     else if (item.id === 'flower') headOverlay = `<g transform="translate(22 25)"><circle cx="0" cy="-4.5" r="3" fill="${fillCol}" stroke="#6e552c" stroke-width="1"/><circle cx="4.3" cy="-1.4" r="3" fill="${fillCol}" stroke="#6e552c" stroke-width="1"/><circle cx="2.7" cy="3.6" r="3" fill="${fillCol}" stroke="#6e552c" stroke-width="1"/><circle cx="-2.7" cy="3.6" r="3" fill="${fillCol}" stroke="#6e552c" stroke-width="1"/><circle cx="-4.3" cy="-1.4" r="3" fill="${fillCol}" stroke="#6e552c" stroke-width="1"/><circle cx="0" cy="0" r="2.6" fill="#f6ba42"/></g>`;
     else if (item.id === 'glasses') headOverlay = `<circle cx="25.5" cy="36.5" r="5.6" fill="rgba(235,246,255,0.22)" stroke="${fillCol}" stroke-width="1.8"/><circle cx="38.5" cy="36.5" r="5.6" fill="rgba(235,246,255,0.22)" stroke="${fillCol}" stroke-width="1.8"/><path d="M31.1 35.8c.6-.8 1.2-.8 1.8 0" fill="none" stroke="${fillCol}" stroke-width="1.6"/>`;
@@ -548,7 +588,7 @@ function catPreviewSvg(coatId, slot, item, colorHex, customCfg = draftCustom, fu
   }
 
   const vb = isCoatBadge ? '7 4 50 50' : '0 0 64 64';
-  return `<svg viewBox="${vb}" aria-hidden="true">${defs}${bustWhite}${stickerHeadWhite}${bustBody}${headGroup}${neckOverlay}${headOverlay}</svg>`;
+  return `<svg viewBox="${vb}" aria-hidden="true">${defs}${bustWhite}${stickerHeadWhite}${bustBody}${neckBack}${headGroup}${neckOverlay}${headOverlay}</svg>`;
 }
 
 // Build circular breed cat-head avatar grid + companion/template selects
