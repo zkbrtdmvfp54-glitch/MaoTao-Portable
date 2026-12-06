@@ -1,17 +1,43 @@
-import { catPreviewSvg, pizzaIconSvg } from './cat-preview.js';
+import { catPreviewSvg, pizzaIconSvg, toppingIconSvg } from './cat-preview.js';
 
 const api = window.maotao;
 const SAVE_KEY = 'maotao_pizza_save_v1';
 
+const PIZZA_TOPPINGS = [
+  { id: 'tomato', name: '番茄片', group: 'base', cost: 0 },
+  { id: 'cheese', name: '芝士粒', group: 'base', cost: 0 },
+  { id: 'basil', name: '罗勒叶', group: 'base', cost: 0 },
+  { id: 'mushroom', name: '蘑菇', group: 'base', cost: 0 },
+  { id: 'olive', name: '黑橄榄', group: 'base', cost: 0 },
+  { id: 'pepperoni', name: '意式腊肠', group: 'base', cost: 0 },
+  { id: 'onion', name: '紫洋葱', group: 'extra', cost: 15 },
+  { id: 'pepper', name: '彩椒', group: 'extra', cost: 15 },
+  { id: 'corn', name: '甜玉米', group: 'extra', cost: 20 },
+  { id: 'ham', name: '火腿片', group: 'extra', cost: 25 },
+  { id: 'pineapple', name: '菠萝块', group: 'extra', cost: 25 },
+  { id: 'chicken', name: '烤鸡丁', group: 'extra', cost: 30 },
+  { id: 'shrimp', name: '鲜虾仁', group: 'extra', cost: 35 }
+];
+
 const PIZZA_RECIPES = [
   { id: 'margherita', name: '玛格丽特披萨', desc: '经典意式红酱打底，番茄片、芝士粒与罗勒叶交织浓郁香气' },
   { id: 'pepperoni', name: '意式腊肠披萨', desc: '满满萨拉米腊肠片配橄榄与拉丝芝士，窑炉现烤焦香扑鼻' },
+  { id: 'olive-mushroom', name: '黑橄榄蘑菇披萨', desc: '鲜嫩白蘑菇搭配醇厚黑橄榄与芝士，素食党的心头好' },
+  { id: 'rome-tomato', name: '罗马番茄罗勒披萨', desc: '双份阳光番茄配新鲜罗勒叶，清爽果香还原街头窑炉味' },
+  { id: 'double-cheese', name: '双倍芝士腊肠披萨', desc: '厚铺拉丝芝士包裹咸香腊肠，每一口都是满满奶香' },
   { id: 'hawaiian', name: '夏威夷风情披萨', desc: '香甜菠萝块遇上嫩火腿片与玉米粒，酸甜爽口' },
   { id: 'garden', name: '田园蔬菜披萨', desc: '彩椒圈、褐蘑菇、紫洋葱与罗勒叶，清新满分的蔬菜盛宴' },
   { id: 'seafood', name: '海鲜玉米披萨', desc: '鲜嫩大虾仁搭配甜玉米粒与浓香芝士，大海的味道' },
   { id: 'chicken', name: '烤鸡蘑菇披萨', desc: '炙烤鸡丁与切片褐蘑菇佐以罗勒，肉香与菌香完美融合' },
   { id: 'mexican', name: '墨西哥辣味披萨', desc: '彩椒圈、意式腊肠与玉米粒的热情碰撞，微辣开胃' },
-  { id: 'ham-corn', name: '火腿玉米披萨', desc: '火腿片、金黄甜玉米与菠萝块，大人小孩都爱的经典口味' }
+  { id: 'ham-corn', name: '火腿玉米披萨', desc: '火腿片、金黄甜玉米与菠萝块，大人小孩都爱的经典口味' },
+  { id: 'onion-pepperoni', name: '洋葱腊肠披萨', desc: '焦糖紫洋葱甜香解腻，衬托意式腊肠的醇厚风味' },
+  { id: 'bell-pepper', name: '彩椒烤鸡披萨', desc: '爽脆彩椒遇上多汁烤鸡丁，色彩缤纷香气四溢' },
+  { id: 'shrimp-pineapple', name: '鲜虾菠萝披萨', desc: 'Q 弹鲜虾仁搭配清甜菠萝块，酸甜海鲜二重奏' },
+  { id: 'supreme', name: '超级至尊披萨', desc: '腊肠、火腿、蘑菇、彩椒与黑橄榄齐上阵，满足感爆棚' },
+  { id: 'creamy-chicken', name: '玉米烤鸡披萨', desc: '奶香玉米粒搭配烤鸡丁与火腿片，香浓饱腹首选' },
+  { id: 'garlic-shrimp', name: '罗勒鲜虾披萨', desc: '清香罗勒叶与番茄片衬托弹牙鲜虾仁，鲜美不腻' },
+  { id: 'tropical-feast', name: '海陆盛宴披萨', desc: '鲜虾仁、火腿片、菠萝块与甜玉米豪华混搭，派对王者' }
 ];
 
 const wardrobe = {
@@ -114,6 +140,8 @@ const EYE_STYLES = [
 const defaultSave = {
   coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto', scale: 1,
   favoritePizzaId: null, cookbook: {},
+  unlockedToppings: ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni'],
+  enabledToppings: ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni'],
   unlockedCoats: ['silvertabby', 'solidblack'],
   unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
   unlockedNecks: ['none', 'bell', 'xmascape']
@@ -144,6 +172,11 @@ function loadSave() {
     if (raw && typeof raw === 'object') {
       if (Number.isSafeInteger(raw.coins) && raw.coins >= 0) result.coins = raw.coins;
       if (Number.isSafeInteger(raw.pies) && raw.pies >= 0) result.pies = raw.pies;
+      if (Array.isArray(raw.unlockedToppings)) result.unlockedToppings = [...new Set([...result.unlockedToppings, ...raw.unlockedToppings.filter(id => PIZZA_TOPPINGS.some(x => x.id === id))])];
+      if (Array.isArray(raw.enabledToppings)) {
+        const filtered = [...new Set(raw.enabledToppings.filter(id => result.unlockedToppings.includes(id)))];
+        if (filtered.length >= 1) result.enabledToppings = filtered;
+      }
       if (Array.isArray(raw.unlockedCoats)) result.unlockedCoats = [...new Set([...result.unlockedCoats, ...raw.unlockedCoats.filter(id => wardrobe.coats.some(x => x.id === id))])];
       if (Array.isArray(raw.unlockedHats)) result.unlockedHats = [...new Set([...result.unlockedHats, ...raw.unlockedHats.filter(id => wardrobe.hats.some(x => x.id === id))])];
       if (Array.isArray(raw.unlockedNecks)) result.unlockedNecks = [...new Set([...result.unlockedNecks, ...raw.unlockedNecks.filter(id => wardrobe.necks.some(x => x.id === id))])];
@@ -272,6 +305,35 @@ function renderWardrobe() {
   els.panel.replaceChildren(frag);
 }
 
+function renderPrep() {
+  const frag = document.createDocumentFragment();
+  for (const [group, label] of [['base', '经典基础（默认解锁）'], ['extra', '风味加料（金币解锁）']]) {
+    const head = document.createElement('div');
+    head.className = 'prep-group-title';
+    head.textContent = label;
+    const grid = document.createElement('div');
+    grid.className = 'prep-grid';
+    for (const item of PIZZA_TOPPINGS.filter(t => t.group === group)) {
+      const unlocked = save.unlockedToppings.includes(item.id);
+      const enabled = save.enabledToppings.includes(item.id);
+      const card = document.createElement('article');
+      card.className = `prep-card${enabled ? ' is-enabled' : ''}${unlocked ? '' : ' is-locked'}`;
+      card.innerHTML = `<span class="icon-box">${toppingIconSvg(item.id)}</span><div><div class="prep-name">${item.name}</div><div class="prep-desc">${unlocked ? (enabled ? '已摆上台面' : '已拥有') : `🪙 ${item.cost}`}</div></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `prep-btn${unlocked ? (enabled ? ' is-check is-active' : ' is-check') : ''}`;
+      btn.dataset.action = 'topping';
+      btn.dataset.id = item.id;
+      btn.textContent = unlocked ? (enabled ? '✓' : '') : `🪙 ${item.cost}`;
+      btn.disabled = !unlocked && save.coins < item.cost;
+      card.appendChild(btn);
+      grid.appendChild(card);
+    }
+    frag.append(head, grid);
+  }
+  els.panel.replaceChildren(frag);
+}
+
 function renderCookbook() {
   const list = document.createElement('div');
   list.className = 'recipe-list';
@@ -322,6 +384,7 @@ function render() {
   els.statusText.textContent = `联动中 · 图鉴 ${unlockedCount}/${PIZZA_RECIPES.length} · 已烤 ${save.pies} 张`;
   for (const b of els.tabs) b.classList.toggle('active', b.dataset.tab === currentTab);
   if (currentTab === 'appearance') renderAppearance();
+  else if (currentTab === 'prep') renderPrep();
   else if (currentTab === 'wardrobe') renderWardrobe();
   else if (currentTab === 'cookbook') renderCookbook();
   else renderSettings();
@@ -359,6 +422,26 @@ els.panel.addEventListener('click', e => {
   if (winBtn) {
     if (winBtn.dataset.win === 'center') api?.centerPet?.();
     else api?.toggleStow?.();
+    return;
+  }
+  const topBtn = e.target.closest('button[data-action="topping"]');
+  if (topBtn && !topBtn.disabled) {
+    const id = topBtn.dataset.id;
+    const item = PIZZA_TOPPINGS.find(t => t.id === id);
+    if (!item) return;
+    if (!save.unlockedToppings.includes(id)) {
+      if (save.coins < item.cost) return;
+      save.coins -= item.cost;
+      save.unlockedToppings.push(id);
+      save.enabledToppings.push(id);
+    } else if (save.enabledToppings.includes(id)) {
+      if (save.enabledToppings.length <= 3) return;
+      save.enabledToppings = save.enabledToppings.filter(x => x !== id);
+    } else {
+      save.enabledToppings.push(id);
+    }
+    persistAndSync();
+    render();
     return;
   }
   const favBtn = e.target.closest('button[data-action="favorite"]');

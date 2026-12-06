@@ -205,15 +205,26 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
   ];
   const toppingById = new Map(toppingTypes.map(item => [item.id, item]));
   const pizzaRecipes = [
-    { id: 'margherita', name: '玛格丽特', ingredients: ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'onion'] },
+    { id: 'margherita', name: '玛格丽特', ingredients: ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni'] },
     { id: 'pepperoni', name: '意式腊肠', ingredients: ['pepperoni', 'cheese', 'tomato', 'olive', 'mushroom', 'basil'] },
+    { id: 'olive-mushroom', name: '黑橄榄蘑菇', ingredients: ['mushroom', 'olive', 'cheese', 'basil', 'tomato', 'pepperoni'] },
+    { id: 'rome-tomato', name: '罗马番茄罗勒', ingredients: ['tomato', 'basil', 'cheese', 'olive', 'mushroom', 'pepperoni'] },
+    { id: 'double-cheese', name: '双倍芝士腊肠', ingredients: ['cheese', 'pepperoni', 'tomato', 'mushroom', 'basil', 'olive'] },
     { id: 'hawaiian', name: '夏威夷', ingredients: ['ham', 'pineapple', 'cheese', 'tomato', 'corn', 'olive'] },
     { id: 'garden', name: '田园蔬菜', ingredients: ['pepper', 'mushroom', 'onion', 'tomato', 'basil', 'olive'] },
     { id: 'seafood', name: '海鲜玉米', ingredients: ['shrimp', 'corn', 'cheese', 'tomato', 'pepper', 'olive'] },
     { id: 'chicken', name: '烤鸡蘑菇', ingredients: ['chicken', 'mushroom', 'onion', 'corn', 'cheese', 'basil'] },
     { id: 'mexican', name: '墨西哥辣味', ingredients: ['pepper', 'pepperoni', 'corn', 'onion', 'cheese', 'olive'] },
-    { id: 'ham-corn', name: '火腿玉米', ingredients: ['ham', 'corn', 'pineapple', 'cheese', 'mushroom', 'tomato'] }
+    { id: 'ham-corn', name: '火腿玉米', ingredients: ['ham', 'corn', 'pineapple', 'cheese', 'mushroom', 'tomato'] },
+    { id: 'onion-pepperoni', name: '洋葱腊肠', ingredients: ['onion', 'pepperoni', 'cheese', 'tomato', 'olive', 'basil'] },
+    { id: 'bell-pepper', name: '彩椒烤鸡', ingredients: ['pepper', 'chicken', 'cheese', 'onion', 'tomato', 'corn'] },
+    { id: 'shrimp-pineapple', name: '鲜虾菠萝', ingredients: ['shrimp', 'pineapple', 'cheese', 'corn', 'tomato', 'basil'] },
+    { id: 'supreme', name: '超级至尊', ingredients: ['pepperoni', 'ham', 'mushroom', 'pepper', 'olive', 'onion'] },
+    { id: 'creamy-chicken', name: '玉米烤鸡', ingredients: ['chicken', 'corn', 'cheese', 'mushroom', 'onion', 'ham'] },
+    { id: 'garlic-shrimp', name: '罗勒鲜虾', ingredients: ['shrimp', 'basil', 'tomato', 'cheese', 'onion', 'olive'] },
+    { id: 'tropical-feast', name: '海陆盛宴', ingredients: ['shrimp', 'ham', 'pineapple', 'pepper', 'corn', 'cheese'] }
   ];
+  let enabledToppingSet = new Set(['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni']);
   let currentRecipeIndex = 0;
   let currentRecipe = pizzaRecipes[0];
   const foodOutline = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
@@ -415,20 +426,44 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
       disposeGroup(entry.group);
     }
   }
+  function rebuildActiveTrays() {
+    clearTrays();
+    const activeIds = [];
+    for (const id of currentRecipe.ingredients) {
+      if (enabledToppingSet.has(id) && !activeIds.includes(id)) activeIds.push(id);
+    }
+    for (const id of enabledToppingSet) {
+      if (activeIds.length >= 6) break;
+      if (!activeIds.includes(id)) activeIds.push(id);
+    }
+    activeIds.slice(0, 6).forEach((id, index) => {
+      const item = toppingById.get(id);
+      if (item) makeTray(item, index);
+    });
+  }
+  function setEnabledToppings(ids) {
+    const valid = Array.isArray(ids) ? ids.filter(id => toppingById.has(id)) : [];
+    enabledToppingSet = new Set(valid.length ? valid : ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni']);
+    rebuildActiveTrays();
+  }
   function setRecipe(indexOrId = 0) {
-    let found = typeof indexOrId === 'string'
-      ? pizzaRecipes.findIndex(recipe => recipe.id === indexOrId)
-      : Math.trunc(Number(indexOrId) || 0);
+    let found = -1;
+    if (typeof indexOrId === 'string') {
+      found = pizzaRecipes.findIndex(recipe => recipe.id === indexOrId);
+    } else {
+      const eligible = pizzaRecipes
+        .map((r, idx) => ({ r, idx, score: r.ingredients.filter(id => enabledToppingSet.has(id)).length }))
+        .filter(x => x.score >= 3);
+      const pool = eligible.length ? eligible : pizzaRecipes.map((r, idx) => ({ r, idx }));
+      const pick = pool[Math.abs(Math.trunc(Number(indexOrId) || 0)) % pool.length];
+      found = pick ? pick.idx : 0;
+    }
     if (!Number.isFinite(found) || found < 0) found = 0;
     const nextIndex = ((found % pizzaRecipes.length) + pizzaRecipes.length) % pizzaRecipes.length;
     if (nextIndex === currentRecipeIndex && trayData.length) return currentRecipe;
     currentRecipeIndex = nextIndex;
-    clearTrays();
     currentRecipe = pizzaRecipes[currentRecipeIndex];
-    currentRecipe.ingredients.forEach((id, index) => {
-      const item = toppingById.get(id);
-      if (item) makeTray(item, index);
-    });
+    rebuildActiveTrays();
     return currentRecipe;
   }
   setRecipe(0);
@@ -782,7 +817,7 @@ window.attachMaoTaoPizza3D = function attachMaoTaoPizza3D(catApi, callbacks = {}
     scene.remove(kitchen);
   }
   return {
-    queueTopping, bake, serve, reset, destroy, toppingTypes, pizzaRecipes, setRecipe, setStowed, hitPart, poke,
+    queueTopping, bake, serve, reset, destroy, toppingTypes, pizzaRecipes, setRecipe, setEnabledToppings, setStowed, hitPart, poke,
     setDragging(value) { dragging = Boolean(value); applyView(); },
     get recipeId() { return currentRecipe.id; },
     get recipeName() { return currentRecipe.name; },

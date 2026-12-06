@@ -77,6 +77,8 @@ const defaultSave = {
   coins: 0, pies: 0, coat: 'solidblack', hat: 'headphones', neck: 'none', scale: 1,
   eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
   favoritePizzaId: null, cookbook: {},
+  unlockedToppings: ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni'],
+  enabledToppings: ['tomato', 'cheese', 'basil', 'mushroom', 'olive', 'pepperoni'],
   unlockedCoats: ['silvertabby', 'solidblack'],
   unlockedHats: ['none', 'headphones', 'chefhat', 'crown', 'xmas', 'birthday'],
   unlockedNecks: ['none', 'bell', 'xmascape']
@@ -129,6 +131,11 @@ function loadSave() {
     }
     if (raw && hats.some(item => item.id === raw.hat) && (result.unlockedHats.includes(raw.hat) || raw.unlockedHats?.includes(raw.hat))) {
       result.hat = raw.hat;
+    }
+    if (Array.isArray(raw?.unlockedToppings)) result.unlockedToppings = [...new Set([...result.unlockedToppings, ...raw.unlockedToppings.filter(id => typeof id === 'string')])];
+    if (Array.isArray(raw?.enabledToppings)) {
+      const filtered = [...new Set(raw.enabledToppings.filter(id => result.unlockedToppings.includes(id)))];
+      if (filtered.length >= 1) result.enabledToppings = filtered;
     }
     if (Array.isArray(raw?.unlockedCoats)) result.unlockedCoats = [...new Set([...result.unlockedCoats, ...raw.unlockedCoats.filter(id => coats.some(item => item.id === id))])];
     if (Array.isArray(raw?.unlockedHats)) result.unlockedHats = [...new Set([...result.unlockedHats, ...raw.unlockedHats.filter(id => hats.some(item => item.id === id))])];
@@ -431,6 +438,7 @@ async function start() {
   });
   applyPizzaScale();
   pizza3d = window.attachMaoTaoPizza3D(catApi, { onBaked: finishPizza });
+  pizza3d?.setEnabledToppings?.(save.enabledToppings);
   pizza3d?.setRecipe(save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies);
   updateProgress();
   els.toggle.addEventListener('click', () => setPanel(els.panel.hidden));
@@ -484,6 +492,7 @@ async function start() {
       });
     }
     applyPizzaScale();
+    pizza3d?.setEnabledToppings?.(save.enabledToppings);
     if (gameState === 'ADDING' && toppings === 0 && pizza3d) {
       pizza3d.setRecipe(save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies);
       updateProgress();

@@ -120,6 +120,25 @@ export function catPreviewSvg(coatId, slot, item) {
   return `<svg viewBox="${vb}" aria-hidden="true">${defs}${bustWhite}${halo}${bust}${neckBack}${head}${neckOv}${headOv}</svg>`;
 }
 
+export function toppingIconSvg(id) {
+  const icons = {
+    tomato: '<circle cx="24" cy="24" r="14" fill="#d94f3f" stroke="#7d201a" stroke-width="1.8"/><circle cx="24" cy="24" r="10" fill="#e66b5c"/><circle cx="20" cy="20" r="1.6" fill="#f7dda2"/><circle cx="28" cy="22" r="1.6" fill="#f7dda2"/><circle cx="23" cy="29" r="1.6" fill="#f7dda2"/>',
+    cheese: '<rect x="13" y="18" width="10" height="10" rx="2" fill="#f4d988" stroke="#9e741f" stroke-width="1.5"/><rect x="24" y="14" width="11" height="11" rx="2" fill="#fae29c" stroke="#9e741f" stroke-width="1.5"/><rect x="20" y="25" width="12" height="10" rx="2" fill="#f2cf72" stroke="#9e741f" stroke-width="1.5"/>',
+    basil: '<ellipse cx="20" cy="25" rx="9" ry="5" transform="rotate(-35 20 25)" fill="#3e8e54" stroke="#1e4d2b" stroke-width="1.5"/><ellipse cx="29" cy="22" rx="9" ry="5" transform="rotate(28 29 22)" fill="#4ca664" stroke="#1e4d2b" stroke-width="1.5"/>',
+    mushroom: '<path d="M12 24c0-8 5-12 12-12s12 4 12 12H12z" fill="#e7d9b9" stroke="#6e5a44" stroke-width="1.6"/><rect x="20" y="24" width="8" height="11" rx="2" fill="#d9c6a0" stroke="#6e5a44" stroke-width="1.6"/>',
+    olive: '<circle cx="24" cy="24" r="11" fill="none" stroke="#362c25" stroke-width="6"/><circle cx="24" cy="24" r="11" fill="none" stroke="#54473d" stroke-width="2"/>',
+    pepperoni: '<circle cx="24" cy="24" r="14" fill="#c94b3c" stroke="#6b1d15" stroke-width="1.8"/><circle cx="19" cy="19" r="2" fill="#8f291e"/><circle cx="29" cy="22" r="2.2" fill="#8f291e"/><circle cx="22" cy="29" r="1.8" fill="#8f291e"/>',
+    onion: '<circle cx="24" cy="24" r="12" fill="none" stroke="#a6648b" stroke-width="3.5"/><circle cx="24" cy="24" r="7" fill="none" stroke="#c995b4" stroke-width="2.2"/>',
+    pepper: '<path d="M15 28c0-9 5-14 14-14" fill="none" stroke="#46995a" stroke-width="5.5" stroke-linecap="round"/><path d="M20 33c6 0 13-5 13-13" fill="none" stroke="#e06543" stroke-width="4.5" stroke-linecap="round"/>',
+    corn: '<circle cx="19" cy="20" r="4" fill="#f0ce5e" stroke="#9e7a19" stroke-width="1.2"/><circle cx="29" cy="20" r="4" fill="#f5d976" stroke="#9e7a19" stroke-width="1.2"/><circle cx="24" cy="27" r="4.2" fill="#f0ce5e" stroke="#9e7a19" stroke-width="1.2"/><circle cx="17" cy="29" r="3.6" fill="#ebd05b" stroke="#9e7a19" stroke-width="1.2"/><circle cx="31" cy="29" r="3.6" fill="#ebd05b" stroke="#9e7a19" stroke-width="1.2"/>',
+    ham: '<path d="M12 20c4-6 18-6 24 0-2 10-8 14-12 14s-10-4-12-14z" fill="#e09482" stroke="#854537" stroke-width="1.6"/>',
+    pineapple: '<polygon points="15,16 32,14 34,30 14,32" fill="#efc34f" stroke="#996e14" stroke-width="1.6"/><path d="M16 24h16M24 15v16" stroke="#c99524" stroke-width="1.2"/>',
+    chicken: '<rect x="14" y="16" width="11" height="10" rx="3" fill="#bd8252" stroke="#633c1c" stroke-width="1.5"/><rect x="23" y="23" width="12" height="11" rx="3" fill="#cfa072" stroke="#633c1c" stroke-width="1.5"/>',
+    shrimp: '<path d="M16 28c-2-8 4-15 12-15 5 0 7 4 5 7-2 2-6 1-7-2" fill="none" stroke="#e87966" stroke-width="6.5" stroke-linecap="round"/><path d="M14 28l-2 5 5-2" fill="#d45542"/>'
+  };
+  return `<svg viewBox="0 0 48 48" aria-hidden="true">${icons[id] || icons.tomato}</svg>`;
+}
+
 export function pizzaIconSvg(recipe, unlocked = true) {
   if (!unlocked) {
     return `<svg viewBox="0 0 48 48" aria-hidden="true">
@@ -129,14 +148,24 @@ export function pizzaIconSvg(recipe, unlocked = true) {
     </svg>`;
   }
   const toppingsMap = {
-    margherita: '<circle cx="18" cy="18" r="3.4" fill="#d94f3f"/><circle cx="30" cy="20" r="3.4" fill="#d94f3f"/><circle cx="22" cy="30" r="3.4" fill="#d94f3f"/><ellipse cx="26" cy="25" rx="3.2" ry="1.8" transform="rotate(-25 26 25)" fill="#4c8c4a"/><ellipse cx="17" cy="26" rx="2.8" ry="1.6" transform="rotate(20 17 26)" fill="#4c8c4a"/>',
-    pepperoni: '<circle cx="18" cy="18" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="30" cy="19" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="24" cy="28" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="17" cy="28" r="2.8" fill="#c73d32"/><circle cx="31" cy="29" r="2.8" fill="#c73d32"/>',
-    hawaiian: '<rect x="15" y="16" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><rect x="27" y="18" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><rect x="21" y="27" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><ellipse cx="22" cy="18" rx="3.2" ry="2.2" fill="#d98c79"/><ellipse cx="29" cy="28" rx="3.2" ry="2.2" fill="#d98c79"/>',
-    garden: '<circle cx="18" cy="19" r="3" fill="none" stroke="#4f994b" stroke-width="2.2"/><circle cx="29" cy="27" r="3" fill="none" stroke="#4f994b" stroke-width="2.2"/><circle cx="28" cy="18" r="2.6" fill="#b77b9d"/><circle cx="18" cy="29" r="2.8" fill="#d94f3f"/><circle cx="24" cy="24" r="2.4" fill="#9c7e63"/>',
-    seafood: '<path d="M16 19c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966" stroke="#993d2d" stroke-width=".9"/><path d="M26 26c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966" stroke="#993d2d" stroke-width=".9"/><circle cx="28" cy="18" r="2" fill="#f0ce5e"/><circle cx="19" cy="28" r="2" fill="#f0ce5e"/><circle cx="23" cy="23" r="1.8" fill="#f0ce5e"/>',
-    chicken: '<rect x="16" y="16" width="5.5" height="4.5" rx="1.2" fill="#bd8252" stroke="#6b4221" stroke-width=".9"/><rect x="26" y="25" width="5.5" height="4.5" rx="1.2" fill="#bd8252" stroke="#6b4221" stroke-width=".9"/><circle cx="29" cy="18" r="2.8" fill="#9c836e"/><circle cx="18" cy="28" r="2.8" fill="#9c836e"/><ellipse cx="24" cy="23" rx="2.6" ry="1.5" fill="#4c8c4a"/>',
-    mexican: '<circle cx="18" cy="19" r="3.2" fill="#c73d32"/><circle cx="29" cy="27" r="3.2" fill="#c73d32"/><path d="M25 16c3-1 5 1 4 4" fill="none" stroke="#3c8a3e" stroke-width="2.2" stroke-linecap="round"/><path d="M16 27c3-1 5 1 4 4" fill="none" stroke="#3c8a3e" stroke-width="2.2" stroke-linecap="round"/><circle cx="23" cy="24" r="2" fill="#f0ce5e"/>',
-    'ham-corn': '<ellipse cx="18" cy="18" rx="3.6" ry="2.4" fill="#d98c79" stroke="#8a4d3f" stroke-width=".9"/><ellipse cx="29" cy="26" rx="3.6" ry="2.4" fill="#d98c79" stroke="#8a4d3f" stroke-width=".9"/><circle cx="28" cy="17" r="2" fill="#f0ce5e"/><circle cx="19" cy="28" r="2" fill="#f0ce5e"/><circle cx="24" cy="23" r="2" fill="#f0ce5e"/>'
+    margherita: '<circle cx="18" cy="18" r="3.4" fill="#d94f3f"/><circle cx="30" cy="20" r="3.4" fill="#d94f3f"/><circle cx="22" cy="30" r="3.4" fill="#d94f3f"/><ellipse cx="26" cy="25" rx="3.2" ry="1.8" transform="rotate(-25 26 25)" fill="#4c8c4a"/>',
+    pepperoni: '<circle cx="18" cy="18" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="30" cy="19" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/><circle cx="24" cy="28" r="3.6" fill="#c73d32" stroke="#7d201a" stroke-width="1"/>',
+    'olive-mushroom': '<circle cx="18" cy="19" r="2.8" fill="none" stroke="#362c25" stroke-width="2.4"/><circle cx="29" cy="27" r="2.8" fill="none" stroke="#362c25" stroke-width="2.4"/><circle cx="28" cy="18" r="3" fill="#e7d9b9" stroke="#6e5a44" stroke-width="1"/><circle cx="19" cy="29" r="3" fill="#e7d9b9" stroke="#6e5a44" stroke-width="1"/>',
+    'rome-tomato': '<circle cx="18" cy="18" r="3.2" fill="#d94f3f"/><circle cx="29" cy="28" r="3.2" fill="#d94f3f"/><ellipse cx="27" cy="18" rx="3.5" ry="2" fill="#3e8e54"/><ellipse cx="18" cy="28" rx="3.5" ry="2" fill="#3e8e54"/>',
+    'double-cheese': '<rect x="16" y="16" width="5" height="5" rx="1" fill="#fae29c"/><rect x="27" y="18" width="5" height="5" rx="1" fill="#fae29c"/><rect x="21" y="27" width="5" height="5" rx="1" fill="#fae29c"/><circle cx="24" cy="23" r="3" fill="#c73d32"/>',
+    hawaiian: '<rect x="15" y="16" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><rect x="27" y="18" width="5" height="4.5" rx="1" fill="#efc34f" stroke="#a67a19" stroke-width=".9"/><ellipse cx="22" cy="27" rx="3.4" ry="2.2" fill="#d98c79"/>',
+    garden: '<circle cx="18" cy="19" r="3" fill="none" stroke="#4f994b" stroke-width="2.2"/><circle cx="29" cy="27" r="3" fill="none" stroke="#4f994b" stroke-width="2.2"/><circle cx="28" cy="18" r="2.6" fill="#b77b9d"/><circle cx="18" cy="29" r="2.8" fill="#d94f3f"/>',
+    seafood: '<path d="M16 19c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966" stroke="#993d2d" stroke-width=".9"/><path d="M26 26c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966" stroke="#993d2d" stroke-width=".9"/><circle cx="28" cy="18" r="2" fill="#f0ce5e"/><circle cx="19" cy="28" r="2" fill="#f0ce5e"/>',
+    chicken: '<rect x="16" y="16" width="5.5" height="4.5" rx="1.2" fill="#bd8252" stroke="#6b4221" stroke-width=".9"/><rect x="26" y="25" width="5.5" height="4.5" rx="1.2" fill="#bd8252" stroke="#6b4221" stroke-width=".9"/><circle cx="29" cy="18" r="2.8" fill="#9c836e"/><circle cx="18" cy="28" r="2.8" fill="#9c836e"/>',
+    mexican: '<circle cx="18" cy="19" r="3.2" fill="#c73d32"/><circle cx="29" cy="27" r="3.2" fill="#c73d32"/><path d="M25 16c3-1 5 1 4 4" fill="none" stroke="#3c8a3e" stroke-width="2.2" stroke-linecap="round"/><circle cx="23" cy="24" r="2" fill="#f0ce5e"/>',
+    'ham-corn': '<ellipse cx="18" cy="18" rx="3.6" ry="2.4" fill="#d98c79" stroke="#8a4d3f" stroke-width=".9"/><ellipse cx="29" cy="26" rx="3.6" ry="2.4" fill="#d98c79" stroke="#8a4d3f" stroke-width=".9"/><circle cx="28" cy="17" r="2" fill="#f0ce5e"/><circle cx="19" cy="28" r="2" fill="#f0ce5e"/>',
+    'onion-pepperoni': '<circle cx="18" cy="18" r="3" fill="none" stroke="#b77b9d" stroke-width="2"/><circle cx="28" cy="27" r="3" fill="none" stroke="#b77b9d" stroke-width="2"/><circle cx="29" cy="18" r="3.2" fill="#c73d32"/><circle cx="19" cy="28" r="3.2" fill="#c73d32"/>',
+    'bell-pepper': '<path d="M16 20c3-2 5 0 4 3" fill="none" stroke="#46995a" stroke-width="2.4" stroke-linecap="round"/><rect x="25" y="17" width="5" height="4.5" rx="1" fill="#bd8252"/><circle cx="22" cy="28" r="2.2" fill="#f0ce5e"/>',
+    'shrimp-pineapple': '<path d="M16 19c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966"/><rect x="26" y="24" width="5" height="4.5" rx="1" fill="#efc34f"/><rect x="17" y="26" width="4.5" height="4" rx="1" fill="#efc34f"/>',
+    supreme: '<circle cx="18" cy="18" r="3" fill="#c73d32"/><ellipse cx="29" cy="19" rx="3" ry="2" fill="#d98c79"/><circle cx="24" cy="28" r="2.6" fill="none" stroke="#362c25" stroke-width="2"/><path d="M17 28c2-2 4 0 3 3" fill="none" stroke="#46995a" stroke-width="2" stroke-linecap="round"/>',
+    'creamy-chicken': '<rect x="16" y="17" width="5" height="4.5" rx="1" fill="#bd8252"/><circle cx="28" cy="19" r="2.2" fill="#f0ce5e"/><circle cx="21" cy="28" r="2.2" fill="#f0ce5e"/><circle cx="29" cy="27" r="2.8" fill="#e7d9b9"/>',
+    'garlic-shrimp': '<path d="M16 19c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966"/><path d="M25 27c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966"/><ellipse cx="28" cy="18" rx="3.2" ry="1.8" fill="#3e8e54"/>',
+    'tropical-feast': '<path d="M16 18c1.5-3 5-3 6 0-1 2-3.5 2-6 0z" fill="#e87966"/><rect x="26" y="17" width="5" height="4.5" rx="1" fill="#efc34f"/><ellipse cx="22" cy="28" rx="3.4" ry="2" fill="#d98c79"/><circle cx="30" cy="27" r="2" fill="#f0ce5e"/>'
   };
   return `<svg viewBox="0 0 48 48" aria-hidden="true">
     <circle cx="24" cy="24" r="19" fill="#d4924c" stroke="#2c1d13" stroke-width="1.8"/>
