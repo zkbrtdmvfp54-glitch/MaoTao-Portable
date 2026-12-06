@@ -408,7 +408,7 @@ async function start() {
   els.panel.addEventListener('click', changeStyle);
   els.size.addEventListener('input', () => {
     save.scale = Number(els.size.value) / 100;
-    context.cat.scale.setScalar(save.scale);
+    applyPizzaScale();
     els.sizeValue.textContent = els.size.value + '%';
     persist();
   });

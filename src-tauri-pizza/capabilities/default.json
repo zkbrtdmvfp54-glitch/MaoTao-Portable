@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for MAOTAO Wok window",
-  "windows": ["wok"],
+  "description": "Capabilities for MAOTAO Pizza windows",
+  "windows": ["pizza", "menu"],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:window:allow-start-dragging"
   ]
 }
