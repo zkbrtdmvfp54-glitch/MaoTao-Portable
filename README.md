@@ -1,6 +1,6 @@
 # MaoTao-Portable · 毛桃桌面宠物
 
-<p align="center"><a href="https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/">🌐 官方网站</a></p>
+<p align="center"><a href="https://maotao-desk.top/">🌐 官方网站</a></p>
 
 <p align="center">
   <strong>一只陪你码字、专注与发呆的轻量级 3D 桌面小猫</strong><br/>
