@@ -190,8 +190,14 @@ function loadSave() {
     if (recipes.recipes.some(r => r.id === raw.favoriteRecipeId)) result.favoriteRecipeId = raw.favoriteRecipeId;
     if (raw.cookbook && typeof raw.cookbook === 'object') {
       for (const r of recipes.recipes) {
-        const count = raw.cookbook[r.id]?.count;
-        if (Number.isSafeInteger(count) && count > 0) result.cookbook[r.id] = { count };
+        const entry = raw.cookbook[r.id];
+        const count = entry?.count;
+        if (Number.isSafeInteger(count) && count >= 0 && (count > 0 || entry?.source === 'random-event')) {
+          result.cookbook[r.id] = {
+            count,
+            ...(count === 0 && entry.source === 'random-event' ? { source: 'random-event' } : {})
+          };
+        }
       }
     }
   }
@@ -371,7 +377,11 @@ function renderCookbook() {
     const known = Boolean(save.cookbook[r.id]);
     const row = document.createElement('article');
     row.className = `recipe-row${known ? ' is-known' : ''}`;
-    row.innerHTML = `<span class="recipe-icon-box">${dishIconSvg(r, known)}</span><div><div class="recipe-title">${known ? r.name : '尚未发现的菜谱'}</div><div class="recipe-sub">${known ? `出锅 ${save.cookbook[r.id].count} 次 · ${r.description}` : `首次出锅解锁 · ${r.rarity}`}</div></div>`;
+    const entry = save.cookbook[r.id];
+    const progress = known
+      ? (entry.count > 0 ? `出锅 ${entry.count} 次` : '灵感奇遇解锁')
+      : `首次出锅解锁 · ${r.rarity}`;
+    row.innerHTML = `<span class="recipe-icon-box">${dishIconSvg(r, known)}</span><div><div class="recipe-title">${known ? r.name : '尚未发现的菜谱'}</div><div class="recipe-sub">${known ? `${progress} · ${r.description}` : progress}</div></div>`;
     const fav = document.createElement('button');
     fav.type = 'button';
     fav.className = 'fav-btn';

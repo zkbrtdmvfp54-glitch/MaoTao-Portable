@@ -1,6 +1,8 @@
 const api = window.maotao;
 const WIDTH = 800;
 const HEIGHT = 520;
+const PET_WINDOW_WIDTH = 620;
+const PET_WINDOW_HEIGHT = 403;
 const MASK_WIDTH = 80;
 const MASK_HEIGHT = 52;
 const SAVE_KEY = 'maotao_pizza_save_v1';
@@ -115,6 +117,8 @@ let maskFrame = 0;
 let actionSide = false;
 let coinAnimationTimer = null;
 let isStowed = false;
+let manuallyStowed = false;
+let windowDragActive = false;
 let dragStart = null;
 let edgePeekSide = null;
 let peekPressTimer = null;
@@ -337,13 +341,22 @@ function setStowed(value) {
   els.stowToggle.setAttribute('aria-label', isStowed ? '展开披萨工作台' : '收纳厨具，只显示小猫');
   scheduleMask();
 }
+function syncStowed() {
+  setStowed(manuallyStowed || windowDragActive || Boolean(edgePeekSide));
+}
+function toggleManualStow() {
+  manuallyStowed = !isStowed;
+  syncStowed();
+}
 function dragScenePoint(event) {
   const rect = els.stage.getBoundingClientRect();
-  const w = rect.width || WIDTH;
-  const h = rect.height || HEIGHT;
+  const w = rect.width || PET_WINDOW_WIDTH;
+  const h = rect.height || PET_WINDOW_HEIGHT;
   return {
-    x: Math.max(0, Math.min(420, (event.clientX - rect.left) * 420 / w)),
-    y: Math.max(0, Math.min(340, (event.clientY - rect.top) * 340 / h))
+    // The native drag command expects logical coordinates in the 620x403 window,
+    // then converts those to physical pixels. Keep this in sync with tauri.conf.json.
+    x: Math.max(0, Math.min(PET_WINDOW_WIDTH, (event.clientX - rect.left) * PET_WINDOW_WIDTH / w)),
+    y: Math.max(0, Math.min(PET_WINDOW_HEIGHT, (event.clientY - rect.top) * PET_WINDOW_HEIGHT / h))
   };
 }
 function beginCatDrag() {
@@ -351,16 +364,17 @@ function beginCatDrag() {
   clearTimeout(peekPressTimer);
   peekPressTimer = null;
   dragStart.moved = true;
+  windowDragActive = true;
   catApi?.setDragging?.(true);
   pizza3d?.setDragging?.(true);
-  if (!isStowed) setStowed(true);
+  syncStowed();
   if (dragStart.tucked) api.dragStartFromEdgePeek?.();
   else api.dragStart?.(dragStart.point);
 }
 function pointerDown(event) {
   if (!els.panel.hidden || event.button !== 0 || event.target.closest('button, .wardrobe-panel')) return;
   if (edgePeekSide) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: true, stowedBefore: isStowed };
+    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: true };
     api.edgePeekPress?.(true);
     peekPressTimer = setTimeout(() => {
       if (dragStart?.tucked && !dragStart.moved) beginCatDrag();
@@ -374,7 +388,7 @@ function pointerDown(event) {
   const sc = save?.scale || 1;
   const inCatBody = Math.abs(point.x - 400) <= 145 * sc && point.y >= 260 - 220 * sc && point.y <= 260 + 50 * sc;
   if (part || inCatBody) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part };
+    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, part };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
   } else {
     if (!isStowed) gameAction();
@@ -384,25 +398,26 @@ function pointerMove(event) {
   if (!dragStart || dragStart.moved) return;
   if (Math.hypot(event.clientX - dragStart.x, event.clientY - dragStart.y) > 5) beginCatDrag();
 }
-function pointerUp(event) {
+async function pointerUp(event) {
   if (!dragStart) return;
   clearTimeout(peekPressTimer);
   peekPressTimer = null;
-  const { moved, stowedBefore, tucked, part } = dragStart;
+  const { moved, tucked, part } = dragStart;
   dragStart = null;
   if (tucked) api.edgePeekPress?.(false);
   if (moved) {
-    api.dragEnd?.();
     catApi?.setDragging?.(false);
     pizza3d?.setDragging?.(false);
-    if (!edgePeekSide && !stowedBefore) setStowed(false);
+    const nextSide = await api.dragEnd?.();
+    edgePeekSide = nextSide === 'left' || nextSide === 'right' ? nextSide : null;
+    catApi?.setEdgePeek?.(edgePeekSide);
+    windowDragActive = false;
+    syncStowed();
   } else if (tucked) {
     pizza3d?.poke?.('head');
   } else if (part) {
-    if (!stowedBefore) setStowed(false);
     pizza3d?.poke?.(part);
   } else {
-    if (!stowedBefore) setStowed(false);
     gameAction();
   }
   try { els.stage.releasePointerCapture(event.pointerId); } catch {}
@@ -458,7 +473,7 @@ async function start() {
   els.stage.addEventListener('pointermove', pointerMove);
   els.stage.addEventListener('pointerup', pointerUp);
   els.stage.addEventListener('pointercancel', pointerUp);
-  els.stowToggle.addEventListener('click', () => setStowed(!isStowed));
+  els.stowToggle.addEventListener('click', toggleManualStow);
   els.stage.addEventListener('pointerdown', () => api.claimInputOwner?.(), true);
   els.stage.addEventListener('contextmenu', event => { event.preventDefault(); api.openMenu(); });
   window.addEventListener('keydown', event => {
@@ -475,12 +490,12 @@ async function start() {
   api.onEdgePeek?.(side => {
     edgePeekSide = side === 'left' || side === 'right' ? side : null;
     catApi?.setEdgePeek?.(edgePeekSide);
-    setStowed(Boolean(edgePeekSide));
+    syncStowed();
   });
   api.onInput(payload => { if (payload?.type === 'key') gameAction(); });
   api.onPanelOpen(() => setPanel(true));
   api.onPanelToggle(() => setPanel(els.panel.hidden));
-  api.onStowToggle?.(() => setStowed(!isStowed));
+  api.onStowToggle?.(toggleManualStow);
   api.onSaveSync?.(next => {
     if (!next || typeof next !== 'object') return;
     const prevCoat = save.coat;

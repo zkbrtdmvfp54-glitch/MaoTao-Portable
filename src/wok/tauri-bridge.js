@@ -23,7 +23,9 @@
         invoke('wok_drag_start', { point }).catch(() => {});
       }
     },
-    dragEnd: () => { invoke('wok_drag_end').catch(() => {}); },
+    dragStartFromEdgePeek: () => { invoke('wok_drag_start_from_edge_peek').catch(() => {}); },
+    edgePeekPress: held => { invoke('wok_edge_peek_press', { held: Boolean(held) }).catch(() => {}); },
+    dragEnd: () => invoke('wok_drag_end').catch(() => null),
     openMenu: () => { invoke('wok_open_menu').catch(() => {}); },
     toggleKitchen: () => { invoke('wok_toggle_kitchen').catch(() => {}); },
     menuDragStart: () => { invoke('wok_menu_drag_start').catch(() => {}); },
