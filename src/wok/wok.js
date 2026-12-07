@@ -1,3 +1,6 @@
+import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
+
+configureDesktopCatHoods();
 const api = window.maotao;
 const WIDTH = 800;
 const HEIGHT = 520;
@@ -86,6 +89,7 @@ const wardrobe = {
     { id: 'wood_spatula', name: '榉木锅铲', cost: 40 }
   ]
 };
+appendDesktopHeadwear(wardrobe.hats);
 const defaultSave = {
   coins: 50,
   catScale: 1,
@@ -765,6 +769,7 @@ function handleDrawerAction(event) {
 
 function toggleKitchen(force) {
   const open = typeof force === 'boolean' ? force : els.kitchen.hidden;
+  if (open && isStowed) setStowed(false);
   els.kitchen.hidden = !open;
   els.kitchenToggle.setAttribute('aria-expanded', String(open));
   if (open) {

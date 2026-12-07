@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light;
+  --bg-canvas: #fbf7ed;
+  --bg-surface: #f1e9dc;
+  --bg-surface-hover: #e7ddcc;
+  --bg-popover: #fffdf8;
+  --ink: #151412;
+  --ink-soft: #464039;
+  --ink-muted: #5d554c;
+  --line: rgba(21, 20, 18, 0.11);
+  --line-strong: rgba(21, 20, 18, 0.18);
+  --accent: #f39c2b;
+  --accent-text: #a65205;
+  --focus-green: #4c7d60;
+  --break-blue: #2d709e;
+  --danger: #c74238;
+  --font-ui: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --radius-panel: 18px;
+  --radius-card: 13px;
+  --radius-pill: 999px;
+  --shadow-panel: 0 18px 44px rgba(21, 20, 18, 0.14), 0 2px 8px rgba(21, 20, 18, 0.06);
+}

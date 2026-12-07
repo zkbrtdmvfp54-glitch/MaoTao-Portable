@@ -1,4 +1,5 @@
 import { catPreviewSvg, foodIconSvg, dishIconSvg } from './cat-preview.js';
+import { appendDesktopHeadwear } from '../desktop-wardrobe.js';
 
 const api = window.maotao;
 const STORAGE_KEY = 'maotao_wok_save_v1';
@@ -82,6 +83,7 @@ const wardrobe = {
     { id: 'wood_spatula', name: '榉木锅铲', cost: 40 }
   ]
 };
+appendDesktopHeadwear(wardrobe.hats);
 
 const EYES = [
   { id: 'auto', title: '跟随毛色', bg: 'conic-gradient(#45a3e5, #e8b838, #5ec27e, #e688a8, #45a3e5)' },
