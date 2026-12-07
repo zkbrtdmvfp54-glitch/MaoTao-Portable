@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod input_hook;
 #[path = "../../src-tauri-shared/active_game_owner.rs"]
 mod active_game_owner;
+#[path = "../../src-tauri-shared/desktop_pet.rs"]
+mod desktop_pet;
+mod input_hook;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -90,6 +92,14 @@ struct PetDrag {
     win_y: i32,
     win_w: u32,
     win_h: u32,
+    from_edge_peek: bool,
+}
+
+#[derive(Clone)]
+struct EdgePeek {
+    side: String,
+    restore: Position,
+    work_area: (i32, i32, i32, i32),
 }
 
 struct InnerState {
@@ -98,6 +108,8 @@ struct InnerState {
     mask: Option<Vec<u8>>,
     ignored: bool,
     drag: Option<PetDrag>,
+    edge_peek: Option<EdgePeek>,
+    edge_peek_press_held: bool,
     last_cursor: Option<(f64, f64)>,
     last_sent: Instant,
 }
@@ -166,36 +178,19 @@ fn monitor_work_area(win: &WebviewWindow) -> (i32, i32, i32, i32) {
         .or_else(|| win.primary_monitor().ok().flatten());
     if let Some(m) = mon {
         let wa = m.work_area();
-        return (wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32);
+        return (
+            wa.position.x,
+            wa.position.y,
+            wa.size.width as i32,
+            wa.size.height as i32,
+        );
     }
     (0, 0, 1920, 1080)
 }
 
 fn monitor_work_area_at(win: &WebviewWindow, cx: f64, cy: f64) -> (i32, i32, i32, i32) {
-    if let Ok(monitors) = win.available_monitors() {
-        for m in monitors {
-            let p = m.position();
-            let s = m.size();
-            let rx = p.x as f64;
-            let ry = p.y as f64;
-            if cx >= rx && cx < rx + s.width as f64 && cy >= ry && cy < ry + s.height as f64 {
-                let wa = m.work_area();
-                return (wa.position.x, wa.position.y, wa.size.width as i32, wa.size.height as i32);
-            }
-        }
-    }
-    monitor_work_area(win)
-}
-
-fn fit_pet_drag(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
-    let pad_x = (w as f64 * 0.44).round() as i32;
-    let pad_top = (h as f64 * 0.14).round() as i32;
-    let pad_bot = (h as f64 * 0.22).round() as i32;
-    let min_x = wx - pad_x;
-    let max_x = wx + ww - (w - pad_x);
-    let min_y = wy - pad_top;
-    let max_y = wy + wh - (h - pad_bot);
-    (x.clamp(min_x, max_x.max(min_x)), y.clamp(min_y, max_y.max(min_y)))
+    let (x, y, width, height, _) = desktop_pet::monitor_work_area_at(win, cx, cy);
+    (x, y, width, height)
 }
 
 fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
@@ -205,6 +200,9 @@ fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i
 }
 
 fn place_pizza(app: &AppHandle, mode: &str) {
+    if mode == "center" {
+        restore_edge_peek(app);
+    }
     let Some(win) = app.get_webview_window("pizza") else { return };
     let viewport = app.state::<AppState>().0.lock().ok().map(|g| g.viewport).unwrap_or(FULL_VIEWPORT);
     let size = win
@@ -212,8 +210,6 @@ fn place_pizza(app: &AppHandle, mode: &str) {
         .unwrap_or(tauri::PhysicalSize::new(PET_W as u32, PET_H as u32));
     let w = size.width as i32;
     let h = size.height as i32;
-    let (wx, wy, ww, wh) = monitor_work_area(&win);
-
     let saved_pos = if mode == "restore" {
         app.state::<AppState>()
             .0
@@ -222,6 +218,13 @@ fn place_pizza(app: &AppHandle, mode: &str) {
             .and_then(|g| g.store.prefs.position.clone())
     } else {
         None
+    };
+    let (wx, wy, ww, wh) = if let Some(pos) = saved_pos.as_ref() {
+        let area =
+            desktop_pet::monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
+        (area.0, area.1, area.2, area.3)
+    } else {
+        monitor_work_area(&win)
     };
 
     let (tx, ty) = if let Some(p) = saved_pos {
@@ -244,18 +247,19 @@ fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
     if let Some(win) = app.get_webview_window("menu") {
         return Some(win);
     }
-    let win = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("/src/pizza/menu.html".into()))
-        .title("毛桃猫猫烤披萨 · 控制面板")
-        .inner_size(388.0, 626.0)
-        .resizable(false)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .shadow(false)
-        .visible(false)
-        .build()
-        .ok()?;
+    let win =
+        WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("/src/pizza/menu.html".into()))
+            .title("毛桃猫猫烤披萨 · 控制面板")
+            .inner_size(388.0, 626.0)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .shadow(false)
+            .visible(false)
+            .build()
+            .ok()?;
     let win_clone = win.clone();
     win.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
@@ -268,6 +272,7 @@ fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
 
 fn show_kitchen(app: &AppHandle) {
     active_game_owner::activate("pizza");
+    restore_edge_peek(app);
     if let Some(win) = app.get_webview_window("pizza") {
         let _ = win.show();
     }
@@ -281,7 +286,8 @@ fn show_kitchen(app: &AppHandle) {
                     let tx = pos.x + (size.width as i32 - mw) / 2;
                     let ty = pos.y - 40;
                     let (nx, ny) = fit_position(tx, ty, mw, mh, wx, wy, ww, wh);
-                    let _ = menu_win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+                    let _ =
+                        menu_win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
                 }
             }
         }
@@ -293,6 +299,7 @@ fn show_kitchen(app: &AppHandle) {
 
 fn toggle_pizza_visible(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("pizza") {
+        restore_edge_peek(app);
         if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
             active_game_owner::deactivate("pizza");
@@ -304,11 +311,18 @@ fn toggle_pizza_visible(app: &AppHandle) {
     }
 }
 
-fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+fn build_context_menu(
+    app: &AppHandle,
+    visible: bool,
+) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let open_item = MenuItemBuilder::with_id("open_panel", "打开装扮与设置").build(app)?;
     let stow_item = MenuItemBuilder::with_id("stow_toggle", "收纳 / 恢复厨具").build(app)?;
     let center_item = MenuItemBuilder::with_id("center", "移动到屏幕中央").build(app)?;
-    let vis_label = if visible { "隐藏毛桃" } else { "显示毛桃" };
+    let vis_label = if visible {
+        "隐藏毛桃"
+    } else {
+        "显示毛桃"
+    };
     let vis_item = MenuItemBuilder::with_id("toggle_visible", vis_label).build(app)?;
     let quit_item = MenuItemBuilder::with_id("quit", "退出猫猫烤披萨").build(app)?;
     MenuBuilder::new(app)
@@ -324,7 +338,9 @@ fn build_context_menu(app: &AppHandle, visible: bool) -> tauri::Result<tauri::me
 fn handle_menu_action(app: &AppHandle, id: &str) {
     match id {
         "open_panel" => show_kitchen(app),
-        "stow_toggle" => { let _ = app.emit_to("pizza", "pizza:stow-toggle", ()); }
+        "stow_toggle" => {
+            let _ = app.emit_to("pizza", "pizza:stow-toggle", ());
+        }
         "center" => place_pizza(app, "center"),
         "toggle_visible" => toggle_pizza_visible(app),
         "quit" => {
@@ -340,7 +356,13 @@ fn handle_menu_action(app: &AppHandle, id: &str) {
 
 #[tauri::command]
 fn pizza_get_preferences(app: AppHandle) -> PizzaPreferences {
-    app.state::<AppState>().0.lock().unwrap().store.prefs.clone()
+    app.state::<AppState>()
+        .0
+        .lock()
+        .unwrap()
+        .store
+        .prefs
+        .clone()
 }
 
 #[tauri::command]
@@ -405,11 +427,15 @@ fn pizza_drag_start(app: AppHandle, point: PointArg) {
     {
         return;
     }
-    let Some(win) = app.get_webview_window("pizza") else { return };
+    let Some(win) = app.get_webview_window("pizza") else {
+        return;
+    };
     if !win.is_visible().unwrap_or(false) {
         return;
     }
-    let Ok(pos) = win.outer_position() else { return };
+    let Ok(pos) = win.outer_position() else {
+        return;
+    };
     let Ok(size) = win.inner_size() else { return };
     let cursor_x = pos.x as f64 + point.x * size.width as f64 / viewport.width;
     let cursor_y = pos.y as f64 + point.y * size.height as f64 / viewport.height;
@@ -423,53 +449,197 @@ fn pizza_drag_start(app: AppHandle, point: PointArg) {
             win_y: pos.y,
             win_w: size.width,
             win_h: size.height,
+            from_edge_peek: false,
         });
     }
 }
 
 #[tauri::command]
-fn pizza_drag_end(app: AppHandle) {
-    let was_dragging = {
-        let st = app.state::<AppState>();
-        let Ok(mut g) = st.0.lock() else { return };
-        g.drag.take().is_some()
+fn pizza_drag_start_from_edge_peek(app: AppHandle) {
+    let peek = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|mut g| g.edge_peek.take());
+    let Some(peek) = peek else { return };
+    let Some(win) = app.get_webview_window("pizza") else {
+        return;
     };
-    if was_dragging {
-        let viewport = app.state::<AppState>().0.lock().ok().map(|g| g.viewport).unwrap_or(FULL_VIEWPORT);
-        if let Some(win) = app.get_webview_window("pizza") {
-            if let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) {
-                let cx = pos.x as f64 + size.width as f64 * 0.5;
-                let cy = pos.y as f64 + size.height as f64 * 0.5;
-                let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);
-                let w = size.width as i32;
-                let visible = (w as f64 * 90.0 / viewport.width).round() as i32;
-                let left_snap_x = wx - w + visible;
-                let right_snap_x = wx + ww - visible;
-                let mut final_x = pos.x;
-                let mut peek: Option<&str> = None;
-                if pos.x <= left_snap_x + 36 {
-                    final_x = left_snap_x;
-                    peek = Some("left");
-                } else if pos.x >= right_snap_x - 36 {
-                    final_x = right_snap_x;
-                    peek = Some("right");
-                }
-                if final_x != pos.x {
-                    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(final_x, pos.y)));
-                }
-                let _ = app.emit_to("pizza", "pizza:edge-peek", peek);
-                if let Ok(mut g) = app.state::<AppState>().0.lock() {
-                    let actual = PhysicalPosition::new(final_x, pos.y);
-                    g.store.prefs.position = Some(scene_origin(actual, size, viewport));
-                    g.store.save();
-                }
-            }
+    if !win.is_visible().unwrap_or(false) {
+        return;
+    }
+    pizza_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(
+        peek.restore.x,
+        peek.restore.y,
+    )));
+    let (Ok(cursor), Ok(size)) = (win.cursor_position(), win.inner_size()) else {
+        return;
+    };
+    let _ = win.set_ignore_cursor_events(false);
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.ignored = false;
+        g.edge_peek_press_held = false;
+        g.last_cursor = None;
+        g.drag = Some(PetDrag {
+            cursor_x: cursor.x,
+            cursor_y: cursor.y,
+            win_x: peek.restore.x,
+            win_y: peek.restore.y,
+            win_w: size.width,
+            win_h: size.height,
+            from_edge_peek: true,
+        });
+    }
+    let _ = app.emit_to("pizza", "pizza:edge-peek", Option::<String>::None);
+}
+
+#[tauri::command]
+fn pizza_edge_peek_press(app: AppHandle, held: bool) {
+    let Some(win) = app.get_webview_window("pizza") else {
+        return;
+    };
+    let needs_unignore = {
+        let state = app.state::<AppState>();
+        let Ok(mut g) = state.0.lock() else {
+            return;
+        };
+        if g.edge_peek.is_none() {
+            return;
         }
+        g.edge_peek_press_held = held;
+        if !held {
+            g.last_cursor = None;
+        }
+        let needs_unignore = held && g.ignored;
+        if needs_unignore {
+            g.ignored = false;
+        }
+        needs_unignore
+    };
+    if needs_unignore {
+        let _ = win.set_ignore_cursor_events(false);
     }
 }
 
 #[tauri::command]
+fn pizza_drag_end(app: AppHandle) -> Option<String> {
+    let drag = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|mut g| g.drag.take());
+    let Some(drag) = drag else {
+        return None;
+    };
+    let Some(win) = app.get_webview_window("pizza") else {
+        return None;
+    };
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else {
+        return None;
+    };
+
+    if drag.from_edge_peek {
+        let cursor = win.cursor_position().ok();
+        if cursor.map_or(true, |point| {
+            (point.x - drag.cursor_x).hypot(point.y - drag.cursor_y) < 20.0
+        }) {
+            if let Ok(mut g) = app.state::<AppState>().0.lock() {
+                g.store.prefs.position = Some(Position { x: pos.x, y: pos.y });
+                g.store.save();
+            }
+            let _ = app.emit_to("pizza", "pizza:edge-peek", Option::<String>::None);
+            return None;
+        }
+    }
+
+    let (wx, wy, ww, wh, dpr) =
+        desktop_pet::monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
+    let threshold = (26.0 * dpr).round() as i32;
+    let left_gap = (pos.x - wx).abs();
+    let right_gap = (wx + ww - (pos.x + size.width as i32)).abs();
+    let side = match (left_gap <= threshold, right_gap <= threshold) {
+        (true, true) => Some(if left_gap <= right_gap {
+            "left"
+        } else {
+            "right"
+        }),
+        (true, false) => Some("left"),
+        (false, true) => Some("right"),
+        (false, false) => None,
+    };
+
+    let restore = Position { x: pos.x, y: pos.y };
+    if let Some(side) = side {
+        let visible = (216.0 * size.width as f64 / 420.0)
+            .round()
+            .clamp(1.0, size.width as f64) as i32;
+        let target_x = if side == "left" {
+            wx - size.width as i32 + visible
+        } else {
+            wx + ww - visible
+        };
+        let target_y = pos.y.clamp(wy, wy + (wh - size.height as i32).max(0));
+        if let Ok(mut g) = app.state::<AppState>().0.lock() {
+            g.edge_peek = Some(EdgePeek {
+                side: side.to_string(),
+                restore: restore.clone(),
+                work_area: (wx, wy, ww, wh),
+            });
+            g.last_cursor = None;
+            // Save the full-window position so the next launch never starts off-screen.
+            g.store.prefs.position = Some(restore);
+            g.store.save();
+        }
+        let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(
+            target_x, target_y,
+        )));
+        let _ = app.emit_to("pizza", "pizza:edge-peek", Some(side.to_string()));
+        Some(side.to_string())
+    } else {
+        if let Ok(mut g) = app.state::<AppState>().0.lock() {
+            g.edge_peek = None;
+            g.edge_peek_press_held = false;
+            g.last_cursor = None;
+            g.store.prefs.position = Some(restore);
+            g.store.save();
+        }
+        let _ = app.emit_to("pizza", "pizza:edge-peek", Option::<String>::None);
+        None
+    }
+}
+
+fn restore_edge_peek(app: &AppHandle) {
+    let peek = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|mut g| g.edge_peek.take());
+    let Some(peek) = peek else {
+        return;
+    };
+    pizza_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    if let Some(win) = app.get_webview_window("pizza") {
+        let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(
+            peek.restore.x,
+            peek.restore.y,
+        )));
+        let _ = win.set_ignore_cursor_events(false);
+    }
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.ignored = false;
+        g.edge_peek_press_held = false;
+        g.last_cursor = None;
+    }
+    let _ = app.emit_to("pizza", "pizza:edge-peek", Option::<String>::None);
+}
+
+#[tauri::command]
 fn pizza_open_menu(app: AppHandle) {
+    restore_edge_peek(&app);
     active_game_owner::activate("pizza");
     if let Some(win) = app.get_webview_window("pizza") {
         let visible = win.is_visible().unwrap_or(true);
@@ -544,17 +714,42 @@ fn start_poll_thread(app: AppHandle) {
             continue;
         };
 
-        let pet_drag = app.state::<AppState>().0.lock().ok().and_then(|g| g.drag.clone());
+        let pet_drag = app
+            .state::<AppState>()
+            .0
+            .lock()
+            .ok()
+            .and_then(|g| g.drag.clone());
         if let Some(d) = pet_drag {
             let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
             let target_x = (d.win_x as f64 + cursor.x - d.cursor_x).round() as i32;
             let target_y = (d.win_y as f64 + cursor.y - d.cursor_y).round() as i32;
-            let (nx, ny) = fit_pet_drag(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);
+            let (nx, ny) = fit_position(
+                target_x,
+                target_y,
+                d.win_w as i32,
+                d.win_h as i32,
+                wx,
+                wy,
+                ww,
+                wh,
+            );
             if let Ok(cur) = win.outer_position() {
                 if cur.x != nx || cur.y != ny {
                     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
                 }
             }
+            continue;
+        }
+
+        let press_held = app
+            .state::<AppState>()
+            .0
+            .lock()
+            .ok()
+            .map(|g| g.edge_peek.is_some() && g.edge_peek_press_held)
+            .unwrap_or(false);
+        if press_held {
             continue;
         }
 
@@ -571,25 +766,46 @@ fn start_poll_thread(app: AppHandle) {
         let y = viewport.y + local_y * viewport.height / size.height as f64;
         let inside = local_x >= 0.0 && local_x < size.width as f64 && local_y >= 0.0 && local_y < size.height as f64;
 
-        let (need_ignore_change, next_ignore, emit_cursor) = {
+        let (need_ignore_change, next_ignore, emit_cursor, inside_pet) = {
             let st = app.state::<AppState>();
             let Ok(mut g) = st.0.lock() else { continue };
             let hit = if inside {
-                let col = ((x * MASK_W as f64 / PET_W).floor() as isize).clamp(0, (MASK_W - 1) as isize) as usize;
-                let row = ((y * MASK_H as f64 / PET_H).floor() as isize).clamp(0, (MASK_H - 1) as isize) as usize;
+                let col = ((x * MASK_W as f64 / PET_W).floor() as isize)
+                    .clamp(0, (MASK_W - 1) as isize) as usize;
+                let row = ((y * MASK_H as f64 / PET_H).floor() as isize)
+                    .clamp(0, (MASK_H - 1) as isize) as usize;
                 let idx = row * MASK_W + col;
-                g.mask.as_ref().and_then(|m| m.get(idx).copied()).unwrap_or(0) != 0
+                g.mask
+                    .as_ref()
+                    .and_then(|m| m.get(idx).copied())
+                    .unwrap_or(0)
+                    != 0
             } else {
                 false
             };
-            let next_ignore = !inside || !hit;
+            let on_occupied_display = g.edge_peek.as_ref().map_or(true, |peek| {
+                let (wx, _, ww, _) = peek.work_area;
+                let boundary = if peek.side == "right" {
+                    wx + ww - pos.x
+                } else {
+                    wx - pos.x
+                };
+                let logical_boundary = boundary as f64 * PET_W / size.width as f64;
+                if peek.side == "right" {
+                    x < logical_boundary
+                } else {
+                    x >= logical_boundary
+                }
+            });
+            let inside_pet = inside && on_occupied_display;
+            let next_ignore = !inside_pet || !hit;
             let changed = g.ignored != next_ignore;
             if changed {
                 g.ignored = next_ignore;
             }
-            let moved = g
-                .last_cursor
-                .map_or(true, |(lx, ly)| (lx - x).abs() > 0.25 || (ly - y).abs() > 0.25);
+            let moved = g.last_cursor.map_or(true, |(lx, ly)| {
+                (lx - x).abs() > 0.25 || (ly - y).abs() > 0.25
+            });
             let emit = if moved && g.last_sent.elapsed() >= Duration::from_millis(16) {
                 g.last_cursor = Some((x, y));
                 g.last_sent = Instant::now();
@@ -597,7 +813,7 @@ fn start_poll_thread(app: AppHandle) {
             } else {
                 false
             };
-            (changed, next_ignore, emit)
+            (changed, next_ignore, emit, inside_pet)
         };
 
         if need_ignore_change {
@@ -607,7 +823,7 @@ fn start_poll_thread(app: AppHandle) {
             let _ = app.emit_to("pizza", "pet:cursor", CursorPayload {
                 x: x * SCENE_W / PET_W,
                 y: y * SCENE_H / PET_H,
-                inside,
+                inside: inside_pet,
             });
         }
     });
@@ -624,6 +840,8 @@ fn main() {
             pizza_set_mask,
             pizza_set_window_viewport,
             pizza_drag_start,
+            pizza_drag_start_from_edge_peek,
+            pizza_edge_peek_press,
             pizza_drag_end,
             pizza_open_menu,
             pizza_toggle_kitchen,
@@ -651,6 +869,8 @@ fn main() {
                 mask: None,
                 ignored: true,
                 drag: None,
+                edge_peek: None,
+                edge_peek_press_held: false,
                 last_cursor: None,
                 last_sent: Instant::now(),
             })));
@@ -690,6 +910,7 @@ fn main() {
                 let close_app = handle.clone();
                 win.on_window_event(move |event| match event {
                     WindowEvent::CloseRequested { api, .. } => {
+                        restore_edge_peek(&close_app);
                         let hide = close_app
                             .state::<AppState>()
                             .0

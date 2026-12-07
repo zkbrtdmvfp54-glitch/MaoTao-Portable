@@ -1,5 +1,6 @@
-// 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
-window.CatHoodsConfig = { head: false };
+import { configureDesktopCatHoods, desktopHeadwearItems } from '../desktop-wardrobe.js';
+
+configureDesktopCatHoods();
 
 const api = window.maotao;
 
@@ -65,7 +66,7 @@ const WARDROBE_CATALOG = {
     { id: 'panda', label: '熊猫头套', price: 20, badge: '头套', tintable: true, defaultHex: '#222428' },
     { id: 'chick', label: '小鸡头套', price: 20, badge: '头套', tintable: true, defaultHex: '#f9d85c' },
     { id: 'frog', label: '青蛙头套', price: 20, badge: '头套', tintable: true, defaultHex: '#7ec868' },
-    { id: 'puppy', label: '小狗头套', price: 20, badge: '头套', tintable: true, defaultHex: '#f4e2c6' },
+    { id: 'puppy', label: '小狗头套', price: 20, badge: '头套', tintable: false, defaultHex: '#f4e2c6' },
     { id: 'saltedfish', label: '咸鱼头套', price: 20, badge: '头套', tintable: true, defaultHex: '#7b9fb8' },
     { id: 'crystalcrown', label: '雪花水晶冠', price: 25, badge: '圣诞', tintable: true, defaultHex: '#9ee0ff' },
     { id: 'hollybow', label: '冬青蝴蝶结', price: 15, badge: '圣诞', tintable: true, defaultHex: '#c93438' },
@@ -105,6 +106,18 @@ const WARDROBE_CATALOG = {
     { id: 'custom', label: '定制配色', price: 0, badge: 'DIY', palette: ['#1c1d1a', '#fbfbf3', '#e3dfce', '#f2b25c'] }
   ]
 };
+
+for (const item of desktopHeadwearItems()) {
+  if (WARDROBE_CATALOG.head.some(existing => existing.id === item.id)) continue;
+  WARDROBE_CATALOG.head.push({
+    id: item.id,
+    label: item.name,
+    price: item.cost,
+    badge: item.badge,
+    tintable: false,
+    defaultHex: item.defaultHex
+  });
+}
 
 const PERSONALITY_LABELS = {
   balanced: '均衡小猫',
@@ -580,6 +593,15 @@ function catPreviewSvg(coatId, slot, item, colorHex, customCfg = draftCustom, fu
     else if (item.id === 'chick') headOverlay = `<circle cx="29" cy="14" r="3" fill="#e84a42"/><circle cx="32" cy="12" r="3.4" fill="#e84a42"/><circle cx="35" cy="14" r="3" fill="#e84a42"/><path d="M15 37c0-11 7-19 17-19s17 8 17 19" fill="none" stroke="${fillCol}" stroke-width="5.5"/><polygon points="29.5,21 34.5,21 32,24.5" fill="#f58c2c"/>`;
     else if (item.id === 'frog') headOverlay = `<circle cx="22" cy="17" r="5.5" fill="${fillCol}" stroke="#315726" stroke-width="1.4"/><circle cx="22" cy="17" r="3" fill="#ffffff"/><circle cx="22" cy="17" r="1.4" fill="#1e1d20"/><circle cx="42" cy="17" r="5.5" fill="${fillCol}" stroke="#315726" stroke-width="1.4"/><circle cx="42" cy="17" r="3" fill="#ffffff"/><circle cx="42" cy="17" r="1.4" fill="#1e1d20"/><path d="M15 37c0-11 7-19 17-19s17 8 17 19" fill="none" stroke="${fillCol}" stroke-width="5.5"/>`;
     else if (item.id === 'puppy') headOverlay = `<ellipse cx="13" cy="30" rx="4.2" ry="9" transform="rotate(14 13 30)" fill="#a46a3c" stroke="#57381f" stroke-width="1.4"/><ellipse cx="51" cy="30" rx="4.2" ry="9" transform="rotate(-14 51 30)" fill="#a46a3c" stroke="#57381f" stroke-width="1.4"/><path d="M15 37c0-11 7-19 17-19s17 8 17 19" fill="none" stroke="${fillCol}" stroke-width="5.5"/>`;
+    else if (item.id === 'pighood') headOverlay = `<path d="M15 36c0-11 7-18 17-18s17 7 17 18" fill="none" stroke="#f1a7b7" stroke-width="6.5" stroke-linecap="round"/><path d="M20 21l-3-8 9 4M44 21l3-8-9 4" fill="${fillCol}" stroke="#8d5261" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="32" cy="34" rx="6.3" ry="4" fill="#f6c0cb" stroke="#9c5d6b" stroke-width="1.2"/><circle cx="29.8" cy="34" r="1" fill="#9c5d6b"/><circle cx="34.2" cy="34" r="1" fill="#9c5d6b"/>`;
+    else if (item.id === 'orangehood' || item.id === 'persimmonhood') headOverlay = `<path d="M14 36c0-12 7-19 18-19s18 7 18 19" fill="none" stroke="${fillCol}" stroke-width="7" stroke-linecap="round"/><path d="M32 18q-1-6 3-9m-3 9q-7-7-11-3m11 3q6-8 11-5" fill="none" stroke="#4f9147" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="26" cy="21" rx="2.5" ry="1.4" fill="#fff1c6" opacity=".8"/>`;
+    else if (item.id === 'carrothood') headOverlay = `<path d="M14 36c0-12 7-19 18-19s18 7 18 19" fill="none" stroke="#e87937" stroke-width="7" stroke-linecap="round"/><path d="M32 18q-1-8 3-12m-3 12q-7-8-12-6m12 6q7-9 12-6m-12 6q-2-6-8-10" fill="none" stroke="#4f9846" stroke-width="2.5" stroke-linecap="round"/><path d="M18 31q4-4 7-2" fill="none" stroke="#f7c578" stroke-width="1.2" stroke-linecap="round"/>`;
+    else if (item.id === 'trashbaghood') headOverlay = `<path d="M14 36c0-12 7-20 18-20s18 8 18 20" fill="none" stroke="#858994" stroke-width="7" stroke-linecap="round"/><path d="M25 17l3-5 4 3 4-3 4 5" fill="${fillCol}" stroke="#4d515b" stroke-width="1.4" stroke-linejoin="round"/><path d="M19 27l4-2m18 2 4-2" stroke="#c4c7ce" stroke-width="1.5" stroke-linecap="round"/>`;
+    else if (item.id === 'toastring' || item.id === 'toasthood') headOverlay = `<path d="M15 36c0-10 4-14 9-14 3-7 13-7 16 0 5 0 9 4 9 14" fill="none" stroke="${fillCol}" stroke-width="7" stroke-linecap="round"/><path d="M20 34c2-6 5-9 12-9s10 3 12 9" fill="none" stroke="#fff1cd" stroke-width="2.2" stroke-linecap="round"/><circle cx="23" cy="21" r="1.1" fill="#bc8142"/><circle cx="41" cy="21" r="1.1" fill="#bc8142"/>`;
+    else if (item.id === 'chickenring') headOverlay = `<path d="M14 36c0-12 7-19 18-19s18 7 18 19" fill="none" stroke="#d68a2e" stroke-width="7" stroke-linecap="round"/><path d="M23 19q-5-7 0-9m3 8q-2-8 4-10m3 9q2-8 8-7" fill="none" stroke="#eeb64b" stroke-width="2.5" stroke-linecap="round"/><circle cx="21" cy="29" r="1" fill="#ffdf91"/><circle cx="43" cy="31" r="1" fill="#ffdf91"/>`;
+    else if (item.id === 'applegreen' || item.id === 'applered') headOverlay = `<path d="M14 36c0-11 7-18 18-18s18 7 18 18" fill="none" stroke="${fillCol}" stroke-width="7" stroke-linecap="round"/><path d="M32 18q-2-7 3-10m-3 10q-6-7-11-4" fill="none" stroke="#5a8e3c" stroke-width="2.6" stroke-linecap="round"/><path d="M36 12q7-5 9 1-4 5-9-1z" fill="#75b24c" stroke="#4f7e37" stroke-width="1"/>`;
+    else if (item.id === 'chestnutring') headOverlay = `<path d="M14 36c0-12 7-19 18-19s18 7 18 19" fill="none" stroke="#8e5537" stroke-width="7" stroke-linecap="round"/><path d="M17 31q6-10 15-11 10 1 15 11" fill="none" stroke="#c78a55" stroke-width="2.5" stroke-linecap="round"/><path d="M27 20q5-7 10 0" fill="none" stroke="#5d8c3d" stroke-width="2" stroke-linecap="round"/>`;
+    else if (item.id === 'dragonyellow' || item.id === 'dragonpink') headOverlay = `<path d="M15 36c0-11 7-18 17-18s17 7 17 18" fill="none" stroke="${fillCol}" stroke-width="7" stroke-linecap="round"/><path d="M20 21l-4-9 10 5m18 4 4-9-10 5" fill="${fillCol}" stroke="#70553c" stroke-width="1.3" stroke-linejoin="round"/><path d="M25 21l2-4 3 4m5 0 3-4 2 4" fill="none" stroke="#fff1cf" stroke-width="1.6" stroke-linecap="round"/>`;
     else if (item.id === 'saltedfish') headOverlay = `<path d="M15 37c0-11 7-19 17-19s17 8 17 19" fill="none" stroke="${fillCol}" stroke-width="6"/><polygon points="48,24 57,17 55,25 57,32" fill="#567791" stroke="#2e4252" stroke-width="1.3"/><circle cx="25" cy="21" r="2.6" fill="#ffffff"/><circle cx="25" cy="21" r="1.1" fill="#1e1d20"/>`;
     else if (item.id === 'crystalcrown') headOverlay = `<path d="M22 25l3-10 4.5 5L32 12l2.5 8 4.5-5 3 10z" fill="${fillCol}" stroke="#3c789e" stroke-width="1.5" opacity="0.9"/><circle cx="32" cy="12" r="2" fill="#ffffff"/>`;
     else if (item.id === 'hollybow') headOverlay = `<ellipse cx="26" cy="21" rx="6" ry="3.8" transform="rotate(-18 26 21)" fill="${fillCol}" stroke="#4a1416" stroke-width="1.3"/><ellipse cx="38" cy="21" rx="6" ry="3.8" transform="rotate(18 38 21)" fill="${fillCol}" stroke="#4a1416" stroke-width="1.3"/><circle cx="32" cy="21.5" r="2.2" fill="#e83b46"/><ellipse cx="27" cy="24.5" rx="3.8" ry="1.8" transform="rotate(-24 27 24.5)" fill="#3b8a4b"/><ellipse cx="37" cy="24.5" rx="3.8" ry="1.8" transform="rotate(24 37 24.5)" fill="#3b8a4b"/>`;

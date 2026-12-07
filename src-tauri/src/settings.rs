@@ -302,8 +302,10 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
         "head:shades" | "head:wizard" | "head:dizzy"
         | "head:shark" | "head:bunny" | "head:bear" | "head:egg"
         | "head:panda" | "head:chick" | "head:frog" | "head:puppy" | "head:saltedfish"
-        | "head:heartarrow" => Some(20),
-        "head:halo" | "head:crystalcrown" => Some(25),
+        | "head:heartarrow" | "head:toastring" | "head:chickenring" | "head:applegreen"
+        | "head:applered" | "head:chestnutring" | "head:toasthood" | "head:pighood"
+        | "head:orangehood" | "head:persimmonhood" | "head:trashbaghood" | "head:carrothood" => Some(20),
+        "head:halo" | "head:crystalcrown" | "head:dragonyellow" | "head:dragonpink" => Some(25),
         "head:xmas_star" => Some(35),
         "neck:none" | "neck:bell" | "neck:xmascape" => Some(0),
         "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl"
@@ -734,6 +736,20 @@ impl SettingsStore {
                             | "hollybow"
                             | "heartarrow"
                             | "rose"
+                            | "toastring"
+                            | "chickenring"
+                            | "applegreen"
+                            | "applered"
+                            | "chestnutring"
+                            | "toasthood"
+                            | "dragonyellow"
+                            | "dragonpink"
+                            | "pighood"
+                            | "orangehood"
+                            | "persimmonhood"
+                            | "trashbaghood"
+                            | "carrothood"
+                            | "xmas_star"
                     )
                 })
                 .map(|v| self.prefs.accessory = v.into())
@@ -866,6 +882,9 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
             | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "birthday" | "halo" | "dizzy"
             | "shark" | "bunny" | "bear" | "egg" | "panda" | "chick" | "frog" | "puppy"
             | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose" | "xmas_star"
+            | "toastring" | "chickenring" | "applegreen" | "applered" | "chestnutring" | "toasthood"
+            | "dragonyellow" | "dragonpink" | "pighood" | "orangehood" | "persimmonhood"
+            | "trashbaghood" | "carrothood"
     ) {
         p.accessory = d.accessory;
     }

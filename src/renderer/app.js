@@ -6,9 +6,9 @@ import { KeyboardRenderer } from './interaction/KeyboardRenderer.js';
 import { InteractionController } from './interaction/InteractionController.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
+import { configureDesktopCatHoods } from '../desktop-wardrobe.js';
 
-// 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
-window.CatHoodsConfig = { head: false };
+configureDesktopCatHoods();
 
 const api = window.maotao;
 const status = document.querySelector('#status');

@@ -1801,6 +1801,11 @@
   });
   NECK_DEFS.xmas_tree.onTorso = true;
 
+  var RESERVED_7PAWS_HEADS = new Set(['shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'saltedfish', 'xmas_star']);
+  var DESKTOP_HEAD_IDS = ORDER.filter(function (id) {
+    return !RESERVED_7PAWS_HEADS.has(id) || id === 'puppy';
+  });
+
   /*__HOODS__*/
 
   // ---------- 挂载到 7paws ----------
@@ -1942,17 +1947,24 @@
     var ctx = api.getWokContext ? api.getWokContext() : null;
     if (!ctx || !ctx.head || !ctx.THREE) return false;
     syncNeck(ctx, st);
-    var want = st.head && DEFS[st.requested] ? st.requested : null;
+    var want = headEnabled(st.requested) && DEFS[st.requested] ? st.requested : null;
     if (want !== st.id) {
+      var hadCustom = !!st.id;
       if (st.group) {
         ctx.head.remove(st.group);
         disposeGroup(st.group);
         st.group = null;
       }
       st.id = null;
+      if (hadCustom) enforce(ctx, st);
       // 7paws 自带配饰与我们的头套互斥：戴我们的头套时让它显示「不戴」
       st.reapplying = true;
       try { st.origSetOptions({ accessory: want ? 'none' : st.requested }); } finally { st.reapplying = false; }
+      // 切回 7paws 原生头饰时，在清理自定义头套状态后再应用一次，恢复原生耳朵显隐规则。
+      if (hadCustom && !want) {
+        st.reapplying = true;
+        try { st.origSetOptions({ accessory: st.requested }); } finally { st.reapplying = false; }
+      }
       if (want) {
         var group = DEFS[want].build(ctx.THREE);
         group.name = 'cat-hood:' + want;
@@ -1960,25 +1972,27 @@
         st.group = group; st.id = want;
       }
     }
-    // 头套没启用时不要碰耳朵和绒毛：7paws 自己会按它那几款全包头套藏耳朵
-    if (st.head) enforce(ctx, st);
+    // 仅自定义头套接管耳朵和绒毛；其它配饰继续使用 7paws 原生行为。
+    if (st.id) enforce(ctx, st);
     return true;
   }
-  // 页面可以用 window.CatHoodsConfig = { head: false } 只启用颈饰：
-  // 键盘小猫端要保留 7paws 自带的头套（它们支持染色），只把颈饰交给这里接管
-  function headEnabled() {
+  // head 可设为 false、true 或指定 id 数组，便于只在桌面衣柜接入新头套。
+  function headEnabled(id) {
     var c = window.CatHoodsConfig;
-    return !(c && c.head === false);
+    if (!c || typeof c.head === 'undefined') return true;
+    if (c.head === false) return false;
+    if (Array.isArray(c.head)) return c.head.indexOf(id) >= 0;
+    return !!c.head;
   }
   function install(api, initialAccessory, initialNeck, initialNeckColor) {
     if (!api || typeof api !== 'object' || stateOf(api)) return false;
-    var st = { id: null, group: null, requested: initialAccessory || null, neckId: null, neckGroup: null, neckRequested: initialNeck || null, neckColorRequested: initialNeckColor || null, neckTint: null, reapplying: false, raf: 0, head: headEnabled(), origSetOptions: api.setOptions };
+    var st = { id: null, group: null, requested: initialAccessory || null, neckId: null, neckGroup: null, neckRequested: initialNeck || null, neckColorRequested: initialNeckColor || null, neckTint: null, reapplying: false, raf: 0, origSetOptions: api.setOptions };
     states.set(api, st);
     if (typeof api.setOptions === 'function') {
       api.setOptions = function (options) {
         var opts = options;
         if (options && typeof options === 'object') {
-          var hood = st.head && Object.prototype.hasOwnProperty.call(options, 'accessory') && DEFS[options.accessory];
+          var hood = Object.prototype.hasOwnProperty.call(options, 'accessory') && DEFS[options.accessory] && headEnabled(options.accessory);
           var neck = Object.prototype.hasOwnProperty.call(options, 'neckAccessory') && NECK_DEFS[options.neckAccessory];
           if (hood || neck) {
             opts = {};
@@ -2000,7 +2014,7 @@
       api.switchCoatWithHandover = function (coat) {
         var res = origSwitch.call(api, coat);
         var ctx = api.getWokContext ? api.getWokContext() : null;
-        if (st.head && ctx && ctx.head) enforce(ctx, st);
+        if (st.id && ctx && ctx.head) enforce(ctx, st);
         return res;
       };
     }
@@ -2011,8 +2025,8 @@
     var st = stateOf(api);
     if (!st) { install(api, id); return stateOf(api) ? sync(api) : false; }
     st.requested = id;
-    if (!st.head && typeof st.origSetOptions === 'function') {
-      // 头套没启用：直接交给 7paws 自带配饰
+    if ((!DEFS[id] || !headEnabled(id)) && typeof st.origSetOptions === 'function') {
+      // 当前头套未交由自定义模型接管：直接交给 7paws。
       st.reapplying = true;
       try { st.origSetOptions({ accessory: id || 'none' }); } finally { st.reapplying = false; }
     }
@@ -2027,6 +2041,7 @@
 
   window.CatHoods = {
     LIST: ORDER.map(function (id) { return { id: id, name: DEFS[id].name }; }),
+    DESKTOP_HEAD_IDS: DESKTOP_HEAD_IDS.slice(),
     NECK: NECK_ORDER.map(function (id) { return { id: id, name: NECK_DEFS[id].name }; }),
     has: function (id) { return !!DEFS[id]; },
     name: function (id) { return DEFS[id] ? DEFS[id].name : ''; },

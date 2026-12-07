@@ -1,4 +1,5 @@
 import { catPreviewSvg, pizzaIconSvg, toppingIconSvg } from './cat-preview.js';
+import { appendDesktopHeadwear } from '../desktop-wardrobe.js';
 
 const api = window.maotao;
 const SAVE_KEY = 'maotao_pizza_save_v1';
@@ -110,6 +111,7 @@ const wardrobe = {
     { id: 'xmas_tree', name: '圣诞树衣服', cost: 40, badge: '圣诞', defaultHex: '#1e5a34' }
   ]
 };
+appendDesktopHeadwear(wardrobe.hats);
 
 const EYES = [
   { id: 'auto', title: '跟随毛色', bg: 'conic-gradient(#45a3e5, #e8b838, #5ec27e, #e688a8, #45a3e5)' },

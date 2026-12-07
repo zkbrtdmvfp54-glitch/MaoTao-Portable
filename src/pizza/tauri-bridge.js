@@ -18,7 +18,9 @@
     dragStart: point => {
       if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) invoke('pizza_drag_start', { point }).catch(() => {});
     },
-    dragEnd: () => { invoke('pizza_drag_end').catch(() => {}); },
+    dragStartFromEdgePeek: () => invoke('pizza_drag_start_from_edge_peek'),
+    edgePeekPress: held => { invoke('pizza_edge_peek_press', { held: Boolean(held) }).catch(() => {}); },
+    dragEnd: () => invoke('pizza_drag_end').catch(() => null),
     openMenu: () => { invoke('pizza_open_menu').catch(() => {}); },
     togglePanel: () => { invoke('pizza_toggle_panel').catch(() => {}); },
     menuDragStart: () => { invoke('pizza_menu_drag_start').catch(() => {}); },
