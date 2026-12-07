@@ -2524,12 +2524,12 @@ function detectOS() {
 
 let tag = LATEST_TAG;
 let rawLinks = {
-  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.0.8-x64.exe`,
-  win7: `${RELEASE_DL}/MAOTAO-Win7-2.0.8-x64.exe`,
-  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.0.8-arm64.dmg`,
-  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.0.8-x64.dmg`,
-  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.0.8-x64.deb`,
-  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.0.8-arm64.deb`
+  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.0.9-x64.exe`,
+  win7: `${RELEASE_DL}/MAOTAO-Win7-2.0.9-x64.exe`,
+  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.0.9-arm64.dmg`,
+  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.0.9-x64.dmg`,
+  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.0.9-x64.deb`,
+  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.0.9-arm64.deb`
 };
 
 function resolveUrl(key) {
@@ -2576,6 +2576,8 @@ function animateCount(el, target) {
   const countEl = document.getElementById('dl-count');
   const dateEl = document.getElementById('dl-release-date');
   const CACHE_KEY = 'maotao.release.stats.v1';
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
   const applyStats = s => {
     if (!s) return;
     if (typeof s.downloads === 'number') animateCount(countEl, s.downloads);
@@ -2590,7 +2592,8 @@ function animateCount(el, target) {
 
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {
-      headers: { Accept: 'application/vnd.github+json' }
+      headers: { Accept: 'application/vnd.github+json' },
+      signal: controller.signal
     });
     if (!res.ok) throw 0;
     const all = (await res.json()).filter(r => !r.draft && !r.prerelease && /^v\d/i.test(r.tag_name || ''));
@@ -2620,6 +2623,8 @@ function animateCount(el, target) {
     renderDownloads();
   } catch {
     renderDownloads();
+  } finally {
+    clearTimeout(timeoutId);
   }
 })();
 </script>
