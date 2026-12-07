@@ -90,7 +90,10 @@ jobs:
       - name: Resolve existing Pizza release tag
         id: release
         shell: bash
-        run: echo "tag=pizza-${GITHUB_REF_NAME#pizza-macos-}" >> "$GITHUB_OUTPUT"
+        run: |
+          VERSION="${GITHUB_REF_NAME#pizza-macos-}"
+          VERSION="${VERSION%-retry}"
+          echo "tag=pizza-${VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Publish macOS DMGs to the existing release
         uses: softprops/action-gh-release@v2
