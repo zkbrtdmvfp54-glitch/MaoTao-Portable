@@ -1314,10 +1314,6 @@
             <div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">最近更新</div>
           </div>
         </div>
-        <div class="route-switch" role="group" aria-label="下载线路">
-          <button id="btn-cn" class="route-btn" type="button">国内高速线路</button>
-          <button id="btn-global" class="route-btn" type="button">GitHub 国际线路</button>
-        </div>
         <a id="primary-dl" class="cta-main" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest">立即下载</a>
         <div id="sub-meta" class="sub-meta">自动适配 Windows · macOS · 麒麟 Linux</div>
       </div>
@@ -2512,11 +2508,6 @@ const REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
 const LATEST_TAG = 'v2.0.9';
 const FALLBACK = `https://github.com/${REPO}/releases/latest`;
 const RELEASE_DL = `https://github.com/${REPO}/releases/download/${LATEST_TAG}`;
-const CN_MIRROR_PREFIX = 'https://ghfast.top/';
-const CN_DIRECT_LINKS = {
-  winSetup: '', win7: '', macArm: '', macX64: '', kylinX64: '', kylinArm: ''
-};
-
 function detectOS() {
   const ua = navigator.userAgent || '';
   const plat = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
@@ -2531,12 +2522,6 @@ function detectOS() {
   return { id: 'winSetup', name: '桌面端' };
 }
 
-function isLikelyChina() {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-  return /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
-}
-
-let route = isLikelyChina() ? 'cn' : 'global';
 let tag = LATEST_TAG;
 let rawLinks = {
   winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.0.8-x64.exe`,
@@ -2548,14 +2533,7 @@ let rawLinks = {
 };
 
 function resolveUrl(key) {
-  const direct = rawLinks[key] || FALLBACK;
-  if (route === 'cn') {
-    if (CN_DIRECT_LINKS[key]) return CN_DIRECT_LINKS[key];
-    if (direct.startsWith('https://github.com/') && direct.includes('/releases/download/')) {
-      return CN_MIRROR_PREFIX + direct;
-    }
-  }
-  return direct;
+  return rawLinks[key] || FALLBACK;
 }
 
 const det = detectOS();
@@ -2563,18 +2541,13 @@ const cta = document.getElementById('primary-dl');
 const meta = document.getElementById('sub-meta');
 const ver = document.getElementById('ver');
 const dlVerBadge = document.getElementById('dl-ver-badge');
-const btnCn = document.getElementById('btn-cn');
-const btnGlobal = document.getElementById('btn-global');
 
 function renderDownloads() {
-  btnCn.classList.toggle('active', route === 'cn');
-  btnGlobal.classList.toggle('active', route === 'global');
   cta.textContent = `下载 ${det.name}`;
   cta.href = resolveUrl(det.id);
-  const routeLabel = route === 'cn' ? '国内高速线路' : 'GitHub 国际线路';
   ver.textContent = tag ? `毛桃桌面宠物 ${tag} · 开源免费 · 离线零联网` : '毛桃桌面宠物 · 开源免费 · 离线零联网';
   dlVerBadge.textContent = tag ? `最新 ${tag}` : '自动匹配最新版';
-  meta.textContent = `已自动识别为 ${det.name} · 当前：${routeLabel}`;
+  meta.textContent = `已自动识别为 ${det.name} · GitHub 官方直连（国内网络速度视线路情况）`;
   document.getElementById('alt-links').innerHTML = [
     `<a class="alt-btn" href="${resolveUrl('winSetup')}">Windows 10/11<span>2.4MB 安装版</span></a>`,
     `<a class="alt-btn" href="${resolveUrl('win7')}">Windows 7 专版<span>免运行库</span></a>`,
@@ -2585,8 +2558,6 @@ function renderDownloads() {
   ].join('');
 }
 
-btnCn.onclick = () => { route = 'cn'; renderDownloads(); };
-btnGlobal.onclick = () => { route = 'global'; renderDownloads(); };
 renderDownloads();
 
 function animateCount(el, target) {

@@ -7,11 +7,6 @@ const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
 const FALLBACK_WOK_TAG = 'wok-v2.0.11';
 const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.11-x64.exe';
 const FALLBACK_WOK_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/${FALLBACK_WOK_FILE}`;
-const isChinaNet = (() => {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-  return /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
-})();
-const directUrl = url => (isChinaNet ? `https://ghfast.top/${url}` : url);
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
@@ -409,10 +404,10 @@ window.addEventListener('beforeunload', () => {
   catApi?.destroy();
 }, { once: true });
 
-// Resolve newest direct Windows installer URL (always direct download, never links to GitHub repo UI).
+// Resolve newest Windows installer from the official GitHub release; do not route through third-party mirrors.
 (async function checkCatsWokRelease() {
-  if (downloadBtn) downloadBtn.href = directUrl(FALLBACK_WOK_URL);
-  if (heroDlBtn) heroDlBtn.href = directUrl(FALLBACK_WOK_URL);
+  if (downloadBtn) downloadBtn.href = FALLBACK_WOK_URL;
+  if (heroDlBtn) heroDlBtn.href = FALLBACK_WOK_URL;
   try {
     const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
     const cmpVer = (a, b) => {
@@ -432,7 +427,7 @@ window.addEventListener('beforeunload', () => {
     const winAsset = assets.find(a => /Setup.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
     if (!winAsset) return;
     const releaseLabel = latest.tag_name.replace(/^wok-/i, '');
-    const href = directUrl(winAsset.browser_download_url);
+    const href = winAsset.browser_download_url;
     if (downloadBtn) {
       downloadBtn.href = href;
       downloadBtn.setAttribute('download', winAsset.name);

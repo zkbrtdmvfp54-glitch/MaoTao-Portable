@@ -168,11 +168,8 @@ window.addEventListener('beforeunload', () => {
 (async () => {
   const button = document.getElementById('pizza-download');
   const note = document.getElementById('pizza-release-note');
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-  const isChina = /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi)$/i.test(tz) || (navigator.language || '').toLowerCase() === 'zh-cn';
-  const wrapUrl = url => (isChina ? `https://ghfast.top/${url}` : url);
   const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.12/MAOTAO-Pizza-Setup-1.0.12-x64.exe`;
-  if (button) button.href = wrapUrl(fallback);
+  if (button) button.href = fallback;
   try {
     const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
     const cmpVer = (a, b) => {
@@ -190,7 +187,7 @@ window.addEventListener('beforeunload', () => {
     const latest = releases[0];
     const asset = latest?.assets?.find(file => /MAOTAO-Pizza-Setup-.*-x64\.exe$/i.test(file.name));
     if (!asset || !button) return;
-    button.href = wrapUrl(asset.browser_download_url);
+    button.href = asset.browser_download_url;
     button.setAttribute('download', asset.name);
     button.textContent = '立即下载 Windows 安装包';
     if (note) note.textContent = latest.tag_name.replace(/^pizza-/i, '') + ' · ' + asset.name;
