@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     name: Build macOS ${{ matrix.arch }} DMG
+    if: ${{ !endsWith(github.ref_name, '-arm64-retry') || matrix.arch == 'arm64' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -92,6 +93,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#pizza-macos-}"
+          VERSION="${VERSION%-arm64-retry}"
           VERSION="${VERSION%-retry}"
           echo "tag=pizza-${VERSION}" >> "$GITHUB_OUTPUT"
 
