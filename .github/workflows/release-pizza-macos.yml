@@ -11,7 +11,6 @@ permissions:
 jobs:
   build:
     name: Build macOS ${{ matrix.arch }} DMG
-    if: ${{ !endsWith(github.ref_name, '-arm64-retry') || matrix.arch == 'arm64' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false

@@ -1,0 +1,92 @@
+name: Release MAOTAO Pizza macOS arm64 retry
+
+on:
+  push:
+    tags:
+      - 'pizza-macos-arm64-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Pizza macOS arm64 DMG
+    runs-on: macos-15
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri-pizza -> target'
+
+      - name: Prepare lightweight Pizza frontend
+        run: node scripts/prepare-pizza-web.cjs
+
+      - name: Build macOS arm64 DMG
+        working-directory: src-tauri-pizza
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: |
+          npx --yes @tauri-apps/cli@2 build --bundles dmg --target aarch64-apple-darwin \
+            --config '{"bundle":{"macOS":{"minimumSystemVersion":"11.0"}}}'
+
+      - name: Name and checksum DMG
+        working-directory: src-tauri-pizza
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./tauri.conf.json').version")
+          DMG=$(find target/aarch64-apple-darwin/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
+          test -n "$DMG"
+          mkdir -p ../dist-pizza-macos
+          cp "$DMG" "../dist-pizza-macos/MAOTAO-Pizza-${VERSION}-arm64.dmg"
+          shasum -a 256 "../dist-pizza-macos/MAOTAO-Pizza-${VERSION}-arm64.dmg"
+
+      - name: Upload architecture artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pizza-macos-arm64
+          path: dist-pizza-macos/*.dmg
+          if-no-files-found: error
+
+  publish:
+    name: Add arm64 DMG to the existing Pizza release
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Download arm64 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: pizza-macos-arm64
+          path: dist-pizza-macos
+
+      - name: Resolve existing Pizza release tag
+        id: release
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#pizza-macos-arm64-}"
+          VERSION="${VERSION%-retry}"
+          echo "tag=pizza-${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish arm64 DMG to the existing release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          append_body: true
+          body: |
+            macOS Apple 芯片安装包采用 ad-hoc 签名且未经过 Apple 公证；首次打开时，macOS 可能需要在“系统设置 → 隐私与安全性”中手动允许。
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: dist-pizza-macos/*.dmg
