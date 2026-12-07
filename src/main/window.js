@@ -1,7 +1,7 @@
 const path = require('node:path');
 const { BrowserWindow, screen } = require('electron');
 const { edgeSide, peekBounds, interpolateBounds, visiblePeekWidth } = require('./edge-peek');
-const { SCENE_WIDTH, SCENE_HEIGHT, KEYBOARD_WINDOW_SCALE, viewportFor, windowPointToScene, scenePointToWindow, sceneOriginFromWindow } = require('./viewport');
+const { SCENE_WIDTH, SCENE_HEIGHT, viewportFor, windowPointToScene, scenePointToWindow, sceneOriginFromWindow } = require('./viewport');
 
 const WIDTH = SCENE_WIDTH;
 const HEIGHT = SCENE_HEIGHT;
@@ -67,7 +67,7 @@ class PetWindow {
     const viewport = viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
     this.viewport = viewport;
     const rawScale = Number.isFinite(this.store.prefs.scale) ? this.store.prefs.scale : (sizes[this.store.prefs.size] || 1);
-    const requestedScale = rawScale * (this.store.prefs.keyboard ? KEYBOARD_WINDOW_SCALE : 1);
+    const requestedScale = rawScale;
     const old = this.win.getBounds();
     const screens = screen.getAllDisplays();
     const preferred = mode === 'restore' && saved && {

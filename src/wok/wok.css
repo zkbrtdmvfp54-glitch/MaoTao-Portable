@@ -17,6 +17,10 @@ button { font: inherit; }
 [hidden] { display: none !important; }
 
 #pet-scene { position: relative; width: 100%; height: 100%; overflow: hidden; background: transparent; touch-action: manipulation; }
+body.is-stowed #pet-scene { overflow: hidden; }
+body.is-stowed .pet-control,
+body.is-stowed .progress-pill,
+body.is-stowed .pet-toast { display: none !important; }
 #cat-host { position: absolute; inset: 0; z-index: 1; overflow: visible; pointer-events: none; }
 #cat-host > canvas { display: block; width: 100%; height: 100%; }
 #cat-host > .zzz { display: none !important; }

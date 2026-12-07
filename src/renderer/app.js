@@ -15,8 +15,8 @@ const status = document.querySelector('#status');
 const scene = document.querySelector('#pet-scene');
 const SCENE_WIDTH = 420;
 const SCENE_HEIGHT = 340;
-const FULL_VIEWPORT = { x: 10, y: 38, width: 400, height: 260 };
-const NUMPAD_VIEWPORT = { x: 10, y: 38, width: 400, height: 260 };
+const FULL_VIEWPORT = { x: 90, y: 38, width: 240, height: 252 };
+const NUMPAD_VIEWPORT = { x: 12, y: 38, width: 396, height: 260 };
 const CAT_VIEWPORT = { x: 126, y: 38, width: 174, height: 228 };
 let activePreferences = null;
 let renderer = null;
@@ -27,7 +27,7 @@ function viewportFor(prefs) {
 function applyViewport(prefs) {
   const viewport = viewportFor(prefs);
   const measuredScale = window.innerWidth / viewport.width;
-  const scale = measuredScale >= 0.5 && measuredScale <= 2.5
+  const scale = measuredScale >= 0.5 && measuredScale <= 1.75
     ? measuredScale
     : Number.isFinite(prefs.scale) ? prefs.scale : 1;
   scene.style.width = `${SCENE_WIDTH * scale}px`;

@@ -526,6 +526,10 @@
       this.innerSurface.material = this.material(cream ? '#8F8069' : '#273235', { roughness: .44, metalness: .24, side: this.T.DoubleSide });
     }
 
+    setStowed(value) {
+      this.root.visible = !Boolean(value);
+    }
+
     setSpatula(style) {
       if (!this.spatulaHandle) return;
       const wooden = style === 'wood_spatula';

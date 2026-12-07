@@ -16,10 +16,10 @@ test('single-cat and desk viewports trim empty margins while keeping numpad clea
   assert.deepEqual(viewportFor(true, false), FULL_VIEWPORT);
   assert.deepEqual(viewportFor(true, true), NUMPAD_VIEWPORT);
   assert.deepEqual(CAT_VIEWPORT, { x: 126, y: 38, width: 174, height: 228 });
-  assert.deepEqual(FULL_VIEWPORT, { x: 10, y: 38, width: 400, height: 260 });
-  assert.deepEqual(NUMPAD_VIEWPORT, { x: 10, y: 38, width: 400, height: 260 });
+  assert.deepEqual(FULL_VIEWPORT, { x: 90, y: 38, width: 240, height: 252 });
+  assert.deepEqual(NUMPAD_VIEWPORT, { x: 12, y: 38, width: 396, height: 260 });
   assert.ok(CAT_VIEWPORT.x > FULL_VIEWPORT.x && CAT_VIEWPORT.x + CAT_VIEWPORT.width < FULL_VIEWPORT.x + FULL_VIEWPORT.width);
-  assert.deepEqual(FULL_VIEWPORT, NUMPAD_VIEWPORT);
+  assert.notDeepEqual(FULL_VIEWPORT, NUMPAD_VIEWPORT);
 });
 
 test('compact-window pointer coordinates map back to the full scene in both directions', () => {

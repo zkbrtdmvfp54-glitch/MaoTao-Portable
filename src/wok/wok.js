@@ -1,6 +1,10 @@
+import { FULL_GAME_VIEWPORT, GAME_WINDOW_HEIGHT, GAME_WINDOW_WIDTH, WOK_CAT_VIEWPORT } from '../game-window-viewport.mjs';
+
 const api = window.maotao;
 const WIDTH = 800;
 const HEIGHT = 520;
+const WINDOW_WIDTH = GAME_WINDOW_WIDTH;
+const WINDOW_HEIGHT = GAME_WINDOW_HEIGHT;
 const MASK_WIDTH = 80;
 const MASK_HEIGHT = 52;
 const STORAGE_KEY = 'maotao_wok_save_v1';
@@ -56,6 +60,7 @@ const els = {
   progressLabel: document.getElementById('progress-label'),
   progressFill: document.getElementById('progress-fill'),
   kitchenToggle: document.getElementById('kitchen-toggle'),
+  stowToggle: document.getElementById('stow-toggle'),
   kitchen: document.getElementById('kitchen-drawer'),
   kitchenClose: document.getElementById('kitchen-close'),
   drawerTabs: [...document.querySelectorAll('[data-tab]')],
@@ -80,6 +85,7 @@ let toastTimer = null;
 let resetTimer = null;
 let maskFrame = 0;
 let dragStart = null;
+let isStowed = false;
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 function choose(list) { return list[Math.floor(Math.random() * list.length)]; }
@@ -556,6 +562,7 @@ function handleDrawerAction(event) {
 
 function toggleKitchen(force) {
   const open = typeof force === 'boolean' ? force : els.kitchen.hidden;
+  if (open && isStowed) setStowed(false);
   els.kitchen.hidden = !open;
   els.kitchenToggle.setAttribute('aria-expanded', String(open));
   if (open) {
@@ -565,11 +572,48 @@ function toggleKitchen(force) {
   scheduleMask();
 }
 
+function applyWindowViewport(viewport) {
+  if (viewport === FULL_GAME_VIEWPORT) {
+    els.stage.style.width = '';
+    els.stage.style.height = '';
+    els.stage.style.left = '';
+    els.stage.style.top = '';
+    els.stage.style.position = '';
+  } else {
+    els.stage.style.width = `${WINDOW_WIDTH}px`;
+    els.stage.style.height = `${WINDOW_HEIGHT}px`;
+    els.stage.style.left = `${-viewport.x}px`;
+    els.stage.style.top = `${-viewport.y}px`;
+    els.stage.style.position = 'absolute';
+  }
+}
+
+function setStowed(value) {
+  isStowed = Boolean(value);
+  if (isStowed && !els.kitchen.hidden) toggleKitchen(false);
+  wokScene?.setStowed?.(isStowed);
+  document.body.classList.toggle('is-stowed', isStowed);
+  els.stowToggle?.setAttribute('aria-pressed', String(isStowed));
+  if (els.stowToggle) els.stowToggle.textContent = isStowed ? '展开' : '收纳';
+  const viewport = isStowed ? WOK_CAT_VIEWPORT : FULL_GAME_VIEWPORT;
+  api.setWindowViewport(viewport).then(() => applyWindowViewport(viewport)).catch(error => {
+    console.warn('调整炒菜小猫透明窗口失败', error);
+    isStowed = false;
+    wokScene?.setStowed?.(false);
+    document.body.classList.remove('is-stowed');
+    els.stowToggle?.setAttribute('aria-pressed', 'false');
+    if (els.stowToggle) els.stowToggle.textContent = '收纳';
+    applyWindowViewport(FULL_GAME_VIEWPORT);
+    scheduleMask();
+  });
+  scheduleMask();
+}
+
 function scheduleMask() {
   const revision = ++maskFrame;
   requestAnimationFrame(() => {
     if (revision !== maskFrame) return;
-    const zones = [
+    const zones = isStowed ? [[285, 90, 230, 260]] : [
       [285, 90, 230, 260],
       [250, 280, 300, 145],
       [104, 260, 174, 172],
@@ -607,7 +651,7 @@ function pointerDown(event) {
     dragStart = { x: event.clientX, y: event.clientY, point, moved: false };
     api.dragStart({ x: event.clientX, y: event.clientY });
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
-  } else {
+  } else if (!isStowed) {
     cookAction();
   }
 }
@@ -622,7 +666,7 @@ function pointerUp(event) {
   const moved = dragStart.moved;
   dragStart = null;
   api.dragEnd();
-  if (!moved) cookAction();
+  if (!moved && !isStowed) cookAction();
   try { els.stage.releasePointerCapture(event.pointerId); } catch {}
 }
 
@@ -697,6 +741,7 @@ async function start() {
   scheduleMask();
 
   els.kitchenToggle.addEventListener('click', () => toggleKitchen());
+  els.stowToggle.addEventListener('click', () => setStowed(!isStowed));
   els.kitchenClose.addEventListener('click', () => toggleKitchen(false));
   els.drawerTabs.forEach(button => button.addEventListener('click', () => {
     currentTab = button.dataset.tab;
@@ -714,6 +759,7 @@ async function start() {
   api.onInput(() => cookAction());
   api.onKitchenOpen(() => toggleKitchen(true));
   api.onKitchenToggle(() => toggleKitchen());
+  api.onStowToggle?.(() => setStowed(!isStowed));
   window.addEventListener('beforeunload', () => {
     clearTimeout(toastTimer);
     clearTimeout(resetTimer);

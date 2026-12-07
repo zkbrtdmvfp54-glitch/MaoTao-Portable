@@ -18,6 +18,7 @@
         invoke('wok_set_mask', { mask: Array.from(bytes) }).catch(() => {});
       }
     },
+    setWindowViewport: viewport => invoke('wok_set_window_viewport', { viewport }),
     dragStart: point => {
       if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) {
         invoke('wok_drag_start', { point }).catch(() => {});

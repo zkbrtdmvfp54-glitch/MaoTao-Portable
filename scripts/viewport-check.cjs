@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+process.env.MAOTAO_DEV_PROFILE ||= path.join(__dirname, '.viewport-check-profile');
 const { app, BrowserWindow } = require('electron');
 const windowModule = require('../src/main/window');
 
@@ -43,6 +44,7 @@ async function run() {
   await pet.webContents.executeJavaScript('document.fonts.ready');
 
   petController.store.set('position', null);
+  petController.store.set('scale', 1);
   petController.store.set('keyboard', false);
   petController.place('center');
   petController.send('pet:preferences', petController.store.prefs);
@@ -86,10 +88,10 @@ async function run() {
   petController.store.set('numpad', false);
   petController.place('center');
   petController.send('pet:preferences', petController.store.prefs);
-  const full = await waitForViewport(620, scale => -15.5 * scale);
-  const fullScale = full.innerWidth / 400;
-  assert.ok(Math.abs(full.innerHeight - 403) < 2, JSON.stringify(full));
-  assert.ok(Math.abs(full.left + 10 * fullScale) < 2, JSON.stringify(full));
+  const full = await waitForViewport(240, scale => -90 * scale);
+  const fullScale = full.innerWidth / 240;
+  assert.ok(Math.abs(full.innerHeight - 252) < 2, JSON.stringify(full));
+  assert.ok(Math.abs(full.left + 90 * fullScale) < 2, JSON.stringify(full));
   assert.ok(Math.abs(full.top + 38 * fullScale) < 2, JSON.stringify(full));
   assert.ok(Math.abs(full.width - 420 * fullScale) < 2, JSON.stringify(full));
   assert.ok(Math.abs(full.height - 340 * fullScale) < 2, JSON.stringify(full));
@@ -97,10 +99,10 @@ async function run() {
   petController.store.set('numpad', true);
   petController.place('center');
   petController.send('pet:preferences', petController.store.prefs);
-  const numpad = await waitForViewport(620, scale => -15.5 * scale);
-  const numScale = numpad.innerWidth / 400;
-  assert.ok(Math.abs(numpad.innerHeight - 403) < 2, JSON.stringify(numpad));
-  assert.ok(Math.abs(numpad.left + 10 * numScale) < 2, JSON.stringify(numpad));
+  const numpad = await waitForViewport(396, scale => -12 * scale);
+  const numScale = numpad.innerWidth / 396;
+  assert.ok(Math.abs(numpad.innerHeight - 260) < 2, JSON.stringify(numpad));
+  assert.ok(Math.abs(numpad.left + 12 * numScale) < 2, JSON.stringify(numpad));
   assert.ok(Math.abs(numpad.top + 38 * numScale) < 2, JSON.stringify(numpad));
 
   console.log(JSON.stringify({ compact, full, numpad, keyboardAndMouseRemainWithinTightViewports: true }));

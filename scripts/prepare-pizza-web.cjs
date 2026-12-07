@@ -17,6 +17,7 @@ function copyDir(src, dst) {
 
 fs.mkdirSync(OUT, { recursive: true });
 copyDir(path.join(ROOT, 'src', 'pizza'), path.join(OUT, 'src', 'pizza'));
+fs.copyFileSync(path.join(ROOT, 'src', 'game-window-viewport.mjs'), path.join(OUT, 'src', 'game-window-viewport.mjs'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws'), path.join(OUT, 'assets', 'pet', 'third-party', '7paws'));
 
 const catSvg = path.join(ROOT, 'assets', 'pet', 'processed', 'cat.svg');

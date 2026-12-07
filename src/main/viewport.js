@@ -1,10 +1,8 @@
 const SCENE_WIDTH = 420;
 const SCENE_HEIGHT = 340;
 
-// Keyboard modes use the same crop and base scale as the standalone game windows.
-const KEYBOARD_WINDOW_SCALE = 1.55;
-const FULL_VIEWPORT = Object.freeze({ x: 10, y: 38, width: 400, height: 260 });
-const NUMPAD_VIEWPORT = Object.freeze({ x: 10, y: 38, width: 400, height: 260 });
+const FULL_VIEWPORT = Object.freeze({ x: 90, y: 38, width: 240, height: 252 });
+const NUMPAD_VIEWPORT = Object.freeze({ x: 12, y: 38, width: 396, height: 260 });
 const CAT_VIEWPORT = Object.freeze({ x: 126, y: 38, width: 174, height: 228 });
 
 function viewportFor(keyboardVisible, numpad = false) {
@@ -37,7 +35,6 @@ function sceneOriginFromWindow(bounds, viewport) {
 module.exports = {
   SCENE_WIDTH,
   SCENE_HEIGHT,
-  KEYBOARD_WINDOW_SCALE,
   FULL_VIEWPORT,
   NUMPAD_VIEWPORT,
   CAT_VIEWPORT,

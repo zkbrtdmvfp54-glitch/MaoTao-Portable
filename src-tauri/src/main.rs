@@ -24,7 +24,6 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 
 const PET_W: f64 = 420.0;
 const PET_H: f64 = 340.0;
-const KEYBOARD_WINDOW_SCALE: f64 = 1.55;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 388.0;
@@ -34,9 +33,9 @@ fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
     if !keyboard_visible {
         (126.0, 38.0, 174.0, 228.0)
     } else if numpad {
-        (10.0, 38.0, 400.0, 260.0)
+        (12.0, 38.0, 396.0, 260.0)
     } else {
-        (10.0, 38.0, 400.0, 260.0)
+        (90.0, 38.0, 240.0, 252.0)
     }
 }
 
@@ -355,11 +354,11 @@ mod monitor_tests {
     #[test]
     fn tucked_width_tracks_window_scale_and_stays_clamped() {
         let full = pet_viewport(true, false);
-        assert_eq!(scaled_peek_visible_width(620, "right", full), 319);
-        assert_eq!(scaled_peek_visible_width(620, "left", full), 319);
-        assert_eq!(scaled_peek_visible_width(930, "right", full), 479);
+        assert_eq!(scaled_peek_visible_width(240, "right", full), 126);
+        assert_eq!(scaled_peek_visible_width(240, "left", full), 126);
+        assert_eq!(scaled_peek_visible_width(360, "right", full), 189);
         let numpad = pet_viewport(true, true);
-        assert_eq!(scaled_peek_visible_width(620, "right", numpad), 319);
+        assert_eq!(scaled_peek_visible_width(396, "right", numpad), 204);
         assert_eq!(scaled_peek_visible_width(174, "right", pet_viewport(false, false)), 90);
         assert_eq!(scaled_peek_visible_width(174, "left", pet_viewport(false, false)), 96);
     }
@@ -394,7 +393,7 @@ fn place_pet(app: &AppHandle, mode: &str) {
             _ => 1.0,
         }
     };
-    let requested_scale = raw_scale * if prefs.keyboard { KEYBOARD_WINDOW_SCALE } else { 1.0 };
+    let requested_scale = raw_scale;
     let (wx, wy, ww, wh, dpr) = monitor_work_area_for_pet(&win, mode, saved.as_ref(), viewport, requested_scale);
     let max_w = (ww as f64 / dpr) / PET_W;
     let max_h = (wh as f64 / dpr) / PET_H;

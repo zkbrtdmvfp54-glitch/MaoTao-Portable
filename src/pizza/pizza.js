@@ -1,6 +1,10 @@
+import { FULL_GAME_VIEWPORT, GAME_WINDOW_HEIGHT, GAME_WINDOW_WIDTH, pizzaCatViewport } from '../game-window-viewport.mjs';
+
 const api = window.maotao;
 const WIDTH = 800;
 const HEIGHT = 520;
+const WINDOW_WIDTH = GAME_WINDOW_WIDTH;
+const WINDOW_HEIGHT = GAME_WINDOW_HEIGHT;
 const MASK_WIDTH = 80;
 const MASK_HEIGHT = 52;
 const SAVE_KEY = 'maotao_pizza_save_v1';
@@ -231,6 +235,7 @@ function gameAction() {
   }
 }
 function setPanel(open) {
+  if (open && isStowed) setStowed(false);
   els.panel.hidden = !open;
   els.toggle.setAttribute('aria-expanded', String(open));
   if (open) renderOptions();
@@ -328,23 +333,48 @@ function eventPoint(event) {
     y: (event.clientY - rect.top) * HEIGHT / rect.height
   };
 }
-function setStowed(value) {
+function catWindowViewport() {
+  return pizzaCatViewport(save?.scale || 1);
+}
+function applyWindowViewport(viewport) {
+  if (viewport === FULL_GAME_VIEWPORT) {
+    els.stage.style.width = '';
+    els.stage.style.height = '';
+    els.stage.style.left = '';
+    els.stage.style.top = '';
+    els.stage.style.position = '';
+  } else {
+    els.stage.style.width = `${WINDOW_WIDTH}px`;
+    els.stage.style.height = `${WINDOW_HEIGHT}px`;
+    els.stage.style.left = `${-viewport.x}px`;
+    els.stage.style.top = `${-viewport.y}px`;
+    els.stage.style.position = 'absolute';
+  }
+}
+function syncWindowViewport() {
+  const viewport = isStowed ? catWindowViewport() : FULL_GAME_VIEWPORT;
+  return api.setWindowViewport(viewport).then(() => applyWindowViewport(viewport));
+}
+function setStowed(value, options = {}) {
   isStowed = Boolean(value);
+  if (isStowed && !els.panel.hidden) setPanel(false);
   pizza3d?.setStowed(isStowed);
   els.stage.classList.toggle('is-stowed', isStowed);
+  document.body.classList.toggle('is-stowed', isStowed);
   els.stowToggle.setAttribute('aria-pressed', String(isStowed));
   els.stowToggle.textContent = isStowed ? '展开' : '收纳';
   els.stowToggle.setAttribute('aria-label', isStowed ? '展开披萨工作台' : '收纳厨具，只显示小猫');
+  if (options.resize !== false) syncWindowViewport().catch(error => {
+    console.warn('调整披萨小猫透明窗口失败', error);
+    isStowed = false;
+    pizza3d?.setStowed(false);
+    els.stage.classList.remove('is-stowed');
+    document.body.classList.remove('is-stowed');
+    els.stowToggle.setAttribute('aria-pressed', 'false');
+    els.stowToggle.textContent = '收纳';
+    applyWindowViewport(FULL_GAME_VIEWPORT);
+  });
   scheduleMask();
-}
-function dragScenePoint(event) {
-  const rect = els.stage.getBoundingClientRect();
-  const w = rect.width || WIDTH;
-  const h = rect.height || HEIGHT;
-  return {
-    x: Math.max(0, Math.min(420, (event.clientX - rect.left) * 420 / w)),
-    y: Math.max(0, Math.min(340, (event.clientY - rect.top) * 340 / h))
-  };
 }
 function beginCatDrag() {
   if (!dragStart || dragStart.moved) return;
@@ -353,14 +383,14 @@ function beginCatDrag() {
   dragStart.moved = true;
   catApi?.setDragging?.(true);
   pizza3d?.setDragging?.(true);
-  if (!isStowed) setStowed(true);
+  if (!isStowed) setStowed(true, { resize: false });
   if (dragStart.tucked) api.dragStartFromEdgePeek?.();
   else api.dragStart?.(dragStart.point);
 }
 function pointerDown(event) {
   if (!els.panel.hidden || event.button !== 0 || event.target.closest('button, .wardrobe-panel')) return;
   if (edgePeekSide) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: true, stowedBefore: isStowed };
+    dragStart = { x: event.clientX, y: event.clientY, point: { x: event.clientX, y: event.clientY }, moved: false, tucked: true, stowedBefore: isStowed };
     api.edgePeekPress?.(true);
     peekPressTimer = setTimeout(() => {
       if (dragStart?.tucked && !dragStart.moved) beginCatDrag();
@@ -374,7 +404,7 @@ function pointerDown(event) {
   const sc = save?.scale || 1;
   const inCatBody = Math.abs(point.x - 400) <= 145 * sc && point.y >= 260 - 220 * sc && point.y <= 260 + 50 * sc;
   if (part || inCatBody) {
-    dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part };
+    dragStart = { x: event.clientX, y: event.clientY, point: { x: event.clientX, y: event.clientY }, moved: false, tucked: false, stowedBefore: isStowed, part };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
   } else {
     if (!isStowed) gameAction();
@@ -452,6 +482,7 @@ async function start() {
     save.scale = Number(els.size.value) / 100;
     applyPizzaScale();
     els.sizeValue.textContent = els.size.value + '%';
+    if (isStowed) syncWindowViewport().catch(() => {});
     persist();
   });
   els.stage.addEventListener('pointerdown', pointerDown);
@@ -496,6 +527,7 @@ async function start() {
       });
     }
     applyPizzaScale();
+    if (isStowed) syncWindowViewport().catch(() => {});
     pizza3d?.setEnabledToppings?.(save.enabledToppings);
     if (gameState === 'ADDING' && toppings === 0 && pizza3d) {
       pizza3d.setRecipe(save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies);

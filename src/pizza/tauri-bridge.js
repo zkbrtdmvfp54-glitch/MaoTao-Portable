@@ -14,6 +14,7 @@
         invoke('pizza_set_mask', { mask: Array.from(bytes) }).catch(() => {});
       }
     },
+    setWindowViewport: viewport => invoke('pizza_set_window_viewport', { viewport }),
     dragStart: point => {
       if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) invoke('pizza_drag_start', { point }).catch(() => {});
     },
