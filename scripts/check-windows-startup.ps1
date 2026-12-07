@@ -22,20 +22,52 @@ public static class MaoTaoStartupCheck
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);
+    [DllImport("user32.dll")]
+    private static extern bool EnumChildWindows(IntPtr parent, WindowCallback callback, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, StringBuilder className, int capacity);
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out RECT rect);
 
-    public static bool HasVisibleWindow(uint processId, string title)
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+    public static bool HasVisibleRenderedWindow(uint processId, string title)
     {
-        bool found = false;
+        IntPtr foundHwnd = IntPtr.Zero;
         EnumWindows((window, data) =>
         {
             GetWindowThreadProcessId(window, out uint owner);
             if (owner != processId || !IsWindowVisible(window)) return true;
             var text = new StringBuilder(256);
             GetWindowText(window, text, text.Capacity);
-            found = text.ToString() == title;
-            return !found;
+            if (text.ToString() == title)
+            {
+                foundHwnd = window;
+                return false;
+            }
+            return true;
         }, IntPtr.Zero);
-        return found;
+        if (foundHwnd == IntPtr.Zero) return false;
+        if (!GetWindowRect(foundHwnd, out RECT rect)) return false;
+        int w = rect.Right - rect.Left;
+        int h = rect.Bottom - rect.Top;
+        if (w < 80 || h < 80) return false;
+
+        bool hasWebViewChild = false;
+        EnumChildWindows(foundHwnd, (child, data) =>
+        {
+            if (!IsWindowVisible(child)) return true;
+            var cls = new StringBuilder(128);
+            GetClassName(child, cls, cls.Capacity);
+            if (cls.ToString().StartsWith("Chrome_WidgetWin", StringComparison.Ordinal))
+            {
+                hasWebViewChild = true;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return hasWebViewChild;
     }
 }
 '@
@@ -49,11 +81,11 @@ try {
         if ($process.HasExited) {
             throw "MAOTAO.exe exited with code $($process.ExitCode) before the pet window appeared."
         }
-        if ([MaoTaoStartupCheck]::HasVisibleWindow($process.Id, $title)) {
+        if ([MaoTaoStartupCheck]::HasVisibleRenderedWindow($process.Id, $title)) {
             if ($process.WaitForExit(3000)) {
                 throw "MAOTAO.exe exited with code $($process.ExitCode) after showing the pet window."
             }
-            Write-Host 'MAOTAO.exe is running and its pet window is visible.'
+            Write-Host 'MAOTAO.exe is running with a visible non-empty WebView2 pet window.'
             return
         }
         Start-Sleep -Milliseconds 250

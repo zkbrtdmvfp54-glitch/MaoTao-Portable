@@ -33,3 +33,23 @@ export function pizzaCatViewport(scale = 1) {
     height
   };
 }
+
+function scaledSceneViewport(baseW, baseH, centerX, centerY, scale = 1) {
+  const safeScale = Number.isFinite(scale) ? Math.max(0.55, Math.min(1.45, scale)) : 1;
+  const width = Math.min(GAME_WINDOW_WIDTH, Math.max(220, Math.round(baseW * safeScale)));
+  const height = Math.min(GAME_WINDOW_HEIGHT, Math.max(180, Math.round(baseH * safeScale)));
+  return {
+    x: Math.max(0, Math.min(GAME_WINDOW_WIDTH - width, Math.round(centerX - width / 2))),
+    y: Math.max(0, Math.min(GAME_WINDOW_HEIGHT - height, Math.round(centerY - height / 2))),
+    width,
+    height
+  };
+}
+
+export function wokSceneViewport(scale = 1) {
+  return scaledSceneViewport(492, 352, 310, 206, scale);
+}
+
+export function pizzaSceneViewport(scale = 1) {
+  return scaledSceneViewport(492, 332, 310, 194, scale);
+}

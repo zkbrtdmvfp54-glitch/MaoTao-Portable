@@ -653,10 +653,13 @@ fn position_menu_near_cursor(app: &AppHandle, win: &WebviewWindow) {
                 .unwrap_or(Ok(PhysicalPosition::new(600.0, 400.0)))
         })
         .unwrap_or(PhysicalPosition::new(600.0, 400.0));
-    let (wx, wy, ww, wh, dpr) = monitor_work_area(win, "current", None);
-    let mw = (MENU_W * dpr).round() as i32;
-    let mh = (MENU_H * dpr).round() as i32;
+    let (wx, wy, ww, wh, dpr) = monitor_work_area_at(win, cursor.x, cursor.y);
     let pad = (8.0 * dpr).round() as i32;
+    let max_w = (ww - pad * 2).max(260);
+    let max_h = (wh - pad * 2).max(320);
+    let mw = ((MENU_W * dpr).round() as i32).min(max_w);
+    let mh = ((MENU_H * dpr).round() as i32).min(max_h);
+    let _ = win.set_size(TauriSize::Physical(PhysicalSize::new(mw as u32, mh as u32)));
     let mut x = (cursor.x - mw as f64 * 0.5).round() as i32;
     let mut y = (cursor.y - mh as f64 + 30.0 * dpr).round() as i32;
     if y < wy + pad {

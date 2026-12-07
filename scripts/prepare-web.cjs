@@ -22,6 +22,8 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
 copyDir(path.join(ROOT, 'src', 'renderer'), path.join(OUT, 'src', 'renderer'));
+fs.copyFileSync(path.join(ROOT, 'src', 'desktop-wardrobe.js'), path.join(OUT, 'src', 'desktop-wardrobe.js'));
+fs.copyFileSync(path.join(ROOT, 'src', 'ui-tokens.css'), path.join(OUT, 'src', 'ui-tokens.css'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'audio'), path.join(OUT, 'assets', 'pet', 'audio'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'processed'), path.join(OUT, 'assets', 'pet', 'processed'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'animations'), path.join(OUT, 'assets', 'pet', 'animations'));

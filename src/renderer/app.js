@@ -41,11 +41,16 @@ window.addEventListener('resize', () => {
   renderer?.scale();
 });
 let statusTimeout;
-function notify(message) {
+function notify(message, { persist = false, isError = false } = {}) {
   status.textContent = message;
+  status.classList.toggle('is-error', Boolean(isError));
   status.classList.add('visible');
   clearTimeout(statusTimeout);
-  statusTimeout = setTimeout(() => status.classList.remove('visible'), 1500);
+  if (!persist) {
+    statusTimeout = setTimeout(() => {
+      status.classList.remove('visible', 'is-error');
+    }, 1500);
+  }
 }
 
 async function start() {
@@ -142,5 +147,5 @@ async function start() {
 }
 start().catch(error => {
   console.error('宠物素材或界面启动失败', error);
-  notify('宠物素材载入失败');
+  notify('毛桃加载失败，请右键托盘复位或检查安装文件', { persist: true, isError: true });
 });

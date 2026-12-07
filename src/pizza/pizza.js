@@ -1,5 +1,6 @@
-import { FULL_GAME_VIEWPORT, GAME_WINDOW_HEIGHT, GAME_WINDOW_WIDTH, pizzaCatViewport } from '../game-window-viewport.mjs';
+import { FULL_GAME_VIEWPORT, GAME_WINDOW_HEIGHT, GAME_WINDOW_WIDTH, pizzaCatViewport, pizzaSceneViewport } from '../game-window-viewport.mjs';
 import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
+import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 configureDesktopCatHoods();
 const api = window.maotao;
@@ -129,6 +130,7 @@ let windowDragActive = false;
 let dragStart = null;
 let edgePeekSide = null;
 let peekPressTimer = null;
+let activeTrial = null;
 
 function copy(value) { return JSON.parse(JSON.stringify(value)); }
 function loadSave() {
@@ -168,9 +170,10 @@ function loadSave() {
   return result;
 }
 function persist() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+  const cleanSave = stripTransientTrial(save);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(cleanSave)); }
   catch (error) { console.warn('猫猫披萨存档写入失败', error); }
-  api?.syncSave?.(save);
+  api?.syncSave?.(attachTransientTrial(cleanSave, activeTrial));
 }
 function showToast(message, duration = 1500) {
   els.toast.textContent = message;
@@ -241,57 +244,130 @@ function gameAction() {
     showToast('料铺好了，毛桃送进窑炉啦！', 1500);
   }
 }
+function effectivePizzaSlot(slot) {
+  return activeTrial?.slot === slot ? activeTrial.id : save[slot];
+}
+
+function applyPizzaVisuals() {
+  if (!catApi) return;
+  catApi.setOptions({
+    coat: effectivePizzaSlot('coat'),
+    accessory: effectivePizzaSlot('hat'),
+    neckAccessory: effectivePizzaSlot('neck') || 'none',
+    eyeColor: save.eyeColor || 'auto',
+    eyeHighlight: save.eyeHighlight || 'sparkle',
+    eyeStyle: save.eyeStyle || 'auto'
+  });
+}
+
+function clearPizzaTrial({ restore = true } = {}) {
+  if (!activeTrial) return;
+  activeTrial = null;
+  if (restore) {
+    applyPizzaVisuals();
+    api?.syncSave?.(attachTransientTrial(save, null));
+  }
+}
+
+function confirmPizzaTrialPurchase() {
+  if (!activeTrial) return;
+  const unlockMap = { coats: 'unlockedCoats', hats: 'unlockedHats', necks: 'unlockedNecks' };
+  const unlockKey = unlockMap[activeTrial.group];
+  const { slot, id, name } = activeTrial;
+  const res = confirmWardrobeTrial({
+    trial: activeTrial,
+    coins: save.coins,
+    unlockedList: save[unlockKey]
+  });
+  if (!res.ok) {
+    showToast('金币不足，再烤几张披萨就能解锁。');
+    renderOptions();
+    return;
+  }
+  save.coins = res.coins;
+  save[unlockKey] = res.unlocked;
+  save[slot] = id;
+  activeTrial = null;
+  persist();
+  applyPizzaVisuals();
+  updateCoins();
+  renderOptions();
+  showToast(`已购买并穿戴${name}！`);
+}
+
 function setPanel(open) {
   if (open && isStowed) {
     manuallyStowed = false;
-    setStowed(false);
+    setStowed(false, { resize: false });
+  }
+  if (!open && activeTrial) {
+    clearPizzaTrial({ restore: true });
   }
   els.panel.hidden = !open;
   els.toggle.setAttribute('aria-expanded', String(open));
   if (open) renderOptions();
+  syncWindowViewport().catch(() => {});
   scheduleMask();
 }
 function renderOptions() {
+  const existingBanner = els.panel.querySelector('.trial-banner');
+  if (existingBanner) existingBanner.remove();
+  if (activeTrial) {
+    const banner = createTrialBannerElement({
+      trial: activeTrial,
+      coins: save.coins,
+      onConfirm: confirmPizzaTrialPurchase,
+      onCancel: () => {
+        clearPizzaTrial({ restore: true });
+        renderOptions();
+        showToast('已取消试穿，恢复原装扮。');
+      }
+    });
+    if (banner) els.panel.prepend(banner);
+  }
   const make = (list, unlocked, selected, root, kind) => {
     root.replaceChildren();
     for (const item of list) {
       const button = document.createElement('button');
       const owns = unlocked.includes(item.id);
+      const isTrial = activeTrial?.slot === kind && activeTrial?.id === item.id;
       button.type = 'button';
-      button.textContent = owns ? item.name : item.name + ' · ' + item.cost;
+      button.textContent = owns ? item.name : isTrial ? `${item.name} · 试穿中` : `${item.name} · 试穿 (${item.cost})`;
       button.dataset.kind = kind;
       button.dataset.id = item.id;
       button.setAttribute('aria-pressed', String(selected === item.id));
-      button.disabled = !owns && save.coins < item.cost;
       root.append(button);
     }
   };
-  make(coats, save.unlockedCoats, save.coat, els.coats, 'coat');
-  make(hats, save.unlockedHats, save.hat, els.hats, 'hat');
+  make(coats, save.unlockedCoats, effectivePizzaSlot('coat'), els.coats, 'coat');
+  make(hats, save.unlockedHats, effectivePizzaSlot('hat'), els.hats, 'hat');
   els.size.value = String(Math.round(save.scale * 100));
   els.sizeValue.textContent = Math.round(save.scale * 100) + '%';
 }
 function changeStyle(event) {
   const button = event.target.closest('button[data-kind]');
   if (!button) return;
-  const group = button.dataset.kind === 'coat' ? 'unlockedCoats' : 'unlockedHats';
+  const kind = button.dataset.kind;
+  const groupName = kind === 'coat' ? 'coats' : 'hats';
+  const unlockKey = kind === 'coat' ? 'unlockedCoats' : 'unlockedHats';
   const item = [...coats, ...hats].find(option => option.id === button.dataset.id);
   if (!item) return;
-  if (!save[group].includes(item.id)) {
-    if (save.coins < item.cost) return showToast('金币不足，再烤几张披萨就能解锁。');
-    save.coins -= item.cost;
-    save[group].push(item.id);
+  const owned = save[unlockKey].includes(item.id);
+  const sel = selectWardrobeItem({ item, group: groupName, slot: kind, owned });
+  if (sel.mode === 'equip') {
+    if (activeTrial?.slot === kind) activeTrial = null;
+    save[kind] = item.id;
+    persist();
+    applyPizzaVisuals();
+    updateCoins();
+    renderOptions();
+  } else if (sel.mode === 'trial') {
+    activeTrial = sel.trial;
+    applyPizzaVisuals();
+    api?.syncSave?.(attachTransientTrial(save, activeTrial));
+    renderOptions();
+    showToast(`正在试穿${item.name}（确认购买需 ${item.cost} 金币）。`);
   }
-  if (group === 'unlockedCoats') {
-    save.coat = item.id;
-    catApi?.setOptions({ coat: item.id });
-  } else {
-    save.hat = item.id;
-    catApi?.setOptions({ accessory: item.id });
-  }
-  persist();
-  updateCoins();
-  renderOptions();
 }
 function applyPizzaScale() {
   const sc = save?.scale || 1;
@@ -362,7 +438,10 @@ function applyWindowViewport(viewport) {
   }
 }
 function syncWindowViewport() {
-  const viewport = isStowed ? catWindowViewport() : FULL_GAME_VIEWPORT;
+  const scale = save?.scale || 1;
+  const viewport = isStowed
+    ? catWindowViewport()
+    : (!els.panel.hidden ? FULL_GAME_VIEWPORT : pizzaSceneViewport(scale));
   return api.setWindowViewport(viewport).then(() => applyWindowViewport(viewport));
 }
 function setStowed(value, options = {}) {
@@ -541,7 +620,7 @@ async function start() {
     save.scale = Number(els.size.value) / 100;
     applyPizzaScale();
     els.sizeValue.textContent = els.size.value + '%';
-    if (isStowed) syncWindowViewport().catch(() => {});
+    syncWindowViewport().catch(() => {});
     persist();
   });
   els.stage.addEventListener('pointerdown', pointerDown);
@@ -573,28 +652,32 @@ async function start() {
   api.onStowToggle?.(toggleManualStow);
   api.onSaveSync?.(next => {
     if (!next || typeof next !== 'object') return;
-    const prevCoat = save.coat;
-    save = next;
+    const prevCoat = effectivePizzaSlot('coat');
+    activeTrial = extractTransientTrial(next);
+    save = stripTransientTrial(next);
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
     if (catApi) {
-      const coatChanged = save.coat !== prevCoat;
-      if (coatChanged && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.coat);
+      const nextCoat = effectivePizzaSlot('coat');
+      const coatChanged = nextCoat !== prevCoat;
+      if (coatChanged && catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(nextCoat);
       catApi.setOptions({
-        ...(coatChanged && catApi.switchCoatWithHandover ? {} : { coat: save.coat }),
-        accessory: save.hat, neckAccessory: save.neck || 'none',
+        ...(coatChanged && catApi.switchCoatWithHandover ? {} : { coat: nextCoat }),
+        accessory: effectivePizzaSlot('hat'), neckAccessory: effectivePizzaSlot('neck') || 'none',
         eyeColor: save.eyeColor || 'auto', eyeHighlight: save.eyeHighlight || 'sparkle', eyeStyle: save.eyeStyle || 'auto'
       });
     }
     applyPizzaScale();
-    if (isStowed) syncWindowViewport().catch(() => {});
+    syncWindowViewport().catch(() => {});
     pizza3d?.setEnabledToppings?.(save.enabledToppings);
     if (gameState === 'ADDING' && toppings === 0 && pizza3d) {
       pizza3d.setRecipe(save.favoritePizzaId && save.cookbook?.[save.favoritePizzaId] ? save.favoritePizzaId : save.pies);
       updateProgress();
     }
     updateCoins();
+    if (!els.panel.hidden) renderOptions();
     scheduleMask();
   });
+  syncWindowViewport().catch(() => {});
   scheduleMask();
   window.addEventListener('beforeunload', () => {
     clearTimeout(resetTimer);

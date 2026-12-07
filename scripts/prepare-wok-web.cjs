@@ -24,6 +24,7 @@ copyDir(path.join(ROOT, 'src', 'wok'), path.join(OUT, 'src', 'wok'));
 fs.copyFileSync(path.join(ROOT, 'src', 'desktop-wardrobe.js'), path.join(OUT, 'src', 'desktop-wardrobe.js'));
 fs.copyFileSync(path.join(ROOT, 'src', 'ui-tokens.css'), path.join(OUT, 'src', 'ui-tokens.css'));
 fs.copyFileSync(path.join(ROOT, 'src', 'game-window-viewport.mjs'), path.join(OUT, 'src', 'game-window-viewport.mjs'));
+fs.copyFileSync(path.join(ROOT, 'src', 'shared-wardrobe-trial.mjs'), path.join(OUT, 'src', 'shared-wardrobe-trial.mjs'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws'), path.join(OUT, 'assets', 'pet', 'third-party', '7paws'));
 
 const catSvgSrc = path.join(ROOT, 'assets', 'pet', 'processed', 'cat.svg');

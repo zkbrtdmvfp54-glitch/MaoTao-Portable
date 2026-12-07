@@ -22,6 +22,7 @@ fs.copyFileSync(path.join(ROOT, 'src', 'ui-tokens.css'), path.join(OUT, 'src', '
 fs.mkdirSync(path.join(OUT, 'src', 'wok'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'src', 'wok', 'cat-hoods.js'), path.join(OUT, 'src', 'wok', 'cat-hoods.js'));
 fs.copyFileSync(path.join(ROOT, 'src', 'game-window-viewport.mjs'), path.join(OUT, 'src', 'game-window-viewport.mjs'));
+fs.copyFileSync(path.join(ROOT, 'src', 'shared-wardrobe-trial.mjs'), path.join(OUT, 'src', 'shared-wardrobe-trial.mjs'));
 copyDir(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws'), path.join(OUT, 'assets', 'pet', 'third-party', '7paws'));
 
 const catSvg = path.join(ROOT, 'assets', 'pet', 'processed', 'cat.svg');

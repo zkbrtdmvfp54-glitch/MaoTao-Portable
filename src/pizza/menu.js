@@ -1,5 +1,6 @@
 import { catPreviewSvg, pizzaIconSvg, toppingIconSvg } from './cat-preview.js';
 import { appendDesktopHeadwear } from '../desktop-wardrobe.js';
+import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 const api = window.maotao;
 const SAVE_KEY = 'maotao_pizza_save_v1';
@@ -152,6 +153,7 @@ const defaultSave = {
 let save = null;
 let currentTab = 'appearance';
 let wardrobeSub = 'head';
+let activeTrial = null;
 
 const els = {
   header: document.getElementById('drag-header'),
@@ -202,27 +204,68 @@ function loadSave() {
 }
 
 function persistAndSync() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
-  api?.syncSave?.(save);
+  const cleanSave = stripTransientTrial(save);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(cleanSave)); } catch {}
+  api?.syncSave?.(attachTransientTrial(cleanSave, activeTrial));
+}
+
+function effectiveSlot(slot) {
+  return activeTrial?.slot === slot ? activeTrial.id : save[slot];
+}
+
+function confirmMenuTrialPurchase() {
+  if (!activeTrial) return;
+  const unlockMap = { coats: 'unlockedCoats', hats: 'unlockedHats', necks: 'unlockedNecks' };
+  const unlockKey = unlockMap[activeTrial.group];
+  const { slot, id } = activeTrial;
+  const res = confirmWardrobeTrial({
+    trial: activeTrial,
+    coins: save.coins,
+    unlockedList: save[unlockKey]
+  });
+  if (!res.ok) { render(); return; }
+  save.coins = res.coins;
+  save[unlockKey] = res.unlocked;
+  save[slot] = id;
+  activeTrial = null;
+  persistAndSync();
+  render();
+}
+
+function appendTrialBannerIfActive(frag) {
+  if (!activeTrial) return;
+  const banner = createTrialBannerElement({
+    trial: activeTrial,
+    coins: save.coins,
+    onConfirm: confirmMenuTrialPurchase,
+    onCancel: () => {
+      activeTrial = null;
+      api?.syncSave?.(attachTransientTrial(save, null));
+      render();
+    }
+  });
+  if (banner) frag.appendChild(banner);
 }
 
 function renderAppearance() {
   const frag = document.createDocumentFragment();
+  appendTrialBannerIfActive(frag);
   const h = document.createElement('div');
   h.className = 'section-head';
   h.innerHTML = '<span>选择花色</span><span>全系 12 款</span>';
   const grid = document.createElement('div');
   grid.className = 'coat-grid';
+  const curCoat = effectiveSlot('coat');
   for (const c of wardrobe.coats) {
     const owned = save.unlockedCoats.includes(c.id);
-    const active = save.coat === c.id;
+    const active = curCoat === c.id;
+    const isTrial = activeTrial?.group === 'coats' && activeTrial?.id === c.id;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `coat-swatch-item${active ? ' active' : ''}`;
     btn.dataset.group = 'coats';
     btn.dataset.id = c.id;
-    btn.disabled = !owned && save.coins < c.cost;
-    btn.innerHTML = `<span class="coat-swatch-circle">${catPreviewSvg(c.id, 'coat')}</span><span class="coat-swatch-name">${c.name}</span>${owned ? '' : `<span class="coat-swatch-cost">🪙 ${c.cost}</span>`}`;
+    btn.innerHTML = `<span class="coat-swatch-circle">${catPreviewSvg(c.id, 'coat')}</span><span class="coat-swatch-name">${c.name}</span>${owned ? '' : `<span class="coat-swatch-cost">${isTrial ? '试穿中' : `🪙 ${c.cost}`}</span>`}`;
     grid.appendChild(btn);
   }
   frag.append(h, grid);
@@ -277,6 +320,7 @@ function renderAppearance() {
 
 function renderWardrobe() {
   const frag = document.createDocumentFragment();
+  appendTrialBannerIfActive(frag);
   const sub = document.createElement('div');
   sub.className = 'wardrobe-subtabs';
   sub.innerHTML = `
@@ -288,18 +332,19 @@ function renderWardrobe() {
   const group = wardrobeSub === 'head' ? 'hats' : 'necks';
   const unlockKey = wardrobeSub === 'head' ? 'unlockedHats' : 'unlockedNecks';
   const slot = wardrobeSub === 'head' ? 'hat' : 'neck';
-  const coatId = save.coat || 'silvertabby';
+  const coatId = effectiveSlot('coat') || 'silvertabby';
+  const curSlotVal = effectiveSlot(slot);
   for (const item of wardrobe[group]) {
     const owned = save[unlockKey].includes(item.id);
-    const active = save[slot] === item.id;
+    const active = curSlotVal === item.id;
+    const isTrial = activeTrial?.group === group && activeTrial?.id === item.id;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `w-card${active ? ' active' : ''}`;
     card.dataset.group = group;
     card.dataset.id = item.id;
-    card.disabled = !owned && save.coins < item.cost;
     const badgeHtml = item.badge ? `<span class="w-badge">${item.badge}</span>` : '';
-    const meta = active ? '佩戴中' : owned ? (item.id === 'none' ? '未佩戴' : '已拥有') : `🪙 ${item.cost}`;
+    const meta = active && owned ? '佩戴中' : isTrial ? '试穿中' : owned ? (item.id === 'none' ? '未佩戴' : '已拥有') : `试穿 · 🪙 ${item.cost}`;
     card.innerHTML = `${badgeHtml}<span class="w-thumb">${catPreviewSvg(coatId, wardrobeSub, item)}</span><span class="w-name">${item.name}</span><span class="w-meta">${meta}</span>`;
     grid.appendChild(card);
   }
@@ -398,7 +443,10 @@ render();
 els.header.addEventListener('pointerdown', e => {
   if (e.button === 0 && !e.target.closest('button')) api?.menuDragStart?.();
 });
-els.closeBtn.addEventListener('click', () => api?.closeMenu?.());
+els.closeBtn.addEventListener('click', () => {
+  if (activeTrial) { activeTrial = null; api?.syncSave?.(attachTransientTrial(save, null)); }
+  api?.closeMenu?.();
+});
 els.btnHide.addEventListener('click', () => api?.toggleVisible?.());
 els.btnStow.addEventListener('click', () => api?.toggleStow?.());
 els.btnQuit.addEventListener('click', () => api?.quitApp?.());
@@ -464,13 +512,16 @@ els.panel.addEventListener('click', e => {
   }[group];
   const item = wardrobe[group]?.find(x => x.id === id);
   if (!meta || !item) return;
-  if (!save[meta.unlockKey].includes(id)) {
-    if (save.coins < item.cost) return;
-    save.coins -= item.cost;
-    save[meta.unlockKey].push(id);
+  const owned = save[meta.unlockKey].includes(id);
+  const sel = selectWardrobeItem({ item, group, slot: meta.slot, owned });
+  if (sel.mode === 'equip') {
+    if (activeTrial?.slot === meta.slot) activeTrial = null;
+    save[meta.slot] = id;
+    persistAndSync();
+  } else if (sel.mode === 'trial') {
+    activeTrial = sel.trial;
+    api?.syncSave?.(attachTransientTrial(save, activeTrial));
   }
-  save[meta.slot] = id;
-  persistAndSync();
   render();
 });
 
@@ -483,4 +534,10 @@ els.panel.addEventListener('input', e => {
 });
 
 api?.onMenuOpen?.(() => { save = loadSave(); render(); });
-api?.onSaveSync?.(next => { if (next) { save = next; render(); } });
+api?.onSaveSync?.(next => {
+  if (next) {
+    activeTrial = extractTransientTrial(next);
+    save = stripTransientTrial(next);
+    render();
+  }
+});
