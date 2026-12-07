@@ -51,5 +51,5 @@ export function wokSceneViewport(scale = 1) {
 }
 
 export function pizzaSceneViewport(scale = 1) {
-  return scaledSceneViewport(492, 332, 310, 194, scale);
+  return scaledSceneViewport(596, 344, 310, 196, scale);
 }

@@ -437,11 +437,14 @@ function applyWindowViewport(viewport) {
     els.stage.style.position = 'absolute';
   }
 }
-function syncWindowViewport() {
+function currentViewport() {
   const scale = save?.scale || 1;
-  const viewport = isStowed
-    ? catWindowViewport()
-    : (!els.panel.hidden ? FULL_GAME_VIEWPORT : pizzaSceneViewport(scale));
+  if (isStowed) return catWindowViewport();
+  if (!els.panel.hidden) return FULL_GAME_VIEWPORT;
+  return pizzaSceneViewport(scale);
+}
+function syncWindowViewport() {
+  const viewport = currentViewport();
   return api.setWindowViewport(viewport).then(() => applyWindowViewport(viewport));
 }
 function setStowed(value, options = {}) {
@@ -473,14 +476,13 @@ function toggleManualStow() {
   syncStowed();
 }
 function dragScenePoint(event) {
-  const rect = els.stage.getBoundingClientRect();
-  const w = rect.width || PET_WINDOW_WIDTH;
-  const h = rect.height || PET_WINDOW_HEIGHT;
+  const vp = currentViewport();
+  const w = window.innerWidth || vp.width || PET_WINDOW_WIDTH;
+  const h = window.innerHeight || vp.height || PET_WINDOW_HEIGHT;
   return {
-    // The native drag command expects logical coordinates in the 620x403 window,
-    // then converts those to physical pixels. Keep this in sync with tauri.conf.json.
-    x: Math.max(0, Math.min(PET_WINDOW_WIDTH, (event.clientX - rect.left) * PET_WINDOW_WIDTH / w)),
-    y: Math.max(0, Math.min(PET_WINDOW_HEIGHT, (event.clientY - rect.top) * PET_WINDOW_HEIGHT / h))
+    // The native drag command expects coordinates inside the active viewport (0..vp.width, 0..vp.height).
+    x: Math.max(0, Math.min(vp.width, event.clientX * vp.width / w)),
+    y: Math.max(0, Math.min(vp.height, event.clientY * vp.height / h))
   };
 }
 function beginCatDrag() {
@@ -491,6 +493,7 @@ function beginCatDrag() {
   activeDrag.moved = true;
   windowDragActive = true;
   catApi?.setDragging?.(true);
+  pizza3d?.setStowed?.(true);
   pizza3d?.setDragging?.(true);
   if (activeDrag.tucked) {
     activeDrag.startPromise = Promise.resolve(api.dragStartFromEdgePeek?.()).then(() => {
@@ -537,7 +540,7 @@ function pointerDown(event) {
   const part = pizza3d?.hitPart?.(event.clientX, event.clientY, els.host);
   const point = eventPoint(event);
   const sc = save?.scale || 1;
-  const inCatBody = Math.abs(point.x - 400) <= 145 * sc && point.y >= 260 - 220 * sc && point.y <= 260 + 50 * sc;
+  const inCatBody = Math.abs(point.x - 400) <= 150 * sc && point.y >= 260 - 240 * sc && point.y <= 260 + 55 * sc;
   if (part || inCatBody) {
     dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
@@ -565,6 +568,7 @@ async function pointerUp(event) {
     edgePeekSide = nextSide === 'left' || nextSide === 'right' ? nextSide : null;
     catApi?.setEdgePeek?.(edgePeekSide);
     windowDragActive = false;
+    pizza3d?.setStowed?.(manuallyStowed || Boolean(edgePeekSide));
     syncStowed();
   } else if (tucked) {
     pizza3d?.poke?.('head');
