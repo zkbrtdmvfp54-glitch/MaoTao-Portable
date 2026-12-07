@@ -430,7 +430,8 @@ fn pizza_edge_peek_press(app: AppHandle, held: bool) {
         return;
     };
     let needs_unignore = {
-        let Ok(mut g) = app.state::<AppState>().0.lock() else {
+        let state = app.state::<AppState>();
+        let Ok(mut g) = state.0.lock() else {
             return;
         };
         if g.edge_peek.is_none() {

@@ -3,7 +3,7 @@ name: Release MAOTAO Wok macOS
 on:
   push:
     tags:
-      - 'wok-v*-macos'
+      - 'wok-macos-v*'
 
 permissions:
   contents: write
@@ -90,7 +90,7 @@ jobs:
       - name: Resolve existing Wok release tag
         id: release
         shell: bash
-        run: echo "tag=${GITHUB_REF_NAME%-macos}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=wok-${GITHUB_REF_NAME#wok-macos-}" >> "$GITHUB_OUTPUT"
 
       - name: Publish macOS DMGs to the existing release
         uses: softprops/action-gh-release@v2

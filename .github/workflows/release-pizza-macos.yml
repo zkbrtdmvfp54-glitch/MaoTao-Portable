@@ -3,7 +3,7 @@ name: Release MAOTAO Pizza macOS
 on:
   push:
     tags:
-      - 'pizza-v*-macos'
+      - 'pizza-macos-v*'
 
 permissions:
   contents: write
@@ -90,7 +90,7 @@ jobs:
       - name: Resolve existing Pizza release tag
         id: release
         shell: bash
-        run: echo "tag=${GITHUB_REF_NAME%-macos}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=pizza-${GITHUB_REF_NAME#pizza-macos-}" >> "$GITHUB_OUTPUT"
 
       - name: Publish macOS DMGs to the existing release
         uses: softprops/action-gh-release@v2
