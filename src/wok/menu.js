@@ -1,5 +1,6 @@
 import { catPreviewSvg, foodIconSvg, dishIconSvg } from './cat-preview.js';
 import { appendDesktopHeadwear } from '../desktop-wardrobe.js';
+import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 const api = window.maotao;
 const STORAGE_KEY = 'maotao_wok_save_v1';
@@ -141,6 +142,7 @@ let recipes = null;
 let save = null;
 let currentTab = 'appearance';
 let wardrobeSub = 'head';
+let activeTrial = null;
 
 const els = {
   header: document.getElementById('drag-header'),
@@ -227,8 +229,47 @@ function loadSave() {
 }
 
 function persistAndSync() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch {}
-  api?.syncSave?.(save);
+  const cleanSave = stripTransientTrial(save);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanSave)); } catch {}
+  api?.syncSave?.(attachTransientTrial(cleanSave, activeTrial));
+}
+
+function effectiveEquipped() {
+  const eq = { ...save.equipped };
+  if (activeTrial?.slot) eq[activeTrial.slot] = activeTrial.id;
+  return eq;
+}
+
+function confirmMenuTrialPurchase() {
+  if (!activeTrial) return;
+  const { group, slot, id } = activeTrial;
+  const res = confirmWardrobeTrial({
+    trial: activeTrial,
+    coins: save.coins,
+    unlockedList: save.unlocked[group]
+  });
+  if (!res.ok) { render(); return; }
+  save.coins = res.coins;
+  save.unlocked[group] = res.unlocked;
+  save.equipped[slot] = id;
+  activeTrial = null;
+  persistAndSync();
+  render();
+}
+
+function appendTrialBannerIfActive(frag) {
+  if (!activeTrial) return;
+  const banner = createTrialBannerElement({
+    trial: activeTrial,
+    coins: save.coins,
+    onConfirm: confirmMenuTrialPurchase,
+    onCancel: () => {
+      activeTrial = null;
+      api?.syncSave?.(attachTransientTrial(save, null));
+      render();
+    }
+  });
+  if (banner) frag.appendChild(banner);
 }
 
 function updateHeader() {
@@ -240,6 +281,8 @@ function updateHeader() {
 
 function renderAppearance() {
   const frag = document.createDocumentFragment();
+  appendTrialBannerIfActive(frag);
+  const eq = effectiveEquipped();
   const h = document.createElement('div');
   h.className = 'section-head';
   h.innerHTML = '<span>选择花色</span><span>全系 12 款</span>';
@@ -247,15 +290,15 @@ function renderAppearance() {
   grid.className = 'coat-grid';
   for (const c of wardrobe.coats) {
     const owned = save.unlocked.coats.includes(c.id);
-    const active = save.equipped.coat === c.id;
+    const active = eq.coat === c.id;
+    const isTrial = activeTrial?.group === 'coats' && activeTrial?.id === c.id;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `coat-swatch-item${active ? ' active' : ''}`;
     btn.dataset.action = 'wardrobe';
     btn.dataset.group = 'coats';
     btn.dataset.id = c.id;
-    btn.disabled = !owned && save.coins < c.cost;
-    btn.innerHTML = `<span class="coat-swatch-circle">${catPreviewSvg(c.id, 'coat')}</span><span class="coat-swatch-name">${c.name}</span>${owned ? '' : `<span class="coat-swatch-cost">🪙 ${c.cost}</span>`}`;
+    btn.innerHTML = `<span class="coat-swatch-circle">${catPreviewSvg(c.id, 'coat')}</span><span class="coat-swatch-name">${c.name}</span>${owned ? '' : `<span class="coat-swatch-cost">${isTrial ? '试穿中' : `🪙 ${c.cost}`}</span>`}`;
     grid.appendChild(btn);
   }
   frag.append(h, grid);
@@ -364,6 +407,7 @@ function renderPrep() {
 
 function renderWardrobe() {
   const frag = document.createDocumentFragment();
+  appendTrialBannerIfActive(frag);
   const sub = document.createElement('div');
   sub.className = 'wardrobe-subtabs';
   sub.innerHTML = `
@@ -374,19 +418,20 @@ function renderWardrobe() {
   grid.className = 'wardrobe-grid';
   const group = wardrobeSub === 'head' ? 'hats' : 'necks';
   const slot = wardrobeSub === 'head' ? 'hat' : 'neck';
-  const coatId = save.equipped.coat || 'silvertabby';
+  const eq = effectiveEquipped();
+  const coatId = eq.coat || 'silvertabby';
   for (const item of wardrobe[group]) {
     const owned = save.unlocked[group].includes(item.id);
-    const active = save.equipped[slot] === item.id;
+    const active = eq[slot] === item.id;
+    const isTrial = activeTrial?.group === group && activeTrial?.id === item.id;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = `w-card${active ? ' active' : ''}`;
     card.dataset.action = 'wardrobe';
     card.dataset.group = group;
     card.dataset.id = item.id;
-    card.disabled = !owned && save.coins < item.cost;
     const badgeHtml = item.badge ? `<span class="w-badge">${item.badge}</span>` : '';
-    const meta = active ? '佩戴中' : owned ? (item.id === 'none' ? '未佩戴' : '已拥有') : `🪙 ${item.cost}`;
+    const meta = active && owned ? '佩戴中' : isTrial ? '试穿中' : owned ? (item.id === 'none' ? '未佩戴' : '已拥有') : `试穿 · 🪙 ${item.cost}`;
     card.innerHTML = `${badgeHtml}<span class="w-thumb">${catPreviewSvg(coatId, wardrobeSub, item)}</span><span class="w-name">${item.name}</span><span class="w-meta">${meta}</span>`;
     grid.appendChild(card);
   }
@@ -547,13 +592,16 @@ async function init() {
       const item = wardrobe[group]?.find(x => x.id === id);
       const key = { coats: 'coat', hats: 'hat', necks: 'neck', woks: 'wok', spatulas: 'spatula' }[group];
       if (!item || !key) return;
-      if (!save.unlocked[group].includes(id)) {
-        if (save.coins < item.cost) return;
-        save.coins -= item.cost;
-        save.unlocked[group].push(id);
+      const owned = save.unlocked[group].includes(id);
+      const sel = selectWardrobeItem({ item, group, slot: key, owned });
+      if (sel.mode === 'equip') {
+        if (activeTrial && activeTrial.slot === key) activeTrial = null;
+        save.equipped[key] = id;
+        persistAndSync();
+      } else if (sel.mode === 'trial') {
+        activeTrial = sel.trial;
+        api?.syncSave?.(attachTransientTrial(save, activeTrial));
       }
-      save.equipped[key] = id;
-      persistAndSync();
       render();
     } else if (action === 'favorite') {
       save.favoriteRecipeId = save.favoriteRecipeId === id ? null : id;
@@ -571,7 +619,13 @@ async function init() {
   });
 
   api.onMenuOpen?.(() => { save = loadSave(); render(); });
-  api.onSaveSync?.(next => { if (next) { save = next; render(); } });
+  api.onSaveSync?.(next => {
+    if (next) {
+      activeTrial = extractTransientTrial(next);
+      save = stripTransientTrial(next);
+      render();
+    }
+  });
 }
 
 init();

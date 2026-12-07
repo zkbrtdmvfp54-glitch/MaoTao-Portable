@@ -1,4 +1,5 @@
 import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
+import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 configureDesktopCatHoods();
 const api = window.maotao;
@@ -145,6 +146,7 @@ let batch = null;
 let toastTimer = null;
 let resetTimer = null;
 let maskFrame = 0;
+let activeTrial = null;
 let dragStart = null;
 let wokDrag = null;
 let isStowed = false;
@@ -233,9 +235,10 @@ function loadSave() {
   return result;
 }
 function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); }
+  const cleanSave = stripTransientTrial(save);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanSave)); }
   catch (error) { console.warn('猫猫炒菜存档写入失败', error); }
-  api?.syncSave?.(save);
+  api?.syncSave?.(attachTransientTrial(cleanSave, activeTrial));
 }
 function showToast(message, duration = 1500, servingToast = false) {
   els.toast.textContent = message;
@@ -351,13 +354,20 @@ function applyCatScale() {
   }
 }
 
+function effectiveEquipped() {
+  const eq = { ...save.equipped };
+  if (activeTrial?.slot) eq[activeTrial.slot] = activeTrial.id;
+  return eq;
+}
+
 function updateCookVisuals() {
   if (!wokScene) return;
-  wokScene.setWok(save.equipped.wok);
-  wokScene.setSpatula(save.equipped.spatula);
-  setHat(save.equipped.hat);
+  const eq = effectiveEquipped();
+  wokScene.setWok(eq.wok);
+  wokScene.setSpatula(eq.spatula);
+  setHat(eq.hat);
   catApi?.setOptions?.({
-    neckAccessory: save.equipped.neck || 'apron',
+    neckAccessory: eq.neck || 'apron',
     eyeColor: save.eyeColor || 'auto',
     eyeHighlight: save.eyeHighlight || 'sparkle',
     eyeStyle: save.eyeStyle || 'auto'
@@ -588,11 +598,69 @@ function renderItems(group) {
     : '勾选的项目会出现在桌宠两侧的备菜盒里。';
 }
 
+function applyTrialCoatPreview() {
+  const coatId = activeTrial?.slot === 'coat' ? activeTrial.id : (save.equipped.coat || 'silvertabby');
+  if (catApi) {
+    if (catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(coatId);
+    else catApi.setOptions({ coat: coatId });
+  }
+}
+
+function clearWokTrial({ restore = true } = {}) {
+  if (!activeTrial) return;
+  const prevSlot = activeTrial.slot;
+  activeTrial = null;
+  if (restore) {
+    if (prevSlot === 'coat') applyTrialCoatPreview();
+    updateCookVisuals();
+    api?.syncSave?.(attachTransientTrial(save, null));
+  }
+}
+
+function confirmWokTrialPurchase() {
+  if (!activeTrial) return;
+  const { group, slot, id, name } = activeTrial;
+  const res = confirmWardrobeTrial({
+    trial: activeTrial,
+    coins: save.coins,
+    unlockedList: save.unlocked[group]
+  });
+  if (!res.ok) {
+    showToast('金币不够，再炒几锅攒一攒。');
+    renderDrawer();
+    return;
+  }
+  save.coins = res.coins;
+  save.unlocked[group] = res.unlocked;
+  save.equipped[slot] = id;
+  activeTrial = null;
+  persist();
+  if (slot === 'coat') applyTrialCoatPreview();
+  updateCookVisuals();
+  renderDrawer();
+  showToast(`已购买并穿戴${name}！`);
+}
+
 function renderWardrobe() {
+  const frag = document.createDocumentFragment();
+  if (activeTrial) {
+    const banner = createTrialBannerElement({
+      trial: activeTrial,
+      coins: save.coins,
+      onConfirm: confirmWokTrialPurchase,
+      onCancel: () => {
+        clearWokTrial({ restore: true });
+        renderDrawer();
+        showToast('已取消试穿，恢复原装扮。');
+      }
+    });
+    if (banner) frag.appendChild(banner);
+  }
   const grid = document.createElement('div');
   grid.className = 'wardrobe-grid';
   const keyMap = { coats: 'coat', hats: 'hat', necks: 'neck', woks: 'wok', spatulas: 'spatula' };
   const titles = { coats: '猫猫花色', hats: '头饰 / 头套', necks: '颈饰 / 衣服', woks: '炒锅', spatulas: '锅铲' };
+  const eq = effectiveEquipped();
   for (const [group, choices] of Object.entries(wardrobe)) {
     const section = document.createElement('section');
     section.className = 'wardrobe-section';
@@ -602,15 +670,15 @@ function renderWardrobe() {
     options.className = 'wardrobe-options';
     for (const choice of choices) {
       const unlocked = save.unlocked[group].includes(choice.id);
+      const isTrial = activeTrial?.group === group && activeTrial?.id === choice.id;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'wardrobe-option';
       button.dataset.action = 'wardrobe';
       button.dataset.group = group;
       button.dataset.id = choice.id;
-      button.textContent = unlocked ? choice.name : `${choice.name} · ${choice.cost}`;
-      button.setAttribute('aria-pressed', String(save.equipped[keyMap[group]] === choice.id));
-      button.disabled = !unlocked && save.coins < choice.cost;
+      button.textContent = unlocked ? choice.name : isTrial ? `${choice.name} · 试穿中` : `${choice.name} · 试穿 (${choice.cost})`;
+      button.setAttribute('aria-pressed', String(eq[keyMap[group]] === choice.id));
       options.appendChild(button);
     }
     section.append(heading, options);
@@ -637,8 +705,9 @@ function renderWardrobe() {
   sizeRow.append(sizeInput, sizeValue);
   sizeSection.append(sizeHeading, sizeRow);
   grid.appendChild(sizeSection);
-  els.drawerContent.replaceChildren(grid);
-  els.drawerNote.textContent = '全系花色与装扮已同步；可拖动滑杆调整小猫与灶台大小，按住顶部栏可拖动后厨。';
+  frag.appendChild(grid);
+  els.drawerContent.replaceChildren(frag);
+  els.drawerNote.textContent = '未拥有装扮可先点击试穿预览，确认购买后才会扣金币；可拖动滑杆调整大小。';
 }
 
 function handleDrawerInput(event) {
@@ -744,20 +813,25 @@ function handleDrawerAction(event) {
     const item = wardrobe[group]?.find(candidate => candidate.id === id);
     const key = { coats: 'coat', hats: 'hat', necks: 'neck', woks: 'wok', spatulas: 'spatula' }[group];
     if (!item || !key) return;
-    if (!save.unlocked[group].includes(id)) {
-      if (save.coins < item.cost) return showToast('金币不够，再炒几锅攒一攒。');
-      save.coins -= item.cost;
-      save.unlocked[group].push(id);
+    const owned = save.unlocked[group].includes(id);
+    const sel = selectWardrobeItem({ item, group, slot: key, owned });
+    if (sel.mode === 'equip') {
+      if (activeTrial && activeTrial.slot === key) activeTrial = null;
+      save.equipped[key] = id;
+      persist();
+      if (key === 'coat') applyTrialCoatPreview();
+      updateCookVisuals();
+      renderDrawer();
+      showToast(`已穿戴${item.name}。`);
+    } else if (sel.mode === 'trial') {
+      const prevSlot = activeTrial?.slot;
+      activeTrial = sel.trial;
+      if (prevSlot === 'coat' || key === 'coat') applyTrialCoatPreview();
+      updateCookVisuals();
+      api?.syncSave?.(attachTransientTrial(save, activeTrial));
+      renderDrawer();
+      showToast(`正在试穿${item.name}（确认购买需 ${item.cost} 金币）。`);
     }
-    save.equipped[key] = id;
-    persist();
-    if (key === 'coat' && catApi) {
-      if (catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(id);
-      else catApi.setOptions({ coat: id });
-    }
-    updateCookVisuals();
-    renderDrawer();
-    showToast(`已穿戴${item.name}。`);
     return;
   }
   if (action === 'favorite') {
@@ -770,6 +844,7 @@ function handleDrawerAction(event) {
 function toggleKitchen(force) {
   const open = typeof force === 'boolean' ? force : els.kitchen.hidden;
   if (open && isStowed) setStowed(false);
+  if (!open && activeTrial) clearWokTrial({ restore: true });
   els.kitchen.hidden = !open;
   els.kitchenToggle.setAttribute('aria-expanded', String(open));
   if (open) {
@@ -1161,7 +1236,7 @@ async function start() {
   els.stage.addEventListener('pointermove', pointerMove);
   els.stage.addEventListener('pointerup', pointerUp);
   els.stage.addEventListener('pointercancel', pointerUp);
-  els.stage.addEventListener('contextmenu', event => { event.preventDefault(); api.openMenu(); });
+  els.stage.addEventListener('contextmenu', event => { event.preventDefault(); toggleKitchen(true); });
   window.addEventListener('keydown', keyboardAction);
   window.addEventListener('resize', scheduleMask, { passive: true });
   api.onCursor(trackCursor);
@@ -1192,17 +1267,20 @@ async function start() {
   api.onStowToggle?.(() => setStowed(!isStowed));
   api.onSaveSync?.(next => {
     if (!next || typeof next !== 'object') return;
-    const prevCoat = save.equipped.coat;
-    save = next;
+    const prevCoat = activeTrial?.slot === 'coat' ? activeTrial.id : save.equipped.coat;
+    activeTrial = extractTransientTrial(next);
+    save = stripTransientTrial(next);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); } catch {}
-    if (catApi && save.equipped.coat !== prevCoat) {
-      if (catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(save.equipped.coat);
-      else catApi.setOptions({ coat: save.equipped.coat });
+    const nextCoat = activeTrial?.slot === 'coat' ? activeTrial.id : save.equipped.coat;
+    if (catApi && nextCoat !== prevCoat) {
+      if (catApi.switchCoatWithHandover) catApi.switchCoatWithHandover(nextCoat);
+      else catApi.setOptions({ coat: nextCoat });
     }
     redrawTrays();
     updateCookVisuals();
     applyCatScale();
     updateCoinCount();
+    if (!els.kitchen.hidden) renderDrawer();
     scheduleMask();
   });
   window.addEventListener('beforeunload', () => {
