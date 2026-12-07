@@ -1,0 +1,53 @@
+name: Attach built MAOTAO Pizza macOS x64 artifact
+
+on:
+  push:
+    tags:
+      - 'pizza-macos-x64-attach-v*'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Attach x64 DMG to the existing Pizza release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve artifact run and target release
+        id: source
+        shell: bash
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          VALUE="${TAG_NAME#pizza-macos-x64-attach-v}"
+          VERSION="${VALUE%%-run*}"
+          RUN_ID="${VALUE##*-run}"
+          if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "Tag must end in -run followed by the artifact workflow run ID." >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "run_id=${RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=pizza-v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Download previously built x64 DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: pizza-macos-x64
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: dist-pizza-macos
+
+      - name: Publish x64 DMG to the existing release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.source.outputs.release_tag }}
+          append_body: true
+          body: |
+            macOS Intel 安装包采用 ad-hoc 签名且未经过 Apple 公证；首次打开时，macOS 可能需要在“系统设置 → 隐私与安全性”中手动允许。
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: dist-pizza-macos/*.dmg
