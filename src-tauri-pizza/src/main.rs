@@ -394,21 +394,24 @@ fn pizza_drag_end(app: AppHandle) {
     }
 }
 
-#[tauri::command]
-fn pizza_open_menu(app: AppHandle) {
-    active_game_owner::activate("pizza");
-    if let Some(win) = app.get_webview_window("pizza") {
-        let visible = win.is_visible().unwrap_or(true);
-        if let Ok(menu) = build_context_menu(&app, visible) {
-            let _ = win.popup_menu(&menu);
+fn toggle_menu_near(app: &AppHandle) {
+    if let Some(menu_win) = app.get_webview_window("menu") {
+        if menu_win.is_visible().unwrap_or(false) {
+            let _ = menu_win.hide();
+            return;
         }
     }
+    show_kitchen(app);
+}
+
+#[tauri::command]
+fn pizza_open_menu(app: AppHandle) {
+    toggle_menu_near(&app);
 }
 
 #[tauri::command]
 fn pizza_toggle_kitchen(app: AppHandle) {
-    active_game_owner::activate("pizza");
-    let _ = app.emit_to("pizza", "pizza:panel-toggle", ());
+    toggle_menu_near(&app);
 }
 
 #[tauri::command]

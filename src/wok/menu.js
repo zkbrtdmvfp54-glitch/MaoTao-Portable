@@ -462,6 +462,16 @@ function renderSettings() {
         <button type="button" class="preset-btn" data-win="stow">收纳 / 恢复厨具</button>
       </div>
     </div>
+    <div class="donate-group">
+      <div class="donate-summary">
+        <span>🥫 给毛桃投喂罐罐</span>
+        <span class="donate-meta">感谢支持</span>
+      </div>
+      <div class="donate-body">
+        <img class="donate-qr-img" src="donate-qr.jpg" alt="给毛桃投喂罐罐赞赏码">
+        <p class="donate-thanks">您的赞赏是我持续创作的动力 🐾<br>感谢给毛桃投喂小罐罐！</p>
+      </div>
+    </div>
   `;
   els.panel.replaceChildren(wrap);
 }

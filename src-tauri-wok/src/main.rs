@@ -522,21 +522,24 @@ fn wok_drag_end(app: AppHandle) {
     finish_wok_drag(&app);
 }
 
-#[tauri::command]
-fn wok_open_menu(app: AppHandle) {
-    active_game_owner::activate("wok");
-    if let Some(win) = app.get_webview_window("wok") {
-        let visible = win.is_visible().unwrap_or(true);
-        if let Ok(menu) = build_context_menu(&app, visible) {
-            let _ = win.popup_menu(&menu);
+fn toggle_menu_near(app: &AppHandle) {
+    if let Some(menu_win) = app.get_webview_window("menu") {
+        if menu_win.is_visible().unwrap_or(false) {
+            let _ = menu_win.hide();
+            return;
         }
     }
+    show_kitchen(app);
+}
+
+#[tauri::command]
+fn wok_open_menu(app: AppHandle) {
+    toggle_menu_near(&app);
 }
 
 #[tauri::command]
 fn wok_toggle_kitchen(app: AppHandle) {
-    active_game_owner::activate("wok");
-    let _ = app.emit_to("wok", "wok:kitchen-toggle", ());
+    toggle_menu_near(&app);
 }
 
 #[tauri::command]
