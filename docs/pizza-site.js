@@ -168,8 +168,13 @@ window.addEventListener('beforeunload', () => {
 (async () => {
   const button = document.getElementById('pizza-download');
   const note = document.getElementById('pizza-release-note');
-  const fallback = `https://github.com/${REPO}/releases/download/pizza-v1.0.12/MAOTAO-Pizza-Setup-1.0.12-x64.exe`;
+  const macArmButton = document.getElementById('pizza-mac-arm');
+  const macX64Button = document.getElementById('pizza-mac-x64');
+  const releaseTag = 'pizza-v1.0.14';
+  const fallback = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-Setup-1.0.14-x64.exe`;
   if (button) button.href = fallback;
+  if (macArmButton) macArmButton.href = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-1.0.14-arm64.dmg`;
+  if (macX64Button) macX64Button.href = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-1.0.14-x64.dmg`;
   try {
     const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
     const cmpVer = (a, b) => {
@@ -186,6 +191,16 @@ window.addEventListener('beforeunload', () => {
       .sort(cmpVer);
     const latest = releases[0];
     const asset = latest?.assets?.find(file => /MAOTAO-Pizza-Setup-.*-x64\.exe$/i.test(file.name));
+    const macArmAsset = latest?.assets?.find(file => /MAOTAO-Pizza-.*-arm64\.dmg$/i.test(file.name));
+    const macX64Asset = latest?.assets?.find(file => /MAOTAO-Pizza-.*-x64\.dmg$/i.test(file.name));
+    if (macArmButton && macArmAsset) {
+      macArmButton.href = macArmAsset.browser_download_url;
+      macArmButton.setAttribute('download', macArmAsset.name);
+    }
+    if (macX64Button && macX64Asset) {
+      macX64Button.href = macX64Asset.browser_download_url;
+      macX64Button.setAttribute('download', macX64Asset.name);
+    }
     if (!asset || !button) return;
     button.href = asset.browser_download_url;
     button.setAttribute('download', asset.name);

@@ -4,9 +4,11 @@ import { attachCatsWok3D } from './demo/wok-3d.js';
 window.CANNON = CANNON;
 
 const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const FALLBACK_WOK_TAG = 'wok-v2.0.11';
-const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.11-x64.exe';
+const FALLBACK_WOK_TAG = 'wok-v2.0.16';
+const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.16-x64.exe';
 const FALLBACK_WOK_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/${FALLBACK_WOK_FILE}`;
+const FALLBACK_WOK_MAC_ARM_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/MAOTAO-Wok-2.0.16-arm64.dmg`;
+const FALLBACK_WOK_MAC_X64_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/MAOTAO-Wok-2.0.16-x64.dmg`;
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
@@ -18,6 +20,8 @@ const servedCard = document.getElementById('served-card');
 const servedDishName = document.getElementById('served-dish-name');
 const servedDishSub = document.getElementById('served-dish-sub');
 const downloadBtn = document.getElementById('wok-download');
+const macArmBtn = document.getElementById('wok-mac-arm');
+const macX64Btn = document.getElementById('wok-mac-x64');
 const heroDlBtn = document.getElementById('wok-hero-dl');
 const downloadStatus = document.getElementById('download-status');
 const versionBadge = document.getElementById('wok-ver-badge');
@@ -408,6 +412,8 @@ window.addEventListener('beforeunload', () => {
 (async function checkCatsWokRelease() {
   if (downloadBtn) downloadBtn.href = FALLBACK_WOK_URL;
   if (heroDlBtn) heroDlBtn.href = FALLBACK_WOK_URL;
+  if (macArmBtn) macArmBtn.href = FALLBACK_WOK_MAC_ARM_URL;
+  if (macX64Btn) macX64Btn.href = FALLBACK_WOK_MAC_X64_URL;
   try {
     const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
     const cmpVer = (a, b) => {
@@ -420,11 +426,21 @@ window.addEventListener('beforeunload', () => {
     });
     if (!res.ok) return;
     const rels = (await res.json())
-      .filter(r => !r.draft && !r.prerelease && /^wok-/i.test(r.tag_name))
+      .filter(r => !r.draft && !r.prerelease && /^wok-v\d/i.test(r.tag_name))
       .sort(cmpVer);
     const latest = rels[0];
     const assets = latest?.assets || [];
     const winAsset = assets.find(a => /Setup.*x64\.exe$/i.test(a.name)) || assets.find(a => /\.exe$/i.test(a.name));
+    const macArmAsset = assets.find(a => /Wok-.*-arm64\.dmg$/i.test(a.name));
+    const macX64Asset = assets.find(a => /Wok-.*-x64\.dmg$/i.test(a.name));
+    if (macArmBtn && macArmAsset) {
+      macArmBtn.href = macArmAsset.browser_download_url;
+      macArmBtn.setAttribute('download', macArmAsset.name);
+    }
+    if (macX64Btn && macX64Asset) {
+      macX64Btn.href = macX64Asset.browser_download_url;
+      macX64Btn.setAttribute('download', macX64Asset.name);
+    }
     if (!winAsset) return;
     const releaseLabel = latest.tag_name.replace(/^wok-/i, '');
     const href = winAsset.browser_download_url;

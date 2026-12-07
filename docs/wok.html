@@ -125,6 +125,9 @@
     .stat-lbl { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
     .cta-main { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 800; text-decoration: none; transition: transform 140ms, opacity 140ms; }
     .cta-main:hover { transform: translateY(-1px); opacity: .92; }
+    .mac-downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
+    .mac-download-link { display: flex; justify-content: center; padding: 9px 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink-soft); font-size: 12px; font-weight: 750; text-align: center; text-decoration: none; transition: background 120ms, color 120ms; }
+    .mac-download-link:hover { background: #e8e0d2; color: var(--ink); }
     .cta-amber { background: var(--accent); color: #191816; }
     .sub-meta { text-align: center; font-size: 12.5px; color: var(--ink-muted); margin-top: 10px; }
     .alt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
@@ -321,7 +324,7 @@
           <div>
             <div class="card-top">
               <h3 class="card-title">毛桃猫猫炒菜安装包</h3>
-              <span class="pill-badge" id="wok-ver-badge">v2.0.11 · 轻量版</span>
+              <span class="pill-badge" id="wok-ver-badge">v2.0.16 · 轻量版</span>
             </div>
             <div class="stat-box">
               <div>
@@ -330,12 +333,16 @@
               </div>
               <div style="width:1px;height:26px;background:var(--line-strong);"></div>
               <div>
-                <div class="stat-val" style="font-size:14px;font-weight:800;" id="wok-source-val">MAOTAO Wok v2.0.11</div>
+                <div class="stat-val" style="font-size:14px;font-weight:800;" id="wok-source-val">MAOTAO Wok v2.0.16</div>
                 <div class="stat-lbl">Windows x64 安装包</div>
               </div>
             </div>
-            <a class="cta-main" id="wok-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.11/MAOTAO-Wok-Setup-2.0.11-x64.exe" download="MAOTAO-Wok-Setup-2.0.11-x64.exe">立即下载 Windows 安装包</a>
-            <div class="sub-meta" id="download-status">直接下载安装：MAOTAO-Wok-Setup-2.0.11-x64.exe</div>
+            <a class="cta-main" id="wok-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.16/MAOTAO-Wok-Setup-2.0.16-x64.exe" download="MAOTAO-Wok-Setup-2.0.16-x64.exe">立即下载 Windows 安装包</a>
+            <div class="sub-meta" id="download-status">直接下载安装：MAOTAO-Wok-Setup-2.0.16-x64.exe</div>
+            <div class="mac-downloads" aria-label="macOS 下载">
+              <a class="mac-download-link" id="wok-mac-arm" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.16/MAOTAO-Wok-2.0.16-arm64.dmg" download="MAOTAO-Wok-2.0.16-arm64.dmg">macOS · Apple 芯片</a>
+              <a class="mac-download-link" id="wok-mac-x64" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/wok-v2.0.16/MAOTAO-Wok-2.0.16-x64.dmg" download="MAOTAO-Wok-2.0.16-x64.dmg">macOS · Intel</a>
+            </div>
           </div>
           <div>
             <div class="tip-box">
