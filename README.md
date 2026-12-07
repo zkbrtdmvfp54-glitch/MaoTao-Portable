@@ -1,5 +1,7 @@
 # MaoTao-Portable · 毛桃桌面宠物
 
+<p align="center"><a href="https://maotao-desk.top/">🌐 官方网站</a></p>
+
 <p align="center">
   <strong>一只陪你码字、专注与发呆的轻量级 3D 桌面小猫</strong><br/>
   基于 Electron + Three.js 本地程序化 3D 模型 · 离线零联网 · 透明桌面悬浮 · 七款萌猫花色 · 适配 Windows / macOS / 麒麟 Linux
