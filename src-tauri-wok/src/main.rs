@@ -214,7 +214,7 @@ fn edge_peek_viewport(side: &str) -> WindowViewport {
 }
 
 fn snap_edge_peek_window(app: &AppHandle, side: &str, scene_y: i32, wx: i32, wy: i32, ww: i32, wh: i32) {
-    wok_set_window_viewport(app.clone(), edge_peek_viewport(side));
+    apply_window_viewport(app, edge_peek_viewport(side));
     let Some(win) = app.get_webview_window("wok") else { return };
     let Ok(size) = win.outer_size() else { return };
     let scale_y = size.height as f64 / 278.0;
@@ -240,7 +240,7 @@ fn left_button_is_down() -> bool {
 }
 
 fn place_wok(app: &AppHandle, mode: &str) {
-    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    apply_window_viewport(app, FULL_VIEWPORT);
     let Some(win) = app.get_webview_window("wok") else { return };
     let size = win
         .outer_size()
@@ -414,8 +414,7 @@ fn wok_set_mask(app: AppHandle, mask: Vec<u8>) {
     }
 }
 
-#[tauri::command]
-fn wok_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
+fn apply_window_viewport(app: &AppHandle, viewport: WindowViewport) {
     if !viewport.is_valid() {
         return;
     }
@@ -447,6 +446,11 @@ fn wok_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
         g.last_cursor = None;
         g.ignored = true;
     }
+}
+
+#[tauri::command]
+async fn wok_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
+    apply_window_viewport(&app, viewport);
 }
 
 #[tauri::command]
@@ -492,19 +496,19 @@ fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
 }
 
 #[tauri::command]
-fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool {
+async fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool {
     if !delta.x.is_finite() || !delta.y.is_finite() {
         return false;
     }
     let Some(win) = app.get_webview_window("wok") else { return false };
     if !win.is_visible().unwrap_or(false) { return false; }
-    let (Ok(cursor), Ok(current), Ok(size)) = (win.cursor_position(), win.outer_position(), win.inner_size()) else { return false };
+    let (Ok(cursor), Ok(_current), Ok(_size)) = (win.cursor_position(), win.outer_position(), win.inner_size()) else { return false };
     let (side, saved_restore) = match app.state::<AppState>().0.lock() {
         Ok(g) => (g.store.prefs.edge_peek_side.clone(), g.store.prefs.position.clone()),
         Err(_) => return false,
     };
     let Some(side) = side else { return false };
-    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    apply_window_viewport(&app, FULL_VIEWPORT);
     let (Ok(current), Ok(size)) = (win.outer_position(), win.inner_size()) else { return false };
     let w = size.width as i32;
     let h = size.height as i32;
@@ -652,8 +656,8 @@ fn wok_toggle_stow(app: AppHandle) {
 }
 
 #[tauri::command]
-fn wok_stow_at_edge(app: AppHandle) {
-    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
+async fn wok_stow_at_edge(app: AppHandle) {
+    apply_window_viewport(&app, FULL_VIEWPORT);
     let Some(win) = app.get_webview_window("wok") else { return };
     let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
     let w = size.width as i32;
@@ -675,13 +679,13 @@ fn wok_stow_at_edge(app: AppHandle) {
 }
 
 #[tauri::command]
-fn wok_restore_from_edge(app: AppHandle) {
+async fn wok_restore_from_edge(app: AppHandle) {
     let (saved, had_peek) = match app.state::<AppState>().0.lock() {
         Ok(g) => (g.store.prefs.position.clone(), g.store.prefs.edge_peek_side.is_some()),
         Err(_) => return,
     };
     if !had_peek { return; }
-    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    apply_window_viewport(&app, FULL_VIEWPORT);
     let Some(win) = app.get_webview_window("wok") else { return };
     let (Ok(current), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
     let w = size.width as i32;

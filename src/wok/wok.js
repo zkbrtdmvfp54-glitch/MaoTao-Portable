@@ -1013,13 +1013,15 @@ function beginCatDrag(event) {
     dragStart.edgeDelta = { x: (point.x - dragStart.x) * scale, y: (point.y - dragStart.y) * scale };
   }
   dragStart.moved = true;
+  document.body.classList.add('is-dragging-cat');
+  catApi?.setDragging?.(true);
+  wokScene?.setDragging?.(true);
   if (dragStart.tucked || edgePeekSide || isStowed) {
     edgePeekSide = null;
     catApi?.setEdgePeek?.(null);
     setStowed(false, false);
+    applyWindowViewport(FULL_GAME_VIEWPORT);
   }
-  catApi?.setDragging?.(true);
-  wokScene?.setDragging?.(true);
   requestWindowDrag(dragStart);
 }
 function pointerDown(event) {
@@ -1117,8 +1119,10 @@ function pointerUp(event) {
   dragStart = null;
   finishWindowDrag(session);
   if (moved) {
+    document.body.classList.remove('is-dragging-cat');
     catApi?.setDragging?.(false);
     wokScene?.setDragging?.(false);
+    if (!edgePeekSide) syncWindowViewport().catch(() => {});
   } else if (tucked) {
     wokScene?.poke?.('head');
   } else if (part) {
@@ -1296,7 +1300,14 @@ async function start() {
     edgePeekSide = side === 'left' || side === 'right' ? side : null;
     catApi?.setEdgePeek?.(edgePeekSide);
     setStowed(Boolean(edgePeekSide), false);
-    applyWindowViewport(activeViewportForWok());
+    if (edgePeekSide) {
+      document.body.classList.remove('is-dragging-cat');
+      applyWindowViewport(activeViewportForWok());
+    } else if (!dragStart) {
+      syncWindowViewport().catch(() => {});
+    } else {
+      applyWindowViewport(FULL_GAME_VIEWPORT);
+    }
   });
   api.onDragStarted?.(() => {
     if (dragStart && !dragStart.moved) beginCatDrag();
@@ -1308,8 +1319,10 @@ async function start() {
       dragStart = null;
       try { els.stage.releasePointerCapture(session.pointerId); } catch {}
     }
+    document.body.classList.remove('is-dragging-cat');
     catApi?.setDragging?.(false);
     wokScene?.setDragging?.(false);
+    if (!edgePeekSide) syncWindowViewport().catch(() => {});
   });
   api.onInput(() => cookAction());
   api.onKitchenOpen(() => api.openMenu?.());
