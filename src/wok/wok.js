@@ -1,5 +1,5 @@
 import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
-import { FULL_GAME_VIEWPORT, wokEdgePeekViewport } from '../game-window-viewport.mjs';
+import { FULL_GAME_VIEWPORT, wokCatViewport, wokEdgePeekViewport, wokSceneViewport } from '../game-window-viewport.mjs';
 import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 configureDesktopCatHoods();
@@ -875,13 +875,16 @@ function activeViewportForWok() {
   if (edgePeekSide === 'left' || edgePeekSide === 'right') {
     return wokEdgePeekViewport(edgePeekSide, 1);
   }
-  return FULL_GAME_VIEWPORT;
+  const scale = save?.catScale || 1;
+  if (isStowed) return wokCatViewport(scale);
+  return wokSceneViewport(scale);
 }
 
 function syncWindowViewport() {
-  if (!api?.setWindowViewport) return Promise.resolve();
   const viewport = activeViewportForWok();
-  return Promise.resolve(api.setWindowViewport(viewport)).then(() => applyWindowViewport(viewport));
+  applyWindowViewport(viewport);
+  if (!api?.setWindowViewport) return Promise.resolve();
+  return Promise.resolve(api.setWindowViewport(viewport));
 }
 
 function toggleKitchen(force) {

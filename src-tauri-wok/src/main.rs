@@ -612,12 +612,12 @@ fn toggle_menu_near(app: &AppHandle) {
 }
 
 #[tauri::command]
-fn wok_open_menu(app: AppHandle) {
+async fn wok_open_menu(app: AppHandle) {
     toggle_menu_near(&app);
 }
 
 #[tauri::command]
-fn wok_toggle_kitchen(app: AppHandle) {
+async fn wok_toggle_kitchen(app: AppHandle) {
     toggle_menu_near(&app);
 }
 
@@ -917,6 +917,7 @@ fn main() {
                     _ => {}
                 });
             }
+            let _ = ensure_menu_window(&handle);
 
             let tray_menu = build_context_menu(&handle, true)?;
             let tray_img = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
