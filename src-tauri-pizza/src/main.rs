@@ -457,35 +457,22 @@ async fn pizza_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
 }
 
 #[tauri::command]
-fn pizza_drag_start(app: AppHandle, point: PointArg) {
-    let viewport = app.state::<AppState>().0.lock().ok().map(|g| g.viewport).unwrap_or(FULL_VIEWPORT);
-    if !point.x.is_finite()
-        || !point.y.is_finite()
-        || point.x < 0.0
-        || point.x > viewport.width
-        || point.y < 0.0
-        || point.y > viewport.height
-    {
-        return;
-    }
+fn pizza_drag_start(app: AppHandle, _point: PointArg) {
     let Some(win) = app.get_webview_window("pizza") else {
         return;
     };
     if !win.is_visible().unwrap_or(false) {
         return;
     }
-    let Ok(pos) = win.outer_position() else {
+    let (Ok(cursor), Ok(pos), Ok(size)) = (win.cursor_position(), win.outer_position(), win.inner_size()) else {
         return;
     };
-    let Ok(size) = win.inner_size() else { return };
-    let cursor_x = pos.x as f64 + point.x * size.width as f64 / viewport.width;
-    let cursor_y = pos.y as f64 + point.y * size.height as f64 / viewport.height;
     let _ = win.set_ignore_cursor_events(false);
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.ignored = false;
         g.drag = Some(PetDrag {
-            cursor_x,
-            cursor_y,
+            cursor_x: cursor.x,
+            cursor_y: cursor.y,
             win_x: pos.x,
             win_y: pos.y,
             win_w: size.width,
