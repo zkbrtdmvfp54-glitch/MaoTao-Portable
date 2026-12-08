@@ -10,20 +10,8 @@ permissions:
 
 jobs:
   build:
-    name: Build macOS ${{ matrix.arch }} DMG
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: arm64
-            target: aarch64-apple-darwin
-            runner: macos-latest
-            minimum_system_version: '11.0'
-          - arch: x64
-            target: x86_64-apple-darwin
-            runner: macos-latest
-            minimum_system_version: '10.15'
+    name: Build macOS (arm64 + x64) DMGs
+    runs-on: macos-latest
     steps:
       - name: Checkout tagged source
         uses: actions/checkout@v4
@@ -36,7 +24,7 @@ jobs:
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Cache Rust build artifacts
         uses: swatinem/rust-cache@v2
@@ -46,32 +34,29 @@ jobs:
       - name: Prepare lightweight Wok frontend
         run: node scripts/prepare-wok-web.cjs
 
-      - name: Build macOS DMG
+      - name: Build macOS arm64 & x64 DMGs
         working-directory: src-tauri-wok
         env:
           APPLE_SIGNING_IDENTITY: '-'
         run: |
-          npx --yes @tauri-apps/cli@2 build --bundles dmg --target ${{ matrix.target }} \
-            --config '{"bundle":{"macOS":{"minimumSystemVersion":"${{ matrix.minimum_system_version }}"}}}'
-
-      - name: Name and checksum DMG
-        working-directory: src-tauri-wok
-        env:
-          TARGET: ${{ matrix.target }}
-          ARCH: ${{ matrix.arch }}
-        run: |
           set -euo pipefail
           VERSION=$(node -p "require('./tauri.conf.json').version")
-          DMG=$(find "target/${TARGET}/release/bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
-          test -n "$DMG"
+          npx --yes @tauri-apps/cli@2 build --bundles dmg --target aarch64-apple-darwin \
+            --config '{"bundle":{"macOS":{"minimumSystemVersion":"11.0"}}}'
+          npx --yes @tauri-apps/cli@2 build --bundles dmg --target x86_64-apple-darwin \
+            --config '{"bundle":{"macOS":{"minimumSystemVersion":"10.15"}}}'
           mkdir -p ../dist-wok-macos
-          cp "$DMG" "../dist-wok-macos/MAOTAO-Wok-${VERSION}-${ARCH}.dmg"
-          shasum -a 256 "../dist-wok-macos/MAOTAO-Wok-${VERSION}-${ARCH}.dmg"
+          ARM_DMG=$(find "target/aarch64-apple-darwin/release/bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
+          X64_DMG=$(find "target/x86_64-apple-darwin/release/bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)
+          test -n "$ARM_DMG" && test -n "$X64_DMG"
+          cp "$ARM_DMG" "../dist-wok-macos/MAOTAO-Wok-${VERSION}-arm64.dmg"
+          cp "$X64_DMG" "../dist-wok-macos/MAOTAO-Wok-${VERSION}-x64.dmg"
+          shasum -a 256 ../dist-wok-macos/*.dmg
 
-      - name: Upload architecture artifact
+      - name: Upload macOS DMG artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wok-macos-${{ matrix.arch }}
+          name: wok-macos-dmgs
           path: dist-wok-macos/*.dmg
           if-no-files-found: error
 
@@ -80,11 +65,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
-      - name: Download architecture artifacts
+      - name: Download macOS DMG artifacts
         uses: actions/download-artifact@v4
         with:
-          pattern: wok-macos-*
-          merge-multiple: true
+          name: wok-macos-dmgs
           path: dist-wok-macos
 
       - name: Resolve existing Wok release tag
