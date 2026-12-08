@@ -778,7 +778,7 @@ window.attachCatsWok3D = function attachCatsWok3D(catApi, callbacks = {}) {
   const servingGroup = new THREE.Group();
   // Set down beside the wok, not inside it: the plate used to sit in the pan's front
   // rim and the spatula crossed straight through it.
-  servingGroup.position.set(0, 0.22, 1.52);
+  servingGroup.position.set(0, 0.30, 1.38);
   servingGroup.visible = false;
   kitchen.add(servingGroup);
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.39, 0.06, 32), mat('#f3efe4'));

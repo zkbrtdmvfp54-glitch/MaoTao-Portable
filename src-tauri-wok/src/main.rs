@@ -510,53 +510,33 @@ fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
 }
 
 #[tauri::command]
-async fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool {
+fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool {
     if !delta.x.is_finite() || !delta.y.is_finite() {
         return false;
     }
     let Some(win) = app.get_webview_window("wok") else { return false };
     if !win.is_visible().unwrap_or(false) { return false; }
-    let (Ok(cursor), Ok(_current), Ok(_size)) = (win.cursor_position(), win.outer_position(), win.inner_size()) else { return false };
+    let (Ok(cursor), Ok(current), Ok(size)) = (win.cursor_position(), win.outer_position(), win.inner_size()) else { return false };
     let (side, saved_restore) = match app.state::<AppState>().0.lock() {
         Ok(g) => (g.store.prefs.edge_peek_side.clone(), g.store.prefs.position.clone()),
         Err(_) => return false,
     };
     let Some(side) = side else { return false };
-    let restore_position = saved_restore.clone();
-    apply_window_viewport(&app, cat_viewport());
-    let (Ok(current), Ok(size)) = (win.outer_position(), win.inner_size()) else { return false };
-    let w = size.width as i32;
-    let h = size.height as i32;
-    let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
-    let clear_gap = (44.0 * win.scale_factor().unwrap_or(1.0)).round() as i32;
-    let target_x = if side == "left" {
-        (cursor.x - w as f64 * 0.5).round().max((wx + clear_gap) as f64) as i32
-    } else {
-        (cursor.x - w as f64 * 0.5).round().min((wx + ww - w - clear_gap) as f64) as i32
-    };
-    let target_y = saved_restore.as_ref().map_or(current.y, |p| p.y);
-    let (x, y) = fit_position(target_x, target_y, w, h, wx, wy, ww, wh);
-    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
     let _ = win.set_ignore_cursor_events(false);
-    let restore_position = restore_position.or(Some(Position { x, y }));
+    let restore_position = saved_restore.or(Some(Position { x: current.x, y: current.y }));
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.ignored = false;
-        g.store.prefs.position = Some(Position { x, y });
-        g.store.prefs.edge_peek_side = None;
-        g.store.save();
         g.drag = Some(PetDrag {
             cursor_x: cursor.x - delta.x,
             cursor_y: cursor.y - delta.y,
-            win_x: x,
-            win_y: y,
+            win_x: current.x,
+            win_y: current.y,
             win_w: size.width,
             win_h: size.height,
-            started: true,
+            started: false,
             edge_peek_side: Some(side),
             restore_position,
         });
-        drop(g);
-        let _ = app.emit_to("wok", "wok:edge-peek", Option::<String>::None);
         true
     } else {
         false
@@ -761,6 +741,43 @@ fn start_poll_thread(app: AppHandle) {
             let dx = cursor.x - d.cursor_x;
             let dy = cursor.y - d.cursor_y;
             let moved_enough = dx.hypot(dy) > drag_threshold(&win);
+            if !d.started && moved_enough && d.edge_peek_side.is_some() {
+                let side = d.edge_peek_side.clone().unwrap_or_default();
+                let saved_restore = d.restore_position.clone();
+                apply_window_viewport(&app, cat_viewport());
+                if let (Ok(current), Ok(size)) = (win.outer_position(), win.inner_size()) {
+                    let w = size.width as i32;
+                    let h = size.height as i32;
+                    let clear_gap = (44.0 * win.scale_factor().unwrap_or(1.0)).round() as i32;
+                    let target_x = if side == "left" {
+                        (cursor.x - w as f64 * 0.5).round().max((wx + clear_gap) as f64) as i32
+                    } else {
+                        (cursor.x - w as f64 * 0.5).round().min((wx + ww - w - clear_gap) as f64) as i32
+                    };
+                    let target_y = saved_restore.as_ref().map_or(current.y, |p| p.y);
+                    let (nx, ny) = fit_position(target_x, target_y, w, h, wx, wy, ww, wh);
+                    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+                    let _ = win.set_ignore_cursor_events(false);
+                    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+                        g.ignored = false;
+                        g.store.prefs.edge_peek_side = None;
+                        g.store.prefs.position = Some(Position { x: nx, y: ny });
+                        g.store.save();
+                        if let Some(drag) = g.drag.as_mut() {
+                            drag.started = true;
+                            drag.cursor_x = cursor.x;
+                            drag.cursor_y = cursor.y;
+                            drag.win_x = nx;
+                            drag.win_y = ny;
+                            drag.win_w = size.width;
+                            drag.win_h = size.height;
+                        }
+                    }
+                    let _ = app.emit_to("wok", "wok:edge-peek", Option::<String>::None);
+                    let _ = app.emit_to("wok", "wok:drag-started", ());
+                }
+                continue;
+            }
             let target_x = if moved_enough { (d.win_x as f64 + dx).round() as i32 } else { d.win_x };
             let target_y = if moved_enough { (d.win_y as f64 + dy).round() as i32 } else { d.win_y };
             let (nx, ny) = fit_pet_drag(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);

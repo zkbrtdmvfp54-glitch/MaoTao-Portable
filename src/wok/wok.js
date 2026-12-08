@@ -1031,6 +1031,7 @@ function pointerDown(event) {
   if (edgePeekSide) {
     dragStart = { ...screenPoint, point: dragScenePoint(event), moved: false, tucked: true, tuckSide: edgePeekSide, stowedBefore: isStowed, pointerId: event.pointerId };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
+    requestWindowDrag(dragStart);
     return;
   }
   // Start native tracking on press so the transparent hit-mask cannot drop the drag;
