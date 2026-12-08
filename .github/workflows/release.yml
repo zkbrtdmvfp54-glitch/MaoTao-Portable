@@ -162,6 +162,8 @@ jobs:
 
       - name: Build macOS (Apple Silicon arm64 + Intel x64 DMG)
         if: matrix.platform == 'mac-universal'
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
         run: |
           VER=$(node -p "require('./package.json').version")
           npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles dmg
