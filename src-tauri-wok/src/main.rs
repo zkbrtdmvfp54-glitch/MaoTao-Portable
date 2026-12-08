@@ -14,8 +14,8 @@ use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, Position as TauriPos, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position as TauriPos,
+    Size as TauriSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
@@ -25,6 +25,7 @@ const PET_H: f64 = 403.0;
 const MASK_W: usize = 80;
 const MASK_H: usize = 52;
 const RECIPES_JSON: &str = include_str!("../../src/wok/wok-recipes.json");
+const FULL_VIEWPORT: WindowViewport = WindowViewport { x: 0.0, y: 0.0, width: PET_W, height: PET_H };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Position {
@@ -98,6 +99,7 @@ struct PetDrag {
 
 struct InnerState {
     store: PrefStore,
+    viewport: WindowViewport,
     mask: Option<Vec<u8>>,
     ignored: bool,
     drag: Option<PetDrag>,
@@ -106,6 +108,30 @@ struct InnerState {
 }
 
 struct AppState(Mutex<InnerState>);
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowViewport {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+impl WindowViewport {
+    fn is_valid(self) -> bool {
+        self.x.is_finite()
+            && self.y.is_finite()
+            && self.width.is_finite()
+            && self.height.is_finite()
+            && self.x >= 0.0
+            && self.y >= 0.0
+            && self.width > 0.0
+            && self.height > 0.0
+            && self.x + self.width <= PET_W
+            && self.y + self.height <= PET_H
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct PointArg {
@@ -371,13 +397,49 @@ fn wok_set_mask(app: AppHandle, mask: Vec<u8>) {
 }
 
 #[tauri::command]
+fn wok_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
+    if !viewport.is_valid() {
+        return;
+    }
+    let Some(win) = app.get_webview_window("wok") else { return };
+    let current = app.state::<AppState>().0.lock().ok().map(|g| g.viewport).unwrap_or(FULL_VIEWPORT);
+    if (current.x - viewport.x).abs() < 0.5
+        && (current.y - viewport.y).abs() < 0.5
+        && (current.width - viewport.width).abs() < 0.5
+        && (current.height - viewport.height).abs() < 0.5
+    {
+        return;
+    }
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
+    let scale_x = size.width as f64 / current.width;
+    let scale_y = size.height as f64 / current.height;
+    let origin_x = pos.x - (current.x * scale_x).round() as i32;
+    let origin_y = pos.y - (current.y * scale_y).round() as i32;
+    let width = (viewport.width * scale_x).round().max(1.0) as u32;
+    let height = (viewport.height * scale_y).round().max(1.0) as u32;
+    let x = origin_x + (viewport.x * scale_x).round() as i32;
+    let y = origin_y + (viewport.y * scale_y).round() as i32;
+    if win.set_size(TauriSize::Physical(PhysicalSize::new(width, height))).is_err() {
+        return;
+    }
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+    let _ = win.set_ignore_cursor_events(true);
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.viewport = viewport;
+        g.last_cursor = None;
+        g.ignored = true;
+    }
+}
+
+#[tauri::command]
 fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
+    let viewport = app.state::<AppState>().0.lock().ok().map(|g| g.viewport).unwrap_or(FULL_VIEWPORT);
     if !point.x.is_finite()
         || !point.y.is_finite()
         || point.x < 0.0
-        || point.x > PET_W
+        || point.x > viewport.width
         || point.y < 0.0
-        || point.y > PET_H
+        || point.y > viewport.height
     {
         return false;
     }
@@ -387,8 +449,8 @@ fn wok_drag_start(app: AppHandle, point: PointArg) -> bool {
     }
     let Ok(pos) = win.outer_position() else { return false };
     let Ok(size) = win.inner_size() else { return false };
-    let cursor_x = pos.x as f64 + point.x * size.width as f64 / PET_W;
-    let cursor_y = pos.y as f64 + point.y * size.height as f64 / PET_H;
+    let cursor_x = pos.x as f64 + point.x * size.width as f64 / viewport.width;
+    let cursor_y = pos.y as f64 + point.y * size.height as f64 / viewport.height;
     let _ = win.set_ignore_cursor_events(false);
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.ignored = false;
@@ -574,6 +636,7 @@ fn wok_toggle_stow(app: AppHandle) {
 
 #[tauri::command]
 fn wok_stow_at_edge(app: AppHandle) {
+    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
     let Some(win) = app.get_webview_window("wok") else { return };
     let (Ok(pos), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
     let w = size.width as i32;
@@ -687,9 +750,12 @@ fn start_poll_thread(app: AppHandle) {
         if size.width == 0 || size.height == 0 {
             continue;
         }
-        let x = (cursor.x - pos.x as f64) * PET_W / size.width as f64;
-        let y = (cursor.y - pos.y as f64) * PET_H / size.height as f64;
-        let inside = x >= 0.0 && x < PET_W && y >= 0.0 && y < PET_H;
+        let viewport = app.state::<AppState>().0.lock().ok().map(|g| g.viewport).unwrap_or(FULL_VIEWPORT);
+        let local_x = cursor.x - pos.x as f64;
+        let local_y = cursor.y - pos.y as f64;
+        let x = viewport.x + local_x * viewport.width / size.width as f64;
+        let y = viewport.y + local_y * viewport.height / size.height as f64;
+        let inside = local_x >= 0.0 && local_x < size.width as f64 && local_y >= 0.0 && local_y < size.height as f64;
 
         let (need_ignore_change, next_ignore, emit_cursor) = {
             let st = app.state::<AppState>();
@@ -738,6 +804,7 @@ fn main() {
             wok_get_preferences,
             wok_get_recipes,
             wok_set_mask,
+            wok_set_window_viewport,
             wok_drag_start,
             wok_drag_start_from_edge_peek,
             wok_drag_end,
@@ -765,6 +832,7 @@ fn main() {
 
             app.manage(AppState(Mutex::new(InnerState {
                 store,
+                viewport: FULL_VIEWPORT,
                 mask: None,
                 ignored: true,
                 drag: None,

@@ -1,4 +1,5 @@
 import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
+import { FULL_GAME_VIEWPORT, wokCatViewport, wokSceneViewport } from '../game-window-viewport.mjs';
 import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 configureDesktopCatHoods();
@@ -716,6 +717,7 @@ function handleDrawerInput(event) {
   const value = document.getElementById('wok-cat-size-value');
   if (value) value.textContent = Math.round(save.catScale * 100) + '%';
   applyCatScale();
+  syncWindowViewport().catch(() => {});
   scheduleMask();
   persist();
 }
@@ -841,6 +843,48 @@ function handleDrawerAction(event) {
   }
 }
 
+function applyWindowViewport(viewport) {
+  const petControl = els.stage.querySelector('.pet-control');
+  if (viewport === FULL_GAME_VIEWPORT) {
+    els.stage.style.width = '';
+    els.stage.style.height = '';
+    els.stage.style.left = '';
+    els.stage.style.top = '';
+    els.stage.style.position = '';
+    if (petControl) { petControl.style.top = ''; petControl.style.right = ''; }
+    if (els.progressPill) els.progressPill.style.bottom = '';
+  } else {
+    els.stage.style.width = `${PET_WIDTH}px`;
+    els.stage.style.height = `${PET_HEIGHT}px`;
+    els.stage.style.left = `${-viewport.x}px`;
+    els.stage.style.top = `${-viewport.y}px`;
+    els.stage.style.position = 'absolute';
+    const rightInset = Math.max(0, PET_WIDTH - (viewport.x + viewport.width));
+    const bottomInset = Math.max(0, PET_HEIGHT - (viewport.y + viewport.height));
+    if (petControl) {
+      petControl.style.top = `${viewport.y + 8}px`;
+      petControl.style.right = `${rightInset + 8}px`;
+    }
+    if (els.progressPill) {
+      els.progressPill.style.bottom = `${bottomInset + 8}px`;
+    }
+  }
+}
+
+function activeViewportForWok() {
+  if (edgePeekSide) return FULL_GAME_VIEWPORT;
+  const scale = save?.catScale || 1;
+  if (isStowed) return wokCatViewport(scale);
+  if (!els.kitchen.hidden) return FULL_GAME_VIEWPORT;
+  return wokSceneViewport(scale);
+}
+
+function syncWindowViewport() {
+  if (!api?.setWindowViewport) return Promise.resolve();
+  const viewport = activeViewportForWok();
+  return Promise.resolve(api.setWindowViewport(viewport)).then(() => applyWindowViewport(viewport));
+}
+
 function toggleKitchen(force) {
   const open = typeof force === 'boolean' ? force : els.kitchen.hidden;
   if (open && isStowed) setStowed(false);
@@ -851,6 +895,7 @@ function toggleKitchen(force) {
     renderDrawer();
     els.drawerContent.focus({ preventScroll: true });
   }
+  syncWindowViewport().catch(() => {});
   scheduleMask();
 }
 
@@ -913,12 +958,11 @@ function stageNdc(event) {
 }
 
 function dragScenePoint(event) {
-  const rect = els.stage.getBoundingClientRect();
-  const w = rect.width || WIDTH;
-  const h = rect.height || HEIGHT;
+  const w = window.innerWidth || PET_WIDTH;
+  const h = window.innerHeight || PET_HEIGHT;
   return {
-    x: Math.max(0, Math.min(PET_WIDTH, (event.clientX - rect.left) * PET_WIDTH / w)),
-    y: Math.max(0, Math.min(PET_HEIGHT, (event.clientY - rect.top) * PET_HEIGHT / h))
+    x: Math.max(0, Math.min(w, event.clientX)),
+    y: Math.max(0, Math.min(h, event.clientY))
   };
 }
 function requestWindowDrag(session) {
@@ -1029,11 +1073,13 @@ function setStowed(value, moveWindow = true) {
   scheduleMask();
   if (!moveWindow || !changed) return;
   if (isStowed) {
+    applyWindowViewport(FULL_GAME_VIEWPORT);
     api.stowAtEdge?.();
   } else {
     edgePeekSide = null;
     catApi?.setEdgePeek?.(null);
     api.restoreFromEdge?.();
+    syncWindowViewport().catch(() => {});
   }
 }
 
@@ -1186,6 +1232,7 @@ async function start() {
     }
   }
   setStowed(Boolean(edgePeekSide), false);
+  syncWindowViewport().catch(() => {});
   redrawTrays();
   updateCookVisuals();
   updateProgressLabel();
@@ -1247,6 +1294,8 @@ async function start() {
     edgePeekSide = side === 'left' || side === 'right' ? side : null;
     catApi?.setEdgePeek?.(edgePeekSide);
     setStowed(Boolean(edgePeekSide), false);
+    if (!edgePeekSide) syncWindowViewport().catch(() => {});
+    else applyWindowViewport(FULL_GAME_VIEWPORT);
   });
   api.onDragStarted?.(() => {
     if (dragStart && !dragStart.moved) beginCatDrag();
@@ -1279,6 +1328,7 @@ async function start() {
     redrawTrays();
     updateCookVisuals();
     applyCatScale();
+    syncWindowViewport().catch(() => {});
     updateCoinCount();
     if (!els.kitchen.hidden) renderDrawer();
     scheduleMask();

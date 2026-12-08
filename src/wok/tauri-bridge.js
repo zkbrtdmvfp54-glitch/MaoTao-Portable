@@ -13,6 +13,7 @@
     getPreferences: () => invoke('wok_get_preferences'),
     getRecipes: () => invoke('wok_get_recipes'),
     claimInputOwner: () => { invoke('wok_claim_input_owner').catch(() => {}); },
+    setWindowViewport: viewport => invoke('wok_set_window_viewport', { viewport }),
     setHitMask: bytes => {
       if (bytes instanceof Uint8Array && bytes.length === MASK_BYTES) {
         invoke('wok_set_mask', { mask: Array.from(bytes) }).catch(() => {});
