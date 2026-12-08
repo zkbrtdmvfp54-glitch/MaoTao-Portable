@@ -18,11 +18,11 @@ jobs:
         include:
           - arch: arm64
             target: aarch64-apple-darwin
-            runner: macos-15
+            runner: macos-latest
             minimum_system_version: '11.0'
           - arch: x64
             target: x86_64-apple-darwin
-            runner: macos-15-intel
+            runner: macos-latest
             minimum_system_version: '10.15'
     steps:
       - name: Checkout tagged source
