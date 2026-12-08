@@ -523,27 +523,17 @@ async fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool 
     };
     let Some(side) = side else { return false };
     let restore_position = saved_restore.clone();
-    if let Ok(mut g) = app.state::<AppState>().0.lock() {
-        g.ignored = false;
-        g.store.prefs.edge_peek_side = None;
-        g.drag = Some(PetDrag {
-            cursor_x: cursor.x - delta.x,
-            cursor_y: cursor.y - delta.y,
-            win_x: 0,
-            win_y: 0,
-            win_w: 212,
-            win_h: 278,
-            started: false,
-            edge_peek_side: Some(side.clone()),
-            restore_position: restore_position.clone(),
-        });
-    }
     apply_window_viewport(&app, cat_viewport());
     let (Ok(current), Ok(size)) = (win.outer_position(), win.inner_size()) else { return false };
     let w = size.width as i32;
     let h = size.height as i32;
     let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
-    let target_x = (cursor.x - w as f64 * 0.5).round() as i32;
+    let clear_gap = (44.0 * win.scale_factor().unwrap_or(1.0)).round() as i32;
+    let target_x = if side == "left" {
+        (cursor.x - w as f64 * 0.5).round().max((wx + clear_gap) as f64) as i32
+    } else {
+        (cursor.x - w as f64 * 0.5).round().min((wx + ww - w - clear_gap) as f64) as i32
+    };
     let target_y = saved_restore.as_ref().map_or(current.y, |p| p.y);
     let (x, y) = fit_position(target_x, target_y, w, h, wx, wy, ww, wh);
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
@@ -561,7 +551,7 @@ async fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool 
             win_y: y,
             win_w: size.width,
             win_h: size.height,
-            started: false,
+            started: true,
             edge_peek_side: Some(side),
             restore_position,
         });
