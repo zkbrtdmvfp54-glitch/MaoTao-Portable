@@ -470,6 +470,9 @@ function setStowed(value, options = {}) {
     els.stowToggle.textContent = '收纳';
     applyWindowViewport(FULL_GAME_VIEWPORT);
   });
+  else if (edgePeekSide && !windowDragActive) {
+    applyWindowViewport(currentViewport());
+  }
   scheduleMask();
 }
 function syncStowed() {
