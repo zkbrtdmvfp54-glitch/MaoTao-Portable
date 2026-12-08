@@ -202,9 +202,27 @@ fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i
     (x.clamp(wx, max_x), y.clamp(wy, max_y))
 }
 
-fn tucked_x(side: &str, w: i32, wx: i32, ww: i32) -> i32 {
-    let visible = (w as f64 * 216.0 / 420.0).round() as i32;
-    if side == "left" { wx - w + visible } else { wx + ww - visible }
+fn edge_peek_viewport(side: &str) -> WindowViewport {
+    let half_w = 106.0;
+    let center_x = PET_W * 0.5;
+    WindowViewport {
+        x: if side == "left" { center_x } else { center_x - half_w },
+        y: 40.0,
+        width: half_w,
+        height: 278.0,
+    }
+}
+
+fn snap_edge_peek_window(app: &AppHandle, side: &str, scene_y: i32, wx: i32, wy: i32, ww: i32, wh: i32) {
+    wok_set_window_viewport(app.clone(), edge_peek_viewport(side));
+    let Some(win) = app.get_webview_window("wok") else { return };
+    let Ok(size) = win.outer_size() else { return };
+    let scale_y = size.height as f64 / 278.0;
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let x = if side == "left" { wx } else { wx + (ww - w).max(0) };
+    let y = (scene_y + (40.0 * scale_y).round() as i32).clamp(wy, wy + (wh - h).max(0));
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
 }
 
 fn drag_threshold(win: &WebviewWindow) -> f64 {
@@ -222,6 +240,7 @@ fn left_button_is_down() -> bool {
 }
 
 fn place_wok(app: &AppHandle, mode: &str) {
+    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
     let Some(win) = app.get_webview_window("wok") else { return };
     let size = win
         .outer_size()
@@ -260,16 +279,15 @@ fn place_wok(app: &AppHandle, mode: &str) {
             Position { x, y }
         },
     );
-    let (nx, ny) = if mode == "restore" {
+    if mode == "restore" {
         if let Some(side) = peek_side.as_deref() {
-            (tucked_x(side, w, wx, ww), restore_position.y)
+            snap_edge_peek_window(app, side, restore_position.y, wx, wy, ww, wh);
         } else {
-            (restore_position.x, restore_position.y)
+            let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(restore_position.x, restore_position.y)));
         }
     } else {
-        (restore_position.x, restore_position.y)
-    };
-    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));
+        let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(restore_position.x, restore_position.y)));
+    }
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.store.prefs.position = Some(restore_position);
         g.store.prefs.edge_peek_side = if mode == "restore" { peek_side.clone() } else { None };
@@ -486,6 +504,8 @@ fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool {
         Err(_) => return false,
     };
     let Some(side) = side else { return false };
+    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    let (Ok(current), Ok(size)) = (win.outer_position(), win.inner_size()) else { return false };
     let w = size.width as i32;
     let h = size.height as i32;
     let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
@@ -550,19 +570,16 @@ fn finish_wok_drag(app: &AppHandle) {
 
     let cx = pos.x as f64 + size.width as f64 * 0.5;
     let cy = pos.y as f64 + size.height as f64 * 0.5;
-    let (wx, _wy, ww, _wh) = monitor_work_area_at(&win, cx, cy);
+    let (wx, wy, ww, wh) = monitor_work_area_at(&win, cx, cy);
     let w = size.width as i32;
-    let mut final_x = pos.x;
     let mut peek_side: Option<String> = None;
     if (pos.x - wx).abs() <= 36 {
-        final_x = tucked_x("left", w, wx, ww);
         peek_side = Some("left".into());
     } else if (pos.x + w - (wx + ww)).abs() <= 36 {
-        final_x = tucked_x("right", w, wx, ww);
         peek_side = Some("right".into());
     }
-    if final_x != pos.x {
-        let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(final_x, pos.y)));
+    if let Some(side) = peek_side.as_deref() {
+        snap_edge_peek_window(app, side, pos.y, wx, wy, ww, wh);
     }
 
     let restore_position = if drag.edge_peek_side.as_deref() == peek_side.as_deref() && peek_side.is_some() {
@@ -646,7 +663,6 @@ fn wok_stow_at_edge(app: AppHandle) {
     let left_gap = (pos.x - wx).abs();
     let right_gap = (pos.x + w - (wx + ww)).abs();
     let side = if left_gap <= right_gap { "left" } else { "right" };
-    let x = tucked_x(side, w, wx, ww);
 
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         if g.store.prefs.edge_peek_side.is_some() { return; }
@@ -654,19 +670,20 @@ fn wok_stow_at_edge(app: AppHandle) {
         g.store.prefs.edge_peek_side = Some(side.into());
         g.store.save();
     }
-    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+    snap_edge_peek_window(&app, side, y, wx, wy, ww, wh);
     let _ = app.emit_to("wok", "wok:edge-peek", Some(side));
 }
 
 #[tauri::command]
 fn wok_restore_from_edge(app: AppHandle) {
-    let Some(win) = app.get_webview_window("wok") else { return };
-    let (Ok(current), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
     let (saved, had_peek) = match app.state::<AppState>().0.lock() {
         Ok(g) => (g.store.prefs.position.clone(), g.store.prefs.edge_peek_side.is_some()),
         Err(_) => return,
     };
     if !had_peek { return; }
+    wok_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    let Some(win) = app.get_webview_window("wok") else { return };
+    let (Ok(current), Ok(size)) = (win.outer_position(), win.outer_size()) else { return };
     let w = size.width as i32;
     let h = size.height as i32;
     let restore = saved.unwrap_or(Position { x: current.x, y: current.y });

@@ -1,5 +1,5 @@
 import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
-import { FULL_GAME_VIEWPORT, wokCatViewport, wokSceneViewport } from '../game-window-viewport.mjs';
+import { FULL_GAME_VIEWPORT, wokEdgePeekViewport } from '../game-window-viewport.mjs';
 import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
 configureDesktopCatHoods();
@@ -872,11 +872,10 @@ function applyWindowViewport(viewport) {
 }
 
 function activeViewportForWok() {
-  if (edgePeekSide) return FULL_GAME_VIEWPORT;
-  const scale = save?.catScale || 1;
-  if (isStowed) return wokCatViewport(scale);
-  if (!els.kitchen.hidden) return FULL_GAME_VIEWPORT;
-  return wokSceneViewport(scale);
+  if (edgePeekSide === 'left' || edgePeekSide === 'right') {
+    return wokEdgePeekViewport(edgePeekSide, 1);
+  }
+  return FULL_GAME_VIEWPORT;
 }
 
 function syncWindowViewport() {
@@ -1239,7 +1238,7 @@ async function start() {
   updateCoinCount();
   scheduleMask();
 
-  els.kitchenToggle.addEventListener('click', () => toggleKitchen());
+  els.kitchenToggle.addEventListener('click', () => api.openMenu?.());
   els.kitchenClose.addEventListener('click', () => toggleKitchen(false));
   const drawerHeader = els.kitchen.querySelector('.drawer-header');
   let drawerOffset = { x: 0, y: 0 };
@@ -1283,7 +1282,7 @@ async function start() {
   els.stage.addEventListener('pointermove', pointerMove);
   els.stage.addEventListener('pointerup', pointerUp);
   els.stage.addEventListener('pointercancel', pointerUp);
-  els.stage.addEventListener('contextmenu', event => { event.preventDefault(); toggleKitchen(true); });
+  els.stage.addEventListener('contextmenu', event => { event.preventDefault(); api.openMenu?.(); });
   window.addEventListener('keydown', keyboardAction);
   window.addEventListener('resize', scheduleMask, { passive: true });
   api.onCursor(trackCursor);
@@ -1294,8 +1293,7 @@ async function start() {
     edgePeekSide = side === 'left' || side === 'right' ? side : null;
     catApi?.setEdgePeek?.(edgePeekSide);
     setStowed(Boolean(edgePeekSide), false);
-    if (!edgePeekSide) syncWindowViewport().catch(() => {});
-    else applyWindowViewport(FULL_GAME_VIEWPORT);
+    applyWindowViewport(activeViewportForWok());
   });
   api.onDragStarted?.(() => {
     if (dragStart && !dragStart.moved) beginCatDrag();
@@ -1311,8 +1309,8 @@ async function start() {
     wokScene?.setDragging?.(false);
   });
   api.onInput(() => cookAction());
-  api.onKitchenOpen(() => toggleKitchen(true));
-  api.onKitchenToggle(() => toggleKitchen());
+  api.onKitchenOpen(() => api.openMenu?.());
+  api.onKitchenToggle(() => api.openMenu?.());
   api.onStowToggle?.(() => setStowed(!isStowed));
   api.onSaveSync?.(next => {
     if (!next || typeof next !== 'object') return;

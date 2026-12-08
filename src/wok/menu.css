@@ -165,10 +165,10 @@ button { font: inherit; }
 .prep-card.is-enabled { border-color: #eb8826; background: #fff9f0; }
 .prep-card.is-locked { background: var(--bg-surface); opacity: 0.85; }
 .icon-box {
-  width: 38px; height: 38px; border-radius: 10px; background: #ebe2d2;
+  width: 40px; height: 40px; border-radius: 10px; background: #f3ecdf;
   display: grid; place-items: center; overflow: hidden;
 }
-.icon-box svg { width: 32px; height: 32px; }
+.icon-box svg { width: 38px; height: 38px; }
 .prep-name { font-size: 11.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prep-desc { font-size: 9.5px; color: var(--ink-muted); margin-top: 1px; }
 .prep-btn {
@@ -194,10 +194,10 @@ button { font: inherit; }
 .recipe-section-heading { margin: 7px 2px 0; color: var(--ink-muted); font-size: 11px; font-weight: 800; }
 .creative-badge { padding: 5px 8px; border: 1px solid rgba(96, 139, 92, 0.32); border-radius: 999px; color: #4f704b; background: #f8fbf4; font-size: 10px; font-weight: 800; white-space: nowrap; }
 .recipe-icon-box {
-  width: 44px; height: 44px; border-radius: 11px; background: #ebe2d2;
+  width: 46px; height: 46px; border-radius: 11px; background: #f3ecdf;
   display: grid; place-items: center;
 }
-.recipe-icon-box svg { width: 38px; height: 38px; }
+.recipe-icon-box svg { width: 44px; height: 44px; }
 .recipe-title { font-size: 12px; font-weight: 800; }
 .recipe-sub { font-size: 10px; color: var(--ink-muted); margin-top: 2px; }
 .fav-btn {

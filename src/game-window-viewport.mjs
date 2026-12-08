@@ -22,6 +22,18 @@ export function wokCatViewport(scale = 1) {
   };
 }
 
+export function wokEdgePeekViewport(side, scale = 1) {
+  const cat = wokCatViewport(scale);
+  const halfWidth = Math.max(40, Math.round(cat.width / 2));
+  const centerX = Math.round(GAME_WINDOW_WIDTH / 2);
+  return {
+    x: side === 'left' ? centerX : Math.max(0, centerX - halfWidth),
+    y: cat.y,
+    width: halfWidth,
+    height: cat.height
+  };
+}
+
 export function pizzaCatViewport(scale = 1) {
   const safeScale = Number.isFinite(scale) ? Math.max(0.55, Math.min(1.45, scale)) : 1;
   const width = Math.min(GAME_WINDOW_WIDTH, Math.round(250 * safeScale));

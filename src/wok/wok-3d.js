@@ -1256,7 +1256,7 @@ window.attachCatsWok3D = function attachCatsWok3D(catApi, callbacks = {}) {
     // The whole kitchen - trays, seasonings and cookware - folds away while the cat
     // sleeps and comes back the moment it wakes. Stowing hides it too.
     const asleep = !!S.sleepAt && t > S.sleepAt;
-    if (state.isStowed || asleep) {
+    if (state.isStowed || dragging || asleep) {
       kitchen.visible = false;
       wokTargets.L = null;
       wokTargets.R = null;
@@ -1508,7 +1508,11 @@ window.createDesktopWokScene = function createDesktopWokScene(catApi) {
     wokDragStart: ctrl.wokDragStart,
     wokDragMove: ctrl.wokDragMove,
     wokDragEnd: ctrl.wokDragEnd,
-    setDragging(value) { dragging = Boolean(value); applyView(); },
+    setDragging(value) {
+      dragging = Boolean(value);
+      if (dragging) kitchen.visible = false;
+      applyView();
+    },
     destroy: ctrl.destroy
   };
 };

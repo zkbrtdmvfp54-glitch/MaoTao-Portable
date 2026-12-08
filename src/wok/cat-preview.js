@@ -138,53 +138,136 @@ export function catPreviewSvg(coatId, slot, item) {
   return `<svg viewBox="${vb}" aria-hidden="true">${defs}${bustWhite}${halo}${bust}${neckBack}${head}${neckOv}${headOv}</svg>`;
 }
 
+const TRAY_LINER = {
+  rice: '#f4ecd8',
+  instant_noodle: '#f6e7bd',
+  rice_noodle: '#edf1f5',
+  hefen: '#f3ede0',
+  rice_cake: '#f5efe6',
+  huibing: '#f6e3c2',
+  egg: '#f7ebc3',
+  greens: '#d6ecd0',
+  ham: '#f7d8dc',
+  sprout: '#f3edd0',
+  tomato: '#f6d6d2',
+  sausage: '#f2d3cf',
+  pork: '#f5dad2',
+  beef: '#ebd2cf',
+  shrimp: '#f8dcd2',
+  tofu: '#f5e4cc',
+  scallion_garlic: '#d7eed2',
+  dark_soy: '#6b473e',
+  chili_oil: '#e24c3b',
+  oyster_sauce: '#7c4c3c',
+  thirteen_spice: '#a87849',
+  cumin: '#cfa34e'
+};
+
+const SEASONING_IDS = new Set(['scallion_garlic', 'dark_soy', 'chili_oil', 'oyster_sauce', 'thirteen_spice', 'cumin']);
+
 const FOOD_ICONS = {
-  rice: '<path d="M7 18h22c0 8-5 12-11 12S7 26 7 18z" fill="#fffdf8" stroke="#241c17" stroke-width="1.8"/><path d="M8 18c2-6 18-6 20 0z" fill="#ffffff" stroke="#241c17" stroke-width="1.6"/><circle cx="14" cy="14" r="1.3" fill="#e6dfd3"/><circle cx="20" cy="13" r="1.3" fill="#e6dfd3"/><circle cx="23" cy="15.5" r="1.2" fill="#e6dfd3"/>',
-  instant_noodle: '<rect x="7" y="10" width="22" height="16" rx="5" fill="#f3c85c" stroke="#241c17" stroke-width="1.8"/><path d="M9 15q4-3 9 0t9 0M9 20q4-3 9 0t9 0" fill="none" stroke="#b9781f" stroke-width="1.8" stroke-linecap="round"/>',
-  rice_noodle: '<ellipse cx="18" cy="19" rx="11" ry="8" fill="#faf6ee" stroke="#241c17" stroke-width="1.7"/><path d="M10 18c3-4 13-4 16 0M11 22c4-3 10-3 14 0" fill="none" stroke="#c8bfb0" stroke-width="1.5" stroke-linecap="round"/>',
-  hefen: '<path d="M7 15l9-4 13 5-9 5z" fill="#f7f2e8" stroke="#241c17" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 21l9-4 13 5-9 5z" fill="#ede4d3" stroke="#241c17" stroke-width="1.6" stroke-linejoin="round"/>',
-  rice_cake: '<ellipse cx="14" cy="21" rx="7" ry="4.5" transform="rotate(-15 14 21)" fill="#ffffff" stroke="#241c17" stroke-width="1.6"/><ellipse cx="21" cy="16" rx="7" ry="4.5" transform="rotate(-15 21 16)" fill="#fffaf0" stroke="#241c17" stroke-width="1.6"/>',
-  huibing: '<path d="M8 22l12-10 4 3-12 10z" fill="#e6be83" stroke="#241c17" stroke-width="1.5"/><path d="M14 25l12-10 3 3-12 10z" fill="#d9a662" stroke="#241c17" stroke-width="1.5"/>',
-  egg: '<path d="M10 19c-2-5 3-10 9-9 5 1 10 3 9 9-1 6-6 9-12 8-5-1-5-4-6-8z" fill="#ffffff" stroke="#241c17" stroke-width="1.6"/><circle cx="19" cy="18" r="4.8" fill="#ffb82e" stroke="#241c17" stroke-width="1.4"/><circle cx="17.5" cy="16.5" r="1.4" fill="#fff4c4"/>',
-  greens: '<path d="M17 27c-3-4-7-8-6-13 1-4 6-6 9-4 3-2 7 1 6 5-1 5-6 8-9 12z" fill="#5bb347" stroke="#241c17" stroke-width="1.6"/><path d="M14 25l6-11M14 20l-2-3M18 19l4-2" stroke="#d9f2cc" stroke-width="1.5" stroke-linecap="round"/>',
-  ham: '<ellipse cx="14" cy="20" rx="6.5" ry="5" transform="rotate(-20 14 20)" fill="#f28c92" stroke="#241c17" stroke-width="1.6"/><ellipse cx="22" cy="16" rx="6.5" ry="5" transform="rotate(-20 22 16)" fill="#f7a4a8" stroke="#241c17" stroke-width="1.6"/><circle cx="21" cy="15" r="1" fill="#ffd9dc"/><circle cx="24" cy="17" r="1" fill="#ffd9dc"/>',
-  sprout: '<path d="M13 11c2 5 0 11-2 16M22 13c2 5 1 10-1 14" fill="none" stroke="#e9dca2" stroke-width="2.4" stroke-linecap="round"/><path d="M13 11c2 5 0 11-2 16M22 13c2 5 1 10-1 14" fill="none" stroke="#241c17" stroke-width="0.9"/><circle cx="13" cy="10" r="3" fill="#f3c94b" stroke="#241c17" stroke-width="1.4"/><circle cx="22" cy="12" r="2.8" fill="#f3c94b" stroke="#241c17" stroke-width="1.4"/>',
-  tomato: '<circle cx="18" cy="19" r="9.5" fill="#e84b3c" stroke="#241c17" stroke-width="1.7"/><path d="M18 9.5l-2 3.5-3-1 3 2.5 2 2 2-2 3-2.5-3 1z" fill="#4f9e42" stroke="#241c17" stroke-width="1.1"/><ellipse cx="14.5" cy="15.5" rx="2.2" ry="1.2" transform="rotate(-30 14.5 15.5)" fill="#ff9e94"/>',
-  sausage: '<ellipse cx="14" cy="20" rx="6.5" ry="4.8" transform="rotate(-25 14 20)" fill="#b8382c" stroke="#241c17" stroke-width="1.6"/><ellipse cx="22" cy="16" rx="6.5" ry="4.8" transform="rotate(-25 22 16)" fill="#cf4536" stroke="#241c17" stroke-width="1.6"/><circle cx="21" cy="15" r="1.2" fill="#f5d5c6"/><circle cx="14" cy="20" r="1.1" fill="#f5d5c6"/>',
-  pork: '<rect x="8" y="11" width="20" height="14" rx="4" transform="rotate(-12 18 18)" fill="#e87a70" stroke="#241c17" stroke-width="1.6"/><path d="M9 16l17-3M10 20l17-3" stroke="#fff2e6" stroke-width="2.4"/>',
-  beef: '<path d="M9 21c0-6 5-10 11-10 5 0 8 3 7 8-1 5-6 8-12 7-4-1-6-2-6-5z" fill="#9c3b32" stroke="#241c17" stroke-width="1.6"/><path d="M13 17q4-2 8 1M15 22q4-1 7 1" fill="none" stroke="#f0b6ad" stroke-width="1.4" stroke-linecap="round"/>',
-  shrimp: '<path d="M24 23c3-6-1-13-8-13-5 0-8 4-7 8 1 3 4 4 6 2 1-1 0-3-1-3" fill="none" stroke="#241c17" stroke-width="7.4" stroke-linecap="round"/><path d="M24 23c3-6-1-13-8-13-5 0-8 4-7 8 1 3 4 4 6 2 1-1 0-3-1-3" fill="none" stroke="#ff8a65" stroke-width="4.6" stroke-linecap="round"/><polygon points="24,23 28,26 22,27" fill="#ff6b4a" stroke="#241c17" stroke-width="1.1"/>',
-  tofu: '<rect x="9" y="13" width="10" height="10" rx="2" fill="#c78d4e" stroke="#241c17" stroke-width="1.5"/><rect x="17" y="16" width="10" height="10" rx="2" fill="#b3783b" stroke="#241c17" stroke-width="1.5"/>',
-  scallion_garlic: '<circle cx="13" cy="21" r="4.5" fill="#63b54f" stroke="#241c17" stroke-width="1.4"/><circle cx="13" cy="21" r="1.8" fill="#d9f2cc"/><path d="M23 11c-3 2-5 6-4 10 1 3 5 4 8 2 2-2 2-6-1-9l-3-3z" fill="#f7efe0" stroke="#241c17" stroke-width="1.5"/>',
-  dark_soy: '<rect x="13" y="12" width="10" height="16" rx="3" fill="#4a2824" stroke="#241c17" stroke-width="1.6"/><rect x="15" y="7" width="6" height="5" rx="1" fill="#d9483b" stroke="#241c17" stroke-width="1.4"/><rect x="15" y="17" width="6" height="6" rx="1" fill="#f5e6c8"/>',
-  chili_oil: '<path d="M8 18h20c0 6-4 10-10 10S8 24 8 18z" fill="#fffdf8" stroke="#241c17" stroke-width="1.6"/><ellipse cx="18" cy="18" rx="9" ry="3.2" fill="#d93226" stroke="#241c17" stroke-width="1.4"/><circle cx="15" cy="18" r="1.2" fill="#ffbe5c"/><circle cx="21" cy="17.5" r="1.2" fill="#ffbe5c"/>',
-  oyster_sauce: '<path d="M12 24l9-9" stroke="#8c5830" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="13" cy="23" rx="6" ry="3.5" fill="#663a2e" stroke="#241c17" stroke-width="1.5"/>',
-  thirteen_spice: '<polygon points="18,9 20,14 25,13 22,18 25,22 20,21 18,26 16,21 11,22 14,18 11,13 16,14" fill="#9c6a3c" stroke="#241c17" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18" cy="18" r="2.2" fill="#d9a462"/>',
-  cumin: '<path d="M9 24c2-6 16-6 18 0z" fill="#cfa044" stroke="#241c17" stroke-width="1.5"/><circle cx="15" cy="21" r="1" fill="#7a5314"/><circle cx="19" cy="19.5" r="1" fill="#7a5314"/><circle cx="21" cy="22" r="1" fill="#7a5314"/>'
+  rice: '<ellipse cx="18" cy="18.5" rx="8.5" ry="5.5" fill="#fffdf8" stroke="#241c17" stroke-width="1.3"/><ellipse cx="14.5" cy="17.5" rx="2.2" ry="1.3" transform="rotate(-18 14.5 17.5)" fill="#fff" stroke="#241c17" stroke-width="0.9"/><ellipse cx="19" cy="16" rx="2.3" ry="1.3" transform="rotate(14 19 16)" fill="#fff" stroke="#241c17" stroke-width="0.9"/><ellipse cx="21.5" cy="19" rx="2.1" ry="1.2" transform="rotate(-10 21.5 19)" fill="#f7efe0" stroke="#241c17" stroke-width="0.9"/><ellipse cx="16.5" cy="20" rx="2.2" ry="1.2" transform="rotate(20 16.5 20)" fill="#fff" stroke="#241c17" stroke-width="0.9"/>',
+  instant_noodle: '<rect x="9.5" y="13.5" width="17" height="10" rx="3.5" fill="#f3c658" stroke="#241c17" stroke-width="1.3"/><path d="M11 17q3.5-2.4 7 0t7 0M11 20.5q3.5-2.4 7 0t7 0" fill="none" stroke="#b9781f" stroke-width="1.4" stroke-linecap="round"/>',
+  rice_noodle: '<ellipse cx="18" cy="18.5" rx="8.5" ry="5.5" fill="#fbf8f0" stroke="#241c17" stroke-width="1.3"/><path d="M11.5 17.5c3-3 10-3 13 0M12 20.5c3.5-2.4 8.5-2.4 12 0" fill="none" stroke="#c8bfb0" stroke-width="1.2" stroke-linecap="round"/>',
+  hefen: '<path d="M9.5 16.5l7.5-3.2 9.5 3.6-7.5 3.4z" fill="#faf5ec" stroke="#241c17" stroke-width="1.2" stroke-linejoin="round"/><path d="M10 20.5l7.5-3.2 9.5 3.6-7.5 3.4z" fill="#efe6d6" stroke="#241c17" stroke-width="1.2" stroke-linejoin="round"/>',
+  rice_cake: '<ellipse cx="14.5" cy="20" rx="5.2" ry="3.2" transform="rotate(-14 14.5 20)" fill="#ffffff" stroke="#241c17" stroke-width="1.25"/><ellipse cx="21" cy="16.8" rx="5.2" ry="3.2" transform="rotate(-14 21 16.8)" fill="#fffaf0" stroke="#241c17" stroke-width="1.25"/>',
+  huibing: '<path d="M9.5 20.5l9-7 3.5 2.4-9 7z" fill="#e6be83" stroke="#241c17" stroke-width="1.2"/><path d="M14.5 22.5l9-7 3 2.4-9 7z" fill="#d9a662" stroke="#241c17" stroke-width="1.2"/>',
+  egg: '<path d="M11 19c-1.5-3.8 2.5-7 7-6.5 4.2.5 7.5 2.5 6.8 6.5-.6 4-4.8 6-9 5.3-3.5-.6-4-2.5-4.8-5.3z" fill="#ffffff" stroke="#241c17" stroke-width="1.3"/><circle cx="18.5" cy="18.2" r="3.6" fill="#ffb82e" stroke="#241c17" stroke-width="1.15"/><circle cx="17.3" cy="17.1" r="1.1" fill="#fff4c4"/>',
+  greens: '<path d="M17.5 24c-2.2-3-5.5-5.8-4.8-9.5.6-2.8 4.4-4.2 6.8-2.8 2.2-1.4 5.2.8 4.5 3.8-.7 3.5-4.2 5.8-6.5 8.5z" fill="#5bb347" stroke="#241c17" stroke-width="1.25"/><path d="M15 22.5l4.6-8M15 19l-1.5-2.2M18 18l3-1.4" stroke="#d9f2cc" stroke-width="1.2" stroke-linecap="round"/>',
+  ham: '<ellipse cx="14.5" cy="19.5" rx="5" ry="3.6" transform="rotate(-18 14.5 19.5)" fill="#f28c92" stroke="#241c17" stroke-width="1.25"/><ellipse cx="21" cy="16.8" rx="5" ry="3.6" transform="rotate(-18 21 16.8)" fill="#f7a4a8" stroke="#241c17" stroke-width="1.25"/>',
+  sprout: '<path d="M14 14c1.6 3.5 0 7.5-1.5 10.5M21.5 14.5c1.5 3.5.8 7-.8 9.8" fill="none" stroke="#e9dca2" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="13.5" r="2.2" fill="#f3c94b" stroke="#241c17" stroke-width="1.1"/><circle cx="21.5" cy="14.2" r="2.1" fill="#f3c94b" stroke="#241c17" stroke-width="1.1"/>',
+  tomato: '<circle cx="18" cy="18.8" r="6.8" fill="#e84b3c" stroke="#241c17" stroke-width="1.35"/><path d="M18 12l-1.5 2.4-2.2-.7 2.2 1.8 1.5 1.4 1.5-1.4 2.2-1.8-2.2.7z" fill="#4f9e42" stroke="#241c17" stroke-width="0.9"/>',
+  sausage: '<ellipse cx="14.5" cy="19.8" rx="5" ry="3.5" transform="rotate(-24 14.5 19.8)" fill="#b8382c" stroke="#241c17" stroke-width="1.25"/><ellipse cx="21.2" cy="16.8" rx="5" ry="3.5" transform="rotate(-24 21.2 16.8)" fill="#cf4536" stroke="#241c17" stroke-width="1.25"/><circle cx="20.5" cy="16" r="0.9" fill="#f5d5c6"/>',
+  pork: '<rect x="10.5" y="13.5" width="15" height="9.5" rx="3" transform="rotate(-10 18 18)" fill="#e87a70" stroke="#241c17" stroke-width="1.25"/><path d="M11 16.8l13-2.2M12 19.8l13-2.2" stroke="#fff2e6" stroke-width="1.8"/>',
+  beef: '<path d="M11 20c0-4.2 3.8-7 8.2-7 3.8 0 6 2.2 5.2 5.6-.8 3.6-4.4 5.6-9 4.8-2.8-.6-4.4-1.4-4.4-3.4z" fill="#9c3b32" stroke="#241c17" stroke-width="1.25"/><path d="M14 17q3-1.4 6 .7M15.5 20.5q3-.7 5.2.7" fill="none" stroke="#f0b6ad" stroke-width="1.1" stroke-linecap="round"/>',
+  shrimp: '<path d="M22.5 22c2.2-4.2-.6-9-6-9-3.8 0-6 2.8-5.2 5.6.8 2.2 3 2.8 4.4 1.4.7-.7 0-2-.8-2" fill="none" stroke="#241c17" stroke-width="5.6" stroke-linecap="round"/><path d="M22.5 22c2.2-4.2-.6-9-6-9-3.8 0-6 2.8-5.2 5.6.8 2.2 3 2.8 4.4 1.4.7-.7 0-2-.8-2" fill="none" stroke="#ff8a65" stroke-width="3.4" stroke-linecap="round"/>',
+  tofu: '<rect x="11" y="14.2" width="7.2" height="7.2" rx="1.6" fill="#d9a15d" stroke="#241c17" stroke-width="1.2"/><rect x="17.2" y="16.4" width="7.2" height="7.2" rx="1.6" fill="#c28644" stroke="#241c17" stroke-width="1.2"/>',
+  scallion_garlic: '<circle cx="13.5" cy="19.5" r="3" fill="#63b54f" stroke="#241c17" stroke-width="1.1"/><circle cx="13.5" cy="19.5" r="1.2" fill="#d9f2cc"/><circle cx="20.5" cy="16.5" r="2.8" fill="#6cc457" stroke="#241c17" stroke-width="1.1"/><circle cx="20.5" cy="16.5" r="1.1" fill="#d9f2cc"/><circle cx="21" cy="21.5" r="2.2" fill="#f7efe0" stroke="#241c17" stroke-width="1"/>',
+  dark_soy: '<circle cx="18" cy="18.5" r="3.2" fill="#3a1f1c" stroke="#241c17" stroke-width="1.1"/><circle cx="22" cy="16.5" r="1.4" fill="#59322c"/>',
+  chili_oil: '<circle cx="14.5" cy="19.5" r="2" fill="#ffbe5c" stroke="#241c17" stroke-width="0.9"/><circle cx="21" cy="17.5" r="1.6" fill="#ffcf75" stroke="#241c17" stroke-width="0.8"/><circle cx="18" cy="21" r="1.3" fill="#ffbe5c"/>',
+  oyster_sauce: '<ellipse cx="18" cy="18.5" rx="4.5" ry="2.6" fill="#5c3329" stroke="#241c17" stroke-width="1.1"/><circle cx="16.5" cy="17.8" r="1" fill="#9a695c"/>',
+  thirteen_spice: '<circle cx="14" cy="18" r="1.6" fill="#d9a462"/><circle cx="19" cy="16" r="1.8" fill="#6b4423"/><circle cx="21" cy="20.5" r="1.6" fill="#e5b878"/><circle cx="16.5" cy="21" r="1.4" fill="#7c4f28"/>',
+  cumin: '<circle cx="14" cy="18.5" r="1.5" fill="#9c6a22"/><circle cx="18.5" cy="16.5" r="1.6" fill="#f0ca72"/><circle cx="21.5" cy="19.5" r="1.5" fill="#875a1a"/><circle cx="17" cy="21" r="1.4" fill="#e6ba5c"/>'
 };
 
 export function foodIconSvg(id) {
-  const inner = FOOD_ICONS[id] || '<circle cx="18" cy="18" r="8" fill="#e6be83" stroke="#241c17" stroke-width="1.6"/>';
-  return `<svg viewBox="0 0 36 36" aria-hidden="true">${inner}</svg>`;
+  const liner = TRAY_LINER[id] || '#f2e8d8';
+  const inner = FOOD_ICONS[id] || '<circle cx="18" cy="18.5" r="6" fill="#e6be83" stroke="#241c17" stroke-width="1.3"/>';
+  const isSeasoning = SEASONING_IDS.has(id);
+  const trayShell = `
+    <rect x="4" y="8" width="28" height="21" rx="4.5" fill="#b7c1cc" stroke="#241c17" stroke-width="1.6"/>
+    <rect x="4.8" y="6.5" width="26.4" height="19" rx="4" fill="#dde3ea" stroke="#241c17" stroke-width="1.5"/>
+    <rect x="7.4" y="9.2" width="21.2" height="13.8" rx="2.4" fill="${liner}" stroke="#241c17" stroke-width="1.2"/>
+    <circle cx="18" cy="26.6" r="1.3" fill="${isSeasoning ? '#e59a38' : '#df5846'}"/>
+  `;
+  const spoon = isSeasoning
+    ? `<path d="M21 17.5l10.5-8.5" stroke="#241c17" stroke-width="3.6" stroke-linecap="round"/><path d="M21 17.5l10.5-8.5" stroke="#c98a4b" stroke-width="2" stroke-linecap="round"/><ellipse cx="18.2" cy="19.2" rx="4.6" ry="3" transform="rotate(-24 18.2 19.2)" fill="#e4eaf0" stroke="#241c17" stroke-width="1.2"/>`
+    : '';
+  return `<svg viewBox="0 0 36 36" aria-hidden="true">${trayShell}${inner}${spoon}</svg>`;
+}
+
+function dishStapleLayer(stapleId, plateColor) {
+  if (stapleId === 'instant_noodle') {
+    return `<ellipse cx="18" cy="19.2" rx="8.8" ry="6.2" fill="#f3c75a" stroke="#241c17" stroke-width="1.2"/>
+      <path d="M11.5 18q3.2-2.6 6.5 0t6.5 0M12 21q3-2.2 6 0t6 0M13 15.5q2.5-1.8 5 0t5 0" fill="none" stroke="#b9781f" stroke-width="1.3" stroke-linecap="round"/>`;
+  }
+  if (stapleId === 'rice_noodle') {
+    return `<ellipse cx="18" cy="19.2" rx="8.8" ry="6.2" fill="#faf6ee" stroke="#241c17" stroke-width="1.2"/>
+      <path d="M11.5 17.5c3-2.8 10-2.8 13 0M12 20.5c3.5-2.2 8.5-2.2 12 0" fill="none" stroke="#c8bfb0" stroke-width="1.2" stroke-linecap="round"/>`;
+  }
+  if (stapleId === 'hefen') {
+    return `<ellipse cx="18" cy="19.2" rx="8.8" ry="6.2" fill="${plateColor || '#d9a45b'}" stroke="#241c17" stroke-width="1.2"/>
+      <path d="M11 18.5l5-2.2 5 2-5 2.2zM15.5 20.5l5-2.2 5 2-5 2.2z" fill="#f5ebd6" stroke="#241c17" stroke-width="0.9"/>`;
+  }
+  if (stapleId === 'rice_cake') {
+    return `<ellipse cx="18" cy="19.2" rx="8.8" ry="6.2" fill="${plateColor || '#e3a568'}" stroke="#241c17" stroke-width="1.2"/>
+      <ellipse cx="14.5" cy="19.5" rx="3.8" ry="2.1" transform="rotate(-18 14.5 19.5)" fill="#fffdf8" stroke="#241c17" stroke-width="0.95"/>
+      <ellipse cx="21" cy="18.2" rx="3.8" ry="2.1" transform="rotate(14 21 18.2)" fill="#fffdf8" stroke="#241c17" stroke-width="0.95"/>`;
+  }
+  if (stapleId === 'huibing') {
+    return `<ellipse cx="18" cy="19.2" rx="8.8" ry="6.2" fill="${plateColor || '#dfad64'}" stroke="#241c17" stroke-width="1.2"/>
+      <polygon points="12,19 16,15.5 19.5,18 15.5,21.5" fill="#ecc78a" stroke="#241c17" stroke-width="0.9"/>
+      <polygon points="18,19.5 22,16.5 24.5,19 20.5,22" fill="#e0b26d" stroke="#241c17" stroke-width="0.9"/>`;
+  }
+  return `<ellipse cx="18" cy="19.2" rx="8.8" ry="6.2" fill="#fff7e2" stroke="#241c17" stroke-width="1.2"/>
+    <ellipse cx="14.8" cy="18.2" rx="1.6" ry="0.9" transform="rotate(-20 14.8 18.2)" fill="#fff" stroke="#d5c7ad" stroke-width="0.6"/>
+    <ellipse cx="18.8" cy="17.2" rx="1.6" ry="0.9" transform="rotate(15 18.8 17.2)" fill="#fff" stroke="#d5c7ad" stroke-width="0.6"/>
+    <ellipse cx="20.6" cy="20.4" rx="1.6" ry="0.9" transform="rotate(-12 20.6 20.4)" fill="#fff" stroke="#d5c7ad" stroke-width="0.6"/>`;
+}
+
+function dishIngredientPiece(id, x, y) {
+  if (id === 'egg') return `<circle cx="${x}" cy="${y}" r="2.6" fill="#ffd24d" stroke="#241c17" stroke-width="0.95"/><circle cx="${x - 0.6}" cy="${y - 0.6}" r="0.9" fill="#fff8d6"/>`;
+  if (id === 'greens') return `<ellipse cx="${x}" cy="${y}" rx="2.9" ry="1.9" transform="rotate(-24 ${x} ${y})" fill="#5bb347" stroke="#241c17" stroke-width="0.95"/>`;
+  if (id === 'shrimp') return `<path d="M${x + 2} ${y + 1.5}c1.4-2-.4-4.2-2.8-4.2-1.8 0-2.8 1.3-2.3 2.6" fill="none" stroke="#ff7c57" stroke-width="2.4" stroke-linecap="round"/><path d="M${x + 2} ${y + 1.5}c1.4-2-.4-4.2-2.8-4.2" fill="none" stroke="#241c17" stroke-width="0.8" stroke-linecap="round"/>`;
+  if (id === 'tomato') return `<circle cx="${x}" cy="${y}" r="2.5" fill="#e84b3c" stroke="#241c17" stroke-width="0.95"/>`;
+  if (id === 'beef') return `<rect x="${x - 2.6}" y="${y - 1.7}" width="5.2" height="3.4" rx="1.1" transform="rotate(-12 ${x} ${y})" fill="#9c3b32" stroke="#241c17" stroke-width="0.9"/>`;
+  if (id === 'pork') return `<rect x="${x - 2.5}" y="${y - 1.6}" width="5" height="3.2" rx="1" transform="rotate(14 ${x} ${y})" fill="#e87a70" stroke="#241c17" stroke-width="0.9"/>`;
+  if (id === 'sausage') return `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="1.8" transform="rotate(-20 ${x} ${y})" fill="#b8382c" stroke="#241c17" stroke-width="0.9"/>`;
+  if (id === 'ham') return `<ellipse cx="${x}" cy="${y}" rx="2.5" ry="1.7" transform="rotate(15 ${x} ${y})" fill="#f28c92" stroke="#241c17" stroke-width="0.9"/>`;
+  if (id === 'tofu') return `<rect x="${x - 2.1}" y="${y - 2.1}" width="4.2" height="4.2" rx="0.9" fill="#d49852" stroke="#241c17" stroke-width="0.9"/>`;
+  return `<circle cx="${x}" cy="${y}" r="2.2" fill="#f3c94b" stroke="#241c17" stroke-width="0.9"/>`;
 }
 
 export function dishIconSvg(recipe, known) {
   if (!known) {
-    return '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="13" fill="#f1e9dc" stroke="#b8ae9e" stroke-width="1.6"/><text x="18" y="22.5" text-anchor="middle" font-size="13" font-weight="800" fill="#9c9284">?</text></svg>';
+    return '<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18.5" r="13.5" fill="#f1e9dc" stroke="#b8ae9e" stroke-width="1.6"/><circle cx="18" cy="18.5" r="10.2" fill="none" stroke="#d8cfc0" stroke-width="1.1"/><text x="18" y="22.5" text-anchor="middle" font-size="13" font-weight="800" fill="#9c9284">?</text></svg>';
   }
-  const baseCol = recipe.staple === 'rice' ? '#fff8e8' : recipe.staple === 'hefen' ? '#ede2cf' : recipe.staple === 'rice_cake' ? '#ffffff' : '#f4cf73';
   const ing = recipe.requiredIngredients || [];
-  const garnish = ing.slice(0, 3).map((id, i) => {
-    const col = id === 'egg' ? '#ffb82e' : id === 'greens' ? '#5bb347' : id === 'shrimp' ? '#ff8a65' : id === 'tomato' ? '#e84b3c' : id === 'beef' ? '#9c3b32' : id === 'sausage' ? '#b8382c' : '#e87a70';
-    const x = 13 + i * 5;
-    const y = 16 + (i % 2) * 3;
-    return `<circle cx="${x}" cy="${y}" r="3.1" fill="${col}" stroke="#241c17" stroke-width="1.1"/>`;
-  }).join('');
+  const seas = recipe.requiredSeasonings || [];
+  const positions = [[13.5, 17.2], [22.2, 17.4], [17.8, 20.8], [14.8, 21.2]];
+  const garnish = ing.slice(0, 4).map((id, i) => dishIngredientPiece(id, positions[i][0], positions[i][1])).join('');
+  const seasoningDots = [
+    seas.includes('scallion_garlic') ? '<circle cx="16" cy="15.4" r="1.2" fill="#63b54f" stroke="#241c17" stroke-width="0.6"/><circle cx="20.5" cy="19.6" r="1.2" fill="#63b54f" stroke="#241c17" stroke-width="0.6"/>' : '',
+    seas.includes('chili_oil') ? '<circle cx="19.5" cy="15.8" r="1.1" fill="#e53928"/><circle cx="14.5" cy="19.8" r="1" fill="#e53928"/>' : '',
+    seas.includes('cumin') || seas.includes('thirteen_spice') ? '<circle cx="17.5" cy="17.5" r="0.8" fill="#8f5d1a"/><circle cx="21.5" cy="18.5" r="0.8" fill="#8f5d1a"/>' : ''
+  ].join('');
   return `<svg viewBox="0 0 36 36" aria-hidden="true">
-    <circle cx="18" cy="18.5" r="13.5" fill="#fffdf8" stroke="#241c17" stroke-width="1.7"/>
-    <circle cx="18" cy="18.5" r="10.2" fill="${recipe.plateColor || '#f39c2b'}" opacity="0.28"/>
-    <ellipse cx="18" cy="19" rx="8.5" ry="6" fill="${baseCol}" stroke="#241c17" stroke-width="1.3"/>
+    <ellipse cx="18" cy="20.2" rx="14" ry="12.5" fill="#d9cfc0" stroke="#241c17" stroke-width="1.5"/>
+    <ellipse cx="18" cy="18.8" rx="14" ry="12.5" fill="#fffdf8" stroke="#241c17" stroke-width="1.5"/>
+    <ellipse cx="18" cy="18.8" rx="10.8" ry="9.4" fill="${recipe.plateColor || '#f39c2b'}" opacity="0.34" stroke="#e4dac8" stroke-width="0.9"/>
+    ${dishStapleLayer(recipe.staple, recipe.plateColor)}
     ${garnish}
-    <path d="M13 10q1-2 0-4M18 9q1-2 0-4M23 10q1-2 0-4" fill="none" stroke="#c99b62" stroke-width="1.3" stroke-linecap="round"/>
+    ${seasoningDots}
+    <path d="M13 8.5q1-1.8 0-3.5M18 7.5q1-1.8 0-3.5M23 8.5q1-1.8 0-3.5" fill="none" stroke="#c99b62" stroke-width="1.2" stroke-linecap="round"/>
   </svg>`;
 }
