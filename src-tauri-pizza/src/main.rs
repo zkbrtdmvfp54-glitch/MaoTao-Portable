@@ -383,9 +383,9 @@ fn pizza_set_mask(app: AppHandle, mask: Vec<u8>) {
 fn pizza_cat_viewport() -> WindowViewport {
     WindowViewport {
         x: 205.0,
-        y: 2.0,
+        y: 6.0,
         width: 210.0,
-        height: 236.0,
+        height: 316.0,
     }
 }
 
@@ -523,7 +523,7 @@ async fn pizza_drag_start_from_edge_peek(app: AppHandle) {
             win_x: peek.restore.x,
             win_y: peek.restore.y,
             win_w: 210,
-            win_h: 236,
+            win_h: 316,
             from_edge_peek: true,
         });
     }

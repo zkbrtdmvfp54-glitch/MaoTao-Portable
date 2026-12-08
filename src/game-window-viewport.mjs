@@ -25,24 +25,25 @@ export function wokCatViewport(scale = 1) {
 export function pizzaCatViewport(scale = 1) {
   const safeScale = Number.isFinite(scale) ? Math.max(0.55, Math.min(1.45, scale)) : 1;
   const width = Math.min(GAME_WINDOW_WIDTH, Math.round(210 * safeScale));
-  const height = Math.min(GAME_WINDOW_HEIGHT - 8, Math.round(236 * safeScale));
+  const height = Math.min(GAME_WINDOW_HEIGHT - 8, Math.round(316 * safeScale));
   return {
     x: Math.round((GAME_WINDOW_WIDTH - width) / 2),
-    y: Math.max(0, Math.min(GAME_WINDOW_HEIGHT - height, Math.round(120 - height / 2))),
+    y: Math.max(0, Math.min(GAME_WINDOW_HEIGHT - height, Math.round(164 - height / 2))),
     width,
     height
   };
 }
 
 export function pizzaEdgePeekViewport(side, scale = 1) {
-  const cat = pizzaCatViewport(scale);
-  const halfWidth = Math.max(40, Math.round(cat.width / 2));
+  const safeScale = Number.isFinite(scale) ? Math.max(0.55, Math.min(1.45, scale)) : 1;
+  const width = Math.max(40, Math.round(105 * safeScale));
+  const height = Math.min(GAME_WINDOW_HEIGHT - 8, Math.round(236 * safeScale));
   const centerX = Math.round(GAME_WINDOW_WIDTH / 2);
   return {
-    x: side === 'left' ? centerX : Math.max(0, centerX - halfWidth),
-    y: cat.y,
-    width: halfWidth,
-    height: cat.height
+    x: side === 'left' ? centerX : Math.max(0, centerX - width),
+    y: Math.max(0, Math.min(GAME_WINDOW_HEIGHT - height, Math.round(120 - height / 2))),
+    width,
+    height
   };
 }
 
