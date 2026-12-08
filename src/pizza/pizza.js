@@ -1,4 +1,4 @@
-import { FULL_GAME_VIEWPORT, GAME_WINDOW_HEIGHT, GAME_WINDOW_WIDTH, pizzaCatViewport, pizzaSceneViewport } from '../game-window-viewport.mjs';
+import { FULL_GAME_VIEWPORT, GAME_WINDOW_HEIGHT, GAME_WINDOW_WIDTH, pizzaCatViewport, pizzaEdgePeekViewport, pizzaSceneViewport } from '../game-window-viewport.mjs';
 import { appendDesktopHeadwear, configureDesktopCatHoods } from '../desktop-wardrobe.js';
 import { attachTransientTrial, confirmWardrobeTrial, createTrialBannerElement, extractTransientTrial, selectWardrobeItem, stripTransientTrial } from '../shared-wardrobe-trial.mjs';
 
@@ -438,14 +438,18 @@ function applyWindowViewport(viewport) {
   }
 }
 function currentViewport() {
+  if (edgePeekSide === 'left' || edgePeekSide === 'right') {
+    return pizzaEdgePeekViewport(edgePeekSide, 1);
+  }
   const scale = save?.scale || 1;
-  if (isStowed) return catWindowViewport();
+  if (isStowed || windowDragActive) return catWindowViewport();
   if (!els.panel.hidden) return FULL_GAME_VIEWPORT;
   return pizzaSceneViewport(scale);
 }
 function syncWindowViewport() {
   const viewport = currentViewport();
-  return api.setWindowViewport(viewport).then(() => applyWindowViewport(viewport));
+  applyWindowViewport(viewport);
+  return api.setWindowViewport(viewport);
 }
 function setStowed(value, options = {}) {
   isStowed = Boolean(value);
@@ -496,10 +500,10 @@ function beginCatDrag() {
   pizza3d?.setStowed?.(true);
   pizza3d?.setDragging?.(true);
   if (activeDrag.tucked) {
+    applyWindowViewport(catWindowViewport());
     activeDrag.startPromise = Promise.resolve(api.dragStartFromEdgePeek?.()).then(() => {
       manuallyStowed = false;
       edgePeekSide = null;
-      applyWindowViewport(FULL_GAME_VIEWPORT);
       setStowed(false, { resize: false });
     }).catch(error => {
       console.warn('从屏幕边缘拖出披萨小猫失败', error);
@@ -508,11 +512,14 @@ function beginCatDrag() {
       pizza3d?.setDragging?.(false);
       syncStowed();
     });
-  } else if (isStowed) {
-    activeDrag.startPromise = Promise.resolve(api.setWindowViewport(FULL_GAME_VIEWPORT)).then(() => {
-      applyWindowViewport(FULL_GAME_VIEWPORT);
-      manuallyStowed = false;
-      setStowed(false, { resize: false });
+  } else {
+    const catVp = catWindowViewport();
+    applyWindowViewport(catVp);
+    activeDrag.startPromise = Promise.resolve(api.setWindowViewport(catVp)).then(() => {
+      if (isStowed) {
+        manuallyStowed = false;
+        setStowed(false, { resize: false });
+      }
       return api.dragStart?.(activeDrag.point);
     }).catch(error => {
       console.warn('展开披萨小猫窗口失败', error);
@@ -521,8 +528,6 @@ function beginCatDrag() {
       pizza3d?.setDragging?.(false);
       syncStowed();
     });
-  } else {
-    activeDrag.startPromise = Promise.resolve(api.dragStart?.(activeDrag.point));
   }
 }
 function pointerDown(event) {
@@ -544,8 +549,8 @@ function pointerDown(event) {
   if (part || inCatBody) {
     dragStart = { x: event.clientX, y: event.clientY, point: dragScenePoint(event), moved: false, tucked: false, stowedBefore: isStowed, part };
     try { els.stage.setPointerCapture(event.pointerId); } catch {}
-  } else {
-    if (!isStowed) gameAction();
+  } else if (!isStowed && point.y >= 220) {
+    gameAction();
   }
 }
 function pointerMove(event) {

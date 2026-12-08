@@ -380,8 +380,39 @@ fn pizza_set_mask(app: AppHandle, mask: Vec<u8>) {
     }
 }
 
-#[tauri::command]
-fn pizza_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
+fn pizza_cat_viewport() -> WindowViewport {
+    WindowViewport {
+        x: 205.0,
+        y: 2.0,
+        width: 210.0,
+        height: 236.0,
+    }
+}
+
+fn pizza_edge_peek_viewport(side: &str) -> WindowViewport {
+    let half_w = 105.0;
+    let center_x = PET_W * 0.5;
+    WindowViewport {
+        x: if side == "left" { center_x } else { center_x - half_w },
+        y: 2.0,
+        width: half_w,
+        height: 236.0,
+    }
+}
+
+fn snap_edge_peek_window(app: &AppHandle, side: &str, scene_y: i32, wx: i32, wy: i32, ww: i32, wh: i32) {
+    apply_window_viewport(app, pizza_edge_peek_viewport(side));
+    let Some(win) = app.get_webview_window("pizza") else { return };
+    let Ok(size) = win.outer_size() else { return };
+    let scale_y = size.height as f64 / 236.0;
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let x = if side == "left" { wx } else { wx + (ww - w).max(0) };
+    let y = (scene_y + (2.0 * scale_y).round() as i32).clamp(wy, wy + (wh - h).max(0));
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+}
+
+fn apply_window_viewport(app: &AppHandle, viewport: WindowViewport) {
     if !viewport.is_valid() {
         return;
     }
@@ -407,12 +438,22 @@ fn pizza_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
         return;
     }
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
-    let _ = win.set_ignore_cursor_events(true);
+    let has_drag = app.state::<AppState>().0.lock().ok().map(|g| g.drag.is_some()).unwrap_or(false);
+    if !has_drag {
+        let _ = win.set_ignore_cursor_events(true);
+    }
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.viewport = viewport;
         g.last_cursor = None;
-        g.ignored = true;
+        if g.drag.is_none() {
+            g.ignored = true;
+        }
     }
+}
+
+#[tauri::command]
+async fn pizza_set_window_viewport(app: AppHandle, viewport: WindowViewport) {
+    apply_window_viewport(&app, viewport);
 }
 
 #[tauri::command]
@@ -455,7 +496,7 @@ fn pizza_drag_start(app: AppHandle, point: PointArg) {
 }
 
 #[tauri::command]
-fn pizza_drag_start_from_edge_peek(app: AppHandle) {
+async fn pizza_drag_start_from_edge_peek(app: AppHandle) {
     let peek = app
         .state::<AppState>()
         .0
@@ -469,15 +510,9 @@ fn pizza_drag_start_from_edge_peek(app: AppHandle) {
     if !win.is_visible().unwrap_or(false) {
         return;
     }
-    pizza_set_window_viewport(app.clone(), FULL_VIEWPORT);
-    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(
-        peek.restore.x,
-        peek.restore.y,
-    )));
-    let (Ok(cursor), Ok(size)) = (win.cursor_position(), win.inner_size()) else {
+    let Ok(cursor) = win.cursor_position() else {
         return;
     };
-    let _ = win.set_ignore_cursor_events(false);
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.ignored = false;
         g.edge_peek_press_held = false;
@@ -487,6 +522,27 @@ fn pizza_drag_start_from_edge_peek(app: AppHandle) {
             cursor_y: cursor.y,
             win_x: peek.restore.x,
             win_y: peek.restore.y,
+            win_w: 210,
+            win_h: 236,
+            from_edge_peek: true,
+        });
+    }
+    apply_window_viewport(&app, pizza_cat_viewport());
+    let Ok(size) = win.inner_size() else { return };
+    let (wx, wy, ww, wh) = (peek.work_area.0, peek.work_area.1, peek.work_area.2, peek.work_area.3);
+    let target_x = (cursor.x - size.width as f64 * 0.5).round() as i32;
+    let (x, y) = fit_position(target_x, peek.restore.y, size.width as i32, size.height as i32, wx, wy, ww, wh);
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
+    let _ = win.set_ignore_cursor_events(false);
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.ignored = false;
+        g.edge_peek_press_held = false;
+        g.last_cursor = None;
+        g.drag = Some(PetDrag {
+            cursor_x: cursor.x,
+            cursor_y: cursor.y,
+            win_x: x,
+            win_y: y,
             win_w: size.width,
             win_h: size.height,
             from_edge_peek: true,
@@ -573,14 +629,6 @@ fn pizza_drag_end(app: AppHandle) -> Option<String> {
 
     let restore = Position { x: pos.x, y: pos.y };
     if let Some(side) = side {
-        let visible = (216.0 * size.width as f64 / 420.0)
-            .round()
-            .clamp(1.0, size.width as f64) as i32;
-        let target_x = if side == "left" {
-            wx - size.width as i32 + visible
-        } else {
-            wx + ww - visible
-        };
         let target_y = pos.y.clamp(wy, wy + (wh - size.height as i32).max(0));
         if let Ok(mut g) = app.state::<AppState>().0.lock() {
             g.edge_peek = Some(EdgePeek {
@@ -593,9 +641,7 @@ fn pizza_drag_end(app: AppHandle) -> Option<String> {
             g.store.prefs.position = Some(restore);
             g.store.save();
         }
-        let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(
-            target_x, target_y,
-        )));
+        snap_edge_peek_window(&app, side, target_y, wx, wy, ww, wh);
         let _ = app.emit_to("pizza", "pizza:edge-peek", Some(side.to_string()));
         Some(side.to_string())
     } else {
@@ -621,7 +667,7 @@ fn restore_edge_peek(app: &AppHandle) {
     let Some(peek) = peek else {
         return;
     };
-    pizza_set_window_viewport(app.clone(), FULL_VIEWPORT);
+    apply_window_viewport(app, FULL_VIEWPORT);
     if let Some(win) = app.get_webview_window("pizza") {
         let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(
             peek.restore.x,
