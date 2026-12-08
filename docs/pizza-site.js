@@ -170,11 +170,11 @@ window.addEventListener('beforeunload', () => {
   const note = document.getElementById('pizza-release-note');
   const macArmButton = document.getElementById('pizza-mac-arm');
   const macX64Button = document.getElementById('pizza-mac-x64');
-  const releaseTag = 'pizza-v1.0.19';
-  const fallback = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-Setup-1.0.19-x64.exe`;
+  const releaseTag = 'pizza-v1.0.20';
+  const fallback = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-Setup-1.0.20-x64.exe`;
   if (button) button.href = fallback;
-  if (macArmButton) macArmButton.href = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-1.0.19-arm64.dmg`;
-  if (macX64Button) macX64Button.href = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-1.0.19-x64.dmg`;
+  if (macArmButton) macArmButton.href = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-1.0.20-arm64.dmg`;
+  if (macX64Button) macX64Button.href = `https://github.com/${REPO}/releases/download/${releaseTag}/MAOTAO-Pizza-1.0.20-x64.dmg`;
   try {
     const parseVer = tag => (tag.match(/(\d+)\.(\d+)\.(\d+)/) || [0, 0, 0, 0]).slice(1, 4).map(Number);
     const cmpVer = (a, b) => {
