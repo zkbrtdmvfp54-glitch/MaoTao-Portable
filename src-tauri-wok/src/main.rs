@@ -820,7 +820,11 @@ fn start_poll_thread(app: AppHandle) {
             } else {
                 false
             };
-            let next_ignore = !inside || !hit;
+            let next_ignore = if !g.ignored && left_button_is_down() {
+                false
+            } else {
+                !inside || !hit
+            };
             let changed = g.ignored != next_ignore;
             if changed {
                 g.ignored = next_ignore;
