@@ -450,13 +450,13 @@ fn apply_window_viewport(app: &AppHandle, viewport: WindowViewport) {
     }
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
     let has_drag = app.state::<AppState>().0.lock().ok().map(|g| g.drag.is_some()).unwrap_or(false);
-    if !has_drag {
+    if !has_drag && !left_button_is_down() {
         let _ = win.set_ignore_cursor_events(true);
     }
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.viewport = viewport;
         g.last_cursor = None;
-        if g.drag.is_none() {
+        if g.drag.is_none() && !left_button_is_down() {
             g.ignored = true;
         }
     }

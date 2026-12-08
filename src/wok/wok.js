@@ -1117,6 +1117,9 @@ function pointerUp(event) {
   if (!dragStart) return;
   const session = dragStart;
   const { moved, stowedBefore, tucked, part, pointerType } = session;
+  if (event.type === 'pointercancel' && moved && session.nativeDragRequested) {
+    return;
+  }
   dragStart = null;
   finishWindowDrag(session);
   if (moved) {

@@ -59,7 +59,7 @@ function scaledSceneViewport(baseW, baseH, centerX, centerY, scale = 1) {
 }
 
 export function wokSceneViewport(scale = 1) {
-  return scaledSceneViewport(540, 340, 310, 204, scale);
+  return scaledSceneViewport(540, 375, 310, 215, scale);
 }
 
 export function pizzaSceneViewport(scale = 1) {
