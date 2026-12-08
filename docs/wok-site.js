@@ -4,11 +4,11 @@ import { attachCatsWok3D } from './demo/wok-3d.js';
 window.CANNON = CANNON;
 
 const WOK_REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const FALLBACK_WOK_TAG = 'wok-v2.0.22';
-const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.22-x64.exe';
+const FALLBACK_WOK_TAG = 'wok-v2.0.23';
+const FALLBACK_WOK_FILE = 'MAOTAO-Wok-Setup-2.0.23-x64.exe';
 const FALLBACK_WOK_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/${FALLBACK_WOK_FILE}`;
-const FALLBACK_WOK_MAC_ARM_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/MAOTAO-Wok-2.0.22-arm64.dmg`;
-const FALLBACK_WOK_MAC_X64_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/MAOTAO-Wok-2.0.22-x64.dmg`;
+const FALLBACK_WOK_MAC_ARM_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/MAOTAO-Wok-2.0.23-arm64.dmg`;
+const FALLBACK_WOK_MAC_X64_URL = `https://github.com/${WOK_REPO}/releases/download/${FALLBACK_WOK_TAG}/MAOTAO-Wok-2.0.23-x64.dmg`;
 const stage = document.getElementById('wok-preview');
 const modelHost = document.getElementById('preview-model');
 const fallback = document.getElementById('preview-fallback');
