@@ -202,6 +202,15 @@ fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i
     (x.clamp(wx, max_x), y.clamp(wy, max_y))
 }
 
+fn cat_viewport() -> WindowViewport {
+    WindowViewport {
+        x: 204.0,
+        y: 40.0,
+        width: 212.0,
+        height: 278.0,
+    }
+}
+
 fn edge_peek_viewport(side: &str) -> WindowViewport {
     let half_w = 106.0;
     let center_x = PET_W * 0.5;
@@ -440,11 +449,16 @@ fn apply_window_viewport(app: &AppHandle, viewport: WindowViewport) {
         return;
     }
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
-    let _ = win.set_ignore_cursor_events(true);
+    let has_drag = app.state::<AppState>().0.lock().ok().map(|g| g.drag.is_some()).unwrap_or(false);
+    if !has_drag {
+        let _ = win.set_ignore_cursor_events(true);
+    }
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.viewport = viewport;
         g.last_cursor = None;
-        g.ignored = true;
+        if g.drag.is_none() {
+            g.ignored = true;
+        }
     }
 }
 
@@ -508,16 +522,33 @@ async fn wok_drag_start_from_edge_peek(app: AppHandle, delta: PointArg) -> bool 
         Err(_) => return false,
     };
     let Some(side) = side else { return false };
-    apply_window_viewport(&app, FULL_VIEWPORT);
+    let restore_position = saved_restore.clone();
+    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+        g.ignored = false;
+        g.store.prefs.edge_peek_side = None;
+        g.drag = Some(PetDrag {
+            cursor_x: cursor.x - delta.x,
+            cursor_y: cursor.y - delta.y,
+            win_x: 0,
+            win_y: 0,
+            win_w: 212,
+            win_h: 278,
+            started: false,
+            edge_peek_side: Some(side.clone()),
+            restore_position: restore_position.clone(),
+        });
+    }
+    apply_window_viewport(&app, cat_viewport());
     let (Ok(current), Ok(size)) = (win.outer_position(), win.inner_size()) else { return false };
     let w = size.width as i32;
     let h = size.height as i32;
     let (wx, wy, ww, wh) = monitor_work_area_at(&win, cursor.x, cursor.y);
-    let y = saved_restore.as_ref().map_or(current.y, |p| p.y).clamp(wy, wy + (wh - h).max(0));
-    let x = if side == "left" { wx } else { wx + (ww - w).max(0) };
+    let target_x = (cursor.x - w as f64 * 0.5).round() as i32;
+    let target_y = saved_restore.as_ref().map_or(current.y, |p| p.y);
+    let (x, y) = fit_position(target_x, target_y, w, h, wx, wy, ww, wh);
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
     let _ = win.set_ignore_cursor_events(false);
-    let restore_position = saved_restore.clone().or(Some(Position { x, y }));
+    let restore_position = restore_position.or(Some(Position { x, y }));
     if let Ok(mut g) = app.state::<AppState>().0.lock() {
         g.ignored = false;
         g.store.prefs.position = Some(Position { x, y });

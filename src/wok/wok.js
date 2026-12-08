@@ -1017,10 +1017,11 @@ function beginCatDrag(event) {
   catApi?.setDragging?.(true);
   wokScene?.setDragging?.(true);
   if (dragStart.tucked || edgePeekSide || isStowed) {
+    const wasTucked = Boolean(dragStart.tucked || edgePeekSide);
     edgePeekSide = null;
     catApi?.setEdgePeek?.(null);
     setStowed(false, false);
-    applyWindowViewport(FULL_GAME_VIEWPORT);
+    applyWindowViewport(wasTucked ? wokCatViewport(1) : activeViewportForWok());
   }
   requestWindowDrag(dragStart);
 }
@@ -1306,7 +1307,7 @@ async function start() {
     } else if (!dragStart) {
       syncWindowViewport().catch(() => {});
     } else {
-      applyWindowViewport(FULL_GAME_VIEWPORT);
+      applyWindowViewport(wokCatViewport(1));
     }
   });
   api.onDragStarted?.(() => {
