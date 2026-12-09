@@ -3,7 +3,59 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 body { font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; user-select: none; }
 #pet-scene { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-#pet-scene > canvas:not(#pet) { position: absolute; inset: 0; z-index: 0; opacity: 1; pointer-events: none; }
+:root { --sticker-color: #EFE9DC; }
+#pet-scene > canvas:not(#pet) {
+  position: absolute; inset: 0; z-index: 0; opacity: 1; pointer-events: none;
+  filter:
+    drop-shadow(1.5px 0 0 var(--sticker-color))
+    drop-shadow(-1.5px 0 0 var(--sticker-color))
+    drop-shadow(0 1.5px 0 var(--sticker-color))
+    drop-shadow(0 -1.5px 0 var(--sticker-color))
+    drop-shadow(0 2px 3px rgba(24, 20, 16, 0.22));
+}
+#pet-scene[data-sticker-outline="off"] > canvas:not(#pet) { filter: none; }
+/* Floating Quick-Note Badge beside pet (MumuDesk parity) */
+.pet-note-fab {
+  position: absolute; right: 12px; top: 38%; z-index: 6;
+  width: 34px; height: 38px; border-radius: 9px; border: 1.5px solid #d9cbb6;
+  background: linear-gradient(180deg, #e8a848 0 8px, #fffdf8 8px 100%);
+  box-shadow: 0 4px 12px rgba(28, 24, 18, 0.22);
+  cursor: pointer; display: none; align-items: center; justify-content: center;
+  padding-top: 7px; transition: transform .16s ease, box-shadow .16s ease;
+}
+.pet-note-fab.visible { display: flex; }
+.pet-note-fab:hover { transform: translateY(-2px) scale(1.06); box-shadow: 0 6px 16px rgba(28, 24, 18, 0.28); }
+.pet-note-fab::before {
+  content: ""; width: 16px; height: 12px;
+  background: repeating-linear-gradient(180deg, #cfc5b4 0 2px, transparent 2px 5px);
+}
+/* Winter Snow Overlay */
+.pet-snow-layer {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; display: none;
+}
+.pet-snow-layer.visible { display: block; }
+.pet-snowflake {
+  position: absolute; top: -10px; border-radius: 50%; background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 4px rgba(180, 210, 240, 0.8);
+  animation: maotao-snowfall linear infinite;
+}
+@keyframes maotao-snowfall {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.85; }
+  100% { transform: translate3d(18px, 340px, 0); opacity: 0; }
+}
+/* Poppable Daydream Bubble */
+.pet-daydream {
+  position: absolute; top: 8%; left: 16%; z-index: 6;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(255, 252, 245, 0.96); color: #2b2620;
+  border: 1.5px solid #e5dac7; box-shadow: 0 4px 12px rgba(28, 24, 18, 0.16);
+  font: 600 12px/1.2 "Microsoft YaHei UI", sans-serif;
+  cursor: pointer; display: none; animation: maotao-float 2.4s ease-in-out infinite;
+}
+.pet-daydream.visible { display: inline-flex; align-items: center; gap: 4px; }
+@keyframes maotao-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 #pet { position: absolute; inset: 0; z-index: 1; }
 #status { display: none; }
 .zzz { display: none; position: absolute; z-index: 3; top: 8%; right: 25%; color: #8495a5;

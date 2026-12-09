@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃 · 桌面控制台</title>
+<link rel="stylesheet" href="console.css">
+</head>
+<body>
+<div class="con-app">
+  <!-- Left Sidebar -->
+  <aside class="con-side">
+    <div class="con-brand">
+      <span class="con-logo">🍑</span>
+      <strong>毛桃</strong>
+      <span class="con-ver" id="con-version">v2.1.0</span>
+    </div>
+    <nav class="con-nav" id="con-nav">
+      <button type="button" class="con-nav-item active" data-tab="appearance">🐱 伙伴外观</button>
+      <button type="button" class="con-nav-item" data-tab="studio">🎨 自由捏猫</button>
+      <button type="button" class="con-nav-item" data-tab="habit">😺 习性互动</button>
+      <button type="button" class="con-nav-item" data-tab="focus">⏱️ 专注陪伴</button>
+      <button type="button" class="con-nav-item" data-tab="sound">🎵 声音手感</button>
+      <button type="button" class="con-nav-item" data-tab="display">⌨️ 交互显示</button>
+      <button type="button" class="con-nav-item" data-tab="hotkeys">⚡ 快捷系统</button>
+      <button type="button" class="con-nav-item" data-tab="backup">💾 窗口与备份</button>
+    </nav>
+    <div class="con-side-foot">
+      <div class="con-offline-badge">
+        <span class="dot"></span>
+        <div>
+          <strong>纯本地离线</strong>
+          <small>0 联网 · 不录文本</small>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Main Canvas -->
+  <main class="con-main">
+    <!-- Persistent Top Bar -->
+    <div class="con-topbar">
+      <div class="con-stats-bar">
+        <span>敲键 <strong id="stat-keys">0</strong> · 点击 <strong id="stat-clicks">0</strong></span>
+        <span class="con-sep"></span>
+        <span class="con-prog-wrap">
+          <span id="stat-progress-text">0/100</span>
+          <span class="con-prog"><i id="stat-progress-fill"></i></span>
+        </span>
+        <button type="button" class="con-fish-pill" id="btn-top-fish" title="打开小鱼干衣柜">🐟 <span id="stat-fish">30</span></button>
+      </div>
+      <div class="con-eco-row">
+        <button type="button" class="con-eco-card" id="eco-wardrobe">
+          <span class="eco-ico gold">🛍️</span>
+          <span><strong>小鱼干衣柜</strong><small>试穿与换装</small></span>
+          <span class="eco-arr">›</span>
+        </button>
+        <button type="button" class="con-eco-card" id="eco-studio">
+          <span class="eco-ico mint">🎨</span>
+          <span><strong>自由捏猫</strong><small>定制专属毛色</small></span>
+          <span class="eco-arr">›</span>
+        </button>
+        <button type="button" class="con-eco-card" id="eco-notes">
+          <span class="eco-ico pink">📝</span>
+          <span><strong>毛桃便签</strong><small>桌面随手记事</small></span>
+          <span class="eco-arr">›</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Content -->
+    <div class="con-scroll" id="con-scroll">
+      <!-- Admin Elevation Banner (shown only when not elevated) -->
+      <div class="con-banner" id="admin-banner" hidden>
+        <p><strong>检测到普通权限运行（高权限游戏可能拦截键鼠）：</strong>Windows 系统隔离会暂停转发管理员窗口的键鼠输入。以管理员身份重启即可恢复全局监听（仍保持纯本地只读监听）。</p>
+        <div class="con-banner-actions">
+          <button type="button" class="btn-black" id="btn-relaunch-admin">以管理员身份重启</button>
+          <button type="button" class="btn-ghost" id="btn-dismiss-admin">暂不提示</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: 伙伴外观 -->
+      <section class="con-panel active" data-panel="appearance">
+        <div class="panel-head"><h2>伙伴外观</h2><span>品种毛色、贴纸描边与五官细节</span></div>
+
+        <div class="card">
+          <div class="card-head"><strong>猫咪品种与毛色</strong><span class="muted">共 16 款</span></div>
+          <div class="coat-grid" id="coat-grid"></div>
+          <div class="card-foot-row">
+            <button type="button" class="btn-outline" id="btn-open-presets">+ 导入/分享码 (MT1:)</button>
+            <span class="muted">支持在衣柜保存本地套装</span>
+          </div>
+        </div>
+
+        <div class="action-strip">
+          <button type="button" class="pill-action" id="act-showcase">✨ 展示搭配</button>
+          <button type="button" class="pill-action" id="act-peek">🧲 立即贴边</button>
+          <button type="button" class="pill-action" id="act-nap">🌙 切换打盹</button>
+          <button type="button" class="pill-action" id="act-reset-pos">📍 重置位置</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><strong>画面缩放与贴纸描边</strong><span class="strong-val" id="scale-val">100%</span></div>
+          <input type="range" id="scale-slider" min="50" max="200" step="5" value="100" class="slider">
+          <div class="seg-row" id="scale-ticks">
+            <button type="button" data-scale="0.5">50%</button>
+            <button type="button" data-scale="0.75">75%</button>
+            <button type="button" data-scale="1">100%</button>
+            <button type="button" data-scale="1.25">125%</button>
+            <button type="button" data-scale="1.5">150%</button>
+            <button type="button" data-scale="2">200%</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row-toggle">
+            <div><strong>暖白贴纸外描边</strong><small>给小猫、配饰与键盘统一包裹高清立体轮廓</small></div>
+            <label class="switch"><input type="checkbox" id="chk-sticker-outline"><i></i></label>
+          </div>
+          <div class="swatch-row" id="outline-swatches">
+            <button type="button" class="swatch" data-color="#EFE9DC" style="background:#EFE9DC" title="暖白（默认）"></button>
+            <button type="button" class="swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="纯白"></button>
+            <button type="button" class="swatch" data-color="#1C1A18" style="background:#1C1A18" title="墨黑"></button>
+            <button type="button" class="swatch" data-color="#E8A848" style="background:#E8A848" title="焦糖金"></button>
+            <button type="button" class="swatch" data-color="#F2A7B8" style="background:#F2A7B8" title="樱花粉"></button>
+            <button type="button" class="swatch" data-color="#89BDE8" style="background:#89BDE8" title="海盐蓝"></button>
+            <button type="button" class="swatch" data-color="#8FC9A3" style="background:#8FC9A3" title="抹茶绿"></button>
+          </div>
+          <div class="divider"></div>
+          <div class="row-inline">
+            <strong>键盘键帽材质</strong>
+            <div class="seg-inline" id="seg-kb-mat">
+              <button type="button" data-mat="matte">经典哑光</button>
+              <button type="button" data-mat="pudding">布丁透光</button>
+              <button type="button" data-mat="jelly">果冻半透</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><strong>五官与毛发细调</strong><span class="muted">实时生效</span></div>
+          <div class="row-inline">
+            <span>毛长风格</span>
+            <div class="seg-inline" id="seg-fur">
+              <button type="button" data-fur="auto">跟随毛色</button>
+              <button type="button" data-fur="short">短毛</button>
+              <button type="button" data-fur="long">蓬松长毛</button>
+            </div>
+          </div>
+          <div class="row-inline">
+            <span>眼睛颜色</span>
+            <div class="seg-inline wrap" id="seg-eye-color">
+              <button type="button" data-eye="auto">跟随</button>
+              <button type="button" data-eye="gold">金色</button>
+              <button type="button" data-eye="emerald">翠绿</button>
+              <button type="button" data-eye="blue">海蓝</button>
+              <button type="button" data-eye="amber">琥珀</button>
+              <button type="button" data-eye="odd">鸳鸯眼</button>
+            </div>
+          </div>
+          <div class="row-inline">
+            <span>眼睛高光</span>
+            <div class="seg-inline" id="seg-eye-hi">
+              <button type="button" data-hi="none">无</button>
+              <button type="button" data-hi="classic">经典</button>
+              <button type="button" data-hi="sparkle">闪亮星光</button>
+            </div>
+          </div>
+          <div class="row-inline">
+            <span>爪子手套</span>
+            <div class="seg-inline" id="seg-gloves">
+              <button type="button" data-glove="auto">跟随</button>
+              <button type="button" data-glove="white">白袜</button>
+              <button type="button" data-glove="black">黑爪</button>
+              <button type="button" data-glove="pink">粉爪</button>
+            </div>
+          </div>
+          <div class="row-toggle">
+            <div><strong>胡须显示</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-whiskers"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>桌上的咖啡杯</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-mug"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>键盘 RGB 霓虹灯效</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-neon"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>第二只猫（双猫陪伴）</strong><small>在主猫身旁出现一只副猫一起敲键盘</small></div>
+            <label class="switch"><input type="checkbox" id="chk-companion-2"><i></i></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 自由捏猫 -->
+      <section class="con-panel" data-panel="studio">
+        <div class="panel-head"><h2>自由捏猫</h2><span>调配独一无二的毛色、瞳色与花纹</span></div>
+        <div class="card">
+          <div class="card-head"><strong>基础配色</strong><button type="button" class="btn-black sm" id="btn-use-custom">立即换上我的捏猫</button></div>
+          <div class="color-grid">
+            <label>主毛色 <input type="color" id="cc-fur" value="#ebb064"></label>
+            <label>花纹色 <input type="color" id="cc-pat" value="#c97b34"></label>
+            <label>胸腹毛 <input type="color" id="cc-chest" value="#fff8ec"></label>
+            <label>左眼色 <input type="color" id="cc-eyeL" value="#99b854"></label>
+            <label>右眼色 <input type="color" id="cc-eyeR" value="#99b854"></label>
+            <label>腮红色 <input type="color" id="cc-blush" value="#f38da1"></label>
+          </div>
+          <div class="divider"></div>
+          <div class="chip-toggles">
+            <label class="chip-chk"><input type="checkbox" id="cc-tabby"> 虎斑条纹</label>
+            <label class="chip-chk"><input type="checkbox" id="cc-calico"> 三花斑块</label>
+            <label class="chip-chk"><input type="checkbox" id="cc-socks"> 白手套袜</label>
+            <label class="chip-chk"><input type="checkbox" id="cc-tuxedo"> 奶牛礼服</label>
+            <label class="chip-chk"><input type="checkbox" id="cc-longhair"> 蓬松长毛</label>
+            <label class="chip-chk"><input type="checkbox" id="cc-eartufts"> 缅因耳簇</label>
+            <label class="chip-chk"><input type="checkbox" id="cc-blush-on"> 脸颊腮红</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 习性互动 -->
+      <section class="con-panel" data-panel="habit">
+        <div class="panel-head"><h2>习性互动</h2><span>性格倾向、休眠作息与实时演练</span></div>
+        <div class="card">
+          <div class="card-head"><strong>小猫性格预设</strong><span class="muted">影响反应灵敏度与脾气</span></div>
+          <div class="seg-row" id="seg-personality">
+            <button type="button" data-p="balanced">默认均衡</button>
+            <button type="button" data-p="aloof">高冷</button>
+            <button type="button" data-p="clingy">粘人</button>
+            <button type="button" data-p="feisty">暴躁</button>
+            <button type="button" data-p="timid">胆小</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row-inline">
+            <span>多久无操作进入打盹</span>
+            <div class="seg-inline" id="seg-sleep">
+              <button type="button" data-sleep="1">1分</button>
+              <button type="button" data-sleep="2">2分</button>
+              <button type="button" data-sleep="5">5分</button>
+              <button type="button" data-sleep="10">10分</button>
+              <button type="button" data-sleep="0">不睡</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><strong>动作与彩蛋一键演练</strong><span class="muted">点击立即在桌面演示</span></div>
+          <div class="demo-grid">
+            <button type="button" class="btn-outline" data-demo="pet">🤚 摸摸头呼噜</button>
+            <button type="button" class="btn-outline" data-demo="yarn">🧶 玩毛线球</button>
+            <button type="button" class="btn-outline" data-demo="spin">🌀 转圈展示</button>
+            <button type="button" class="btn-outline" data-demo="sleep">💤 趴下打盹</button>
+            <button type="button" class="btn-outline" data-demo="angry">💢 看它生气</button>
+            <button type="button" class="btn-outline" data-demo="curious">👀 看它好奇</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 专注陪伴 -->
+      <section class="con-panel" data-panel="focus">
+        <div class="panel-head"><h2>专注陪伴</h2><span>番茄钟、健康提醒与本地台词</span></div>
+        <div class="card">
+          <div class="pomo-hero">
+            <div>
+              <span class="pomo-phase" id="con-pomo-phase">待机</span>
+              <div class="pomo-clock" id="con-pomo-clock">25:00</div>
+              <small class="muted" id="con-pomo-rounds">今日完成 0 轮专注</small>
+            </div>
+            <div class="pomo-btns">
+              <button type="button" class="btn-black" id="con-pomo-toggle">开始专注</button>
+              <button type="button" class="btn-outline" id="con-pomo-skip">跳过</button>
+              <button type="button" class="btn-outline" id="con-pomo-reset">重置</button>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="row-slider">
+            <span>专注时长</span>
+            <input type="range" id="focus-min-slider" min="5" max="90" step="5" value="25" class="slider">
+            <strong id="focus-min-val">25 分</strong>
+          </div>
+          <div class="row-slider">
+            <span>休息时长</span>
+            <input type="range" id="break-min-slider" min="1" max="30" step="1" value="5" class="slider">
+            <strong id="break-min-val">5 分</strong>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><strong>健康关怀与亲密度</strong><span class="muted" id="affinity-badge">Lv.1 初遇</span></div>
+          <p class="muted-note">连续工作 50 分钟温和提醒休息；23:30 后进入深夜陪伴模式提醒早睡。所有统计仅保存在本机。</p>
+        </div>
+      </section>
+
+      <!-- TAB 5: 声音手感 -->
+      <section class="con-panel" data-panel="sound">
+        <div class="panel-head"><h2>声音手感</h2><span>14 款轴体音色、音调微调与鼠标呼噜音</span></div>
+        <div class="card">
+          <div class="row-toggle">
+            <div><strong>全局音效总开关</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-sound"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>键盘敲击音效</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-keysound"><i></i></label>
+          </div>
+          <div class="row-slider">
+            <span>音量</span>
+            <input type="range" id="vol-slider" min="0" max="100" value="70" class="slider">
+            <strong id="vol-val">70%</strong>
+          </div>
+          <div class="divider"></div>
+          <div class="sub-label">机械轴体（7 款）</div>
+          <div class="switch-grid" id="grid-mech">
+            <button type="button" data-key-switch="brown">茶轴</button>
+            <button type="button" data-key-switch="blue">青轴</button>
+            <button type="button" data-key-switch="red">红轴</button>
+            <button type="button" data-key-switch="silentRed">静音红轴</button>
+            <button type="button" data-key-switch="silver">银轴</button>
+            <button type="button" data-key-switch="starPink">星黛粉轴</button>
+            <button type="button" data-key-switch="mahjong">麻将石子音</button>
+          </div>
+          <div class="sub-label">趣味音色（7 款）</div>
+          <div class="switch-grid" id="grid-fun">
+            <button type="button" data-key-switch="typewriter">打字机</button>
+            <button type="button" data-key-switch="paw">肉垫噗噗</button>
+            <button type="button" data-key-switch="bubble">泡泡啵啵</button>
+            <button type="button" data-key-switch="musicbox">音乐盒叮</button>
+            <button type="button" data-key-switch="woodenfish">电子木鱼</button>
+            <button type="button" data-key-switch="piano">毛毡钢琴</button>
+            <button type="button" data-key-switch="meowKey">喵喵叫</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row-slider">
+            <span>音调微调</span>
+            <span class="muted">低沉</span>
+            <input type="range" id="key-pitch-slider" min="-25" max="25" step="1" value="0" class="slider">
+            <span class="muted">清亮</span>
+            <strong id="key-pitch-val">标准</strong>
+          </div>
+          <div class="divider"></div>
+          <div class="sub-label">鼠标点击音效</div>
+          <div class="switch-grid" id="grid-mouse-sound">
+            <button type="button" data-mouse-sound="off">关闭</button>
+            <button type="button" data-mouse-sound="crisp">清脆微动</button>
+            <button type="button" data-mouse-sound="silent">静音鼠标</button>
+            <button type="button" data-mouse-sound="paw">肉垫噗</button>
+            <button type="button" data-mouse-sound="bubble">泡泡啵</button>
+            <button type="button" data-mouse-sound="musicbox">音乐盒</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row-toggle">
+            <div><strong>摸头呼噜声</strong><small>长按抚摸小猫头部时发出温柔呼噜</small></div>
+            <label class="switch"><input type="checkbox" id="chk-purr"><i></i></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: 交互显示 -->
+      <section class="con-panel" data-panel="display">
+        <div class="panel-head"><h2>交互显示</h2><span>按键气泡、便签浮标与隐私保护</span></div>
+        <div class="card">
+          <div class="row-toggle">
+            <div><strong>显示按键浮标</strong><small>敲键时在桌宠上方轻盈弹出按键提示</small></div>
+            <label class="switch"><input type="checkbox" id="chk-key-chips"><i></i></label>
+          </div>
+          <div class="row-inline">
+            <span>按键气泡样式</span>
+            <div class="seg-inline" id="seg-bubble">
+              <button type="button" data-bubble="classic">默认暖白</button>
+              <button type="button" data-bubble="xmas">圣诞暖铃</button>
+              <button type="button" data-bubble="iridescent">幻彩琉璃</button>
+            </div>
+          </div>
+          <div class="row-toggle">
+            <div><strong>隐私模式（不显键名）</strong><small>录屏或共享屏幕时隐藏具体键名且禁用快捷键彩蛋</small></div>
+            <label class="switch"><input type="checkbox" id="chk-privacy"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>桌宠右侧快捷便签本</strong><small>在猫身旁悬浮小手账本图标，一点即记</small></div>
+            <label class="switch"><input type="checkbox" id="chk-note-fab"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>冬日飘雪氛围</strong><small>在桌宠周围飘落轻柔雪花</small></div>
+            <label class="switch"><input type="checkbox" id="chk-snow"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>快捷彩蛋互动</strong><small>Ctrl+C/V/S/Z 与连击退格触发专属动作与表情</small></div>
+            <label class="switch"><input type="checkbox" id="chk-easter"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>鼠标按猫的视角镜像移动</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-mirror-mouse"><i></i></label>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: 快捷系统 -->
+      <section class="con-panel" data-panel="hotkeys">
+        <div class="panel-head"><h2>快捷系统</h2><span>全局快捷键一览 · 任何窗口直接生效</span></div>
+        <div class="card">
+          <div class="card-head">
+            <strong>已开启 · 6 项全局热键</strong>
+            <button type="button" class="btn-outline sm" id="btn-hk-reset">恢复默认</button>
+          </div>
+          <div class="hk-list" id="hk-list">
+            <div class="hk-row"><span>窗口置顶</span><div class="hk-right"><span class="hk-pill">Alt+Shift+T</span></div></div>
+            <div class="hk-row"><span>锁定穿透</span><div class="hk-right"><span class="hk-pill">Alt+Shift+L</span></div></div>
+            <div class="hk-row"><span>隐私模式</span><div class="hk-right"><span class="hk-pill">Alt+Shift+P</span></div></div>
+            <div class="hk-row"><span>一键静音</span><div class="hk-right"><span class="hk-pill">Alt+Shift+M</span></div></div>
+            <div class="hk-row"><span>显示 / 隐藏桌宠</span><div class="hk-right"><span class="hk-pill">Alt+Shift+K</span></div></div>
+            <div class="hk-row"><span>退出贴边收纳</span><div class="hk-right"><span class="hk-pill">Alt+Shift+D</span></div></div>
+          </div>
+          <p class="muted-note">提示：在桌宠上按住 <code>Ctrl + 滚轮</code> 可无级缩放（50%–200%）。</p>
+        </div>
+      </section>
+
+      <!-- TAB 8: 窗口与备份 -->
+      <section class="con-panel" data-panel="backup">
+        <div class="panel-head"><h2>窗口与本地备份</h2><span>性能省电、启动项与一键快照恢复</span></div>
+        <div class="card">
+          <div class="row-toggle">
+            <div><strong>窗口始终置顶</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-top"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>鼠标穿透（不碍事模式）</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-through"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>全屏视频/游戏自动隐藏</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-fs-hide"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>开机自动启动</strong></div>
+            <label class="switch"><input type="checkbox" id="chk-autostart"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>省电模式（笔记本推荐）</strong><small>自动降低渲染倍率与帧率，CPU 占用减半</small></div>
+            <label class="switch"><input type="checkbox" id="chk-powersave"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>空闲自适应降帧</strong><small>不敲键时自动降至 20 FPS，打盹时降至 10 FPS</small></div>
+            <label class="switch"><input type="checkbox" id="chk-idle-fps"><i></i></label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><strong>撤销、重置与本地备份</strong><span class="muted">纯本地 JSON 存档</span></div>
+          <div class="backup-actions">
+            <button type="button" class="btn-outline" id="btn-undo-prefs">↩ 撤销上一步</button>
+            <button type="button" class="btn-outline" id="btn-export-backup">📤 导出备份 JSON</button>
+            <button type="button" class="btn-outline" id="btn-import-backup">📥 导入备份恢复</button>
+            <button type="button" class="btn-danger" id="btn-reset-all-prefs">🗑 恢复全部默认</button>
+          </div>
+          <input type="file" id="import-backup-file" accept=".json" hidden>
+          <div class="toast-inline" id="backup-status"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="tauri-bridge.js"></script>
+<script type="module" src="console.js"></script>
+</body>
+</html>

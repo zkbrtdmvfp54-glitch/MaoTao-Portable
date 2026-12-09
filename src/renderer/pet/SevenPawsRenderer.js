@@ -30,7 +30,9 @@ export class SevenPawsRenderer {
       customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes,
       focusMode: !!preferences.focusMode,
-      idleFpsThrottle: preferences.idleFpsThrottle !== false
+      idleFpsThrottle: preferences.idleFpsThrottle !== false,
+      powerSaveMode: Boolean(preferences.powerSave),
+      keyboardMaterial: preferences.keyboardMaterial || 'matte'
     });
     if (!this.api) throw new Error('当前设备未能初始化 WebGL 3D 角色');
     this.canvas = [...host.querySelectorAll('canvas')].find(canvas => canvas.id !== 'pet');
@@ -91,6 +93,8 @@ export class SevenPawsRenderer {
     this.api.setFocusMode(!!preferences.focusMode);
     this.api.setStandbyMode?.(this.standbyMode);
     this.api.setIdleFpsThrottle?.(preferences.idleFpsThrottle !== false);
+    this.api.setPowerSaveMode?.(Boolean(preferences.powerSave));
+    this.api.setKeyboardMaterial?.(preferences.keyboardMaterial || 'matte');
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
   }

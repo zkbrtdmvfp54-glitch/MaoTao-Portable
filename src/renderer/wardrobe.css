@@ -1,0 +1,132 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: #faf7f0; color: #1f1c18;
+  font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  user-select: none; -webkit-font-smoothing: antialiased;
+}
+.wd-app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+.wd-header {
+  height: 54px; padding: 0 18px; background: #faf7f0; border-bottom: 1px solid #eae2d3;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-shrink: 0;
+}
+.wd-brand { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.wd-color-bar {
+  display: flex; align-items: center; gap: 6px; padding: 5px 12px;
+  background: #fffdf9; border: 1px solid #e6decb; border-radius: 999px;
+}
+.wd-clbl { font-size: 11.5px; color: #7a7062; margin-right: 4px; }
+.wd-cdot {
+  width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(0,0,0,0.14);
+  cursor: pointer; transition: transform .12s;
+}
+.wd-cdot.active { transform: scale(1.18); border-color: #141311; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #141311; }
+
+.wd-tryon-btn {
+  height: 34px; padding: 0 14px; border: 1px solid #dfd6c3; border-radius: 999px;
+  background: #fffdf9; color: #2b2620; font: 600 13px/1 inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; transition: all .14s;
+}
+.wd-tryon-btn i { width: 8px; height: 8px; border-radius: 50%; background: #c5bdb0; display: inline-block; }
+.wd-tryon-btn.active { background: #141311; color: #fff; border-color: #141311; }
+.wd-tryon-btn.active i { background: #f59e0b; }
+
+.wd-body { flex: 1; min-height: 0; display: flex; }
+.wd-side {
+  width: 166px; flex-shrink: 0; background: #f4efe4; border-right: 1px solid #eae2d3;
+  padding: 12px 10px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.wd-slots { display: flex; flex-direction: column; gap: 5px; }
+.wd-slot {
+  height: 38px; padding: 0 11px; border: none; border-radius: 11px;
+  background: transparent; color: #4a4339; font: 600 13px/1 inherit; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; transition: all .14s;
+}
+.wd-slot:hover { background: #ebe4d5; }
+.wd-slot.active { background: #9f2d2d; color: #fff; }
+.wd-slot em {
+  font-style: normal; font-size: 11px; padding: 2px 7px; border-radius: 999px;
+  background: rgba(0,0,0,0.06);
+}
+.wd-slot.active em { background: rgba(255,255,255,0.22); }
+
+.wd-fish-card {
+  padding: 12px; background: #fffdf9; border: 1px solid #eadcc0; border-radius: 14px;
+  text-align: center; display: flex; flex-direction: column; gap: 3px;
+}
+.wd-fish-big { font-size: 26px; }
+.wd-fish-num { font: 800 20px/1.1 inherit; color: #b46914; }
+.wd-fish-card small { font-size: 10.5px; color: #8c8272; }
+
+.wd-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.wd-equipped-bar {
+  padding: 9px 16px; background: #f8f4ec; border-bottom: 1px solid #ece4d6;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #6e6558;
+}
+.wd-eq-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+  background: #fff; border: 1px solid #e4dccb; border-radius: 999px; color: #1f1c18; font-weight: 600;
+}
+.wd-eq-chip button { border: none; background: transparent; color: #8c8272; cursor: pointer; font-size: 12px; }
+.wd-eq-chip button:hover { color: #b91c1c; }
+
+.wd-grid-wrap { flex: 1; overflow-y: auto; padding: 14px 16px 72px; }
+.wd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
+.wd-card {
+  position: relative; padding: 14px 10px 12px; background: #fff; border: 1.5px solid #ece4d6;
+  border-radius: 15px; cursor: pointer; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  transition: transform .13s, border-color .13s, box-shadow .13s;
+}
+.wd-card:hover { transform: translateY(-2px); border-color: #d3c5aa; box-shadow: 0 6px 16px rgba(24,20,14,0.08); }
+.wd-card.equipped { border-color: #141311; background: #fffdf7; }
+.wd-card.trying { border-color: #c26a1b; box-shadow: 0 0 0 2px rgba(194,106,27,0.18); }
+.wd-badge {
+  position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px;
+  font: 700 11px/1.2 inherit;
+}
+.wd-badge.price { background: #9f2d2d; color: #fff; }
+.wd-badge.owned { background: #eef6ef; color: #15803d; }
+.wd-badge.on { background: #141311; color: #fff; }
+.wd-ico { font-size: 30px; margin-top: 8px; line-height: 1.1; }
+.wd-name { font: 700 13px/1.2 inherit; color: #1f1c18; }
+.wd-sub { font-size: 11px; color: #8c8272; }
+
+/* Presets Pane */
+.wd-presets-pane { display: flex; flex-direction: column; gap: 12px; max-width: 620px; }
+.wd-presets-pane[hidden] { display: none; }
+.wd-pcard {
+  padding: 14px; background: #fff; border: 1px solid #eae2d3; border-radius: 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.wd-pcard h3 { font-size: 14px; }
+.wd-prow { display: flex; gap: 8px; }
+.wd-prow input {
+  flex: 1; height: 34px; padding: 0 11px; border: 1px solid #dfd6c3; border-radius: 10px;
+  background: #fffdf9; font: 500 13px/1 inherit; color: #1f1c18; outline: none;
+}
+.wd-btn-black { height: 34px; padding: 0 14px; border: none; border-radius: 10px; background: #141311; color: #fff; font: 600 12.5px/1 inherit; cursor: pointer; }
+.wd-btn-outline { height: 34px; padding: 0 14px; border: 1px solid #dfd6c3; border-radius: 10px; background: #fffdf9; color: #1f1c18; font: 600 12.5px/1 inherit; cursor: pointer; }
+.wd-ptip { font-size: 12px; color: #15803d; min-height: 16px; }
+.wd-preset-list { display: flex; flex-direction: column; gap: 7px; }
+.wd-preset-item {
+  display: flex; align-items: center; justify-content: space-between; padding: 8px 10px;
+  background: #f8f4ec; border-radius: 10px; font-size: 13px;
+}
+.wd-preset-item .acts { display: flex; gap: 6px; }
+
+/* Floating Try-on Dock */
+.wd-tryon-dock {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  padding: 7px 10px 7px 16px; background: rgba(255, 253, 249, 0.96);
+  border: 1px solid #dfd6c3; border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(24, 20, 14, 0.16);
+  display: flex; align-items: center; gap: 10px; font-size: 12px; color: #4a4339;
+}
+.wd-tryon-dock[hidden] { display: none; }
+.wd-dock-btn {
+  height: 28px; padding: 0 12px; border: 1px solid #dfd6c3; border-radius: 999px;
+  background: #fff; font: 600 12px/1 inherit; color: #2b2620; cursor: pointer;
+}
+.wd-dock-btn.dark { background: #141311; color: #fff; border-color: #141311; }

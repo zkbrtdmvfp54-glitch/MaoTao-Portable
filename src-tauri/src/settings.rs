@@ -183,6 +183,12 @@ pub struct Preferences {
     pub purr_sound: bool,
     pub mirror_mouse: bool,
     pub fullscreen_hide: bool,
+    pub sticker_outline: bool,
+    pub sticker_outline_color: String,
+    pub keyboard_material: String,
+    pub snow_enabled: bool,
+    pub show_note_fab: bool,
+    pub key_bubble_style: String,
     pub position: Option<Position>,
 }
 
@@ -242,6 +248,12 @@ impl Default for Preferences {
             purr_sound: true,
             mirror_mouse: false,
             fullscreen_hide: false,
+            sticker_outline: true,
+            sticker_outline_color: "#EFE9DC".into(),
+            keyboard_material: "matte".into(),
+            snow_enabled: false,
+            show_note_fab: true,
+            key_bubble_style: "classic".into(),
             position: None,
         }
     }
@@ -669,6 +681,24 @@ impl SettingsStore {
             "purrSound" => value.as_bool().map(|v| self.prefs.purr_sound = v).is_some(),
             "mirrorMouse" => value.as_bool().map(|v| self.prefs.mirror_mouse = v).is_some(),
             "fullscreenHide" => value.as_bool().map(|v| self.prefs.fullscreen_hide = v).is_some(),
+            "stickerOutline" => value.as_bool().map(|v| self.prefs.sticker_outline = v).is_some(),
+            "stickerOutlineColor" => value
+                .as_str()
+                .filter(|v| v.starts_with('#') && v.len() == 7)
+                .map(|v| self.prefs.sticker_outline_color = v.into())
+                .is_some(),
+            "keyboardMaterial" => value
+                .as_str()
+                .filter(|v| matches!(*v, "matte" | "pudding" | "jelly"))
+                .map(|v| self.prefs.keyboard_material = v.into())
+                .is_some(),
+            "snowEnabled" => value.as_bool().map(|v| self.prefs.snow_enabled = v).is_some(),
+            "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
+            "keyBubbleStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "classic" | "xmas" | "iridescent"))
+                .map(|v| self.prefs.key_bubble_style = v.into())
+                .is_some(),
             "keyPitch" => value
                 .as_f64()
                 .filter(|v| v.is_finite() && *v >= -0.25 && *v <= 0.25)
@@ -740,7 +770,7 @@ impl SettingsStore {
                 .is_some(),
             "scale" => value
                 .as_f64()
-                .filter(|v| v.is_finite() && *v >= 0.75 && *v <= 1.5)
+                .filter(|v| v.is_finite() && *v >= 0.5 && *v <= 2.0)
                 .map(|v| self.prefs.scale = v)
                 .is_some(),
             "focusMinutes" => value
@@ -755,7 +785,7 @@ impl SettingsStore {
                 .is_some(),
             "sleepMinutes" => value
                 .as_u64()
-                .filter(|v| matches!(*v, 2 | 5 | 10))
+                .filter(|v| matches!(*v, 0 | 1 | 2 | 3 | 5 | 10))
                 .map(|v| self.prefs.sleep_minutes = v as u32)
                 .is_some(),
             "size" => value

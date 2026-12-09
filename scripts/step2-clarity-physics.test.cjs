@@ -6,9 +6,10 @@ const { pathToFileURL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 
-test('T1-01..T1-06: WebGL renders directly at up to 3x DPR with 1024px procedural textures and anisotropic filtering', () => {
+test('T1-01..T1-06: WebGL renders directly at up to 2x DPR with 768px procedural textures, sticker outline, and anisotropic filtering', () => {
   const css = fs.readFileSync(path.join(root, 'src/renderer/style.css'), 'utf8');
   assert.match(css, /#pet-scene > canvas:not\(#pet\)[^}]*opacity:\s*1/);
+  assert.match(css, /drop-shadow\(1\.5px 0 0 var\(--sticker-color\)\)/);
 
   const spRenderer = fs.readFileSync(path.join(root, 'src/renderer/pet/SevenPawsRenderer.js'), 'utf8');
   const drawBody = spRenderer.slice(spRenderer.indexOf('draw(context)'));
@@ -18,9 +19,11 @@ test('T1-01..T1-06: WebGL renders directly at up to 3x DPR with 1024px procedura
   const demoPaws = fs.readFileSync(path.join(root, 'docs/demo/7paws.js'), 'utf8');
   assert.equal(sevenPaws, demoPaws, 'docs/demo/7paws.js must stay byte-for-byte identical');
   assert.match(sevenPaws, /premultipliedAlpha:\s*true/);
-  assert.match(sevenPaws, /Math\.min\(3,\s*devicePixelRatio \|\| 1\)/);
-  assert.match(sevenPaws, /const TEX = 1024/);
+  assert.match(sevenPaws, /Math\.min\(2,\s*devicePixelRatio \|\| 1\)/);
+  assert.match(sevenPaws, /const TEX = 768/);
   assert.match(sevenPaws, /t\.anisotropy = MAX_ANISO/);
+  assert.match(sevenPaws, /setPowerSaveMode\(enabled\)/);
+  assert.match(sevenPaws, /setKeyboardMaterial\(mode\)/);
 });
 
 test('T1-07: Rust settings allow full 50%-200% (0.5..2.0) scale range', () => {

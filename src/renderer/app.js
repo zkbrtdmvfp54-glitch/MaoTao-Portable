@@ -88,6 +88,44 @@ async function start() {
     const baseOp = Math.max(0.2, Math.min(1, Number(next.petOpacity ?? 1)));
     document.body.style.transition = 'opacity 0.14s ease';
     document.body.style.opacity = String(baseOp);
+    scene.dataset.stickerOutline = next.stickerOutline === false ? 'off' : 'on';
+    document.documentElement.style.setProperty('--sticker-color', next.stickerOutlineColor || '#EFE9DC');
+    const snowLayer = document.querySelector('#pet-snow-layer');
+    if (snowLayer) {
+      const snowOn = Boolean(next.snowEnabled);
+      snowLayer.classList.toggle('visible', snowOn);
+      if (snowOn && !snowLayer.childElementCount) {
+        for (let i = 0; i < 16; i += 1) {
+          const flake = document.createElement('span');
+          flake.className = 'pet-snowflake';
+          const sz = 3 + (i % 4);
+          flake.style.cssText = `left:${(i * 6.3) % 98}%;width:${sz}px;height:${sz}px;animation-duration:${3.8 + (i % 5) * 0.9}s;animation-delay:${-(i * 0.45)}s;`;
+          snowLayer.appendChild(flake);
+        }
+      }
+    }
+    const noteFab = document.querySelector('#pet-note-fab');
+    if (noteFab) {
+      noteFab.classList.toggle('visible', next.showNoteFab !== false && !next.clickThrough);
+      if (!noteFab.dataset.bound) {
+        noteFab.dataset.bound = '1';
+        noteFab.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          api.openNotes?.();
+        });
+      }
+    }
+    const daydream = document.querySelector('#pet-daydream');
+    if (daydream && !daydream.dataset.bound) {
+      daydream.dataset.bound = '1';
+      daydream.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        daydream.classList.remove('visible');
+        model?.slowBlink?.();
+        state.petHead?.();
+        notify('啵~ 戳破发呆气泡 ✨');
+      });
+    }
     applyViewport(next);
     model?.setPreferences(next);
     state.configure(next);

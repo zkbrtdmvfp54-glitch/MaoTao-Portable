@@ -141,6 +141,8 @@ const defaults = Object.freeze({
   privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
   easterEggsEnabled: true, idleFpsThrottle: true,
   keyPitch: 0, mouseSound: 'crisp', purrSound: true, mirrorMouse: false, fullscreenHide: false,
+  stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
+  snowEnabled: false, showNoteFab: true, keyBubbleStyle: 'classic',
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
@@ -170,7 +172,9 @@ const choices = {
   theme: ['cream', 'mint', 'night', 'green'],
   keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox', 'mahjong', 'woodenfish', 'piano', 'meowKey'],
   mouseSound: ['off', 'crisp', 'silent', 'paw', 'bubble', 'musicbox'],
-  sleepMinutes: [2, 5, 10]
+  keyboardMaterial: ['matte', 'pudding', 'jelly'],
+  keyBubbleStyle: ['classic', 'xmas', 'iridescent'],
+  sleepMinutes: [0, 1, 2, 3, 5, 10]
 };
 const STARTER_UNLOCKED = [
   'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:birthday',

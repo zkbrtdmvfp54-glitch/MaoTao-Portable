@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃 · 小鱼干衣柜</title>
+<link rel="stylesheet" href="wardrobe.css">
+</head>
+<body>
+<div class="wd-app">
+  <header class="wd-header">
+    <div class="wd-brand"><span>🍑</span><strong>小鱼干衣柜</strong></div>
+    <div class="wd-color-bar" id="wd-color-bar" title="切换当前头饰/颈饰配色">
+      <span class="wd-clbl">配饰染色</span>
+      <button type="button" class="wd-cdot" data-cid="auto" style="background:conic-gradient(#f3b778,#8fc9a3,#89bde8,#f2a7b8,#f3b778)" title="默认"></button>
+      <button type="button" class="wd-cdot" data-cid="crimson" style="background:#d94848" title="绯红"></button>
+      <button type="button" class="wd-cdot" data-cid="sage" style="background:#6fa885" title="抹茶"></button>
+      <button type="button" class="wd-cdot" data-cid="obsidian" style="background:#26262a" title="曜黑"></button>
+      <button type="button" class="wd-cdot" data-cid="cream" style="background:#f5efe0" title="奶白"></button>
+      <button type="button" class="wd-cdot" data-cid="caramel" style="background:#d68a3c" title="焦糖"></button>
+      <button type="button" class="wd-cdot" data-cid="mist" style="background:#7eb2d8" title="海雾"></button>
+      <button type="button" class="wd-cdot" data-cid="sakura" style="background:#f29bb2" title="樱粉"></button>
+    </div>
+    <button type="button" class="wd-tryon-btn" id="btn-tryon-toggle"><i></i>试衣间</button>
+  </header>
+
+  <div class="wd-body">
+    <aside class="wd-side">
+      <nav class="wd-slots" id="wd-slots">
+        <button type="button" class="wd-slot active" data-slot="head"><span>👑 头饰</span><em id="cnt-head">0</em></button>
+        <button type="button" class="wd-slot" data-slot="neck"><span>🎀 颈部与翅膀</span><em id="cnt-neck">0</em></button>
+        <button type="button" class="wd-slot" data-slot="desk"><span>⌨️ 桌面键盘</span><em id="cnt-desk">0</em></button>
+        <button type="button" class="wd-slot" data-slot="mouse"><span>🖱️ 鼠标款式</span><em id="cnt-mouse">0</em></button>
+        <button type="button" class="wd-slot" data-slot="presets"><span>🎁 套装与分享码</span><em>本地</em></button>
+      </nav>
+      <div class="wd-fish-card">
+        <div class="wd-fish-big">🐟</div>
+        <div class="wd-fish-num" id="wd-fish">30</div>
+        <small>敲键、摸头、专注攒小鱼干</small>
+      </div>
+    </aside>
+
+    <main class="wd-stage">
+      <div class="wd-equipped-bar" id="wd-equipped-bar"></div>
+      <div class="wd-grid-wrap" id="wd-grid-wrap">
+        <div class="wd-grid" id="wd-grid"></div>
+        <div class="wd-presets-pane" id="wd-presets-pane" hidden>
+          <div class="wd-pcard">
+            <h3>把当前搭配存成本地套装</h3>
+            <div class="wd-prow">
+              <input type="text" id="preset-name" placeholder="给套装起个名字，如：冬日暖猫" maxlength="20">
+              <button type="button" class="wd-btn-black" id="btn-save-preset">存下套装</button>
+            </div>
+          </div>
+          <div class="wd-pcard">
+            <h3>导入分享码（MT1: 开头）</h3>
+            <div class="wd-prow">
+              <input type="text" id="preset-code" placeholder="粘贴 MT1:... 分享码">
+              <button type="button" class="wd-btn-outline" id="btn-import-code">立即应用</button>
+            </div>
+            <div class="wd-ptip" id="preset-msg"></div>
+          </div>
+          <div class="wd-pcard">
+            <h3>我的本地套装</h3>
+            <div class="wd-preset-list" id="preset-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Try-on Dock (MumuDesk style) -->
+      <div class="wd-tryon-dock" id="wd-tryon-dock" hidden>
+        <span>点卡片实时在桌面猫身上试穿</span>
+        <button type="button" class="wd-dock-btn" id="btn-tryon-reset">还原</button>
+        <button type="button" class="wd-dock-btn dark" id="btn-tryon-done">退出试衣间</button>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="tauri-bridge.js"></script>
+<script type="module" src="wardrobe.js"></script>
+</body>
+</html>

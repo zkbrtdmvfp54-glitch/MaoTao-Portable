@@ -31,10 +31,10 @@
       {
         "label": "menu",
         "create": false,
-        "title": "毛桃桌面宠物 · 控制面板",
+        "title": "毛桃桌面宠物 · 快捷卡片",
         "url": "/src/renderer/menu.html",
-        "width": 388,
-        "height": 626,
+        "width": 318,
+        "height": 518,
         "resizable": false,
         "fullscreen": false,
         "decorations": false,

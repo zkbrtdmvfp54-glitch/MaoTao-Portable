@@ -5,7 +5,8 @@ const stageEl = host, hintEl = document.createElement('div');
 const stubs = {}, $ = id => stubs[id] || (stubs[id] = document.createElement(id.startsWith('btn') ? 'button' : 'div'));
 const offs = [], on = (type, fn, opt) => { window.addEventListener(type, fn, opt); offs.push(() => window.removeEventListener(type, fn, opt)); };
 let dead = false, raf = 0, followKeys = false, standbyMode = false, showKeyLabels = true, lastStrikeAt = -1e9;
-let idleFpsThrottle = options.idleFpsThrottle !== false, lastRenderAt = 0, forceNextRender = true;
+let idleFpsThrottle = options.idleFpsThrottle !== false, powerSaveMode = Boolean(options.powerSaveMode), lastRenderAt = 0, forceNextRender = true;
+let keyboardMaterialMode = options.keyboardMaterial || 'matte';
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
 let previewPaused = Boolean(options.previewPaused);
@@ -17,7 +18,7 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
 catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
 const MAX_ANISO = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
-renderer.setPixelRatio(Math.min(3, devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(previewOnly ? 29 : 29, 1, 0.1, 100);
@@ -970,7 +971,7 @@ const HEAD_R = [0.9, 0.7, 0.72];
 upper.matrixAutoUpdate = false;                              // the chest leans by shearing, so its base never leaves the desk
 const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(headFix);   // undoes the shear so the head keeps its shape
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
-const TEX = 1024, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; const t = new THREE.CanvasTexture(c); t.anisotropy = MAX_ANISO; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return { c, g: c.getContext('2d'), t }; };
+const TEX = 768, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; const t = new THREE.CanvasTexture(c); t.anisotropy = MAX_ANISO; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return { c, g: c.getContext('2d'), t }; };
 const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t }); M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
@@ -5228,10 +5229,12 @@ function frame() {
     const isAsleep = sleeping(t);
     const isBusy = S.dragging || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
       || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
-      || (t - S.lastKey < 1600) || (t - S.lastMouse < 1600)
+      || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
       || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
-      || S.spinning || keyboardNeon;
-    const minIntervalMs = isBusy ? 0 : isAsleep ? 100 : 50;
+      || S.spinning;
+    const minIntervalMs = powerSaveMode
+      ? (isBusy ? 33 : isAsleep ? 160 : 85)
+      : (isBusy ? 0 : isAsleep ? 100 : 50);
     if (minIntervalMs > 0 && t - lastRenderAt < minIntervalMs) {
       raf = requestAnimationFrame(frame);
       return;
@@ -5286,7 +5289,7 @@ function frame() {
 
   if (dead || previewPaused) { raf = 0; return; }
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
-  const targetDpr = Math.min(3, devicePixelRatio || 1);
+  const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
   if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
   if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = previewOnly ? 29 : (w / h < 1 ? 38 : 31); camera.updateProjectionMatrix(); }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
@@ -6263,6 +6266,27 @@ return {
   },
   setIdleFpsThrottle(enabled) {
     idleFpsThrottle = Boolean(enabled);
+    forceNextRender = true;
+  },
+  setPowerSaveMode(enabled) {
+    powerSaveMode = Boolean(enabled);
+    forceNextRender = true;
+  },
+  setKeyboardMaterial(mode) {
+    const next = (mode === 'pudding' || mode === 'jelly') ? mode : 'matte';
+    keyboardMaterialMode = next;
+    keys.forEach(k => {
+      if (k.mesh && k.mesh.material) {
+        k.mesh.material.transparent = next === 'jelly';
+        k.mesh.material.opacity = next === 'jelly' ? 0.82 : 1;
+        k.mesh.material.needsUpdate = true;
+      }
+      if (k.skirt && k.skirt.material) {
+        k.skirt.material.transparent = next !== 'matte';
+        k.skirt.material.opacity = next === 'pudding' ? 0.42 : next === 'jelly' ? 0.56 : 1;
+        k.skirt.material.needsUpdate = true;
+      }
+    });
     forceNextRender = true;
   },
   setDragging(enabled) {

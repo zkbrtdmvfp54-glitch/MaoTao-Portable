@@ -27,8 +27,8 @@ const PET_H: f64 = 340.0;
 const KEYBOARD_WINDOW_SCALE: f64 = 1.55;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
-const MENU_W: f64 = 388.0;
-const MENU_H: f64 = 626.0;
+const MENU_W: f64 = 318.0;
+const MENU_H: f64 = 518.0;
 
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
     if !keyboard_visible {
@@ -469,7 +469,9 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
 
 fn push_menu_state(app: &AppHandle) {
     let state = build_menu_state(app);
-    let _ = app.emit_to("menu", "menu:state", &state);
+    for target in ["menu", "console", "wardrobe", "notes"] {
+        let _ = app.emit_to(target, "menu:state", &state);
+    }
     if let Some(tray_icon) = app.tray_by_id("main-tray") {
         if let Ok(menu) = tray::build_tray_menu(
             app,
@@ -815,6 +817,16 @@ fn run_command(
             if let Some(action) = value.and_then(|v| v.as_str().map(String::from)) {
                 show_pet(app);
                 let _ = app.emit_to("pet", "pet:action", action);
+            }
+        }
+        "edgePeekToggle" => {
+            let currently_peeking = app.state::<AppState>().0.lock().ok()
+                .map(|g| g.edge_peek.is_some())
+                .unwrap_or(false);
+            if currently_peeking {
+                restore_edge_peek(app);
+            } else {
+                let _ = app.emit_to("pet", "pet:edge-peek", "right");
             }
         }
         "focusStart" => {
@@ -1320,6 +1332,100 @@ fn menu_close(app: AppHandle) {
 }
 
 #[tauri::command]
+async fn open_console_window(app: AppHandle, tab: Option<String>) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("console") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        if let Some(t) = tab {
+            let _ = app.emit_to("console", "console:tab", t);
+        }
+        push_menu_state(&app);
+        return;
+    }
+    let url = match tab.as_deref() {
+        Some(t) if !t.is_empty() => format!("/src/renderer/console.html?tab={t}"),
+        _ => "/src/renderer/console.html".to_string(),
+    };
+    if let Ok(win) = WebviewWindowBuilder::new(&app, "console", WebviewUrl::App(url.into()))
+        .title("毛桃 · 桌面控制台")
+        .inner_size(680.0, 660.0)
+        .min_inner_size(600.0, 560.0)
+        .resizable(true)
+        .decorations(true)
+        .center()
+        .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
+async fn open_wardrobe_window(app: AppHandle) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("wardrobe") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        push_menu_state(&app);
+        return;
+    }
+    if let Ok(win) = WebviewWindowBuilder::new(
+        &app,
+        "wardrobe",
+        WebviewUrl::App("/src/renderer/wardrobe.html".into()),
+    )
+    .title("毛桃 · 小鱼干衣柜")
+    .inner_size(900.0, 640.0)
+    .min_inner_size(760.0, 540.0)
+    .resizable(true)
+    .decorations(true)
+    .center()
+    .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
+async fn open_notes_window(app: AppHandle) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("notes") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        push_menu_state(&app);
+        return;
+    }
+    if let Ok(win) = WebviewWindowBuilder::new(
+        &app,
+        "notes",
+        WebviewUrl::App("/src/renderer/notes.html".into()),
+    )
+    .title("毛桃便签")
+    .inner_size(340.0, 440.0)
+    .min_inner_size(300.0, 360.0)
+    .resizable(true)
+    .decorations(true)
+    .always_on_top(true)
+    .center()
+    .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
 fn settings_undo(app: AppHandle) -> bool {
     let changed = app
         .state::<AppState>()
@@ -1715,6 +1821,9 @@ fn main() {
             menu_drag_start,
             menu_drag_end,
             menu_close,
+            open_console_window,
+            open_wardrobe_window,
+            open_notes_window,
             settings_undo,
             settings_reset_key,
             settings_reset_all,

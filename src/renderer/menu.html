@@ -3,727 +3,131 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
-<title>毛桃控制面板</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃桌面宠物 · 快捷卡片</title>
 <link rel="stylesheet" href="menu.css">
 </head>
 <body>
-<div class="shell" role="dialog" aria-label="毛桃桌面宠物控制面板">
-  <header class="header" title="按住此处可拖动窗口">
-    <div class="brand">
-      <div class="brand-dot" id="brand-dot" aria-hidden="true"></div>
-      <div class="brand-meta">
-        <div class="brand-title-row">
-          <span class="brand-name">毛桃桌面宠物</span>
-          <span id="version-tag" class="version-tag">v2.0.3</span>
-        </div>
-        <div class="brand-sub">
-          <span id="status-dot" class="status-dot"></span>
-          <span id="status-text">跨应用联动中</span>
-          <span class="sep">·</span>
-          <span id="stats-text">今日 0 键 / 0 击</span>
-        </div>
-      </div>
+<div class="qc-shell" id="qc-shell">
+  <!-- Row 1: Pet Switcher + Fish Wardrobe -->
+  <header class="qc-top" id="qc-drag-handle">
+    <div class="qc-pet-wrap">
+      <button type="button" class="qc-pet-btn" id="btn-pet-picker" title="快速切换小猫品种">
+        <span class="qc-pet-dot" id="pet-dot"></span>
+        <span class="qc-pet-name" id="pet-name">毛桃</span>
+        <span class="qc-pet-count">16</span>
+        <span class="qc-chev">▾</span>
+      </button>
+      <div class="qc-pet-dropdown" id="pet-dropdown" hidden></div>
     </div>
-    <button id="btn-close" class="icon-btn" type="button" title="关闭 (Esc)" aria-label="关闭面板">
-      <svg viewBox="0 0 16 16" fill="none"><path d="M4.2 4.2L11.8 11.8M11.8 4.2L4.2 11.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    <button type="button" class="qc-fish-btn" id="btn-open-wardrobe" title="打开小鱼干衣柜">
+      <span class="qc-fish-ico">🐟</span>
+      <span id="fish-balance">30</span>
+      <span>衣柜</span>
     </button>
   </header>
 
-  <nav class="dock-bar" role="tablist" aria-label="主导航">
-    <button class="dock-trigger active" role="tab" data-tab="companion" type="button">
-      <span id="dock-companion-dot" class="dock-swatch" aria-hidden="true"></span>
-      <span>外观</span>
+  <!-- Row 2: Primary Black Focus CTA -->
+  <button type="button" class="qc-focus-cta" id="btn-focus-cta">
+    <span class="qc-focus-left"><span id="focus-icon">▶</span> <span id="focus-label">开始专注</span></span>
+    <span class="qc-focus-pill" id="focus-timer">25:00</span>
+  </button>
+
+  <!-- Row 3: 5-Icon Quick Action Grid -->
+  <div class="qc-grid5">
+    <button type="button" class="qc-tile" id="tile-rest" title="待机休息">
+      <span class="qc-tile-ico">☕</span><span>休息</span>
     </button>
-    <button class="dock-trigger" role="tab" data-tab="studio" type="button">
-      <span>捏猫</span>
+    <button type="button" class="qc-tile" id="tile-peek" title="贴边免打扰">
+      <span class="qc-tile-ico">🧲</span><span>贴边</span>
     </button>
-    <button class="dock-trigger" role="tab" data-tab="wardrobe" type="button">
-      <span>衣柜</span>
-      <span id="dock-fish-badge" class="dock-fish-badge">🐟 30</span>
+    <button type="button" class="qc-tile" id="tile-nap" title="去打盹">
+      <span class="qc-tile-ico">🌙</span><span>打盹</span>
     </button>
-    <button class="dock-trigger" role="tab" data-tab="focus" type="button">
-      <span id="dock-focus-dot" class="dock-status-dot" aria-hidden="true"></span>
-      <span id="dock-focus-label">专注</span>
+    <button type="button" class="qc-tile" id="tile-show" title="转圈展示搭配">
+      <span class="qc-tile-ico">✨</span><span>展示</span>
     </button>
-    <button class="dock-trigger" role="tab" data-tab="custom" type="button">
-      <span>设置</span>
+    <button type="button" class="qc-tile" id="tile-snow" title="冬日飘雪氛围">
+      <span class="qc-tile-ico">❄️</span><span>飘雪</span>
     </button>
-  </nav>
+  </div>
 
-  <main class="content">
-    <!-- Tab 1: 外观与品种 -->
-    <section class="tab-panel active" data-panel="companion">
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">毛色与花纹</span>
-          <span id="coat-label" class="pop-meta">银色缅因（毛桃）</span>
-        </div>
-        <div id="coat-grid" class="coat-swatch-grid"></div>
+  <!-- Row 4: 2-Column Interactive Cards -->
+  <div class="qc-grid2">
+    <div class="qc-card" id="card-studio">
+      <div class="qc-card-head" id="btn-open-studio">
+        <span>🎨 自由捏猫</span><span class="qc-arrow">›</span>
       </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">毛长</span>
-          <span class="pop-meta" id="furlen-hint">跟随毛色</span>
-        </div>
-        <div class="pill-grid-3" id="furlen-row">
-          <button class="pill-btn" data-furlen="auto" type="button">跟随毛色</button>
-          <button class="pill-btn" data-furlen="short" type="button">短毛</button>
-          <button class="pill-btn" data-furlen="long" type="button">长毛</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">五官 · 瞳色与高光</span>
-          <span id="eye-label" class="pop-meta">跟随毛色</span>
-        </div>
-        <div id="eye-row" class="eye-row"></div>
-        <div class="pill-grid-3" id="highlight-row">
-          <button class="pill-btn" data-highlight="none" type="button">无高光</button>
-          <button class="pill-btn" data-highlight="classic" type="button">经典高光</button>
-          <button class="pill-btn" data-highlight="sparkle" type="button">闪亮</button>
-        </div>
-        <div class="pop-head" style="margin-top:8px;">
-          <span class="pop-label" style="font-size:11.5px;color:var(--ink-sub);">眼睛神态</span>
-        </div>
-        <div class="pill-grid-4" id="eye-style-row">
-          <button class="pill-btn" data-eyestyle="auto" type="button">跟随皮肤</button>
-          <button class="pill-btn" data-eyestyle="cat" type="button">灵动猫瞳</button>
-          <button class="pill-btn" data-eyestyle="ring" type="button">空心环</button>
-          <button class="pill-btn" data-eyestyle="round" type="button">圆溜大眼</button>
-          <button class="pill-btn" data-eyestyle="slit" type="button">高冷竖瞳</button>
-          <button class="pill-btn" data-eyestyle="sleepy" type="button">慵懒半眯</button>
-          <button class="pill-btn" data-eyestyle="star" type="button">星星眼</button>
-        </div>
-        <div class="pop-head" style="margin-top:8px;">
-          <span class="pop-label" style="font-size:11.5px;color:var(--ink-sub);">爪套与胡须</span>
-          <button class="pill-btn" style="height:24px;font-size:11px;padding:0 10px;" data-toggle="showWhiskers" type="button">显示胡须</button>
-        </div>
-        <div class="pill-grid-4" id="gloves-row">
-          <button class="pill-btn" data-gloves="auto" type="button">爪套跟随</button>
-          <button class="pill-btn" data-gloves="white" type="button">白手套</button>
-          <button class="pill-btn" data-gloves="black" type="button">黑爪套</button>
-          <button class="pill-btn" data-gloves="pink" type="button">粉肉垫</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">第二只猫 · 陪着它</span>
-          <span class="pop-meta" id="companion-coat-label">关闭</span>
-        </div>
-        <div class="companion-row">
-          <button class="pill-btn" data-toggle="companionEnabled" type="button">开启陪伴猫</button>
-          <select id="companion-coat-select" class="warm-select" aria-label="陪伴猫毛色"></select>
-        </div>
-        <div class="pill-grid-3" id="companion-fur-row" style="margin-top:6px;">
-          <button class="pill-btn" data-comp-fur="auto" type="button">陪伴毛长 · 跟随</button>
-          <button class="pill-btn" data-comp-fur="short" type="button">陪伴 · 短毛</button>
-          <button class="pill-btn" data-comp-fur="long" type="button">陪伴 · 长毛</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">性格习性与互动</span>
-          <span id="personality-label" class="pop-meta">均衡小猫</span>
-        </div>
-        <div class="pill-grid-5" id="personality-row">
-          <button class="pill-btn" data-personality="balanced" type="button">均衡</button>
-          <button class="pill-btn" data-personality="aloof" type="button">高冷</button>
-          <button class="pill-btn" data-personality="clingy" type="button">粘人</button>
-          <button class="pill-btn" data-personality="feisty" type="button">暴躁</button>
-          <button class="pill-btn" data-personality="timid" type="button">胆小</button>
-        </div>
-        <div class="pill-grid-4">
-          <button class="pill-btn" data-action="perform" data-value="pet" type="button">摸摸头</button>
-          <button class="pill-btn" data-action="perform" data-value="poke" type="button">戳鼻子</button>
-          <button class="pill-btn" data-action="perform" data-value="tilt" type="button">好奇歪头</button>
-          <button class="pill-btn" data-action="perform" data-value="ear" type="button">抖耳朵</button>
-          <button class="pill-btn" data-action="perform" data-value="slowBlink" type="button">慢眨眼</button>
-          <button class="pill-btn" data-action="perform" data-value="yawn" type="button">打哈欠</button>
-          <button class="pill-btn" data-action="perform" data-value="yarn" type="button">毛线球</button>
-          <button class="pill-btn" data-action="perform" data-value="butterfly" type="button">捉蝴蝶</button>
-          <button class="pill-btn" data-action="perform" data-value="wash" type="button">舔爪洗脸</button>
-          <button class="pill-btn" data-action="perform" data-value="sleep" type="button">打盹/醒</button>
-          <button class="pill-btn" id="btn-snapshot" type="button">📸 拍照</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tab 2: 捏猫定制工作室 -->
-    <section class="tab-panel" data-panel="studio">
-      <div class="studio-hero">
-        <div id="studio-preview" class="studio-preview" aria-hidden="true"></div>
-        <div class="studio-hero-side">
-          <label class="studio-name-field">
-            <span>小猫名字</span>
-            <input id="custom-cat-name" type="text" maxlength="20" value="我的小猫" placeholder="起个名字">
-          </label>
-          <div class="studio-template-row">
-            <select id="studio-template-select" class="warm-select" aria-label="选内置猫作起点"></select>
-            <button id="btn-apply-template" class="mini-pill" type="button">作为起点</button>
-          </div>
-          <div class="studio-quick-btns">
-            <button id="btn-use-custom" class="mini-btn-dark" type="button">穿上这只猫</button>
-            <button id="btn-random-custom" class="mini-pill" type="button">🎲 随机</button>
-          </div>
-          <button id="btn-open-studio-win" class="mini-pill studio-open-win-btn" type="button" title="打开独立 3D 观察窗口（可 360° 旋转）">🪟 打开独立 3D 观察窗</button>
-        </div>
-      </div>
-
-      <div class="studio-subtabs" role="tablist" aria-label="捏猫分类">
-        <button class="studio-subtab active" data-stab="colors" type="button">配色</button>
-        <button class="studio-subtab" data-stab="patterns" type="button">花纹</button>
-        <button class="studio-subtab" data-stab="paint" type="button">🎨 手绘</button>
-        <button class="studio-subtab" data-stab="morph" type="button">体型取色</button>
-      </div>
-
-      <div id="studio-pane-colors" class="studio-pane active">
-        <div id="studio-color-grid" class="studio-color-grid"></div>
-      </div>
-
-      <div id="studio-pane-patterns" class="studio-pane">
-        <div class="param-markings-box">
-          <div class="param-select-grid">
-            <label class="param-field">
-              <span>脸部开脸 / 面罩</span>
-              <select id="studio-face-pattern" class="warm-select">
-                <option value="auto">跟随下方开关</option>
-                <option value="none">纯色无面纹</option>
-                <option value="bicolor_v">布偶倒 V 八字开脸</option>
-                <option value="colorpoint">暹罗 / 重点色面罩</option>
-                <option value="bangs_center">可爱中分刘海</option>
-                <option value="bangs_side">俏皮斜刘海</option>
-                <option value="calico_face">三花不对称脸斑</option>
-                <option value="cow_patch">奶牛猫眼罩斑</option>
-                <option value="tabby_mask">虎斑脸颊线</option>
-              </select>
-            </label>
-            <label class="param-field">
-              <span>背部 / 身体花纹</span>
-              <select id="studio-body-pattern" class="warm-select">
-                <option value="auto">跟随下方开关</option>
-                <option value="none">纯色无背纹</option>
-                <option value="saddle">双色背鞍</option>
-                <option value="shaded_back">渐层背脊晕染</option>
-                <option value="tuxedo_bib">礼服白胸兜</option>
-                <option value="tabby_mackerel">鱼骨虎斑纹</option>
-                <option value="calico">三花双色斑块</option>
-                <option value="tortie">玳瑁暖柔斑</option>
-              </select>
-            </label>
-            <label class="param-field">
-              <span>尾巴花纹</span>
-              <select id="studio-tail-pattern" class="warm-select">
-                <option value="auto">跟随下方开关</option>
-                <option value="none">纯色尾巴</option>
-                <option value="tip">重点色尾尖渐变</option>
-                <option value="rings">虎斑环纹尾</option>
-                <option value="bicolor">双色拼尾巴</option>
-              </select>
-            </label>
-          </div>
-          <div class="param-slider-grid">
-            <div class="morph-slider-item">
-              <div class="morph-slider-head"><span>毛发长度（短毛 ↔ 长毛）</span><span class="tabular" id="val-fur-scale">0%</span></div>
-              <input id="studio-fur-scale" type="range" class="warm-slider" min="0" max="140" step="5" value="0">
-            </div>
-            <div class="morph-slider-item">
-              <div class="morph-slider-head"><span>开脸 / 面罩幅度</span><span class="tabular" id="val-face-spread">50%</span></div>
-              <input id="studio-face-spread" type="range" class="warm-slider" min="0" max="100" step="1" value="50">
-            </div>
-            <div class="morph-slider-item">
-              <div class="morph-slider-head"><span>前肢白袜高度</span><span class="tabular" id="val-sock-height">45%</span></div>
-              <input id="studio-sock-height" type="range" class="warm-slider" min="0" max="100" step="1" value="45">
-            </div>
-            <div class="morph-slider-item">
-              <div class="morph-slider-head"><span>花纹浓淡</span><span class="tabular" id="val-pattern-intensity">88%</span></div>
-              <input id="studio-pattern-intensity" type="range" class="warm-slider" min="15" max="100" step="1" value="88">
-            </div>
-          </div>
-        </div>
-        <div id="studio-pattern-list" class="studio-pattern-list"></div>
-      </div>
-
-      <div id="studio-pane-paint" class="studio-pane">
-        <div class="paint-head-row">
-          <span class="pop-label">2D 精修画板</span>
-          <button id="btn-paint-guide" class="mini-pill active" type="button">隐藏参考线</button>
-        </div>
-        <div class="paint-part-tabs" id="paint-part-tabs">
-          <button class="mini-pill active" data-slot="head" type="button">头部</button>
-          <button class="mini-pill" data-slot="body" type="button">身体</button>
-          <button class="mini-pill" data-slot="tail" type="button">尾巴</button>
-          <button class="mini-pill" data-slot="armL" type="button">左前腿</button>
-          <button class="mini-pill" data-slot="armR" type="button">右前腿</button>
-        </div>
-        <div class="paint-view-row">
-          <div class="paint-view-pills" id="paint-view-pills">
-            <button class="mini-pill active" data-pview="front" type="button">正脸居中</button>
-            <button class="mini-pill" data-pview="back" type="button">后脑居中</button>
-            <button class="mini-pill" data-pview="full" type="button">展开全图</button>
-          </div>
-          <div class="paint-zoom-ctrl">
-            <button id="btn-paint-zoom-out" class="mini-pill" type="button">-</button>
-            <span id="paint-zoom-label" class="tabular">155%</span>
-            <button id="btn-paint-zoom-in" class="mini-pill" type="button">+</button>
-            <button id="btn-paint-zoom-reset" class="mini-pill" type="button">复位</button>
-          </div>
-        </div>
-        <div class="paint-canvas-wrap" id="paint-canvas-wrap">
-          <canvas id="studio-paint-canvas" width="280" height="280"></canvas>
-        </div>
-        <div class="paint-tool-row" id="paint-tool-row">
-          <button class="mini-pill active" data-ptool="brush" type="button">画笔</button>
-          <button class="mini-pill" data-ptool="stamp" type="button">印章</button>
-          <button class="mini-pill" data-ptool="eraser" type="button">橡皮</button>
-          <button class="mini-pill" data-ptool="eyedropper" type="button">吸色</button>
-          <input id="paint-color-input" type="color" value="#e85d75" title="画笔颜色">
-          <div class="paint-swatches" id="paint-swatches">
-            <button class="pswatch" data-color="#e85d75" style="background:#e85d75" type="button"></button>
-            <button class="pswatch" data-color="#fffdf8" style="background:#fffdf8" type="button"></button>
-            <button class="pswatch" data-color="#e69e4a" style="background:#e69e4a" type="button"></button>
-            <button class="pswatch" data-color="#7c563c" style="background:#7c563c" type="button"></button>
-            <button class="pswatch" data-color="#3c3734" style="background:#3c3734" type="button"></button>
-          </div>
-        </div>
-        <div class="paint-stamp-row" id="paint-stamp-row" hidden>
-          <button class="mini-pill active" data-stamp="beauty_mark" type="button">眉心痣</button>
-          <button class="mini-pill" data-stamp="heart" type="button">小爱心</button>
-          <button class="mini-pill" data-stamp="star" type="button">小星星</button>
-          <button class="mini-pill" data-stamp="freckles" type="button">小雀斑</button>
-          <button class="mini-pill" data-stamp="cow_spot" type="button">奶牛斑</button>
-        </div>
-        <div class="paint-sliders">
-          <label><span>大小</span><input id="paint-size" type="range" class="warm-slider" min="3" max="72" value="18"><span id="paint-size-val" class="tabular">18</span></label>
-          <label><span>柔边</span><input id="paint-soft" type="range" class="warm-slider" min="0" max="95" value="40"><span id="paint-soft-val" class="tabular">40%</span></label>
-          <label><span>透明</span><input id="paint-alpha" type="range" class="warm-slider" min="10" max="100" value="92"><span id="paint-alpha-val" class="tabular">92%</span></label>
-        </div>
-        <div class="paint-toggle-row">
-          <button id="btn-paint-mirror" class="mini-pill active" type="button">对称镜像</button>
-          <button id="btn-paint-hidefur" class="mini-pill" type="button">暂隐长毛</button>
-          <button id="btn-paint-undo" class="mini-pill" type="button" disabled>撤销</button>
-          <button id="btn-paint-redo" class="mini-pill" type="button" disabled>重做</button>
-        </div>
-        <div class="paint-io-row">
-          <button id="btn-paint-clear" class="mini-pill" type="button">清空当前部位</button>
-          <button id="btn-paint-export" class="mini-pill" type="button">导出部位 PNG</button>
-          <label class="mini-pill paint-upload-lbl">
-            <span>上传 PNG</span>
-            <input id="paint-upload-input" type="file" accept="image/png,image/*" hidden>
-          </label>
-        </div>
-        <div class="pop-meta" id="paint-hint">支持直接在画板上涂画或拖入透明 PNG，3D 小猫实时同步。</div>
-      </div>
-
-      <div id="studio-pane-morph" class="studio-pane">
-        <div class="studio-photo-box">
-          <div class="pop-head">
-            <span class="pop-label">从照片里取色</span>
-            <label class="upload-pill">
-              <span>选择照片…</span>
-              <input id="studio-photo-input" type="file" accept="image/*" hidden>
-            </label>
-          </div>
-          <div class="photo-target-row" id="photo-target-row">
-            <button class="mini-pill active" data-pick-target="fur" type="button">主毛色</button>
-            <button class="mini-pill" data-pick-target="patternColor" type="button">花纹色</button>
-            <button class="mini-pill" data-pick-target="chestColor" type="button">浅色/兜</button>
-            <button class="mini-pill" data-pick-target="eyeLeft" type="button">瞳色</button>
-            <button class="mini-pill" data-pick-target="noseColor" type="button">鼻尖</button>
-          </div>
-          <canvas id="studio-photo-canvas" class="studio-photo-canvas" width="320" height="140"></canvas>
-          <div class="photo-hint-row">
-            <span id="studio-photo-hint" class="pop-meta">选一张主子照片，点击取色或自动配好毛色</span>
-            <button id="btn-auto-palette" class="mini-pill" type="button" disabled>✨ 自动取色</button>
-          </div>
-        </div>
-        <div id="studio-morph-sliders" class="studio-morph-sliders"></div>
-        <button id="btn-reset-morph" class="pill-btn" type="button">恢复默认体型比例</button>
-      </div>
-
-      <div class="studio-io-row">
-        <button id="btn-export-custom" class="pill-btn" type="button">导出 JSON</button>
-        <button id="btn-import-custom" class="pill-btn" type="button">导入 JSON</button>
-        <input id="studio-import-fallback" type="file" accept="application/json,.json" hidden>
-      </div>
-      <div id="studio-toast" class="wardrobe-toast" role="status" aria-live="polite"></div>
-    </section>
-
-    <!-- Tab 3: 小鱼干衣柜 -->
-    <section class="tab-panel" data-panel="wardrobe">
-      <div class="wardrobe-hero">
-        <div class="fish-count-row">
-          <div class="fish-balance">
-            <svg class="fish-icon-lg" viewBox="0 0 28 20" aria-hidden="true">
-              <path d="M25 10c-2.6-1.4-4.2-3.4-5-5.1-1.3 1.9-2.2 2.9-3.6 3.2C14.3 4.3 11 2.4 7.5 2.4 4.1 2.4 1.6 5.8 1.6 10s2.5 7.6 5.9 7.6c3.5 0 6.8-1.9 8.9-5.7 1.4.3 2.3 1.3 3.6 3.2.8-1.7 2.4-3.7 5-5.1z" fill="#46a3ea" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
-              <path d="M25 10c-2.6-1.4-4.2-3.4-5-5.1-1.3 1.9-2.2 2.9-3.6 3.2C14.3 4.3 11 2.4 7.5 2.4 4.1 2.4 1.6 5.8 1.6 10s2.5 7.6 5.9 7.6c3.5 0 6.8-1.9 8.9-5.7 1.4.3 2.3 1.3 3.6 3.2.8-1.7 2.4-3.7 5-5.1z" fill="#46a3ea" stroke="#1e5c91" stroke-width="1.4" stroke-linejoin="round"/>
-              <path d="M4.6 9.3c1.6-2.7 4.4-4.2 7-4.2" stroke="#9ad7ff" stroke-width="1.6" stroke-linecap="round" fill="none"/>
-              <circle cx="6.2" cy="8.7" r="1.45" fill="#172433"/>
-              <circle cx="5.7" cy="8.3" r="0.55" fill="#ffffff"/>
-            </svg>
-            <span id="fish-balance-num" class="fish-num tabular">30</span>
-            <span class="fish-unit">条小鱼干</span>
-          </div>
-          <span id="fish-progress-hint" class="fish-progress tabular">再敲 120 键 +1 🐟</span>
-        </div>
-        <details class="fish-guide">
-          <summary>怎么攒小鱼干</summary>
-          <div class="fish-guide-list">
-            <div><span>⌨️ 敲击键盘 / 试打</span><strong>每 120 次 +1 条</strong></div>
-            <div><span>🐾 摸摸头 / 双击眨眼 / 逗球</span><strong>每 12 次 +1 条</strong></div>
-            <div><span>🍅 完成一轮番茄专注</span><strong>+3 条</strong></div>
-            <div><span>☀️ 每日首次打开面板</span><strong>+3 条</strong></div>
-          </div>
-        </details>
-        <div id="wardrobe-toast" class="wardrobe-toast" role="status" aria-live="polite"></div>
-      </div>
-
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <button id="btn-xmas-bundle" class="pill-btn" style="flex:1;height:30px;font-size:12px;" type="button">🎄 一键穿戴圣诞限定全套（红帽+雪边斗篷+礼盒鼠标）</button>
-      </div>
-      <div class="wardrobe-tabs" role="tablist" aria-label="衣柜分类">
-        <button class="wardrobe-tab active" data-wtab="head" type="button">
-          <svg viewBox="0 0 28 24" aria-hidden="true">
-            <ellipse cx="14" cy="18.2" rx="11.5" ry="3.2" fill="#2f2d3a" stroke="#ffffff" stroke-width="2.2"/>
-            <path d="M7.2 17.5L8.6 8.2c.3-1.4 1.2-2.2 2.6-2.2h5.6c1.4 0 2.3.8 2.6 2.2l1.4 9.3z" fill="#494757" stroke="#262430" stroke-width="1.3" stroke-linejoin="round"/>
-            <ellipse cx="14" cy="18.2" rx="11.2" ry="2.8" fill="#343240" stroke="#22202a" stroke-width="1.2"/>
-            <path d="M8.4 13.8c3.6 1 7.6 1 11.2 0" stroke="#ea7286" stroke-width="2.2" stroke-linecap="round" fill="none"/>
-          </svg>
-          <span>头饰</span>
-        </button>
-        <button class="wardrobe-tab" data-wtab="neck" type="button">
-          <svg viewBox="0 0 28 24" aria-hidden="true">
-            <path d="M14 12L4.2 6.2v11.6L14 12zm0 0l9.8-5.8v11.6L14 12z" fill="#ea535e" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
-            <path d="M14 12L4.2 6.2v11.6L14 12zm0 0l9.8-5.8v11.6L14 12z" fill="#ea535e" stroke="#8f1d28" stroke-width="1.3" stroke-linejoin="round"/>
-            <circle cx="14" cy="12" r="3" fill="#c92e3b" stroke="#8f1d28" stroke-width="1.2"/>
-          </svg>
-          <span>颈部</span>
-        </button>
-        <button class="wardrobe-tab" data-wtab="desk" type="button">
-          <svg viewBox="0 0 28 24" aria-hidden="true">
-            <rect x="2.2" y="5" width="23.6" height="14" rx="3" fill="#e6e7ee" stroke="#ffffff" stroke-width="2.2"/>
-            <rect x="2.5" y="5.3" width="23" height="13.4" rx="2.8" fill="#d9dce7" stroke="#7d8399" stroke-width="1.2"/>
-            <path d="M5.5 8.8h2m2.5 0h2m2.5 0h2m2.5 0h2.5M5.5 11.8h2m2.5 0h2m2.5 0h2m2.5 0h2.5M7.5 14.8h12.5" stroke="#5b6175" stroke-width="1.7" stroke-linecap="round"/>
-            <rect x="5.3" y="13.8" width="2.2" height="1.8" rx="0.5" fill="#eb8826"/>
-          </svg>
-          <span>桌面</span>
-        </button>
-      </div>
-
-      <div id="wardrobe-desk-extras" class="wardrobe-desk-extras" style="display:none;">
-        <div class="pop-head">
-          <span class="pop-label">鼠标造型</span>
-        </div>
-        <div class="pill-grid-4" id="mouse-style-row" style="margin-bottom:8px;">
-          <button class="pill-btn" data-mousestyle="classic" type="button">经典鼠标</button>
-          <button class="pill-btn" data-mousestyle="cheese" type="button">奶酪老鼠</button>
-          <button class="pill-btn" data-mousestyle="ladybug" type="button">荷叶瓢虫</button>
-          <button class="pill-btn" data-mousestyle="orange" type="button">水润橘子</button>
-          <button class="pill-btn" data-mousestyle="bone" type="button">奶酥骨头</button>
-          <button class="pill-btn" data-mousestyle="seed" type="button">香脆瓜子</button>
-          <button class="pill-btn" data-mousestyle="gift" type="button">圣诞礼盒</button>
-        </div>
-        <div class="pop-head">
-          <span class="pop-label">自定义键鼠配色</span>
-          <div style="display:flex;gap:6px;">
-            <button class="pill-btn" style="height:26px;font-size:11px;" data-toggle="keyboardNeon" type="button">🌈 霓虹灯</button>
-            <button class="pill-btn" style="height:26px;font-size:11px;" data-toggle="showMug" type="button">显示咖啡杯</button>
-          </div>
-        </div>
-        <div id="desk-custom-colors" class="desk-custom-colors"></div>
-      </div>
-
-      <div id="wardrobe-trial-bar" class="wardrobe-trial-bar" hidden>
-        <div class="trial-info">
-          <span class="trial-pill">试戴中</span>
-          <span id="trial-item-label" class="trial-name">小鱼围兜</span>
-          <span id="trial-item-price" class="trial-price">🐟 15</span>
-        </div>
-        <div class="trial-actions">
-          <button id="btn-trial-cancel" class="pill-btn trial-cancel" type="button">取消试戴</button>
-          <button id="btn-trial-confirm" class="pill-btn primary trial-confirm" type="button">确认购买</button>
-        </div>
-      </div>
-
-      <div id="wardrobe-grid" class="wardrobe-grid"></div>
-
-      <div class="pop-group" style="margin-top:10px;">
-        <div class="pop-head">
-          <span class="pop-label">🎁 套装与 MT1 分享码</span>
-          <span class="pop-meta">支持拖入 .json 穿搭/捏猫</span>
-        </div>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <input id="preset-name-input" type="text" maxlength="24" placeholder="套装名称（留空自动编号）" style="flex:1;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;">
-          <button id="btn-save-preset" class="pill-btn" style="height:28px;padding:0 10px;" type="button">存为套装</button>
-          <button id="btn-copy-share-code" class="pill-btn" style="height:28px;padding:0 10px;" type="button">复制分享码</button>
-        </div>
-        <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <input id="share-code-input" type="text" placeholder="粘贴 MT1: 开头的分享码导入" style="flex:1;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;">
-          <button id="btn-import-share-code" class="pill-btn" style="height:28px;padding:0 10px;" type="button">导入穿戴</button>
-        </div>
-        <div id="preset-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-      </div>
-    </section>
-
-    <!-- Tab 4: 专注与每日小结 -->
-    <section class="tab-panel" data-panel="focus">
-      <div class="pop-group">
-        <div class="focus-status-row">
-          <span id="focus-badge" class="status-badge">待机</span>
-          <span id="focus-clock" class="focus-clock">25:00</span>
-          <span id="focus-rounds" class="focus-rounds">今日 0 轮</span>
-        </div>
-        <div class="focus-actions">
-          <button id="btn-focus-main" class="mini-btn-dark" type="button">▶ 开始专注</button>
-          <button id="btn-focus-skip" class="mini-pill" type="button" disabled>跳过</button>
-          <button id="btn-focus-reset" class="mini-pill" type="button" disabled>重置</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">今日陪伴小结</span>
-          <span id="affinity-badge" class="pop-meta">默契升级中</span>
-        </div>
-        <div class="summary-grid">
-          <div class="summary-card"><strong id="sum-keys" class="tabular">0</strong><span>敲击次数</span></div>
-          <div class="summary-card"><strong id="sum-clicks" class="tabular">0</strong><span>鼠标点击</span></div>
-          <div class="summary-card"><strong id="sum-fish" class="tabular">30</strong><span>小鱼干</span></div>
-        </div>
-        <div id="holiday-banner" class="pop-meta" style="margin-top:6px;" hidden></div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">当场互动演示</span>
-          <span class="pop-meta">点击即刻在桌面触发</span>
-        </div>
-        <div class="pill-grid-4">
-          <button class="pill-btn" data-action="yawn" type="button">打哈欠</button>
-          <button class="pill-btn" data-action="slowBlink" type="button">慢眨眼</button>
-          <button class="pill-btn" data-action="yarn" type="button">追毛线球</button>
-          <button class="pill-btn" data-action="butterfly" type="button">追蝴蝶</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <details class="rhythm-details" open>
-          <summary class="rhythm-summary">
-            <span class="pop-label">节奏与定时休息</span>
-            <span id="rhythm-meta" class="pop-meta">25/5 分</span>
-          </summary>
-          <div class="rhythm-body">
-            <div class="pill-grid-2">
-              <button class="pill-btn" data-rhythm="25,5" type="button">25 / 5</button>
-              <button class="pill-btn" data-rhythm="45,10" type="button">45 / 10</button>
-            </div>
-            <div class="rhythm-inputs">
-              <label class="num-field">
-                <span>专注</span>
-                <input id="input-focus-min" type="number" min="1" max="120" value="25">
-                <span>分</span>
-              </label>
-              <label class="num-field">
-                <span>休息</span>
-                <input id="input-break-min" type="number" min="1" max="60" value="5">
-                <span>分</span>
-              </label>
-            </div>
-          </div>
-        </details>
-      </div>
-    </section>
-
-    <!-- Tab 5: 系统与桌面设置 -->
-    <section class="tab-panel" data-panel="custom">
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">整体大小</span>
-          <span id="scale-readout" class="pop-meta tabular">100%</span>
-        </div>
-        <input id="scale-slider" class="warm-slider" type="range" min="50" max="200" step="5" value="100" aria-label="整体大小">
-        <div class="scale-ticks">
-          <button class="tick-btn" data-scale="0.5" type="button">50%</button>
-          <button class="tick-btn" data-scale="0.75" type="button">75%</button>
-          <button class="tick-btn" data-scale="1" type="button">100%</button>
-          <button class="tick-btn" data-scale="1.25" type="button">125%</button>
-          <button class="tick-btn" data-scale="1.5" type="button">150%</button>
-          <button class="tick-btn" data-scale="2" type="button">200%</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">小猫整体透明度</span>
-          <span id="pet-opacity-readout" class="pop-meta tabular">100%</span>
-        </div>
-        <input id="pet-opacity-slider" class="warm-slider" type="range" min="20" max="100" step="5" value="100" aria-label="小猫整体透明度">
-        <div class="pop-head" style="margin-top:8px;">
-          <span class="pop-label">不碍事 · 穿透悬停透明度</span>
-          <span id="passthrough-readout" class="pop-meta tabular">28%</span>
-        </div>
-        <input id="passthrough-slider" class="warm-slider" type="range" min="0" max="100" step="5" value="28" aria-label="穿透悬停透明度">
-        <div class="pill-grid-3">
-          <button class="pill-btn" data-toggle="clickThrough" type="button">点击穿透</button>
-          <button id="chip-top" class="pill-btn" data-toggle="top" type="button">常驻置顶</button>
-          <button class="pill-btn" data-toggle="powerSave" type="button">省电模式</button>
-          <button class="pill-btn" data-toggle="idleFpsThrottle" type="button">空载降频</button>
-          <button class="pill-btn" data-toggle="easterEggsEnabled" type="button">快捷键彩蛋</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">键盘与个性音效</span>
-          <span id="key-switch-label" class="pop-meta">茶轴</span>
-        </div>
-        <div id="key-switch-row" class="pill-grid-3">
-          <button class="pill-btn" data-key-switch="blue" type="button">青轴</button>
-          <button class="pill-btn" data-key-switch="brown" type="button">茶轴</button>
-          <button class="pill-btn" data-key-switch="red" type="button">红轴</button>
-          <button class="pill-btn" data-key-switch="silentRed" type="button">静音红</button>
-          <button class="pill-btn" data-key-switch="typewriter" type="button">打字机</button>
-          <button class="pill-btn" data-key-switch="paw" type="button">软肉垫</button>
-          <button class="pill-btn" data-key-switch="bubble" type="button">泡泡啵</button>
-          <button class="pill-btn" data-key-switch="musicbox" type="button">八音盒</button>
-          <button class="pill-btn" data-key-switch="starPink" type="button">星粉轴</button>
-          <button class="pill-btn" data-key-switch="mahjong" type="button">麻将音</button>
-          <button class="pill-btn" data-key-switch="woodenfish" type="button">电子木鱼</button>
-          <button class="pill-btn" data-key-switch="piano" type="button">毛毡钢琴</button>
-          <button class="pill-btn" data-key-switch="meowKey" type="button">喵喵叫</button>
-        </div>
-        <div class="pop-head" style="margin-top:8px;">
-          <span class="pop-label">键盘音调微调</span>
-          <span id="key-pitch-val" class="pop-meta tabular">标准</span>
-        </div>
-        <input id="key-pitch-slider" class="warm-slider" type="range" min="-25" max="25" step="5" value="0" aria-label="键盘音调微调">
-        <div class="pop-head" style="margin-top:8px;">
-          <span class="pop-label">鼠标点击音效</span>
-          <span id="mouse-sound-label" class="pop-meta">清脆</span>
-        </div>
-        <div id="mouse-sound-row" class="pill-grid-3">
-          <button class="pill-btn" data-mouse-sound="off" type="button">关</button>
-          <button class="pill-btn" data-mouse-sound="crisp" type="button">清脆</button>
-          <button class="pill-btn" data-mouse-sound="silent" type="button">静音</button>
-          <button class="pill-btn" data-mouse-sound="paw" type="button">肉垫</button>
-          <button class="pill-btn" data-mouse-sound="bubble" type="button">泡泡</button>
-          <button class="pill-btn" data-mouse-sound="musicbox" type="button">八音盒</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">交互、桌面与启动</span>
-          <span class="pop-meta">热键 Alt+Shift+P/L/T/M/K/D</span>
-        </div>
-        <div class="pill-grid-3">
-          <button id="pill-link" class="pill-btn" data-action="toggleInput" type="button">跨应用联动</button>
-          <button class="pill-btn" data-toggle="keyboard" type="button">显示键鼠</button>
-          <button class="pill-btn" data-toggle="keyboardNeon" type="button">🌈 霓虹灯</button>
-          <button class="pill-btn" data-toggle="showMug" type="button">咖啡杯</button>
-          <button class="pill-btn" data-toggle="numpad" type="button">数字键盘</button>
-          <button class="pill-btn" data-toggle="leftMouse" type="button">左手鼠标</button>
-          <button class="pill-btn" data-toggle="mirrorMouse" type="button">猫视角鼠标</button>
-          <button class="pill-btn" data-toggle="showKeyChips" type="button">按键字母</button>
-          <button class="pill-btn" data-toggle="keySound" type="button">键盘音效</button>
-          <button class="pill-btn" data-toggle="purrSound" type="button">呼噜声</button>
-          <button class="pill-btn" data-toggle="privacyMode" type="button">隐私模式</button>
-          <button class="pill-btn" data-toggle="launchAtStartup" type="button">开机启动</button>
-        </div>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">系统权限、撤销与本地备份</span>
-          <span id="admin-status-meta" class="pop-meta">标准权限</span>
-        </div>
-        <div class="pill-grid-3">
-          <button id="btn-undo-prefs" class="pill-btn" type="button">撤销上次修改</button>
-          <button id="btn-reset-all-prefs" class="pill-btn" type="button">恢复默认设置</button>
-          <button id="btn-relaunch-admin" class="pill-btn" type="button">管理员重启</button>
-          <button id="btn-export-backup" class="pill-btn" type="button">导出本地备份</button>
-          <button id="btn-import-backup" class="pill-btn" type="button">导入本地备份</button>
-        </div>
-        <input id="backup-file-input" type="file" accept=".json,application/json" hidden>
-      </div>
-
-      <div class="pop-group">
-        <div class="pop-head">
-          <span class="pop-label">音量与位置</span>
-          <span id="volume-val" class="pop-meta tabular">70%</span>
-        </div>
-        <input id="volume-slider" class="warm-slider" type="range" min="0" max="100" step="5" value="70" aria-label="音量">
-        <div class="pill-grid-4">
-          <button class="pill-btn" data-action="dock" data-value="left" type="button">左下</button>
-          <button class="pill-btn" data-action="dock" data-value="right" type="button">右下</button>
-          <button class="pill-btn" data-action="center" type="button">居中</button>
-          <button class="pill-btn" data-action="reset" type="button">复位</button>
-        </div>
-      </div>
-
-      <div class="pop-group donate-group">
-        <div class="donate-summary">
-          <span>🥫 给毛桃投喂罐罐</span>
-          <span class="pop-meta">感谢支持</span>
-        </div>
-        <div class="donate-body">
-          <img class="donate-qr-img" src="donate-qr.jpg" alt="给毛桃投喂罐罐赞赏码">
-          <p class="donate-thanks">您的赞赏是我持续创作的动力 🐾<br>感谢给毛桃投喂小罐罐！</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <button id="btn-visible" class="footer-btn" data-action="toggle" type="button">隐藏宠物</button>
-    <button class="footer-btn" data-action="typing" type="button">试打</button>
-    <button class="quit-btn" data-action="quit" type="button">退出</button>
-  </footer>
-</div>
-<!-- Custom Warm Color Picker Modal with Confirm & Cancel -->
-<div id="color-picker-modal" class="cp-modal" hidden>
-  <div class="cp-dialog" role="dialog" aria-modal="true" aria-label="选择颜色">
-    <div class="cp-head">
-      <span id="cp-title">选择颜色</span>
-      <span id="cp-hex-badge" class="cp-hex-badge tabular">#ffffff</span>
+      <label class="qc-mini-toggle" title="在主猫旁边开启第二只小猫">
+        <span>双猫陪伴</span>
+        <input type="checkbox" id="chk-companion">
+        <span class="qc-switch"></span>
+      </label>
     </div>
-    <div class="cp-sv-wrap">
-      <canvas id="cp-sv-canvas" width="248" height="148"></canvas>
-      <div id="cp-sv-cursor" class="cp-sv-cursor"></div>
-    </div>
-    <input id="cp-hue-slider" class="cp-hue-slider" type="range" min="0" max="360" value="0" aria-label="色相">
-    <div class="cp-inputs">
-      <div class="cp-preview-pair">
-        <span id="cp-old-swatch" class="cp-swatch" title="原色"></span>
-        <span class="cp-arrow">→</span>
-        <span id="cp-new-swatch" class="cp-swatch" title="新色"></span>
+    <div class="qc-card" id="card-typing">
+      <div class="qc-card-head" id="btn-open-typing">
+        <span>⌨️ 今日敲键</span><span class="qc-arrow">›</span>
       </div>
-      <input id="cp-hex-input" type="text" maxlength="7" spellcheck="false" aria-label="HEX 颜色">
-    </div>
-    <div class="cp-presets" id="cp-presets">
-      <button type="button" data-cp="#fffdf8" style="background:#fffdf8"></button>
-      <button type="button" data-cp="#d2d7dd" style="background:#d2d7dd"></button>
-      <button type="button" data-cp="#ebb064" style="background:#ebb064"></button>
-      <button type="button" data-cp="#8d5a3b" style="background:#8d5a3b"></button>
-      <button type="button" data-cp="#e85d75" style="background:#e85d75"></button>
-      <button type="button" data-cp="#45a3e5" style="background:#45a3e5"></button>
-      <button type="button" data-cp="#87c948" style="background:#87c948"></button>
-      <button type="button" data-cp="#242220" style="background:#242220"></button>
-    </div>
-    <div class="cp-actions">
-      <button id="cp-cancel" class="mini-pill" type="button">取消</button>
-      <button id="cp-confirm" class="mini-btn-dark" type="button">确认</button>
+      <div class="qc-typing-meta"><span id="today-keys">0 键</span> · <span id="today-clicks">0 点</span></div>
+      <div class="qc-bar"><div class="qc-bar-fill" id="fish-progress-bar"></div></div>
     </div>
   </div>
+
+  <!-- Row 5: Quick Notes Strip -->
+  <div class="qc-note-row" id="btn-open-notes">
+    <div class="qc-note-left">
+      <span class="qc-note-ico">📝</span>
+      <strong>毛桃便签</strong>
+      <span class="qc-note-sub">随手记一笔</span>
+    </div>
+    <span class="qc-note-cta">+ 记一笔</span>
+  </div>
+
+  <!-- Row 6: 4-Row Grouped Quick Controls -->
+  <section class="qc-controls">
+    <div class="qc-ctrl-row">
+      <span class="qc-ctrl-lbl">大小</span>
+      <div class="qc-seg" id="seg-scale">
+        <button type="button" data-scale="0.75">75%</button>
+        <button type="button" data-scale="1">100%</button>
+        <button type="button" data-scale="1.25">125%</button>
+        <button type="button" data-scale="1.5">150%</button>
+      </div>
+    </div>
+    <div class="qc-ctrl-row">
+      <span class="qc-ctrl-lbl">外设</span>
+      <div class="qc-seg" id="seg-mode">
+        <button type="button" data-mode="kb65">键鼠</button>
+        <button type="button" data-mode="kb104">104键</button>
+        <button type="button" data-mode="cat">极简猫</button>
+      </div>
+    </div>
+    <div class="qc-ctrl-row">
+      <span class="qc-ctrl-lbl">声音</span>
+      <div class="qc-pills">
+        <button type="button" class="qc-pill" id="pill-keysound"><i class="dot"></i>键盘</button>
+        <button type="button" class="qc-pill" id="pill-mousesound"><i class="dot"></i>鼠标</button>
+        <button type="button" class="qc-pill" id="pill-purr"><i class="dot"></i>呼噜</button>
+        <button type="button" class="qc-mute-btn" id="btn-mute" title="一键静音">🔊</button>
+      </div>
+    </div>
+    <div class="qc-ctrl-row">
+      <span class="qc-ctrl-lbl">状态</span>
+      <div class="qc-pills">
+        <button type="button" class="qc-pill" id="pill-top"><i class="dot"></i>置顶</button>
+        <button type="button" class="qc-pill" id="pill-through"><i class="dot"></i>穿透</button>
+        <button type="button" class="qc-pill" id="pill-privacy"><i class="dot"></i>隐私</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Row 7: Footer -->
+  <footer class="qc-footer">
+    <button type="button" class="qc-all-btn" id="btn-open-console">⚙ 全部设置…</button>
+    <button type="button" class="qc-quit-btn" id="btn-quit">退出</button>
+  </footer>
 </div>
 <script src="tauri-bridge.js"></script>
-<script src="../../assets/pet/third-party/7paws/three.min.js"></script>
-<script src="../../assets/pet/third-party/7paws/7paws.js"></script>
-<script src="../wok/cat-hoods.js"></script>
 <script type="module" src="menu.js"></script>
 </body>
 </html>
