@@ -365,6 +365,22 @@ export class PetRenderer {
       ctx.translate(Math.sin(now * 0.09) * shakeAmp, Math.cos(now * 0.13) * shakeAmp * 0.7);
     }
     const clip = this.edgePeekClip();
+    if (this.model?.canvas) {
+      if (clip) {
+        const leftPct = ((clip.left / baseW) * 100).toFixed(2);
+        const rightPct = (((baseW - clip.right) / baseW) * 100).toFixed(2);
+        this.model.canvas.style.clipPath = `inset(0 ${rightPct}% 0 ${leftPct}%)`;
+      } else if (this.model.canvas.style.clipPath) {
+        this.model.canvas.style.clipPath = '';
+      }
+      if (shakeAmp > 0.05) {
+        const sx = (Math.sin(now * 0.09) * shakeAmp).toFixed(2);
+        const sy = (Math.cos(now * 0.13) * shakeAmp * 0.7).toFixed(2);
+        this.model.canvas.style.transform = `translate(${sx}px, ${sy}px)`;
+      } else if (this.model.canvas.style.transform) {
+        this.model.canvas.style.transform = '';
+      }
+    }
     if (clip) {
       ctx.save();
       this.clipEdgePeek(ctx);

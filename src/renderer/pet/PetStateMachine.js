@@ -1,5 +1,5 @@
 import { clamp, lerp } from '../geometry.js';
-import { createPaw, strike, updatePaw } from './PawMotion.js';
+import { createPaw, springStep, strike, updatePaw } from './PawMotion.js';
 
 export class PetStateMachine {
   constructor(assets, keyboard, sound, effects, status) {
@@ -14,7 +14,7 @@ export class PetStateMachine {
     this.lastActivity = performance.now();
     this.nextBlink = this.lastActivity + 2800;
     this.nextZzz = 0;
-    this.tilt = this.targetTilt = 0;
+    this.tilt = this.targetTilt = this.tiltVel = 0;
     this.sleepBlend = this.poke = this.petEnergy = this.blink = this.lean = this.mousePress = 0;
     this.tailPhase = this.spaceToggle = this.typeEnergy = 0;
     this.lastMouse = -Infinity;
@@ -474,7 +474,7 @@ export class PetStateMachine {
     if (gazeIdle) {
       this.targetTilt = lerp(this.targetTilt, 0, expBlend(2.5));
     }
-    this.tilt = lerp(this.tilt, this.targetTilt, expBlend(10));
+    [this.tilt, this.tiltVel] = springStep(this.tilt, this.tiltVel || 0, this.targetTilt, 140, 18, dt);
     this.poke = Math.max(0, this.poke - dt);
     this.petEnergy = Math.max(0, this.petEnergy - 1.05 * dt);
     this.typeEnergy = Math.max(0, this.typeEnergy - 2.8 * dt);

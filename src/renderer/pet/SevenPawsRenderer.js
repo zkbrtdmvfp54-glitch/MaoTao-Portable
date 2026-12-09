@@ -271,10 +271,8 @@ export class SevenPawsRenderer {
   }
 
   draw(context) {
+    // 3D WebGL canvas renders directly at native DPR (z-index: 0); avoid 2D drawImage resampling blur.
     this.host.dataset.modelState = this.api.state();
-    if (this.canvas.width && this.canvas.height) {
-      context.drawImage(this.canvas, 0, 0, WIDTH, HEIGHT);
-    }
   }
 
   destroy() {

@@ -14,9 +14,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
 catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const MAX_ANISO = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
+renderer.setPixelRatio(Math.min(3, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(previewOnly ? 29 : 29, 1, 0.1, 100);
@@ -969,7 +970,7 @@ const HEAD_R = [0.9, 0.7, 0.72];
 upper.matrixAutoUpdate = false;                              // the chest leans by shearing, so its base never leaves the desk
 const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(headFix);   // undoes the shear so the head keeps its shape
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
-const TEX = 512, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; return { c, g: c.getContext('2d'), t: new THREE.CanvasTexture(c) }; };
+const TEX = 1024, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; const t = new THREE.CanvasTexture(c); t.anisotropy = MAX_ANISO; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return { c, g: c.getContext('2d'), t }; };
 const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t }); M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
@@ -5285,7 +5286,9 @@ function frame() {
 
   if (dead || previewPaused) { raf = 0; return; }
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
-  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = previewOnly ? 29 : (w / h < 1 ? 38 : 31); camera.updateProjectionMatrix(); }
+  const targetDpr = Math.min(3, devicePixelRatio || 1);
+  if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
+  if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = previewOnly ? 29 : (w / h < 1 ? 38 : 31); camera.updateProjectionMatrix(); }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
   if (S.spinning) { S.spin += dt * 2.4; if (S.spin >= Math.PI * 2) { S.spin = 0; S.spinning = false; } }
   camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z); camera.lookAt(LOOK);

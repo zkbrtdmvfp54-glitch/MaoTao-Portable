@@ -948,7 +948,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !p.volume.is_finite() || p.volume < 0.0 || p.volume > 1.0 {
         p.volume = d.volume;
     }
-    if !p.scale.is_finite() || p.scale < 0.75 || p.scale > 1.5 {
+    if !p.scale.is_finite() || p.scale < 0.5 || p.scale > 2.0 {
         p.scale = d.scale;
     }
     if p.focus_minutes < 1 || p.focus_minutes > 120 {
