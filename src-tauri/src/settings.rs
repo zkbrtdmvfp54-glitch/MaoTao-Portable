@@ -171,6 +171,8 @@ pub struct Preferences {
     pub click_through: bool,
     pub pass_through_opacity: f64,
     pub power_save: bool,
+    pub easter_eggs_enabled: bool,
+    pub idle_fps_throttle: bool,
     pub focus_minutes: u32,
     pub break_minutes: u32,
     pub hide_on_close: bool,
@@ -223,6 +225,8 @@ impl Default for Preferences {
             click_through: false,
             pass_through_opacity: 0.28,
             power_save: false,
+            easter_eggs_enabled: true,
+            idle_fps_throttle: true,
             focus_minutes: 25,
             break_minutes: 5,
             hide_on_close: true,
@@ -554,6 +558,8 @@ impl SettingsStore {
                 .map(|v| self.prefs.paw_gloves = v.into())
                 .is_some(),
             "powerSave" => value.as_bool().map(|v| self.prefs.power_save = v).is_some(),
+            "easterEggsEnabled" => value.as_bool().map(|v| self.prefs.easter_eggs_enabled = v).is_some(),
+            "idleFpsThrottle" => value.as_bool().map(|v| self.prefs.idle_fps_throttle = v).is_some(),
             "companionEnabled" => value.as_bool().map(|v| self.prefs.companion_enabled = v).is_some(),
             "passThroughOpacity" => value
                 .as_f64()

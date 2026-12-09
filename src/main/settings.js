@@ -139,6 +139,7 @@ const defaults = Object.freeze({
   companionEnabled: false, companionCoat: 'calico', companionFurLength: 'auto', customCat: DEFAULT_CUSTOM_CAT,
   personality: 'balanced', sleepMinutes: 5, leftMouse: false, numpad: false, showKeyChips: true,
   privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
+  easterEggsEnabled: true, idleFpsThrottle: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });

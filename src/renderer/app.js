@@ -6,6 +6,7 @@ import { KeyboardRenderer } from './interaction/KeyboardRenderer.js';
 import { InteractionController } from './interaction/InteractionController.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
+import { PetEventBus } from './pet/PetEventBus.js';
 
 // 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
 window.CatHoodsConfig = { head: false };
@@ -63,7 +64,10 @@ async function start() {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
   const keyboard = new KeyboardRenderer(assets.layers.keyboard);
+  const eventBus = new PetEventBus();
+  window.maotaoEvents = eventBus;
   const state = new PetStateMachine(assets, keyboard, new SoundManager(), new Effects(), notify);
+  state.setEventBus(eventBus);
   state.setModel(model);
   state.onFocusComplete = () => api.finishFocus();
   renderer = new PetRenderer(canvas, assets, state, model);
