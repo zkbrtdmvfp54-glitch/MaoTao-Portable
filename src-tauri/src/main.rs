@@ -1319,6 +1319,118 @@ fn menu_close(app: AppHandle) {
     }
 }
 
+#[tauri::command]
+fn settings_undo(app: AppHandle) -> bool {
+    let changed = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|mut g| g.store.undo_prefs())
+        .unwrap_or(false);
+    if changed {
+        send_prefs(&app);
+        push_menu_state(&app);
+    }
+    changed
+}
+
+#[tauri::command]
+fn settings_reset_key(app: AppHandle, key: String) -> bool {
+    let changed = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|mut g| g.store.reset_key(&key))
+        .unwrap_or(false);
+    if changed {
+        send_prefs(&app);
+        push_menu_state(&app);
+    }
+    changed
+}
+
+#[tauri::command]
+fn settings_reset_all(app: AppHandle) -> bool {
+    let changed = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|mut g| g.store.reset_all_prefs())
+        .unwrap_or(false);
+    if changed {
+        send_prefs(&app);
+        push_menu_state(&app);
+    }
+    changed
+}
+
+#[tauri::command]
+fn settings_export_backup(app: AppHandle) -> Result<String, String> {
+    let st = app.state::<AppState>();
+    let g = st.0.lock().map_err(|_| "设置状态锁定失败".to_string())?;
+    g.store.export_backup_json()
+}
+
+#[tauri::command]
+fn settings_import_backup(app: AppHandle, raw: String) -> Result<(), String> {
+    {
+        let st = app.state::<AppState>();
+        let mut g = st.0.lock().map_err(|_| "设置状态锁定失败".to_string())?;
+        g.store.import_backup_json(&raw)?;
+    }
+    send_prefs(&app);
+    push_menu_state(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn system_is_elevated() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("net")
+            .arg("session")
+            .creation_flags(0x08000000)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
+fn system_relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| format!("获取程序路径失败: {e}"))?;
+        let escaped = exe.to_string_lossy().replace('\'', "''");
+        let status = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!("Start-Process -FilePath '{}' -Verb RunAs", escaped),
+            ])
+            .creation_flags(0x08000000)
+            .status()
+            .map_err(|e| format!("提权启动失败: {e}"))?;
+        if status.success() {
+            app.exit(0);
+            Ok(())
+        } else {
+            Err("用户取消或拒绝了管理员提权请求".into())
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err("当前操作系统不支持 Windows UAC 提权重启".into())
+    }
+}
+
 fn handle_tray_menu_click(app: &AppHandle, id: &str) {
     if let Some(rest) = id.strip_prefix("set:") {
         if let Some((key, val)) = rest.split_once(':') {
@@ -1547,6 +1659,15 @@ fn main() {
             if app.get_webview_window("pet").is_some() {
                 show_pet(app);
             }
+            if let Some(menu) = app.get_webview_window("menu") {
+                if menu.is_visible().unwrap_or(false) {
+                    let _ = menu.set_focus();
+                } else {
+                    toggle_menu_near(app);
+                }
+            } else {
+                toggle_menu_near(app);
+            }
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -1584,6 +1705,13 @@ fn main() {
             menu_drag_start,
             menu_drag_end,
             menu_close,
+            settings_undo,
+            settings_reset_key,
+            settings_reset_all,
+            settings_export_backup,
+            settings_import_backup,
+            system_is_elevated,
+            system_relaunch_as_admin,
         ])
         .setup(|app| {
             let data_dir = app

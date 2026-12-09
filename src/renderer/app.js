@@ -131,6 +131,13 @@ async function start() {
       refreshMask();
     }
     const elapsed = now - previous;
+    if (elapsed > 30000) {
+      // OS sleep/wake recovery: reset timers and refresh hit mask cleanly
+      previous = now;
+      state.onSystemResume(now);
+      refreshMask();
+      return;
+    }
     if (elapsed < state.frameInterval(now)) return;
     previous = now;
     state.update(Math.min(0.085, elapsed / 1000), now);

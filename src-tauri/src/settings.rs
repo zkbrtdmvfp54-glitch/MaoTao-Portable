@@ -387,6 +387,20 @@ struct PersistedFile {
     prefs: Preferences,
     stats: Option<Stats>,
     wardrobe: Option<WardrobeState>,
+    #[serde(default)]
+    presets: Vec<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupArchive {
+    pub schema_version: u32,
+    pub exported_at: String,
+    pub config: Preferences,
+    pub stats: Stats,
+    pub inventory: WardrobeState,
+    #[serde(default)]
+    pub presets: Vec<Value>,
 }
 
 pub fn local_date() -> String {
@@ -398,6 +412,8 @@ pub struct SettingsStore {
     pub prefs: Preferences,
     pub stats: Stats,
     pub wardrobe: WardrobeState,
+    pub presets: Vec<Value>,
+    history: Vec<Preferences>,
 }
 
 impl SettingsStore {
@@ -406,6 +422,7 @@ impl SettingsStore {
         let mut prefs = Preferences::default();
         let mut stats = Stats::today();
         let mut wardrobe = WardrobeState::default();
+        let mut presets = Vec::new();
         let mut had_wardrobe = false;
 
         if let Ok(raw) = fs::read_to_string(&file) {
@@ -420,6 +437,7 @@ impl SettingsStore {
                     had_wardrobe = true;
                     wardrobe = w;
                 }
+                presets = parsed.presets;
             }
         }
 
@@ -453,7 +471,14 @@ impl SettingsStore {
         }
         wardrobe.unlocked = clean_unlocked;
 
-        let mut store = Self { file, prefs, stats, wardrobe };
+        let mut store = Self {
+            file,
+            prefs,
+            stats,
+            wardrobe,
+            presets,
+            history: Vec::new(),
+        };
         store.rollover();
         if got_bonus {
             store.flush();
@@ -529,7 +554,78 @@ impl SettingsStore {
         true
     }
 
+    fn push_undo_snapshot(&mut self, snapshot: Preferences) {
+        if self.history.len() >= 20 {
+            self.history.remove(0);
+        }
+        self.history.push(snapshot);
+    }
+
+    pub fn undo_prefs(&mut self) -> bool {
+        if let Some(prev) = self.history.pop() {
+            self.prefs = prev;
+            self.flush();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn reset_key(&mut self, key: &str) -> bool {
+        if let Ok(Value::Object(map)) = serde_json::to_value(Preferences::default()) {
+            if let Some(default_val) = map.get(key) {
+                return self.set_value(key, default_val.clone());
+            }
+        }
+        false
+    }
+
+    pub fn reset_all_prefs(&mut self) -> bool {
+        let before = self.prefs.clone();
+        let keep_pos = self.prefs.position.clone();
+        let mut next = Preferences::default();
+        next.position = keep_pos;
+        if next == before {
+            return false;
+        }
+        self.push_undo_snapshot(before);
+        self.prefs = next;
+        self.flush();
+        true
+    }
+
+    pub fn export_backup_json(&self) -> Result<String, String> {
+        let mut cfg = self.prefs.clone();
+        cfg.position = None;
+        let archive = BackupArchive {
+            schema_version: 1,
+            exported_at: Local::now().to_rfc3339(),
+            config: cfg,
+            stats: self.stats.clone(),
+            inventory: self.wardrobe.clone(),
+            presets: self.presets.clone(),
+        };
+        serde_json::to_string_pretty(&archive).map_err(|e| format!("序列化备份失败: {e}"))
+    }
+
+    pub fn import_backup_json(&mut self, raw: &str) -> Result<(), String> {
+        let parsed: BackupArchive =
+            serde_json::from_str(raw).map_err(|e| format!("备份文件格式无效: {e}"))?;
+        let keep_pos = self.prefs.position.clone();
+        self.push_undo_snapshot(self.prefs.clone());
+        let mut next_prefs = sanitize_prefs(parsed.config);
+        next_prefs.position = keep_pos;
+        self.prefs = next_prefs;
+        self.stats = parsed.stats;
+        self.wardrobe = parsed.inventory;
+        self.presets = parsed.presets;
+        self.rollover();
+        self.flush();
+        Ok(())
+    }
+
     pub fn set_value(&mut self, key: &str, value: Value) -> bool {
+        let before = self.prefs.clone();
         let updated = match key {
             "top" => value.as_bool().map(|v| self.prefs.top = v).is_some(),
             "keyboard" => value.as_bool().map(|v| self.prefs.keyboard = v).is_some(),
@@ -816,6 +912,9 @@ impl SettingsStore {
             _ => false,
         };
         if updated {
+            if self.prefs != before {
+                self.push_undo_snapshot(before);
+            }
             self.flush();
         }
         updated
@@ -829,6 +928,7 @@ impl SettingsStore {
             prefs: self.prefs.clone(),
             stats: Some(self.stats.clone()),
             wardrobe: Some(self.wardrobe.clone()),
+            presets: self.presets.clone(),
         };
         if let Ok(json) = serde_json::to_string_pretty(&payload) {
             let tmp = self.file.with_extension("json.tmp");

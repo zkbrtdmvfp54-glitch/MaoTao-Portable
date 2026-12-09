@@ -44,7 +44,20 @@ export class PetStateMachine {
     this.backspaceTimes = [];
     this.enterTimes = [];
     this.lastCursorMoveAt = this.lastActivity;
+    this.lastIdleTickAt = this.lastActivity;
     this.fsmState = 'IDLE_BREATHE';
+  }
+  onSystemResume(now = performance.now()) {
+    this.lastActivity = now;
+    this.lastCursorMoveAt = now;
+    this.lastIdleTickAt = now;
+    this.clearPaws();
+    this.keyTimestamps.length = 0;
+    this.frenzy = false;
+    this.frenzyCandidateSince = 0;
+    this.shake = 0;
+    if (!this.manualSleep) this.wake(now);
+    this.model?.notifyActivity?.();
   }
   setEventBus(bus) {
     this.eventBus = bus || null;
@@ -301,6 +314,7 @@ export class PetStateMachine {
     if (!this.prefs.keyboard || !toyMouse || this.dragging || this.petEnergy > 0.12 || this.poke > 0) return;
     this.lastMouse = now;
     this.mousePress = 1;
+    this.emitEvent('pet:mouse', { side });
     const mBox = this.model?.regions?.()?.[4];
     const mx = mBox ? mBox[0] + mBox[2] * 0.5 : this.mouseX;
     const my = mBox ? mBox[1] + mBox[3] * 0.42 : this.mouseY - 6;
@@ -443,8 +457,13 @@ export class PetStateMachine {
         this.focusMode = false;
         this.model?.setFocusMode(false);
         this.status('专注时间结束，休息一下吧');
+        this.emitEvent('onFocusComplete', { minutes: this.prefs.focusMinutes || 25 });
         this.onFocusComplete?.();
       }
+    }
+    if (!this.dragging && !this.typeEnergy && now - this.lastIdleTickAt >= 10000) {
+      this.lastIdleTickAt = now;
+      this.emitEvent('onIdleTick', { idleMs: Math.round(now - this.lastActivity), sleeping: this.sleeping });
     }
     if (!this.standbyMode && !this.focusMode && !this.sleeping && !this.dragging
         && now - this.lastActivity > this.prefs.sleepMinutes * 60000) this.setSleep();

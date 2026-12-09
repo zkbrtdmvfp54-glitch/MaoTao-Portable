@@ -261,7 +261,64 @@ class SettingsStore {
       petProgress: Number.isSafeInteger(rawW.petProgress) && rawW.petProgress >= 0 ? rawW.petProgress % 12 : 0,
       lastDailyBonus: today
     };
+    this.presets = Array.isArray(data.presets) ? data.presets : [];
+    this._history = [];
     if (gotDailyBonus) this.schedule();
+  }
+  _pushHistory() {
+    if (this._history.length >= 20) this._history.shift();
+    this._history.push(structuredClone(this.prefs));
+  }
+  undo() {
+    if (!this._history.length) return false;
+    this.prefs = this._history.pop();
+    this.schedule();
+    return true;
+  }
+  resetKey(key) {
+    if (!Object.hasOwn(defaults, key)) return false;
+    this.set(key, structuredClone(defaults[key]));
+    return true;
+  }
+  resetAll() {
+    this._pushHistory();
+    const keepPos = this.prefs.position;
+    this.prefs = { ...structuredClone(defaults), position: keepPos };
+    this.schedule();
+    return true;
+  }
+  exportBackupJson() {
+    const cfg = structuredClone(this.prefs);
+    cfg.position = null;
+    return JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      config: cfg,
+      stats: structuredClone(this.stats),
+      inventory: structuredClone(this.wardrobe),
+      presets: structuredClone(this.presets)
+    }, null, 2);
+  }
+  importBackupJson(raw) {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.config) {
+      throw new Error('Invalid backup archive');
+    }
+    this._pushHistory();
+    const keepPos = this.prefs.position;
+    const nextPrefs = { ...structuredClone(defaults), position: keepPos };
+    for (const [k, v] of Object.entries(parsed.config)) {
+      if (k !== 'position' && validate(k, v)) {
+        nextPrefs[k] = k === 'customCat' ? sanitizeCustomCat(v) : k === 'keyboardCustom' ? sanitizeKeyboardCustom(v) : v;
+      }
+    }
+    this.prefs = nextPrefs;
+    if (parsed.stats && typeof parsed.stats === 'object') this.stats = parsed.stats;
+    if (parsed.inventory && typeof parsed.inventory === 'object') this.wardrobe = parsed.inventory;
+    if (Array.isArray(parsed.presets)) this.presets = parsed.presets;
+    this.rollover();
+    this.flush();
+    return true;
   }
   rollover() {
     const date = localDate();
@@ -272,6 +329,7 @@ class SettingsStore {
   }
   set(key, value) {
     if (!validate(key, value)) return;
+    this._pushHistory();
     this.prefs[key] = key === 'customCat'
       ? sanitizeCustomCat(value)
       : key === 'keyboardCustom'
@@ -333,7 +391,7 @@ class SettingsStore {
     this.pending = null;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe }, null, 2));
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets }, null, 2));
       fs.renameSync(this.file + '.tmp', this.file);
     } catch (error) {
       console.error('毛桃设置写入失败', error.code);

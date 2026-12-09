@@ -1,7 +1,24 @@
 /**
- * PetEventBus — 轻量本地解耦事件总线
- * 为后续玩法扩展（如桌面农场、养成系统、炒菜/披萨联动）预留标准订阅钩子，零外部依赖、纯本地运行。
+ * PetEventBus — 轻量本地解耦事件总线（Step 1 / 攻坚单 E 标准插件总线）
+ * 标准事件：onKeyStroke / onMouseAction / onPetHead / onIdleTick / onFocusComplete / onMilestoneReached
+ * 同时兼容 pet:* 命名空间，零外部依赖、纯本地运行。
  */
+export const PET_EVENTS = Object.freeze({
+  KEY_STROKE: 'onKeyStroke',
+  MOUSE_ACTION: 'onMouseAction',
+  PET_HEAD: 'onPetHead',
+  IDLE_TICK: 'onIdleTick',
+  FOCUS_COMPLETE: 'onFocusComplete',
+  MILESTONE_REACHED: 'onMilestoneReached'
+});
+
+const ALIASES = Object.freeze({
+  'pet:keystroke': PET_EVENTS.KEY_STROKE,
+  'pet:mouse': PET_EVENTS.MOUSE_ACTION,
+  'pet:petted': PET_EVENTS.PET_HEAD,
+  'pet:combo': PET_EVENTS.MILESTONE_REACHED
+});
+
 export class PetEventBus {
   constructor() {
     this._listeners = new Map();
@@ -26,12 +43,17 @@ export class PetEventBus {
   }
 
   emit(eventType, detail = {}) {
-    const set = this._listeners.get(eventType);
-    if (set) {
-      for (const fn of set) {
-        try { fn(detail, eventType); } catch {}
+    const dispatch = name => {
+      const set = this._listeners.get(name);
+      if (set) {
+        for (const fn of set) {
+          try { fn(detail, name); } catch {}
+        }
       }
-    }
+    };
+    dispatch(eventType);
+    const alias = ALIASES[eventType];
+    if (alias && alias !== eventType) dispatch(alias);
     const wildcard = this._listeners.get('*');
     if (wildcard) {
       for (const fn of wildcard) {
