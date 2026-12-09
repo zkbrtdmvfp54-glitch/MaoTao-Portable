@@ -26,6 +26,7 @@ export class InteractionController {
       event.preventDefault();
       api.openMenu();
     });
+    canvas.addEventListener('wheel', event => this.wheel(event), { passive: false });
     window.addEventListener('contextmenu', event => event.preventDefault());
     window.addEventListener('keydown', event => this.keydown(event));
     api.onCursor(point => {
@@ -46,6 +47,19 @@ export class InteractionController {
       if (action === 'input-off') this.globalInput = false;
       state.perform(action);
     });
+  }
+  wheel(event) {
+    if (!event.ctrlKey || this.state.dragging) return;
+    event.preventDefault();
+    const now = performance.now();
+    if (this.lastWheelAt && now - this.lastWheelAt < 80) return;
+    this.lastWheelAt = now;
+    const cur = Number.isFinite(this.state.prefs.scale) ? this.state.prefs.scale : 1;
+    const step = event.deltaY < 0 ? 0.05 : -0.05;
+    const next = Math.round(Math.max(0.5, Math.min(2.0, cur + step)) * 100) / 100;
+    if (next !== cur) {
+      this.api.menuCommand?.({ type: 'set', key: 'scale', value: next });
+    }
   }
   point(event) {
     return { x: event.offsetX * 420 / this.canvas.clientWidth, y: event.offsetY * 340 / this.canvas.clientHeight };

@@ -140,6 +140,7 @@ const defaults = Object.freeze({
   personality: 'balanced', sleepMinutes: 5, leftMouse: false, numpad: false, showKeyChips: true,
   privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
   easterEggsEnabled: true, idleFpsThrottle: true,
+  keyPitch: 0, mouseSound: 'crisp', purrSound: true, mirrorMouse: false, fullscreenHide: false,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
@@ -167,7 +168,8 @@ const choices = {
   neckColor: ['auto', 'crimson', 'mist', 'sakura', 'sage', 'obsidian', 'cream', 'caramel'],
   personality: ['balanced', 'aloof', 'clingy', 'feisty', 'timid'],
   theme: ['cream', 'mint', 'night', 'green'],
-  keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox'],
+  keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox', 'mahjong', 'woodenfish', 'piano', 'meowKey'],
+  mouseSound: ['off', 'crisp', 'silent', 'paw', 'bubble', 'musicbox'],
   sleepMinutes: [2, 5, 10]
 };
 const STARTER_UNLOCKED = [

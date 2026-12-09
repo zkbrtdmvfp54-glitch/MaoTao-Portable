@@ -178,6 +178,11 @@ pub struct Preferences {
     pub hide_on_close: bool,
     pub launch_at_startup: bool,
     pub key_switch: String,
+    pub key_pitch: f64,
+    pub mouse_sound: String,
+    pub purr_sound: bool,
+    pub mirror_mouse: bool,
+    pub fullscreen_hide: bool,
     pub position: Option<Position>,
 }
 
@@ -232,6 +237,11 @@ impl Default for Preferences {
             hide_on_close: true,
             launch_at_startup: false,
             key_switch: "brown".into(),
+            key_pitch: 0.0,
+            mouse_sound: "crisp".into(),
+            purr_sound: true,
+            mirror_mouse: false,
+            fullscreen_hide: false,
             position: None,
         }
     }
@@ -642,7 +652,7 @@ impl SettingsStore {
             "launchAtStartup" => value.as_bool().map(|v| self.prefs.launch_at_startup = v).is_some(),
             "keySwitch" => value
                 .as_str()
-                .filter(|v| matches!(*v, "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox"))
+                .filter(|v| matches!(*v, "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox" | "mahjong" | "woodenfish" | "piano" | "meowKey"))
                 .map(|v| self.prefs.key_switch = v.into())
                 .is_some(),
             "showMug" => value.as_bool().map(|v| self.prefs.show_mug = v).is_some(),
@@ -656,6 +666,19 @@ impl SettingsStore {
             "powerSave" => value.as_bool().map(|v| self.prefs.power_save = v).is_some(),
             "easterEggsEnabled" => value.as_bool().map(|v| self.prefs.easter_eggs_enabled = v).is_some(),
             "idleFpsThrottle" => value.as_bool().map(|v| self.prefs.idle_fps_throttle = v).is_some(),
+            "purrSound" => value.as_bool().map(|v| self.prefs.purr_sound = v).is_some(),
+            "mirrorMouse" => value.as_bool().map(|v| self.prefs.mirror_mouse = v).is_some(),
+            "fullscreenHide" => value.as_bool().map(|v| self.prefs.fullscreen_hide = v).is_some(),
+            "keyPitch" => value
+                .as_f64()
+                .filter(|v| v.is_finite() && *v >= -0.25 && *v <= 0.25)
+                .map(|v| self.prefs.key_pitch = v)
+                .is_some(),
+            "mouseSound" => value
+                .as_str()
+                .filter(|v| matches!(*v, "off" | "crisp" | "silent" | "paw" | "bubble" | "musicbox"))
+                .map(|v| self.prefs.mouse_sound = v.into())
+                .is_some(),
             "companionEnabled" => value.as_bool().map(|v| self.prefs.companion_enabled = v).is_some(),
             "passThroughOpacity" => value
                 .as_f64()
@@ -954,8 +977,14 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if p.focus_minutes < 1 || p.focus_minutes > 120 {
         p.focus_minutes = d.focus_minutes;
     }
-    if !matches!(p.key_switch.as_str(), "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox") {
+    if !matches!(p.key_switch.as_str(), "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox" | "mahjong" | "woodenfish" | "piano" | "meowKey") {
         p.key_switch = d.key_switch;
+    }
+    if !p.key_pitch.is_finite() || p.key_pitch < -0.25 || p.key_pitch > 0.25 {
+        p.key_pitch = d.key_pitch;
+    }
+    if !matches!(p.mouse_sound.as_str(), "off" | "crisp" | "silent" | "paw" | "bubble" | "musicbox") {
+        p.mouse_sound = d.mouse_sound;
     }
     if !p.pass_through_opacity.is_finite() || p.pass_through_opacity < 0.0 || p.pass_through_opacity > 1.0 {
         p.pass_through_opacity = d.pass_through_opacity;

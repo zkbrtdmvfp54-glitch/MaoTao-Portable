@@ -298,11 +298,12 @@ export class PetStateMachine {
       this.model?.pointerMoved(x - this.lastPointer.x, y - this.lastPointer.y);
     }
     if (moved) this.lastPointer = { x, y };
-    this.targetTilt = clamp((x - 199) / 8000, -0.026, 0.026);
+    const mirror = this.prefs.mirrorMouse ? -1 : 1;
+    this.targetTilt = clamp(((x - 199) * mirror) / 8000, -0.026, 0.026);
     if (followMouse && this.prefs.keyboard) {
       this.lastMouse = now;
-      this.targetMouseX = 70 + clamp((x - 199) / 19, -7, 7);
-      this.targetMouseY = 287 + clamp((y - 139) / 22, -5, 5);
+      this.targetMouseX = 70 + clamp(((x - 199) * mirror) / 19, -7, 7);
+      this.targetMouseY = 287 + clamp(((y - 139) * mirror) / 22, -5, 5);
     }
   }
   mouse(toyMouse, side = 'left') {

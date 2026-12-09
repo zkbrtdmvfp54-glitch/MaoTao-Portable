@@ -1683,6 +1683,16 @@ fn main() {
                     } else if s.contains("keyl") || s.ends_with("+l") {
                         let next = !app.state::<AppState>().0.lock().unwrap().store.prefs.click_through;
                         apply_set(app, "clickThrough", Value::Bool(next));
+                    } else if s.contains("keyt") || s.ends_with("+t") {
+                        let next = !app.state::<AppState>().0.lock().unwrap().store.prefs.top;
+                        apply_set(app, "top", Value::Bool(next));
+                    } else if s.contains("keym") || s.ends_with("+m") {
+                        let next = !app.state::<AppState>().0.lock().unwrap().store.prefs.sound;
+                        apply_set(app, "sound", Value::Bool(next));
+                    } else if s.contains("keyk") || s.ends_with("+k") {
+                        toggle_pet(app);
+                    } else if s.contains("keyd") || s.ends_with("+d") {
+                        restore_edge_peek(app);
                     }
                 })
                 .build(),
@@ -1884,9 +1894,17 @@ fn main() {
                 })
                 .build(app)?;
 
-            // Register best-effort global shortcuts
-            let _ = app.global_shortcut().register("Alt+Shift+P");
-            let _ = app.global_shortcut().register("Alt+Shift+L");
+            // Register best-effort global shortcuts (Privacy, Click-Through, Top, Mute, Show/Hide, Edge-Peek)
+            for combo in [
+                "Alt+Shift+P",
+                "Alt+Shift+L",
+                "Alt+Shift+T",
+                "Alt+Shift+M",
+                "Alt+Shift+K",
+                "Alt+Shift+D",
+            ] {
+                let _ = app.global_shortcut().register(combo);
+            }
 
             // Start 60fps cursor/drag/hit-mask poller & 1Hz Pomodoro thread
             start_poll_thread(handle.clone());
