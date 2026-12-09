@@ -360,6 +360,10 @@ export class PetRenderer {
     const [baseW, baseH] = this.assets.canvas;
     ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
     ctx.clearRect(0, 0, baseW, baseH);
+    const shakeAmp = (this.state.shake || 0) * 2.4;
+    if (shakeAmp > 0.05) {
+      ctx.translate(Math.sin(now * 0.09) * shakeAmp, Math.cos(now * 0.13) * shakeAmp * 0.7);
+    }
     const clip = this.edgePeekClip();
     if (clip) {
       ctx.save();

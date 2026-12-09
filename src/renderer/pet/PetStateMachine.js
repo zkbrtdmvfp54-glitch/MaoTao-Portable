@@ -37,6 +37,8 @@ export class PetStateMachine {
     this.typingCps = 0;
     this.frenzy = false;
     this.frenzyCandidateSince = 0;
+    this.lastFrenzyBadgeAt = -Infinity;
+    this.shake = 0;
     this.easterUntil = 0;
     this.lastEasterByKind = new Map();
     this.backspaceTimes = [];
@@ -341,6 +343,7 @@ export class PetStateMachine {
     };
     const holdingMouse = this.lean > 0.34 || this.mousePress > 0;
     if (heavySlam && !holdingMouse) {
+      this.shake = 1.0;
       fire(this.leftPaw, keyObj.cx - 14);
       fire(this.rightPaw, keyObj.cx + 14);
       this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, 'space');
@@ -381,6 +384,7 @@ export class PetStateMachine {
       if (keyObj.id === 'KeyS' && canTrigger('save')) {
         trigger('save', 1000);
         this.model?.slowBlink?.();
+        this.model?.playEar?.();
         this.effects.spawnEasterBadge?.(headX, headY - 6, 'SAVED✓', '#4F8A5B');
         this.effects.spawnParticle?.('stardust', headX + 18, headY - 8, { color: '#F3C669', size: 4.5 });
         this.sound.playEasterChime?.('save');
@@ -456,6 +460,7 @@ export class PetStateMachine {
     this.petEnergy = Math.max(0, this.petEnergy - 1.05 * dt);
     this.typeEnergy = Math.max(0, this.typeEnergy - 2.8 * dt);
     this.mousePress = Math.max(0, this.mousePress - 7 * dt);
+    this.shake = this.shake > 0.01 ? this.shake * Math.exp(-dt * 28) : 0;
     // Sliding-window CPS & frenzy hysteresis (enter >= 5.5 CPS for 300ms, exit < 3.0 CPS)
     const cutoff = now - 2000;
     while (this.keyTimestamps.length && this.keyTimestamps[0] < cutoff) {
@@ -468,6 +473,13 @@ export class PetStateMachine {
         else if (now - this.frenzyCandidateSince >= 300) {
           this.frenzy = true;
           this.emitEvent('pet:combo', { level: 'frenzy', cps: Number(this.typingCps.toFixed(1)) });
+          if (this.prefs.easterEggsEnabled !== false && now - this.lastFrenzyBadgeAt >= 3000) {
+            this.lastFrenzyBadgeAt = now;
+            const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+            this.effects.spawnEasterBadge?.(headX, headY - 6, 'COMBO!', '#D97B38');
+            this.effects.spawnParticle?.('stardust', headX - 14, headY - 6, { color: '#F3C669', size: 4 });
+            this.effects.spawnParticle?.('stardust', headX + 14, headY - 8, { color: '#F4A59E', size: 4 });
+          }
         }
       } else {
         this.frenzyCandidateSince = 0;

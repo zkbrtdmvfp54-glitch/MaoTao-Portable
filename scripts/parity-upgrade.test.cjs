@@ -145,3 +145,48 @@ test('M4: SettingsStore defaults and persists easterEggsEnabled and idleFpsThrot
   assert.equal(store.prefs.idleFpsThrottle, false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('Polish: heavy Enter slam triggers damped micro-shake and high CPS enters frenzy with COMBO badge', async () => {
+  const { PetStateMachine } = await import(pathToFileURL(path.join(root, 'src/renderer/pet/PetStateMachine.js')).href);
+  const { Effects } = await import(pathToFileURL(path.join(root, 'src/renderer/pet/Effects.js')).href);
+  const { PetEventBus } = await import(pathToFileURL(path.join(root, 'src/renderer/pet/PetEventBus.js')).href);
+
+  const assets = {
+    layers: {
+      left: { anchor: [120, 220] },
+      right: { anchor: [240, 220] },
+      mouse: { anchor: [70, 287] },
+      keyboard: { box: [80, 240, 240, 60] }
+    },
+    states: { type_left: { duration: 0.1 }, type_right: { duration: 0.1 } },
+    hotspots: { head: [166, 102] }
+  };
+  const keyboard = { mode: 'cat', keys: [], setMode() {}, pressKey() {}, update() {} };
+  const sound = { configure() {}, playKeyClick() {}, playMeow() {}, playPurr() {}, playMouseClick() {}, playEasterChime() {} };
+  const effects = new Effects();
+  const bus = new PetEventBus();
+  const combos = [];
+  bus.on('pet:combo', e => combos.push(e));
+
+  const sm = new PetStateMachine(assets, keyboard, sound, effects, () => {});
+  sm.setEventBus(bus);
+  sm.configure({ keyboard: true, privacyMode: false, easterEggsEnabled: true, sleepMinutes: 5, theme: 'cream', view: 'cat' });
+
+  // Double Enter triggers heavy slam micro-shake
+  const enterKey = { id: 'Enter', cx: 280, cy: 260, uCenter: 0.8, row: 2, type: 'accent' };
+  sm.key(enterKey, '⏎', true, { ctrl: false });
+  sm.key(enterKey, '⏎', true, { ctrl: false });
+  assert.equal(sm.shake, 1.0);
+  sm.update(0.1, performance.now() + 100);
+  assert.ok(sm.shake < 0.1, 'micro-shake should decay quickly within ~100ms');
+
+  // High CPS (>= 5.5 keys/s => >= 11 keys in 2s window) enters frenzy after 300ms debounce
+  const k = { id: 'KeyA', cx: 120, cy: 260, uCenter: -0.5, row: 2, type: 'plain' };
+  const t0 = performance.now();
+  for (let i = 0; i < 12; i++) sm.key(k, 'A', true, { ctrl: false });
+  sm.update(0.05, t0 + 50);
+  sm.update(0.05, t0 + 400);
+  assert.equal(sm.frenzy, true);
+  assert.equal(combos.length, 1);
+  assert.ok(effects.particles.some(p => p.type === 'badge' && p.text === 'COMBO!'));
+});
