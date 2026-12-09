@@ -1,3 +1,13 @@
+import {
+  applyOutfitToApi,
+  decodeOutfitShareCode,
+  deleteLocalPreset,
+  encodeOutfitShareCode,
+  extractOutfitFromPrefs,
+  loadLocalPresets,
+  saveLocalPreset
+} from './pet/OutfitPresets.js';
+
 // 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
 window.CatHoodsConfig = { head: false };
 
@@ -2135,6 +2145,113 @@ Promise.resolve(api.isElevated?.()).then(elevated => {
   const btn = document.querySelector('#btn-relaunch-admin');
   if (btn && elevated) btn.disabled = true;
 }).catch(() => {});
+
+// Step 5(D): 穿搭套装、MT1 分享码与拖入 .json 热加载
+function renderOutfitPresets() {
+  const listEl = document.querySelector('#preset-list');
+  if (!listEl) return;
+  const presets = loadLocalPresets();
+  listEl.textContent = '';
+  if (!presets.length) {
+    const empty = document.createElement('div');
+    empty.className = 'pop-meta';
+    empty.textContent = '暂无已存套装，可随时将当前穿搭一键存下来。';
+    listEl.appendChild(empty);
+    return;
+  }
+  for (const item of presets) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);';
+    const label = document.createElement('span');
+    label.style.cssText = 'flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    label.textContent = item.name;
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'mini-pill';
+    applyBtn.textContent = '穿戴';
+    applyBtn.addEventListener('click', () => {
+      const res = applyOutfitToApi(item.outfit, current?.wardrobe?.unlocked, api);
+      showWardrobeToast(res.skipped.length ? `已穿戴「${item.name}」（跳过 ${res.skipped.length} 件未解锁）` : `✨ 已穿戴套装「${item.name}」`);
+    });
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'mini-pill';
+    copyBtn.textContent = '分享码';
+    copyBtn.addEventListener('click', () => {
+      const code = encodeOutfitShareCode(item.name, item.outfit);
+      navigator.clipboard?.writeText?.(code).catch(() => {});
+      showWardrobeToast(`已复制「${item.name}」MT1 分享码`);
+    });
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'mini-pill';
+    delBtn.textContent = '删';
+    delBtn.addEventListener('click', () => {
+      deleteLocalPreset(item.id);
+      renderOutfitPresets();
+    });
+    row.append(label, applyBtn, copyBtn, delBtn);
+    listEl.appendChild(row);
+  }
+}
+
+document.querySelector('#btn-save-preset')?.addEventListener('click', () => {
+  if (!current?.prefs) return;
+  const input = document.querySelector('#preset-name-input');
+  const { entry } = saveLocalPreset(input?.value || '', current.prefs);
+  if (input) input.value = '';
+  renderOutfitPresets();
+  showWardrobeToast(`🎁 已保存套装「${entry.name}」`);
+});
+
+document.querySelector('#btn-copy-share-code')?.addEventListener('click', () => {
+  if (!current?.prefs) return;
+  const name = document.querySelector('#preset-name-input')?.value || '我的穿搭';
+  const code = encodeOutfitShareCode(name, extractOutfitFromPrefs(current.prefs));
+  navigator.clipboard?.writeText?.(code).catch(() => {});
+  showWardrobeToast('已复制当前穿搭 MT1 分享码到剪贴板');
+});
+
+document.querySelector('#btn-import-share-code')?.addEventListener('click', () => {
+  const input = document.querySelector('#share-code-input');
+  if (!input?.value?.trim()) return;
+  try {
+    const { name, outfit } = decodeOutfitShareCode(input.value);
+    saveLocalPreset(name, outfit);
+    const res = applyOutfitToApi(outfit, current?.wardrobe?.unlocked, api);
+    input.value = '';
+    renderOutfitPresets();
+    showWardrobeToast(res.skipped.length ? `已导入「${name}」（${res.skipped.length} 件未解锁保持原状）` : `✨ 已导入并穿戴「${name}」`);
+  } catch (err) {
+    showWardrobeToast(String(err?.message || '分享码格式无效'));
+  }
+});
+
+// 支持将 .json 穿搭/定制猫文件直接拖入窗口热加载
+window.addEventListener('dragover', event => { event.preventDefault(); });
+window.addEventListener('drop', async event => {
+  event.preventDefault();
+  const file = event.dataTransfer?.files?.[0];
+  if (!file || !file.name.toLowerCase().endsWith('.json')) return;
+  try {
+    const raw = await file.text();
+    const parsed = JSON.parse(raw);
+    if (parsed?.outfit && typeof parsed.outfit === 'object') {
+      saveLocalPreset(parsed.name || file.name.replace(/\.json$/i, ''), parsed.outfit);
+      applyOutfitToApi(parsed.outfit, current?.wardrobe?.unlocked, api);
+      renderOutfitPresets();
+      showWardrobeToast(`✨ 已拖入并应用穿搭「${parsed.name || file.name}」`);
+    } else if (parsed?.fur && parsed?.pattern) {
+      api.menuCommand({ type: 'set', key: 'customCat', value: parsed });
+      api.menuCommand({ type: 'set', key: 'coat', value: 'custom' });
+      showWardrobeToast(`🎨 已拖入定制猫「${parsed.name || file.name}」`);
+    }
+  } catch {
+    showWardrobeToast('拖入的 JSON 文件格式不受支持');
+  }
+});
+
+renderOutfitPresets();
 
 const petOpSliderEl = document.querySelector('#pet-opacity-slider');
 const petOpReadoutEl = document.querySelector('#pet-opacity-readout');

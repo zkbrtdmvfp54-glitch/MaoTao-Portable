@@ -450,6 +450,23 @@
       </div>
 
       <div id="wardrobe-grid" class="wardrobe-grid"></div>
+
+      <div class="pop-group" style="margin-top:10px;">
+        <div class="pop-head">
+          <span class="pop-label">🎁 套装与 MT1 分享码</span>
+          <span class="pop-meta">支持拖入 .json 穿搭/捏猫</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:6px;">
+          <input id="preset-name-input" type="text" maxlength="24" placeholder="套装名称（留空自动编号）" style="flex:1;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;">
+          <button id="btn-save-preset" class="pill-btn" style="height:28px;padding:0 10px;" type="button">存为套装</button>
+          <button id="btn-copy-share-code" class="pill-btn" style="height:28px;padding:0 10px;" type="button">复制分享码</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="share-code-input" type="text" placeholder="粘贴 MT1: 开头的分享码导入" style="flex:1;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12px;">
+          <button id="btn-import-share-code" class="pill-btn" style="height:28px;padding:0 10px;" type="button">导入穿戴</button>
+        </div>
+        <div id="preset-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
     </section>
 
     <!-- Tab 4: 专注与每日小结 -->
