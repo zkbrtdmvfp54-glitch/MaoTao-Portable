@@ -19,9 +19,13 @@ export class SoundManager {
     this.lastKey = -Infinity;
     this.lastMeow = -Infinity;
     this.lastClick = -Infinity;
+    this.lastEaster = -Infinity;
     this.keyEnabled = true;
     this.keySwitch = 'brown';
     this.volume = 0.7;
+    this.activeVoices = 0;
+    this.maxVoices = 4;
+    this.noiseBuffers = new Map();
     this.handoverAudio = null;
     this.handoverAudioReady = false;
     if (typeof Audio !== 'undefined') {
@@ -42,7 +46,17 @@ export class SoundManager {
         this.ctx = new AC();
         this.output = this.ctx.createGain();
         this.output.gain.value = this.enabled ? this.volume : 0;
-        this.output.connect(this.ctx.destination);
+        if (typeof this.ctx.createDynamicsCompressor === 'function') {
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.value = -14;
+          this.compressor.ratio.value = 6;
+          this.compressor.attack.value = 0.003;
+          this.compressor.release.value = 0.08;
+          this.output.connect(this.compressor);
+          this.compressor.connect(this.ctx.destination);
+        } else {
+          this.output.connect(this.ctx.destination);
+        }
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -58,15 +72,33 @@ export class SoundManager {
     if (this.output) this.output.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.012);
   }
 
+  getNoiseBuffer(profileKey, noiseTail) {
+    const cacheKey = `${profileKey}:${this.ctx.sampleRate}`;
+    let buf = this.noiseBuffers.get(cacheKey);
+    if (!buf) {
+      const bufLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
+      buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * noiseTail));
+      }
+      this.noiseBuffers.set(cacheKey, buf);
+    }
+    return buf;
+  }
+
   /** 选定键轴的机械声，按键位置会带来轻微音高变化。 */
   playKeyClick(normX = 0, row = 2, isSpace = false) {
     if (!this.enabled || !this.keyEnabled || performance.now() - this.lastKey < 36) return;
+    if (this.activeVoices >= this.maxVoices) return;
     this.lastKey = performance.now();
     this.ensure();
     if (!this.ctx) return;
 
+    this.activeVoices++;
     const now = this.ctx.currentTime;
-    const profile = KEY_SWITCH_PROFILES[this.keySwitch] || KEY_SWITCH_PROFILES.brown;
+    const profileKey = KEY_SWITCH_PROFILES[this.keySwitch] ? this.keySwitch : 'brown';
+    const profile = KEY_SWITCH_PROFILES[profileKey];
     const baseFreq = (isSpace ? 205 : (265 + normX * 42 + (2 - row) * 14)) * profile.pitch;
     const jitter = 0.96 + Math.random() * 0.08;
 
@@ -80,19 +112,14 @@ export class SoundManager {
     gain.gain.setValueAtTime(isSpace ? profile.bodyGain * 1.24 : profile.bodyGain, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + profile.bodyDuration + 0.006);
 
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
     osc.connect(gain).connect(this.output);
     osc.start(now);
     osc.stop(now + profile.bodyDuration + 0.01);
 
-    // 2) Filtered contact noise: crisp for blue/silver, restrained for red and silent red.
-    const bufLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
-    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) {
-      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * profile.noiseTail));
-    }
+    // 2) Filtered contact noise (pre-allocated per switch profile to eliminate GC churn).
     const noise = this.ctx.createBufferSource();
-    noise.buffer = buf;
+    noise.buffer = this.getNoiseBuffer(profileKey, profile.noiseTail);
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -164,6 +191,43 @@ export class SoundManager {
     osc.connect(gain).connect(this.output);
     osc.start(now);
     osc.stop(now + 0.024);
+  }
+
+  /** 快捷键彩蛋轻量提示音（带防刷屏节流与声部限流） */
+  playEasterChime(kind = 'save') {
+    const t = performance.now();
+    if (!this.enabled || t - this.lastEaster < 180 || this.activeVoices >= this.maxVoices) return;
+    this.lastEaster = t;
+    this.ensure();
+    if (!this.ctx) return;
+
+    this.activeVoices++;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = kind === 'sweat' ? 'triangle' : 'sine';
+    if (kind === 'save') {
+      osc.frequency.setValueAtTime(659.25, now);
+      osc.frequency.setValueAtTime(880.0, now + 0.065);
+    } else if (kind === 'copy') {
+      osc.frequency.setValueAtTime(783.99, now);
+      osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.07);
+    } else if (kind === 'paste') {
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.07);
+    } else if (kind === 'undo') {
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.exponentialRampToValueAtTime(440.0, now + 0.09);
+    } else {
+      osc.frequency.setValueAtTime(420.0, now);
+      osc.frequency.exponentialRampToValueAtTime(310.0, now + 0.08);
+    }
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+    osc.connect(gain).connect(this.output);
+    osc.start(now);
+    osc.stop(now + 0.145);
   }
 
   /** 软萌小猫喵叫声 */

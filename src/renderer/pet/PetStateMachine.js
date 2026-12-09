@@ -199,12 +199,12 @@ export class PetStateMachine {
       case 'input-off': this.status('跨应用联动已暂停'); break;
     }
   }
-  pet(withMeow) {
+  pet(withMeow, kind = 'tap') {
     if (this.dragging) return;
     this.model?.trigger('pet');
     this.wake();
     this.poke = 0;
-    this.petEnergy = clamp(this.petEnergy + 0.95, 1.15, 2.25);
+    this.petEnergy = clamp(this.petEnergy + (kind === 'long_press' ? 0.65 : 0.95), 1.15, 2.5);
     this.clearPaws();
     const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
     this.effects.spawnHeartBubbles(headX, headY - 3);
@@ -218,7 +218,8 @@ export class PetStateMachine {
       this.sound.playMeow();
     }
     this.sound.playPurr();
-    this.status(`${this.petName()}眯起眼睛`);
+    this.emitEvent('pet:petted', { kind, energy: Number(this.petEnergy.toFixed(2)) });
+    this.status(kind === 'long_press' ? `${this.petName()}舒服地呼噜噜` : `${this.petName()}眯起眼睛`);
   }
   poked(part) {
     const mood = this.prefs.personality || 'balanced';
@@ -318,6 +319,7 @@ export class PetStateMachine {
     if (this.keyTimestamps.length > 64) this.keyTimestamps.shift();
     this.typeEnergy = 1;
     this.emitEvent('pet:keystroke', { keyId: keyObj.id, cps: Number(this.typingCps.toFixed(1)), isFrenzy: this.frenzy });
+    const heavySlam = this.handleShortcutEaster(keyObj, meta, now);
     this.model?.tapKey(keyObj.id);
     const space = keyObj.id === 'Space';
     this.sound.playKeyClick(keyObj.uCenter, keyObj.row, space);
@@ -338,7 +340,11 @@ export class PetStateMachine {
       strike(paw, x, keyObj.cy, this.assets.states['type_' + side].duration);
     };
     const holdingMouse = this.lean > 0.34 || this.mousePress > 0;
-    if (space) {
+    if (heavySlam && !holdingMouse) {
+      fire(this.leftPaw, keyObj.cx - 14);
+      fire(this.rightPaw, keyObj.cx + 14);
+      this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, 'space');
+    } else if (space) {
       if (holdingMouse) return fire(this.rightPaw, keyObj.cx + 14);
       this.spaceToggle = (this.spaceToggle + 1) % 3;
       if (this.spaceToggle !== 1) fire(this.leftPaw, keyObj.cx - 16);
@@ -347,6 +353,73 @@ export class PetStateMachine {
       const left = keyObj.uCenter < (holdingMouse ? -0.42 : -0.02);
       fire(left ? this.leftPaw : this.rightPaw, keyObj.cx);
     }
+  }
+  handleShortcutEaster(keyObj, meta, now) {
+    if (this.prefs.easterEggsEnabled === false) return false;
+    const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+    const canTrigger = kind => now - (this.lastEasterByKind.get(kind) || -Infinity) >= 1200;
+    const trigger = (kind, durationMs = 850) => {
+      this.lastEasterByKind.set(kind, now);
+      this.easterUntil = Math.max(this.easterUntil, now + durationMs);
+      this.emitEvent('pet:shortcut', { action: kind });
+    };
+
+    // Privacy Redline: never inspect specific Ctrl+letter combinations when privacyMode is enabled.
+    if (!this.prefs.privacyMode && meta?.ctrl) {
+      if (keyObj.id === 'KeyC' && canTrigger('copy')) {
+        trigger('copy', 800);
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'COPY!', '#7C5D3B');
+        this.sound.playEasterChime?.('copy');
+        return false;
+      }
+      if (keyObj.id === 'KeyV' && canTrigger('paste')) {
+        trigger('paste', 800);
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'PASTE!', '#B85D43');
+        this.sound.playEasterChime?.('paste');
+        return true;
+      }
+      if (keyObj.id === 'KeyS' && canTrigger('save')) {
+        trigger('save', 1000);
+        this.model?.slowBlink?.();
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'SAVED✓', '#4F8A5B');
+        this.effects.spawnParticle?.('stardust', headX + 18, headY - 8, { color: '#F3C669', size: 4.5 });
+        this.sound.playEasterChime?.('save');
+        return false;
+      }
+      if (keyObj.id === 'KeyZ' && canTrigger('undo')) {
+        trigger('undo', 850);
+        this.model?.playTilt?.();
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'UNDO?', '#5B76A8');
+        this.sound.playEasterChime?.('undo');
+        return false;
+      }
+    }
+
+    // Backspace burst (>= 4 presses in 1.2s)
+    if (keyObj.id === 'Backspace') {
+      const cut = now - 1200;
+      this.backspaceTimes.push(now);
+      while (this.backspaceTimes.length && this.backspaceTimes[0] < cut) this.backspaceTimes.shift();
+      if (this.backspaceTimes.length >= 4 && canTrigger('backspace_burst')) {
+        this.backspaceTimes.length = 0;
+        trigger('backspace_burst', 950);
+        this.effects.spawnSweatDrops?.(headX, headY);
+        this.effects.spawnKaomojiBubble?.('face', headX, headY - 4, { color: '#f3f0e9', size: 15, expression: 'angry' });
+        this.sound.playEasterChime?.('sweat');
+      }
+      return false;
+    }
+
+    // Heavy Enter / Space slam
+    if (keyObj.id === 'Enter') {
+      const cut = now - 650;
+      this.enterTimes.push(now);
+      while (this.enterTimes.length && this.enterTimes[0] < cut) this.enterTimes.shift();
+      if (this.enterTimes.length >= 2 || this.frenzy) return true;
+    } else if (keyObj.id === 'Space' && this.frenzy) {
+      return true;
+    }
+    return false;
   }
   update(dt, now) {
     if (this.edgePeekTransition) {

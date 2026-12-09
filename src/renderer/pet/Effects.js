@@ -1,35 +1,66 @@
 import { clamp, lerp, smoothstep } from '../geometry.js';
 
+const MAX_PARTICLES = 64;
+const MAX_KEY_RIPPLES = 20;
+const MAX_FLOATING_LETTERS = 24;
+const MAX_MOUSE_CLICKS = 12;
+
 export class Effects {
   constructor() {
     this.particles = [];
     this.floatingLetters = [];
     this.keyRipples = [];
     this.mouseClicks = [];
+    this._particlePool = [];
+    this._letterPool = [];
+    this._ripplePool = [];
+    this._mousePool = [];
     this.theme = 'cream';
     this.heartSequenceUntil = 0;
     this.lastLetterAt = 0;
     this.lastLetterX = null;
   }
 
+  _acquire(pool) {
+    return pool.length > 0 ? pool.pop() : {};
+  }
+
+  _release(pool, item, limit) {
+    if (pool.length < limit) pool.push(item);
+  }
+
   spawnParticle(type, x, y, opts = {}) {
-    if (this.particles.length >= 100) this.particles.shift();
-    this.particles.push({
-      type,
-      x,
-      y,
-      delay: Math.max(0, opts.delay || 0),
-      vx: opts.vx !== undefined ? opts.vx : (Math.random() - 0.5) * 26,
-      vy: opts.vy !== undefined ? opts.vy : (type === 'zzz' ? -22 : -40 - Math.random() * 18),
-      life: 1.0,
-      decay: opts.decay || (type === 'stardust' ? 1.55 : type === 'zzz' ? 0.52 : 0.85),
-      size: opts.size || (type === 'heart' ? 10 + Math.random() * 5 : type === 'stardust' ? 2.5 + Math.random() * 2.5 : 14),
-      color: opts.color || '#F4978E',
-      text: opts.text || '',
-      expression: opts.expression || '',
-      phase: Math.random() * Math.PI * 2,
-      rot: (Math.random() - 0.5) * 0.5
-    });
+    let pt;
+    if (this.particles.length >= MAX_PARTICLES) {
+      pt = this.particles.shift();
+    } else {
+      pt = this._acquire(this._particlePool);
+    }
+    pt.type = type;
+    pt.x = x;
+    pt.y = y;
+    pt.delay = Math.max(0, opts.delay || 0);
+    pt.vx = opts.vx !== undefined ? opts.vx : (Math.random() - 0.5) * 26;
+    pt.vy = opts.vy !== undefined ? opts.vy : (type === 'zzz' ? -22 : type === 'sweat' ? 28 + Math.random() * 14 : -40 - Math.random() * 18);
+    pt.life = 1.0;
+    pt.decay = opts.decay || (type === 'stardust' ? 1.55 : type === 'zzz' ? 0.52 : type === 'sweat' ? 1.15 : 0.85);
+    pt.size = opts.size || (type === 'heart' ? 10 + Math.random() * 5 : type === 'stardust' ? 2.5 + Math.random() * 2.5 : type === 'sweat' ? 8.5 : 14);
+    pt.color = opts.color || (type === 'sweat' ? '#6BB6F0' : '#F4978E');
+    pt.text = opts.text || '';
+    pt.expression = opts.expression || '';
+    pt.phase = Math.random() * Math.PI * 2;
+    pt.rot = (Math.random() - 0.5) * 0.5;
+    this.particles.push(pt);
+    return pt;
+  }
+
+  spawnSweatDrops(x, y) {
+    this.spawnParticle('sweat', x + 22, y + 6, { vx: 12, vy: 22, size: 8.5, decay: 1.1 });
+    this.spawnParticle('sweat', x + 28, y + 14, { delay: 0.14, vx: 16, vy: 28, size: 6.5, decay: 1.25 });
+  }
+
+  spawnEasterBadge(x, y, text, color = '#8A5628') {
+    return this.spawnHeadBubble('badge', x, y, { text, color, decay: 0.95, vy: -26 });
   }
 
   spawnHeadBubble(type, x, y, opts = {}) {
@@ -77,25 +108,26 @@ export class Effects {
     this.lastLetterAt = now;
     this.lastLetterX = spawnX;
 
-    if (this.floatingLetters.length >= 32) this.floatingLetters.shift();
-    this.floatingLetters.push({
-      label,
-      x: spawnX,
-      y: y - 4,
-      startX: spawnX,
-      startY: y - 4,
-      age: 0,
-      duration: 1.18 + Math.random() * 0.22,
-      tilt: (Math.random() - 0.5) * 0.30,
-      baseScale: 0.88 + Math.random() * 0.20,
-      driftX: (Math.random() - 0.5) * 18,
-      swayPhase: Math.random() * Math.PI * 2,
-      swayAmp: 4.5 + Math.random() * 4.0,
-      swayFreq: 3.8 + Math.random() * 1.4,
-      riseDist: 36 + Math.random() * 14,
-      palette,
-      stardustSpawned: false
-    });
+    let fl;
+    if (this.floatingLetters.length >= MAX_FLOATING_LETTERS) fl = this.floatingLetters.shift();
+    else fl = this._acquire(this._letterPool);
+    fl.label = label;
+    fl.x = spawnX;
+    fl.y = y - 4;
+    fl.startX = spawnX;
+    fl.startY = y - 4;
+    fl.age = 0;
+    fl.duration = 1.18 + Math.random() * 0.22;
+    fl.tilt = (Math.random() - 0.5) * 0.30;
+    fl.baseScale = 0.88 + Math.random() * 0.20;
+    fl.driftX = (Math.random() - 0.5) * 18;
+    fl.swayPhase = Math.random() * Math.PI * 2;
+    fl.swayAmp = 4.5 + Math.random() * 4.0;
+    fl.swayFreq = 3.8 + Math.random() * 1.4;
+    fl.riseDist = 36 + Math.random() * 14;
+    fl.palette = palette;
+    fl.stardustSpawned = false;
+    this.floatingLetters.push(fl);
   }
 
   /** 在键帽敲击点绽放极细腻的手绘小星芒与水彩涟漪 */
@@ -110,16 +142,17 @@ export class Effects {
         size: 3 + Math.random() * 2.5
       });
     }
-    if (this.keyRipples.length >= 25) this.keyRipples.shift();
-    this.keyRipples.push({
-      x,
-      y,
-      age: 0,
-      duration: 0.42,
-      color: { mint: '#8BC9A1', night: '#AAB8ED', green: '#74D690' }[this.theme]
-        ?? (keyType === 'accent' ? '#F4A59E' : '#F3C669'),
-      sparks
-    });
+    let r;
+    if (this.keyRipples.length >= MAX_KEY_RIPPLES) r = this.keyRipples.shift();
+    else r = this._acquire(this._ripplePool);
+    r.x = x;
+    r.y = y;
+    r.age = 0;
+    r.duration = 0.38;
+    r.color = { mint: '#8BC9A1', night: '#AAB8ED', green: '#74D690' }[this.theme]
+      ?? (keyType === 'accent' ? '#F4A59E' : '#F3C669');
+    r.sparks = sparks;
+    this.keyRipples.push(r);
   }
 
   /** 鼠标点击时的轻盈暖色反馈特效（无青色） */
@@ -130,27 +163,34 @@ export class Effects {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
       rays.push({ ang, len: 5 + Math.random() * 4.5 });
     }
-    if (this.mouseClicks.length >= 16) this.mouseClicks.shift();
-    this.mouseClicks.push({
-      x: x + (side === 'right' ? 5 : -3),
-      y: y - 3,
-      age: 0,
-      duration: 0.36,
-      color: side === 'right' ? '#ec9383' : '#f2b85c',
-      rays
-    });
+    let mc;
+    if (this.mouseClicks.length >= MAX_MOUSE_CLICKS) mc = this.mouseClicks.shift();
+    else mc = this._acquire(this._mousePool);
+    mc.x = x + (side === 'right' ? 5 : -3);
+    mc.y = y - 3;
+    mc.age = 0;
+    mc.duration = 0.36;
+    mc.color = side === 'right' ? '#ec9383' : '#f2b85c';
+    mc.rays = rays;
+    this.mouseClicks.push(mc);
   }
 
   update(dt, now) {
     for (let i = this.mouseClicks.length - 1; i >= 0; i--) {
       const mc = this.mouseClicks[i];
       mc.age += dt;
-      if (mc.age >= mc.duration) this.mouseClicks.splice(i, 1);
+      if (mc.age >= mc.duration) {
+        this.mouseClicks.splice(i, 1);
+        this._release(this._mousePool, mc, MAX_MOUSE_CLICKS);
+      }
     }
     for (let i = this.keyRipples.length - 1; i >= 0; i--) {
       const r = this.keyRipples[i];
       r.age += dt;
-      if (r.age >= r.duration) this.keyRipples.splice(i, 1);
+      if (r.age >= r.duration) {
+        this.keyRipples.splice(i, 1);
+        this._release(this._ripplePool, r, MAX_KEY_RIPPLES);
+      }
     }
 
     // 11) 更新三段式敲击悬浮字母（并在渐变消散期释放微小彩铅星尘）
@@ -160,6 +200,7 @@ export class Effects {
       const p = fl.age / fl.duration;
       if (p >= 1) {
         this.floatingLetters.splice(i, 1);
+        this._release(this._letterPool, fl, MAX_FLOATING_LETTERS);
         continue;
       }
       // 进入渐变消散阶段（70%）时绽放 2~3 颗彩铅星尘粒子
@@ -189,7 +230,10 @@ export class Effects {
       pt.x += pt.vx * dt + Math.sin(now * 0.005 + pt.phase) * floatDrift * dt;
       pt.y += pt.vy * dt;
       pt.life -= pt.decay * dt;
-      if (pt.life <= 0) this.particles.splice(i, 1);
+      if (pt.life <= 0) {
+        this.particles.splice(i, 1);
+        this._release(this._particlePool, pt, MAX_PARTICLES);
+      }
     }
   }
 
@@ -406,6 +450,32 @@ export class Effects {
         ctx.strokeText('!', 0, 0);
         ctx.fillStyle = '#E87A64';
         ctx.fillText('!', 0, 0);
+      } else if (pt.type === 'sweat') {
+        const s = pt.size * (0.85 + pt.life * 0.2);
+        ctx.fillStyle = pt.color || '#6BB6F0';
+        ctx.strokeStyle = '#FFFBF2';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.bezierCurveTo(s * 0.72, -s * 0.1, s * 0.65, s * 0.78, 0, s * 0.85);
+        ctx.bezierCurveTo(-s * 0.65, s * 0.78, -s * 0.72, -s * 0.1, 0, -s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (pt.type === 'badge') {
+        ctx.font = '700 10.5px "Segoe UI", "Microsoft YaHei UI", sans-serif';
+        const tw = ctx.measureText(pt.text).width;
+        ctx.beginPath();
+        ctx.roundRect(-tw * 0.5 - 7, -10, tw + 14, 19, 9.5);
+        ctx.fillStyle = 'rgba(255, 251, 242, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = pt.color || '#8A5628';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = pt.color || '#4A352A';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pt.text, 0, 0);
       } else if (pt.type === 'bubble') {
         ctx.font = '600 12px "Segoe UI", "Microsoft YaHei UI", sans-serif';
         const tw = ctx.measureText(pt.text).width;
