@@ -49,6 +49,7 @@ export class PetRenderer {
       const context = sample.getContext('2d', { willReadFrequently: true });
       const clip = this.clipEdgePeek(context);
       if (this.model?.canvas) {
+        this.model.renderNow?.();
         context.drawImage(this.model.canvas, 0, 0, 420, 340);
       } else {
         if (peek < 1) {
@@ -99,6 +100,7 @@ export class PetRenderer {
     if (this.model?.canvas) {
       const sample = new OffscreenCanvas(GRID_WIDTH, GRID_HEIGHT);
       const context = sample.getContext('2d', { willReadFrequently: true });
+      this.model.renderNow?.();
       context.drawImage(this.model.canvas, 0, 0, GRID_WIDTH, GRID_HEIGHT);
       const rgba = context.getImageData(0, 0, GRID_WIDTH, GRID_HEIGHT).data;
       const regions = this.model.regions();

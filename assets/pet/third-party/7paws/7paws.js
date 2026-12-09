@@ -5,6 +5,7 @@ const stageEl = host, hintEl = document.createElement('div');
 const stubs = {}, $ = id => stubs[id] || (stubs[id] = document.createElement(id.startsWith('btn') ? 'button' : 'div'));
 const offs = [], on = (type, fn, opt) => { window.addEventListener(type, fn, opt); offs.push(() => window.removeEventListener(type, fn, opt)); };
 let dead = false, raf = 0, followKeys = false, standbyMode = false, showKeyLabels = true, lastStrikeAt = -1e9;
+let idleFpsThrottle = options.idleFpsThrottle !== false, lastRenderAt = 0, forceNextRender = true;
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
 let previewPaused = Boolean(options.previewPaused);
@@ -13,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
 catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
@@ -5219,7 +5220,25 @@ function updateHandover(t, dt) {
 /* ---------- frame ---------- */
 const shoulderW = V(0, 0, 0), proj = V(0, 0, 0), tmpGoal = V(0, 0, 0), angerAnchor = V(0, 0, 0), tailImpactAt = V(0, 0, 0);
 function frame() {
-  const t = performance.now(), realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
+  if (dead || previewPaused) { raf = 0; return; }
+  if (typeof document !== 'undefined' && document.hidden) { raf = requestAnimationFrame(frame); return; }
+  const t = performance.now();
+  if (idleFpsThrottle && !forceNextRender && !previewOnly) {
+    const isAsleep = sleeping(t);
+    const isBusy = S.dragging || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
+      || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
+      || (t - S.lastKey < 1600) || (t - S.lastMouse < 1600)
+      || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
+      || S.spinning || keyboardNeon;
+    const minIntervalMs = isBusy ? 0 : isAsleep ? 100 : 50;
+    if (minIntervalMs > 0 && t - lastRenderAt < minIntervalMs) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+  }
+  forceNextRender = false;
+  lastRenderAt = t;
+  const realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
   const ease = k => 1 - Math.exp(-dt * k);
   if (S.edgePeekTransition) {
     const transition = S.edgePeekTransition;
@@ -6232,6 +6251,16 @@ return {
   captureSnapshot() {
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
+  },
+  renderNow() {
+    if (!dead) renderer.render(scene, camera);
+  },
+  notifyActivity() {
+    forceNextRender = true;
+  },
+  setIdleFpsThrottle(enabled) {
+    idleFpsThrottle = Boolean(enabled);
+    forceNextRender = true;
   },
   setDragging(enabled) {
     const next = Boolean(enabled);
