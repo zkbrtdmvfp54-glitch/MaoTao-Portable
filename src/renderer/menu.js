@@ -124,8 +124,16 @@ const KEY_SWITCHES = [
   { id: 'typewriter', label: '打字机' },
   { id: 'paw', label: '软肉垫' },
   { id: 'bubble', label: '泡泡啵' },
-  { id: 'musicbox', label: '八音盒' }
+  { id: 'musicbox', label: '八音盒' },
+  { id: 'mahjong', label: '麻将音' },
+  { id: 'woodenfish', label: '电子木鱼' },
+  { id: 'piano', label: '毛毡钢琴' },
+  { id: 'meowKey', label: '喵喵叫' }
 ];
+
+const MOUSE_SOUND_LABELS = {
+  off: '关', crisp: '清脆', silent: '静音', paw: '肉垫', bubble: '泡泡', musicbox: '八音盒'
+};
 
 const PATTERN_FLAGS = [
   { key: 'tabby', title: '虎斑条纹', desc: '额头三道毛、脸颊与身侧渐变虎斑条纹' },
@@ -1969,6 +1977,17 @@ function render(state) {
   keySwitchLabel.textContent = keySwitch.label;
   for (const el of document.querySelectorAll('[data-key-switch]')) el.classList.toggle('active', el.dataset.keySwitch === keySwitch.id);
 
+  const pitchPct = Math.round((Number.isFinite(prefs.keyPitch) ? prefs.keyPitch : 0) * 100);
+  const keyPitchSlider = document.querySelector('#key-pitch-slider');
+  const keyPitchVal = document.querySelector('#key-pitch-val');
+  if (keyPitchSlider && document.activeElement !== keyPitchSlider) keyPitchSlider.value = String(pitchPct);
+  if (keyPitchVal) keyPitchVal.textContent = pitchPct === 0 ? '标准' : pitchPct > 0 ? `+${pitchPct}% 清亮` : `${pitchPct}% 低沉`;
+
+  const msId = Object.hasOwn(MOUSE_SOUND_LABELS, prefs.mouseSound) ? prefs.mouseSound : 'crisp';
+  const mouseSoundLabel = document.querySelector('#mouse-sound-label');
+  if (mouseSoundLabel) mouseSoundLabel.textContent = MOUSE_SOUND_LABELS[msId];
+  for (const el of document.querySelectorAll('[data-mouse-sound]')) el.classList.toggle('active', el.dataset.mouseSound === msId);
+
   pillLink.classList.toggle('active', Boolean(listening));
   pillLink.disabled = Boolean(unavailableReason || prefs.standbyMode);
 
@@ -2007,6 +2026,45 @@ document.addEventListener('click', event => {
   if (btn.dataset.gloves) return api.menuCommand({ type: 'set', key: 'pawGloves', value: btn.dataset.gloves });
   if (btn.dataset.personality) return api.menuCommand({ type: 'set', key: 'personality', value: btn.dataset.personality });
   if (btn.dataset.keySwitch) return api.menuCommand({ type: 'set', key: 'keySwitch', value: btn.dataset.keySwitch });
+  if (btn.dataset.mouseSound) return api.menuCommand({ type: 'set', key: 'mouseSound', value: btn.dataset.mouseSound });
+  if (btn.id === 'btn-undo-prefs') {
+    return Promise.resolve(api.undoPreferences?.()).then(ok => {
+      statusText.textContent = ok ? '已撤销上次修改' : '暂无可撤销记录';
+      setTimeout(() => { if (current) render(current); }, 1500);
+    });
+  }
+  if (btn.id === 'btn-reset-all-prefs') {
+    return Promise.resolve(api.resetAllPreferences?.()).then(ok => {
+      statusText.textContent = ok ? '已恢复默认设置' : '当前已是默认设置';
+      setTimeout(() => { if (current) render(current); }, 1500);
+    });
+  }
+  if (btn.id === 'btn-relaunch-admin') {
+    return Promise.resolve(api.relaunchAsAdmin?.()).catch(err => {
+      statusText.textContent = String(err || '管理员提权已取消');
+      setTimeout(() => { if (current) render(current); }, 2000);
+    });
+  }
+  if (btn.id === 'btn-export-backup') {
+    return Promise.resolve(api.exportBackup?.()).then(json => {
+      if (!json) return;
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `maotao-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      statusText.textContent = '已导出本地备份文件';
+      setTimeout(() => { if (current) render(current); }, 1600);
+    }).catch(() => {
+      statusText.textContent = '备份导出失败';
+    });
+  }
+  if (btn.id === 'btn-import-backup') {
+    document.querySelector('#backup-file-input')?.click();
+    return;
+  }
   if (btn.dataset.rhythm) {
     const [f, b] = btn.dataset.rhythm.split(',').map(Number);
     api.menuCommand({ type: 'set', key: 'focusMinutes', value: f });
@@ -2049,6 +2107,34 @@ scaleSlider.addEventListener('input', () => {
   scaleReadout.textContent = `${pct}%`;
   api.menuCommand({ type: 'set', key: 'scale', value: Math.round(pct) / 100 });
 });
+
+document.querySelector('#key-pitch-slider')?.addEventListener('input', event => {
+  const pct = Number(event.target.value);
+  const label = document.querySelector('#key-pitch-val');
+  if (label) label.textContent = pct === 0 ? '标准' : pct > 0 ? `+${pct}% 清亮` : `${pct}% 低沉`;
+  api.menuCommand({ type: 'set', key: 'keyPitch', value: Math.round(pct) / 100 });
+});
+
+document.querySelector('#backup-file-input')?.addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    const raw = await file.text();
+    await api.importBackup?.(raw);
+    statusText.textContent = '本地备份已恢复';
+  } catch {
+    statusText.textContent = '备份文件格式无效';
+  }
+  setTimeout(() => { if (current) render(current); }, 1800);
+});
+
+Promise.resolve(api.isElevated?.()).then(elevated => {
+  const meta = document.querySelector('#admin-status-meta');
+  if (meta) meta.textContent = elevated ? '管理员权限' : '标准权限';
+  const btn = document.querySelector('#btn-relaunch-admin');
+  if (btn && elevated) btn.disabled = true;
+}).catch(() => {});
 
 const petOpSliderEl = document.querySelector('#pet-opacity-slider');
 const petOpReadoutEl = document.querySelector('#pet-opacity-readout');

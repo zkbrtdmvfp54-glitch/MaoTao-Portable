@@ -514,12 +514,14 @@
           <span class="pop-label">整体大小</span>
           <span id="scale-readout" class="pop-meta tabular">100%</span>
         </div>
-        <input id="scale-slider" class="warm-slider" type="range" min="75" max="150" step="5" value="100" aria-label="整体大小">
+        <input id="scale-slider" class="warm-slider" type="range" min="50" max="200" step="5" value="100" aria-label="整体大小">
         <div class="scale-ticks">
+          <button class="tick-btn" data-scale="0.5" type="button">50%</button>
           <button class="tick-btn" data-scale="0.75" type="button">75%</button>
           <button class="tick-btn" data-scale="1" type="button">100%</button>
           <button class="tick-btn" data-scale="1.25" type="button">125%</button>
           <button class="tick-btn" data-scale="1.5" type="button">150%</button>
+          <button class="tick-btn" data-scale="2" type="button">200%</button>
         </div>
       </div>
 
@@ -558,13 +560,34 @@
           <button class="pill-btn" data-key-switch="bubble" type="button">泡泡啵</button>
           <button class="pill-btn" data-key-switch="musicbox" type="button">八音盒</button>
           <button class="pill-btn" data-key-switch="starPink" type="button">星粉轴</button>
+          <button class="pill-btn" data-key-switch="mahjong" type="button">麻将音</button>
+          <button class="pill-btn" data-key-switch="woodenfish" type="button">电子木鱼</button>
+          <button class="pill-btn" data-key-switch="piano" type="button">毛毡钢琴</button>
+          <button class="pill-btn" data-key-switch="meowKey" type="button">喵喵叫</button>
+        </div>
+        <div class="pop-head" style="margin-top:8px;">
+          <span class="pop-label">键盘音调微调</span>
+          <span id="key-pitch-val" class="pop-meta tabular">标准</span>
+        </div>
+        <input id="key-pitch-slider" class="warm-slider" type="range" min="-25" max="25" step="5" value="0" aria-label="键盘音调微调">
+        <div class="pop-head" style="margin-top:8px;">
+          <span class="pop-label">鼠标点击音效</span>
+          <span id="mouse-sound-label" class="pop-meta">清脆</span>
+        </div>
+        <div id="mouse-sound-row" class="pill-grid-3">
+          <button class="pill-btn" data-mouse-sound="off" type="button">关</button>
+          <button class="pill-btn" data-mouse-sound="crisp" type="button">清脆</button>
+          <button class="pill-btn" data-mouse-sound="silent" type="button">静音</button>
+          <button class="pill-btn" data-mouse-sound="paw" type="button">肉垫</button>
+          <button class="pill-btn" data-mouse-sound="bubble" type="button">泡泡</button>
+          <button class="pill-btn" data-mouse-sound="musicbox" type="button">八音盒</button>
         </div>
       </div>
 
       <div class="pop-group">
         <div class="pop-head">
           <span class="pop-label">交互、桌面与启动</span>
-          <span class="pop-meta">显隐热键 Ctrl+Alt+K</span>
+          <span class="pop-meta">热键 Alt+Shift+P/L/T/M/K/D</span>
         </div>
         <div class="pill-grid-3">
           <button id="pill-link" class="pill-btn" data-action="toggleInput" type="button">跨应用联动</button>
@@ -573,11 +596,28 @@
           <button class="pill-btn" data-toggle="showMug" type="button">咖啡杯</button>
           <button class="pill-btn" data-toggle="numpad" type="button">数字键盘</button>
           <button class="pill-btn" data-toggle="leftMouse" type="button">左手鼠标</button>
+          <button class="pill-btn" data-toggle="mirrorMouse" type="button">猫视角鼠标</button>
           <button class="pill-btn" data-toggle="showKeyChips" type="button">按键字母</button>
           <button class="pill-btn" data-toggle="keySound" type="button">键盘音效</button>
+          <button class="pill-btn" data-toggle="purrSound" type="button">呼噜声</button>
           <button class="pill-btn" data-toggle="privacyMode" type="button">隐私模式</button>
           <button class="pill-btn" data-toggle="launchAtStartup" type="button">开机启动</button>
         </div>
+      </div>
+
+      <div class="pop-group">
+        <div class="pop-head">
+          <span class="pop-label">系统权限、撤销与本地备份</span>
+          <span id="admin-status-meta" class="pop-meta">标准权限</span>
+        </div>
+        <div class="pill-grid-3">
+          <button id="btn-undo-prefs" class="pill-btn" type="button">撤销上次修改</button>
+          <button id="btn-reset-all-prefs" class="pill-btn" type="button">恢复默认设置</button>
+          <button id="btn-relaunch-admin" class="pill-btn" type="button">管理员重启</button>
+          <button id="btn-export-backup" class="pill-btn" type="button">导出本地备份</button>
+          <button id="btn-import-backup" class="pill-btn" type="button">导入本地备份</button>
+        </div>
+        <input id="backup-file-input" type="file" accept=".json,application/json" hidden>
       </div>
 
       <div class="pop-group">
