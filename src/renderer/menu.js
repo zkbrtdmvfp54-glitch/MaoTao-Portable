@@ -7,6 +7,7 @@ import {
   loadLocalPresets,
   saveLocalPreset
 } from './pet/OutfitPresets.js';
+import { computeAffinityLevel, getLocalHolidayGreeting } from './pet/WellnessAndLoop.js';
 
 // 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
 window.CatHoodsConfig = { head: false };
@@ -2007,6 +2008,11 @@ function render(state) {
 
   chipTop.disabled = Boolean(waylandSession);
   btnVisible.textContent = visible ? '隐藏宠物' : '显示宠物';
+  const affBadge = document.querySelector('#affinity-badge');
+  if (affBadge && state?.stats) {
+    const aff = computeAffinityLevel(state.stats.keys || 0, state.wardrobe?.petProgress || 0);
+    affBadge.textContent = `Lv.${aff.level} · ${aff.title}`;
+  }
 }
 
 document.addEventListener('click', event => {
@@ -2252,6 +2258,16 @@ window.addEventListener('drop', async event => {
 });
 
 renderOutfitPresets();
+
+// Step 6(F): 本地日历节日彩蛋横幅
+(() => {
+  const holiday = getLocalHolidayGreeting();
+  const banner = document.querySelector('#holiday-banner');
+  if (holiday && banner) {
+    banner.hidden = false;
+    banner.textContent = `${holiday.badge} · ${holiday.greeting}`;
+  }
+})();
 
 const petOpSliderEl = document.querySelector('#pet-opacity-slider');
 const petOpReadoutEl = document.querySelector('#pet-opacity-readout');

@@ -1,5 +1,6 @@
 import { clamp, lerp } from '../geometry.js';
 import { createPaw, springStep, strike, updatePaw } from './PawMotion.js';
+import { WellnessMonitor } from './WellnessAndLoop.js';
 
 export class PetStateMachine {
   constructor(assets, keyboard, sound, effects, status) {
@@ -45,6 +46,7 @@ export class PetStateMachine {
     this.enterTimes = [];
     this.lastCursorMoveAt = this.lastActivity;
     this.lastIdleTickAt = this.lastActivity;
+    this.wellness = new WellnessMonitor();
     this.fsmState = 'IDLE_BREATHE';
   }
   onSystemResume(now = performance.now()) {
@@ -334,6 +336,7 @@ export class PetStateMachine {
     if (!linked && (this.petEnergy > 0.12 || this.poke > 0)) return;
     this.keyTimestamps.push(now);
     if (this.keyTimestamps.length > 64) this.keyTimestamps.shift();
+    this.wellness?.recordActivity(now);
     this.typeEnergy = 1;
     this.emitEvent('pet:keystroke', { keyId: keyObj.id, cps: Number(this.typingCps.toFixed(1)), isFrenzy: this.frenzy });
     const heavySlam = this.handleShortcutEaster(keyObj, meta, now);
@@ -465,6 +468,13 @@ export class PetStateMachine {
     if (!this.dragging && !this.typeEnergy && now - this.lastIdleTickAt >= 10000) {
       this.lastIdleTickAt = now;
       this.emitEvent('onIdleTick', { idleMs: Math.round(now - this.lastActivity), sleeping: this.sleeping });
+      const remind = this.wellness?.evaluate(now);
+      if (remind && !this.sleeping && !this.standbyMode) {
+        const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+        this.effects.spawnHeadBubble?.('bubble', headX, headY - 8, { text: remind.text, decay: 0.45, vy: -14 });
+        if (remind.kind === 'lateNight') this.model?.playYawn?.();
+        this.emitEvent('onMilestoneReached', { kind: remind.kind, text: remind.text });
+      }
     }
     if (!this.standbyMode && !this.focusMode && !this.sleeping && !this.dragging
         && now - this.lastActivity > this.prefs.sleepMinutes * 60000) this.setSleep();
