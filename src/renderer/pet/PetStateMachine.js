@@ -32,6 +32,36 @@ export class PetStateMachine {
     this.focusRemaining = 25 * 60;
     this.onFocusComplete = null;
     this.lastLinkedLetter = '';
+    this.eventBus = null;
+    this.keyTimestamps = [];
+    this.typingCps = 0;
+    this.frenzy = false;
+    this.frenzyCandidateSince = 0;
+    this.easterUntil = 0;
+    this.lastEasterByKind = new Map();
+    this.backspaceTimes = [];
+    this.enterTimes = [];
+    this.lastCursorMoveAt = this.lastActivity;
+    this.fsmState = 'IDLE_BREATHE';
+  }
+  setEventBus(bus) {
+    this.eventBus = bus || null;
+  }
+  emitEvent(type, detail) {
+    this.eventBus?.emit?.(type, detail);
+  }
+  currentFsmState() {
+    const now = performance.now();
+    if (this.dragging) return 'DRAGGING';
+    if (this.edgePeek) return 'EDGE_PEEK';
+    if (this.poke > 0) return 'POKE_ANGRY';
+    if (now < this.easterUntil) return 'SHORTCUT_EASTER';
+    if (this.petEnergy > 0.12) return 'PETTING_HAPPY';
+    if (this.frenzy && this.typeEnergy > 0.02) return 'TYPING_FRENZY';
+    if (this.typeEnergy > 0.02) return 'TYPING_NORMAL';
+    if (this.focusMode) return 'FOCUS_POMODORO';
+    if (this.sleeping) return 'SLEEPING';
+    return 'IDLE_BREATHE';
   }
   linkedVisualLabel(keyObj) {
     const leftPool = 'QWERASDFZXCVTGB';
@@ -135,6 +165,7 @@ export class PetStateMachine {
   }
   wake(now = performance.now()) {
     this.lastActivity = now;
+    this.model?.notifyActivity?.();
     if (!this.sleeping && !this.model?.isSleeping?.()) return;
     this.manualSleep = false;
     this.model?.trigger('wake');
@@ -244,6 +275,7 @@ export class PetStateMachine {
     if (moved) {
       if (!this.manualSleep) this.wake(now);
       this.lastVisual = now;
+      this.lastCursorMoveAt = now;
     }
     this.model?.setCursor(x, y);
     if (moved && this.lastPointer) {
@@ -272,16 +304,20 @@ export class PetStateMachine {
     this.effects.spawnMouseClick?.(mx, my, side);
     this.effects.spawnKeyRipple(this.mouseX + (side === 'right' ? 7 : -4), this.mouseY - 6, 'accent');
   }
-  key(keyObj, label, linked = false) {
+  key(keyObj, label, linked = false, meta = {}) {
     if (this.model?.host) this.model.host.dataset.keyGate = JSON.stringify({
       keyboard: !!this.prefs.keyboard, standby: this.standbyMode, dragging: this.dragging,
       linked, petting: this.petEnergy > 0.12, poked: this.poke > 0
     });
     if (!keyObj || this.standbyMode || this.dragging || this.edgePeek) return;
-    this.wake();
+    const now = performance.now();
+    this.wake(now);
     if (!this.prefs.keyboard) return;
     if (!linked && (this.petEnergy > 0.12 || this.poke > 0)) return;
+    this.keyTimestamps.push(now);
+    if (this.keyTimestamps.length > 64) this.keyTimestamps.shift();
     this.typeEnergy = 1;
+    this.emitEvent('pet:keystroke', { keyId: keyObj.id, cps: Number(this.typingCps.toFixed(1)), isFrenzy: this.frenzy });
     this.model?.tapKey(keyObj.id);
     const space = keyObj.id === 'Space';
     this.sound.playKeyClick(keyObj.uCenter, keyObj.row, space);
@@ -335,19 +371,50 @@ export class PetStateMachine {
     }
     if (!this.standbyMode && !this.focusMode && !this.sleeping && !this.dragging
         && now - this.lastActivity > this.prefs.sleepMinutes * 60000) this.setSleep();
-    const blend = speed => Math.min(1, dt * speed);
-    this.sleepBlend = lerp(this.sleepBlend, Number(this.sleeping), blend(5));
-    this.tilt = lerp(this.tilt, this.targetTilt, blend(9));
+    const expBlend = lambda => 1 - Math.exp(-lambda * dt);
+    this.sleepBlend = lerp(this.sleepBlend, Number(this.sleeping), expBlend(5));
+    // Smooth gaze recenter when cursor has been idle for > 2s
+    const gazeIdle = now - this.lastCursorMoveAt > 2000;
+    if (gazeIdle) {
+      this.targetTilt = lerp(this.targetTilt, 0, expBlend(2.5));
+    }
+    this.tilt = lerp(this.tilt, this.targetTilt, expBlend(10));
     this.poke = Math.max(0, this.poke - dt);
-    this.petEnergy = Math.max(0, this.petEnergy - 1.1 * dt);
-    this.typeEnergy = Math.max(0, this.typeEnergy - 3 * dt);
+    this.petEnergy = Math.max(0, this.petEnergy - 1.05 * dt);
+    this.typeEnergy = Math.max(0, this.typeEnergy - 2.8 * dt);
     this.mousePress = Math.max(0, this.mousePress - 7 * dt);
-    this.tailPhase += dt * (this.sleeping ? 0.8 : 2 + this.petEnergy + this.typeEnergy);
+    // Sliding-window CPS & frenzy hysteresis (enter >= 5.5 CPS for 300ms, exit < 3.0 CPS)
+    const cutoff = now - 2000;
+    while (this.keyTimestamps.length && this.keyTimestamps[0] < cutoff) {
+      this.keyTimestamps.shift();
+    }
+    this.typingCps = this.keyTimestamps.length / 2.0;
+    if (!this.frenzy) {
+      if (this.typingCps >= 5.5) {
+        if (!this.frenzyCandidateSince) this.frenzyCandidateSince = now;
+        else if (now - this.frenzyCandidateSince >= 300) {
+          this.frenzy = true;
+          this.emitEvent('pet:combo', { level: 'frenzy', cps: Number(this.typingCps.toFixed(1)) });
+        }
+      } else {
+        this.frenzyCandidateSince = 0;
+      }
+    } else if (this.typingCps < 3.0) {
+      this.frenzy = false;
+      this.frenzyCandidateSince = 0;
+    }
+    this.tailPhase += dt * (this.sleeping ? 0.8 : 2 + this.petEnergy + this.typeEnergy + (this.frenzy ? 1.4 : 0));
     const free = !this.sleeping && !this.dragging && this.petEnergy <= 0.12 && this.poke === 0;
     const wantsMouse = free && this.prefs.keyboard && now - this.lastMouse < 510 && this.typeEnergy === 0;
-    this.lean = lerp(this.lean, Number(wantsMouse), blend(12));
-    this.mouseX = lerp(this.mouseX, this.targetMouseX, blend(14));
-    this.mouseY = lerp(this.mouseY, this.targetMouseY, blend(14));
+    this.lean = lerp(this.lean, Number(wantsMouse), expBlend(12));
+    this.mouseX = lerp(this.mouseX, this.targetMouseX, expBlend(14));
+    this.mouseY = lerp(this.mouseY, this.targetMouseY, expBlend(14));
+    const nextFsm = this.currentFsmState();
+    if (nextFsm !== this.fsmState) {
+      const prevFsm = this.fsmState;
+      this.fsmState = nextFsm;
+      this.emitEvent('pet:state_change', { from: prevFsm, to: nextFsm });
+    }
     const mouseTarget = wantsMouse || this.lean > 0.04 ? { x: this.mouseX, y: this.mouseY } : null;
     updatePaw(this.leftPaw, dt, mouseTarget && this.leftPaw.timer <= 0 ? mouseTarget : null, true, this.lean, this.mousePress);
     updatePaw(this.rightPaw, dt, null, false, this.lean, this.mousePress);

@@ -145,24 +145,24 @@ export class InteractionController {
     if ((event.isComposing || event.key === 'Process') && !event.code.startsWith('Key')) return;
     this.lastKey = now;
     this.api.count('keys');
-    this.input({ kind: 'local', code: event.code, key: event.key });
+    this.input({ kind: 'local', code: event.code, key: event.key, ctrl: Boolean(event.ctrlKey || event.metaKey) });
   }
   input(input) {
     if (this.state.standbyMode) return;
     const kb = this.state.keyboard;
     if (input.kind === 'mouse') return this.state.mouse(true, input.side);
     if (input.kind === 'local') return this.state.key(
-      kb.resolveKey(input.code, input.key), labelFor(input.key, input.code)
+      kb.resolveKey(input.code, input.key), labelFor(input.key, input.code), false, { ctrl: Boolean(input.ctrl) }
     );
     // When not in privacy mode, map the exact in-memory keycap & label so paws and floating chips match the pressed key 1:1.
     if (input.code && !this.state.prefs.privacyMode) {
-      return this.state.key(kb.resolveKey(input.code, input.label), input.label || labelFor('', input.code), true);
+      return this.state.key(kb.resolveKey(input.code, input.label), input.label || labelFor('', input.code), true, { ctrl: Boolean(input.ctrl) });
     }
     // Generic targets in privacy mode avoid revealing the physical key in another application.
     const code = input.category === 'space' ? 'Space'
       : input.category === 'number' ? input.side === 'left' ? 'Digit3' : 'Digit8'
       : input.side === 'left' ? 'KeyD' : 'KeyK';
-    this.state.key(kb.resolveKey(code), null, true);
+    this.state.key(kb.resolveKey(code), null, true, { ctrl: false });
   }
 }
 
