@@ -7,9 +7,10 @@ import { InteractionController } from './interaction/InteractionController.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
 import { PetEventBus } from './pet/PetEventBus.js';
+import { configureDesktopCatHoods } from '../desktop-wardrobe.js';
 
-// 键盘小猫端只接管颈饰（伊丽莎白圈 / 甜甜圈颈圈），头套仍用 7paws 自带款（支持染色）
-window.CatHoodsConfig = { head: false };
+// 启用桌面端全部 13 款自定义果蔬/美食/恐龙头套 + 颈饰（伊丽莎白圈 / 甜甜圈）
+configureDesktopCatHoods();
 
 const api = window.maotao;
 const status = document.querySelector('#status');

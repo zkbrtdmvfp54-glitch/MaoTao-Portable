@@ -32,7 +32,20 @@ const CATALOG = {
     { id: 'heartarrow', name: '爱心箭穿头', ico: '💘', price: 20 },
     { id: 'halo', name: '天使光环', ico: '😇', price: 25 },
     { id: 'crystalcrown', name: '雪花水晶冠', ico: '❄️', price: 25 },
-    { id: 'xmas_star', name: '圣诞星树帽', ico: '🎄', price: 35 }
+    { id: 'xmas_star', name: '圣诞星树帽', ico: '🎄', price: 35 },
+    { id: 'toastring', name: '吐司圈头套', ico: '🍞', price: 20 },
+    { id: 'toasthood', name: '吐司狗头套', ico: '🐶', price: 20 },
+    { id: 'applegreen', name: '青苹果头套', ico: '🍏', price: 20 },
+    { id: 'applered', name: '红苹果头套', ico: '🍎', price: 20 },
+    { id: 'chickenring', name: '炸鸡头套', ico: '🍗', price: 20 },
+    { id: 'chestnutring', name: '板栗头套', ico: '🌰', price: 20 },
+    { id: 'dragonyellow', name: '黄恐龙头套', ico: '🦖', price: 25 },
+    { id: 'dragonpink', name: '粉恐龙头套', ico: '🦕', price: 25 },
+    { id: 'pighood', name: '小猪头套', ico: '🐷', price: 20 },
+    { id: 'orangehood', name: '橙子头套', ico: '🍊', price: 20 },
+    { id: 'persimmonhood', name: '柿子头套', ico: '🍅', price: 20 },
+    { id: 'trashbaghood', name: '垃圾袋头套', ico: '🛍️', price: 20 },
+    { id: 'carrothood', name: '胡萝卜头套', ico: '🥕', price: 20 }
   ],
   neck: [
     { id: 'none', name: '不戴颈饰', ico: '🚫', price: 0 },
