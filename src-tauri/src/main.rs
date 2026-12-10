@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cursor_skin;
 mod input_hook;
 mod settings;
 mod tray;
@@ -978,6 +979,7 @@ fn run_command(
         }
         "typing" => open_typing_window(app),
         "quit" => {
+            cursor_skin::restore_windows_cursors();
             if let Ok(g) = app.state::<AppState>().0.lock() {
                 g.store.flush();
             }
@@ -1426,6 +1428,16 @@ async fn open_notes_window(app: AppHandle) {
 }
 
 #[tauri::command]
+fn cursor_apply_pack(pack: std::collections::HashMap<u32, Vec<u8>>) -> Result<usize, String> {
+    cursor_skin::apply_windows_cursors(&pack)
+}
+
+#[tauri::command]
+fn cursor_restore() {
+    cursor_skin::restore_windows_cursors();
+}
+
+#[tauri::command]
 fn settings_undo(app: AppHandle) -> bool {
     let changed = app
         .state::<AppState>()
@@ -1836,6 +1848,8 @@ fn main() {
             open_console_window,
             open_wardrobe_window,
             open_notes_window,
+            cursor_apply_pack,
+            cursor_restore,
             settings_undo,
             settings_reset_key,
             settings_reset_all,

@@ -193,6 +193,10 @@ pub struct Preferences {
     pub snow_enabled: bool,
     pub show_note_fab: bool,
     pub key_bubble_style: String,
+    pub cursor_enabled: bool,
+    pub cursor_style: String,
+    pub cursor_size: u32,
+    pub cursor_link_coat: bool,
     pub position: Option<Position>,
 }
 
@@ -262,6 +266,10 @@ impl Default for Preferences {
             snow_enabled: false,
             show_note_fab: true,
             key_bubble_style: "classic".into(),
+            cursor_enabled: false,
+            cursor_style: "mochi".into(),
+            cursor_size: 48,
+            cursor_link_coat: true,
             position: None,
         }
     }
@@ -731,6 +739,18 @@ impl SettingsStore {
                 .filter(|v| matches!(*v, "classic" | "xmas" | "iridescent"))
                 .map(|v| self.prefs.key_bubble_style = v.into())
                 .is_some(),
+            "cursorEnabled" => value.as_bool().map(|v| self.prefs.cursor_enabled = v).is_some(),
+            "cursorStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "mochi" | "doodle"))
+                .map(|v| self.prefs.cursor_style = v.into())
+                .is_some(),
+            "cursorSize" => value
+                .as_u64()
+                .filter(|v| matches!(*v, 32 | 48 | 64 | 80 | 96))
+                .map(|v| self.prefs.cursor_size = v as u32)
+                .is_some(),
+            "cursorLinkCoat" => value.as_bool().map(|v| self.prefs.cursor_link_coat = v).is_some(),
             "keyPitch" => value
                 .as_f64()
                 .filter(|v| v.is_finite() && *v >= -0.25 && *v <= 0.25)

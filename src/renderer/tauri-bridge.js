@@ -50,6 +50,8 @@
     openConsole: tab => { invoke('open_console_window', { tab: tab ? String(tab) : null }).catch(() => {}); },
     openWardrobe: () => { invoke('open_wardrobe_window').catch(() => {}); },
     openNotes: () => { invoke('open_notes_window').catch(() => {}); },
+    applyCursorPack: pack => invoke('cursor_apply_pack', { pack }),
+    restoreCursorPack: () => invoke('cursor_restore'),
     onConsoleTab: callback => on('console:tab', callback),
     undoPreferences: () => invoke('settings_undo'),
     resetPreferenceKey: key => invoke('settings_reset_key', { key: String(key || '') }),

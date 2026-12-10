@@ -239,3 +239,38 @@ html, body {
 /* Backup */
 .backup-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .toast-inline { font-size: 12px; color: #15803d; min-height: 16px; }
+
+/* Cursor Studio */
+.cur-stage { display: flex; gap: 12px; align-items: flex-start; }
+.cur-preview-col { width: 138px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.cur-preview-box {
+  position: relative; width: 136px; height: 136px; border-radius: 14px; border: 1px solid #e4dccb;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.cur-preview-box.light { background: #fffdf9; }
+.cur-preview-box.dark { background: #22201d; }
+.cur-preview-box.check {
+  background-image: linear-gradient(45deg, #e5dfd2 25%, transparent 25%), linear-gradient(-45deg, #e5dfd2 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5dfd2 75%), linear-gradient(-45deg, transparent 75%, #e5dfd2 75%);
+  background-size: 14px 14px; background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+}
+.cur-preview-box canvas { width: 112px; height: 112px; image-rendering: auto; }
+.cur-hotspot {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  border: 2px solid #ef4444; background: rgba(239, 68, 68, 0.35); pointer-events: none;
+}
+.cur-preview-sub { font-size: 11.5px; color: #6e6558; font-weight: 600; }
+.cur-bg-bar { display: flex; gap: 4px; }
+.cur-bg-bar button {
+  height: 24px; padding: 0 7px; border: 1px solid #e2dacb; border-radius: 7px;
+  background: #fffdf9; font: 600 11px/1 inherit; color: #5c5346; cursor: pointer;
+}
+.cur-bg-bar button.active { background: #141311; color: #fff; border-color: #141311; }
+.cur-grid15 { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cur-cell {
+  padding: 5px 2px 6px; border: 1.5px solid #ebe3d5; border-radius: 10px; background: #fffdf9;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+  font: 600 10.5px/1 inherit; color: #5c5346; transition: all .12s;
+}
+.cur-cell:hover { border-color: #d6c8ad; background: #fff; }
+.cur-cell.active { border-color: #d9822b; background: #fff9ec; color: #1f1c18; }
+.cur-cell canvas { width: 32px; height: 32px; }

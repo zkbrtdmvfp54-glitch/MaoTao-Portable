@@ -1,3 +1,5 @@
+import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
+
 const api = window.maotao;
 const $ = id => document.getElementById(id);
 
@@ -192,6 +194,15 @@ function render(state) {
   $('chk-autostart').checked = Boolean(p.launchAtStartup);
   $('chk-powersave').checked = Boolean(p.powerSave);
   $('chk-idle-fps').checked = p.idleFpsThrottle !== false;
+
+  // Cursor Studio state
+  if ($('chk-cursor-enabled')) {
+    $('chk-cursor-enabled').checked = Boolean(p.cursorEnabled);
+    document.querySelectorAll('#seg-cur-link button').forEach(b => b.classList.toggle('active', String(p.cursorLinkCoat !== false) === b.dataset.curlink));
+    document.querySelectorAll('#seg-cur-style button').forEach(b => b.classList.toggle('active', b.dataset.curstyle === (p.cursorStyle || 'mochi')));
+    document.querySelectorAll('#seg-cur-size button').forEach(b => b.classList.toggle('active', Number(b.dataset.cursize) === Number(p.cursorSize || 48)));
+    refreshCursorThumbs();
+  }
 }
 
 function bindEvents() {
@@ -406,6 +417,7 @@ function bindEvents() {
   $('chk-autostart').addEventListener('change', e => api?.setAutostart?.(e.target.checked));
   $('chk-powersave').addEventListener('change', e => setPref('powerSave', e.target.checked));
   $('chk-idle-fps').addEventListener('change', e => setPref('idleFpsThrottle', e.target.checked));
+  initCursorStudio();
 
   const setStatus = msg => { $('backup-status').textContent = msg; };
   $('btn-undo-prefs').addEventListener('click', async () => {
@@ -444,6 +456,113 @@ function bindEvents() {
     }
     e.target.value = '';
   });
+}
+
+let activeCursorId = 'pointer';
+let showHotspot = false;
+let cursorFrameIdx = 0;
+
+function getCursorOpts() {
+  const p = stateCache?.prefs || {};
+  return {
+    coat: p.cursorLinkCoat === false ? 'solidblack' : (p.coat || 'solidblack'),
+    style: p.cursorStyle || 'mochi',
+    size: Number(p.cursorSize || 48)
+  };
+}
+
+function refreshCursorThumbs() {
+  const opts = getCursorOpts();
+  document.querySelectorAll('#cur-grid15 .cur-cell canvas').forEach(cv => {
+    const ctx = cv.getContext('2d');
+    if (ctx) drawCursorFrame(ctx, cv.dataset.state, 0, 8, opts);
+  });
+}
+
+async function applySystemOrWebCursor(enabled) {
+  const opts = getCursorOpts();
+  applyLiveWebCursor(enabled, opts);
+  const stEl = $('cursor-status');
+  if (!enabled) {
+    try { await api?.restoreCursorPack?.(); } catch {}
+    if (stEl) stEl.textContent = '已恢复系统默认指针';
+    return;
+  }
+  if (api?.applyCursorPack) {
+    try {
+      const pack = {};
+      for (const def of CURSOR_STATES) {
+        pack[def.ocr] = Array.from(buildAniBytes(def, opts));
+      }
+      const count = await api.applyCursorPack(pack);
+      if (stEl) stEl.textContent = count ? `已应用 ${count} 态 Windows 全局动态指针（退出自动还原）` : '已在当前窗口启用动态小猫指针预览';
+    } catch (err) {
+      if (stEl) stEl.textContent = `预览已生效（系统指针需桌面客户端：${err}）`;
+    }
+  } else if (stEl) {
+    stEl.textContent = '已开启软萌动态小猫指针（桌面安装包内自动生效全局系统指针）';
+  }
+}
+
+function initCursorStudio() {
+  const grid = $('cur-grid15');
+  if (!grid) return;
+  grid.innerHTML = CURSOR_STATES.map(s =>
+    `<button type="button" class="cur-cell${s.id === activeCursorId ? ' active' : ''}" data-state="${s.id}">` +
+    `<canvas width="64" height="64" data-state="${s.id}"></canvas><span>${s.name}</span></button>`
+  ).join('');
+  grid.querySelectorAll('.cur-cell').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeCursorId = btn.dataset.state;
+      grid.querySelectorAll('.cur-cell').forEach(b => b.classList.toggle('active', b === btn));
+      const def = CURSOR_STATES.find(x => x.id === activeCursorId);
+      if (def) $('cur-preview-sub').textContent = def.sub;
+    });
+  });
+
+  document.querySelectorAll('#cur-bg-bar [data-bg]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const box = $('cur-preview-box');
+      box.className = `cur-preview-box ${btn.dataset.bg}`;
+      document.querySelectorAll('#cur-bg-bar [data-bg]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+  $('btn-cur-hotspot')?.addEventListener('click', () => {
+    showHotspot = !showHotspot;
+    $('btn-cur-hotspot').classList.toggle('active', showHotspot);
+    $('cur-hotspot').hidden = !showHotspot;
+  });
+
+  $('chk-cursor-enabled')?.addEventListener('change', e => {
+    setPref('cursorEnabled', e.target.checked);
+    applySystemOrWebCursor(e.target.checked);
+  });
+  document.querySelectorAll('#seg-cur-link button').forEach(b => b.addEventListener('click', () => {
+    setPref('cursorLinkCoat', b.dataset.curlink === 'true');
+    if (stateCache?.prefs?.cursorEnabled) setTimeout(() => applySystemOrWebCursor(true), 50);
+  }));
+  document.querySelectorAll('#seg-cur-style button').forEach(b => b.addEventListener('click', () => {
+    setPref('cursorStyle', b.dataset.curstyle);
+    if (stateCache?.prefs?.cursorEnabled) setTimeout(() => applySystemOrWebCursor(true), 50);
+  }));
+  document.querySelectorAll('#seg-cur-size button').forEach(b => b.addEventListener('click', () => {
+    setPref('cursorSize', Number(b.dataset.cursize));
+    if (stateCache?.prefs?.cursorEnabled) setTimeout(() => applySystemOrWebCursor(true), 50);
+  }));
+
+  refreshCursorThumbs();
+  const prevCv = $('cur-preview-canvas');
+  const prevCtx = prevCv?.getContext('2d');
+  setInterval(() => {
+    cursorFrameIdx = (cursorFrameIdx + 1) % 8;
+    const def = CURSOR_STATES.find(x => x.id === activeCursorId) || CURSOR_STATES[0];
+    if (prevCtx) drawCursorFrame(prevCtx, def.id, cursorFrameIdx, 8, getCursorOpts());
+    const hs = $('cur-hotspot');
+    if (hs && showHotspot) {
+      hs.style.left = `${12 + def.hx * 112}px`;
+      hs.style.top = `${12 + def.hy * 112}px`;
+    }
+  }, 130);
 }
 
 buildCoatGrid();

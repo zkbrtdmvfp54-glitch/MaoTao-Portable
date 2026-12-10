@@ -144,6 +144,7 @@ const defaults = Object.freeze({
   stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
   keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
   snowEnabled: false, showNoteFab: true, keyBubbleStyle: 'classic',
+  cursorEnabled: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
@@ -178,6 +179,8 @@ const choices = {
   gamepadMode: ['auto', 'keyboard', 'gamepad'],
   gamepadStyle: ['cream', 'obsidian', 'sakura', 'ocean', 'mint', 'taro'],
   keyBubbleStyle: ['classic', 'xmas', 'iridescent'],
+  cursorStyle: ['mochi', 'doodle'],
+  cursorSize: [32, 48, 64, 80, 96],
   sleepMinutes: [0, 1, 2, 3, 5, 10]
 };
 const STARTER_UNLOCKED = [
