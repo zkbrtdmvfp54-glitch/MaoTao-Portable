@@ -29,7 +29,7 @@ const KEYBOARD_WINDOW_SCALE: f64 = 1.55;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 318.0;
-const MENU_H: f64 = 518.0;
+const MENU_H: f64 = 562.0;
 
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
     if !keyboard_visible {
@@ -38,6 +38,14 @@ fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
         (10.0, 38.0, 400.0, 260.0)
     } else {
         (10.0, 38.0, 400.0, 260.0)
+    }
+}
+
+fn pet_viewport_for(prefs: &Preferences) -> (f64, f64, f64, f64) {
+    if !prefs.keyboard && prefs.companion_enabled {
+        (118.0, 38.0, 256.0, 228.0)
+    } else {
+        pet_viewport(prefs.keyboard, prefs.numpad)
     }
 }
 
@@ -385,7 +393,7 @@ fn place_pet(app: &AppHandle, mode: &str) {
         let guard = st.0.lock().unwrap();
         (guard.store.prefs.clone(), guard.store.prefs.position.clone())
     };
-    let viewport = pet_viewport(prefs.keyboard, prefs.numpad);
+    let viewport = pet_viewport_for(&prefs);
     let raw_scale = if prefs.scale.is_finite() {
         prefs.scale
     } else {
@@ -561,7 +569,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
             let _ = win.set_always_on_top(top_val);
         }
     }
-    if key == "size" || key == "scale" || key == "keyboard" || key == "numpad" {
+    if key == "size" || key == "scale" || key == "keyboard" || key == "numpad" || key == "companionEnabled" {
         place_pet(app, if has_pos { "restore" } else { "dock" });
     }
     send_prefs(app);
@@ -796,7 +804,7 @@ fn run_command(
                     let origin = scene_origin_from_viewport(
                         Position { x: pos.x, y: pos.y },
                         size,
-                        pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad),
+                        pet_viewport_for(&g.store.prefs),
                     );
                     g.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
                 }
@@ -826,8 +834,30 @@ fn run_command(
                 .unwrap_or(false);
             if currently_peeking {
                 restore_edge_peek(app);
-            } else {
-                let _ = app.emit_to("pet", "pet:edge-peek", "right");
+            } else if let Some(win) = app.get_webview_window("pet") {
+                if let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) {
+                    let (wx, wy, ww, wh, _) = monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
+                    let actual = Position { x: pos.x, y: pos.y };
+                    let side = if (pos.x + size.width as i32 / 2) < (wx + ww / 2) { "left" } else { "right" };
+                    let viewport = {
+                        let st = app.state::<AppState>();
+                        let guard = st.0.lock().unwrap();
+                        pet_viewport_for(&guard.store.prefs)
+                    };
+                    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+                        g.edge_peek = Some(EdgePeek {
+                            side: side.to_string(),
+                            restore: actual.clone(),
+                            work_area: (wx, wy, ww, wh),
+                        });
+                        g.last_cursor = None;
+                    }
+                    let visible = scaled_peek_visible_width(size.width, side, viewport);
+                    let target_x = if side == "left" { wx - size.width as i32 + visible } else { wx + ww - visible };
+                    let target_y = actual.y.clamp(wy, wy + (wh - size.height as i32).max(0));
+                    let _ = app.emit_to("pet", "pet:edge-peek", side);
+                    animate_pet_position(app.clone(), actual, Position { x: target_x, y: target_y }, side.to_string());
+                }
             }
         }
         "focusStart" => {
@@ -1017,7 +1047,7 @@ fn pet_drag_start(app: AppHandle, point: PointArg) {
     let viewport = {
         let st = app.state::<AppState>();
         let Ok(g) = st.0.lock() else { return };
-        pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad)
+        pet_viewport_for(&g.store.prefs)
     };
     if point.x < viewport.0 || point.x > viewport.0 + viewport.2
         || point.y < viewport.1 || point.y > viewport.1 + viewport.3 {
@@ -1109,7 +1139,7 @@ fn pet_drag_end(app: AppHandle) {
                 let origin = scene_origin_from_viewport(
                     Position { x: pos.x, y: pos.y },
                     size,
-                    pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad),
+                    pet_viewport_for(&g.store.prefs),
                 );
                 g.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
             }
@@ -1121,7 +1151,7 @@ fn pet_drag_end(app: AppHandle) {
     let viewport = {
         let st = app.state::<AppState>();
         let guard = st.0.lock().unwrap();
-        pet_viewport(guard.store.prefs.keyboard, guard.store.prefs.numpad)
+        pet_viewport_for(&guard.store.prefs)
     };
     let restore = scene_origin_from_viewport(actual.clone(), size, viewport);
     let threshold = (26.0 * dpr).round() as i32;

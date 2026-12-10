@@ -6,12 +6,18 @@ html, body {
   color: #1f1c18; user-select: none; -webkit-font-smoothing: antialiased;
 }
 .qc-shell {
-  width: 306px; margin: 6px auto; padding: 12px;
+  width: 306px; margin: 5px auto; padding: 8px 11px 11px;
   background: #faf7f0;
   border: 1px solid #e7dfd0;
   border-radius: 18px;
   box-shadow: 0 12px 32px rgba(24, 20, 14, 0.22);
-  display: flex; flex-direction: column; gap: 9px;
+  display: flex; flex-direction: column; gap: 8px;
+  cursor: grab;
+}
+.qc-shell:active { cursor: grabbing; }
+.qc-grabber {
+  width: 38px; height: 4px; border-radius: 999px; background: #dad1c0;
+  margin: 0 auto 1px; cursor: grab; flex-shrink: 0;
 }
 
 /* Top Row */

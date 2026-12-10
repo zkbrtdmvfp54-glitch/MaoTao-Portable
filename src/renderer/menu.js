@@ -111,13 +111,15 @@ function render(state) {
 }
 
 function bindEvents() {
-  // Dragging top bar
-  const handle = $('qc-drag-handle');
-  handle.addEventListener('mousedown', e => {
-    if (e.target.closest('button')) return;
+  // Dragging from top grabber or any non-interactive area of the Quick Card
+  const shell = $('qc-shell');
+  shell.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, label, a, .qc-note-row, .qc-card-head, .qc-pet-dropdown')) return;
     api?.menuDragStart?.();
   });
   window.addEventListener('mouseup', () => api?.menuDragEnd?.());
+  window.addEventListener('blur', () => api?.menuDragEnd?.());
 
   // Coat dropdown
   $('btn-pet-picker').addEventListener('click', e => {

@@ -19,10 +19,11 @@ const SCENE_HEIGHT = 340;
 const FULL_VIEWPORT = { x: 10, y: 38, width: 400, height: 260 };
 const NUMPAD_VIEWPORT = { x: 10, y: 38, width: 400, height: 260 };
 const CAT_VIEWPORT = { x: 126, y: 38, width: 174, height: 228 };
+const DUAL_CAT_VIEWPORT = { x: 118, y: 38, width: 256, height: 228 };
 let activePreferences = null;
 let renderer = null;
 function viewportFor(prefs) {
-  if (!prefs.keyboard) return CAT_VIEWPORT;
+  if (!prefs.keyboard) return prefs.companionEnabled ? DUAL_CAT_VIEWPORT : CAT_VIEWPORT;
   return prefs.numpad ? NUMPAD_VIEWPORT : FULL_VIEWPORT;
 }
 function applyViewport(prefs) {
@@ -104,17 +105,29 @@ async function start() {
         }
       }
     }
-    const noteFab = document.querySelector('#pet-note-fab');
-    if (noteFab) {
-      noteFab.classList.toggle('visible', next.showNoteFab !== false && !next.clickThrough);
-      if (!noteFab.dataset.bound) {
-        noteFab.dataset.bound = '1';
-        noteFab.addEventListener('click', (ev) => {
+    const syncNoteCloud = () => {
+      const cloud = document.querySelector('#pet-note-cloud');
+      const cntEl = document.querySelector('#pet-note-cnt');
+      if (!cloud) return;
+      let pending = 0;
+      try {
+        const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
+        pending = Array.isArray(items) ? items.filter(it => it && !it.done).length : 0;
+      } catch {}
+      cloud.classList.toggle('visible', pending > 0 && next.showNoteFab !== false && !next.clickThrough);
+      if (cntEl) cntEl.textContent = String(pending);
+      if (!cloud.dataset.bound) {
+        cloud.dataset.bound = '1';
+        cloud.addEventListener('click', (ev) => {
           ev.stopPropagation();
           api.openNotes?.();
         });
+        window.addEventListener('storage', (ev) => {
+          if (ev.key === 'maotao_quick_notes_v1') syncNoteCloud();
+        });
       }
-    }
+    };
+    syncNoteCloud();
     const daydream = document.querySelector('#pet-daydream');
     if (daydream && !daydream.dataset.bound) {
       daydream.dataset.bound = '1';
