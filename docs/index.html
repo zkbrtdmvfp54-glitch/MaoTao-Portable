@@ -2505,7 +2505,7 @@ document.getElementById('copy-mac-cmd').onclick = async e => {
 
 // --- Download route & GitHub Release dynamic resolver (preserved & enhanced) ---
 const REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const LATEST_TAG = 'v2.1.5';
+const LATEST_TAG = 'v2.1.6';
 const FALLBACK = `https://github.com/${REPO}/releases/latest`;
 const RELEASE_DL = `https://github.com/${REPO}/releases/download/${LATEST_TAG}`;
 function detectOS() {
@@ -2524,12 +2524,12 @@ function detectOS() {
 
 let tag = LATEST_TAG;
 let rawLinks = {
-  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.1.5-x64.exe`,
-  win7: `${RELEASE_DL}/MAOTAO-Win7-2.1.5-x64.exe`,
-  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.1.5-arm64.dmg`,
-  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.1.5-x64.dmg`,
-  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.1.5-x64.deb`,
-  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.1.5-arm64.deb`
+  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.1.6-x64.exe`,
+  win7: `${RELEASE_DL}/MAOTAO-Win7-2.1.6-x64.exe`,
+  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.1.6-arm64.dmg`,
+  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.1.6-x64.dmg`,
+  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.1.6-x64.deb`,
+  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.1.6-arm64.deb`
 };
 
 function resolveUrl(key) {
