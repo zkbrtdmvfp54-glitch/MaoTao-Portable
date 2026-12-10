@@ -7,10 +7,9 @@ import { InteractionController } from './interaction/InteractionController.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
 import { PetEventBus } from './pet/PetEventBus.js';
-import { configureDesktopCatHoods } from '../desktop-wardrobe.js';
 
-// 启用桌面端全部 13 款自定义果蔬/美食/恐龙头套 + 颈饰（伊丽莎白圈 / 甜甜圈）
-configureDesktopCatHoods();
+// 启用 cat-hoods.js 中的全部最新重制 3D 头套模型（鲨鱼/熊猫/小黄鸡/咸鱼/兔/熊/蛙/狗/圣诞星 + 全部 13 款果蔬美食恐龙头套 + 颈饰）
+window.CatHoodsConfig = { head: true };
 
 const api = window.maotao;
 const status = document.querySelector('#status');
