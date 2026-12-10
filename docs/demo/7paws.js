@@ -3293,8 +3293,30 @@ let wizardHaloRing = null;
   // 40. 琉璃小蝶翼 (butterflywings)
   const butterflywings = makeBackWings('butterflywings', '#8ec5f0', '#f7d87c', '#35587c', 'butterfly');
   neckAccessoriesGroup.add(butterflywings); accessoryMap.butterflywings = butterflywings;
-  // 41. 圣诞冰晶雪花翼 (snowwings)
+  // 41. 圣诞冰晶雪花翼 (snowwings) + 悬浮闪烁冰晶特效
   const snowwings = makeBackWings('snowwings', '#5ec8ff', '#ffffff', '#40b8f5', 'snow');
+  const swSparkles = [];
+  const swSnowMat = flatD('#ffffff', { transparent: true, opacity: 0.95, depthWrite: false });
+  const swIceMat = flatD('#9ce8ff', { transparent: true, opacity: 0.88, depthWrite: false });
+  for (const [idx, [sx, sy, sz, sr, isShard]] of [
+    [-0.78, 0.34, -0.10, 0.056, false],
+    [0.78, 0.34, -0.10, 0.056, false],
+    [-1.02, 0.14, -0.06, 0.044, true],
+    [1.02, 0.14, -0.06, 0.044, true],
+    [-0.64, -0.06, -0.04, 0.042, false],
+    [0.64, -0.06, -0.04, 0.042, false],
+    [-0.92, 0.44, -0.12, 0.036, true],
+    [0.92, 0.44, -0.12, 0.036, true]
+  ].entries()) {
+    const obj = isShard
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), swIceMat)
+      : makeStar4(sr, swSnowMat, 9);
+    obj.position.set(sx, sy, sz);
+    obj.renderOrder = 9;
+    snowwings.add(obj);
+    swSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 0.92, isShard });
+  }
+  snowwings.userData = { sparkles: swSparkles };
   neckAccessoriesGroup.add(snowwings); accessoryMap.snowwings = snowwings;
   // 42. 迷你天使翼 (angelwings)
   const angelwings = makeBackWings('angelwings', '#fffcf5', '#f5c443', '#6e6254', 'angel');
@@ -6280,6 +6302,20 @@ function frame() {
         sp.obj.rotation.x = Math.sin(t * 0.002 + sp.phase) * 0.4;
       } else {
         sp.obj.rotation.z = t * 0.002 + sp.phase;
+      }
+    }
+  }
+  const swMesh = accessoryMap.snowwings;
+  if (swMesh && swMesh.visible && swMesh.userData?.sparkles) {
+    for (const sp of swMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0052 + sp.phase);
+      sp.obj.scale.setScalar(0.32 + tw * 1.08);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0026 + sp.phase) * 0.055;
+      if (sp.isShard) {
+        sp.obj.rotation.y = t * 0.0032 + sp.phase;
+        sp.obj.rotation.x = Math.cos(t * 0.0022 + sp.phase) * 0.45;
+      } else {
+        sp.obj.rotation.z = t * 0.0022 + sp.phase;
       }
     }
   }
