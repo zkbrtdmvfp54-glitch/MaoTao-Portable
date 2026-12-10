@@ -318,11 +318,11 @@ export class SoundManager {
     }
   }
 
-  /** 抚摸时的轻柔呼噜声（温暖可听的猫喉共振 + 26Hz 颤振） */
+  /** 抚摸时的柔和呼噜声，用低频共鸣与轻微喉音脉动合成。 */
   playPurr() {
     if (!this.enabled || !this.purrEnabled) return;
     const t = performance.now();
-    if (t - this.lastPurr < 420) return;
+    if (t - this.lastPurr < 520) return;
     this.lastPurr = t;
 
     this.ensure();
@@ -339,28 +339,28 @@ export class SoundManager {
     const filter = this.ctx.createBiquadFilter();
     const master = this.ctx.createGain();
 
-    // 基频 78Hz + 温暖二倍泛音 156Hz（普通笔记本/桌面音箱也能清晰听到呼噜声）
-    osc1.type = 'sawtooth';
-    osc1.frequency.setValueAtTime(78, now);
-    osc1.frequency.linearRampToValueAtTime(72, now + 0.56);
+    // 柔和基频与二倍泛音提供可听的低沉共鸣，避免锯齿波带来的刺耳高频。
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(58, now);
+    osc1.frequency.linearRampToValueAtTime(55, now + 0.72);
 
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(156, now);
-    osc2.frequency.linearRampToValueAtTime(144, now + 0.56);
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(116, now);
+    osc2.frequency.linearRampToValueAtTime(110, now + 0.72);
 
-    // 26Hz 猫呼噜声特有的喉部振幅颤动
+    // 轻微 26Hz 振幅脉动模拟喉部的连续震颤。
     lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(26, now);
-    lfoGain.gain.setValueAtTime(0.11, now);
+    lfo.frequency.setValueAtTime(25.5, now);
+    lfoGain.gain.setValueAtTime(0.035, now);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(420, now);
-    filter.Q.setValueAtTime(1.8, now);
+    filter.frequency.setValueAtTime(270, now);
+    filter.Q.setValueAtTime(0.65, now);
 
     master.gain.setValueAtTime(0.001, now);
-    master.gain.linearRampToValueAtTime(0.24, now + 0.09);
-    master.gain.linearRampToValueAtTime(0.21, now + 0.36);
-    master.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    master.gain.linearRampToValueAtTime(0.14, now + 0.13);
+    master.gain.linearRampToValueAtTime(0.12, now + 0.58);
+    master.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
 
     lfo.connect(lfoGain).connect(master.gain);
     osc1.connect(filter);
@@ -369,10 +369,10 @@ export class SoundManager {
 
     osc1.start(now);
     osc2.start(now);
-    lfo.start(now);
-    osc1.stop(now + 0.6);
-    osc2.stop(now + 0.6);
-    lfo.stop(now + 0.6);
+    lfo.start(now + 0.1);
+    osc1.stop(now + 0.84);
+    osc2.stop(now + 0.84);
+    lfo.stop(now + 0.84);
   }
 
   /** 换花色接班时的“老吴老吴老吴”双猫对峙原声音效（带 Web Audio 兜底） */

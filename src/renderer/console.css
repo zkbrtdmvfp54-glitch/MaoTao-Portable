@@ -132,6 +132,63 @@ html, body {
 .seg-row button.active, .seg-inline button.active { background: #141311; color: #fff; border-color: #141311; }
 .row-inline { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
 .seg-inline { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+#seg-bubble {
+  flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+}
+#seg-bubble > button {
+  min-width: 0; height: 60px; padding: 5px 4px; border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-size: 11px; white-space: nowrap; transition: transform .14s, box-shadow .14s, border-color .14s;
+}
+#seg-bubble > button:hover { transform: translateY(-1px); }
+.bubble-swatch {
+  position: relative; display: grid; place-items: center; width: 62px; height: 22px;
+  border-radius: 9px; font: 800 10px/1 "Segoe UI", sans-serif; font-style: normal; isolation: isolate;
+}
+.bubble-swatch.classic {
+  color: #594033; background: linear-gradient(180deg, #fffef9, #f5ead2);
+  border: 1px solid #d8c5a1; box-shadow: inset 0 1px #fff, 0 2px 4px #65512a30;
+}
+.bubble-swatch.xmas {
+  color: #762e2b; background: linear-gradient(180deg, #fff9e8 0%, #ffe8b8 52%, #e8c77e 100%);
+  border: 1.5px solid #bd8b35; box-shadow: inset 0 1px 2px #fff, 0 2px 5px #9b3a3238;
+}
+.bubble-swatch.xmas::before {
+  content: "❄"; position: absolute; left: -7px; top: -8px; color: #fffdf5; font-size: 10px;
+  text-shadow: 0 0 3px #4e9bda, 0 1px 2px #4e9bda;
+}
+.bubble-swatch.xmas::after {
+  content: "🔔"; position: absolute; right: -9px; top: -9px; font: 10px/1 "Segoe UI Emoji", sans-serif;
+  filter: drop-shadow(0 1px 1px #8e492c66);
+}
+.bubble-swatch.iridescent {
+  color: #382754; background: linear-gradient(105deg, #ff77b9 0%, #ffc16d 19%, #f5ef78 36%, #64ecc0 54%, #54cfff 72%, #9975ff 88%, #ff73d3 100%);
+  border: 1.5px solid #9867df; border-radius: 999px;
+  background-size: 220% 100%; animation: bubble-spectrum 3.8s linear infinite;
+  box-shadow: inset 0 1px 3px #fff, 0 0 7px #e06dff9c, 0 0 14px #5bdfff66;
+}
+.bubble-swatch.iridescent::before {
+  content: ""; position: absolute; left: 7px; right: 7px; top: 3px; height: 5px; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff, #fff9, transparent); transform: rotate(-7deg);
+}
+.bubble-swatch.iridescent::after {
+  content: "✦"; position: absolute; right: -7px; top: -9px; color: #fff; font: 12px/1 "Segoe UI Symbol", sans-serif;
+  text-shadow: 0 0 3px #ff42c8, 0 0 7px #38dfff, 0 0 10px #a073ff;
+}
+#seg-bubble > button[data-bubble="classic"] { color: #594033; background: #fffaf0; border-color: #d8c5a1; }
+#seg-bubble > button[data-bubble="xmas"] { color: #74312e; background: linear-gradient(145deg, #fffaf0, #fff2db 55%, #f5e3cf); border-color: #c8a15a; }
+#seg-bubble > button[data-bubble="iridescent"] { color: #51406b; background: linear-gradient(115deg, #fff7fb, #f6efff 45%, #e9fbfa); border-color: #b7a5d5; }
+#seg-bubble > button[data-bubble="classic"].active { box-shadow: 0 0 0 2px #6b5140, 0 3px 8px #9b79532b; }
+#seg-bubble > button[data-bubble="xmas"].active { box-shadow: 0 0 0 2px #a43b34, 0 3px 10px #a43b3440, inset 0 1px #fff; }
+#seg-bubble > button[data-bubble="iridescent"].active { box-shadow: 0 0 0 2px #8a71ad, 0 0 11px #b87bff75, 0 0 18px #60dfff52; }
+#seg-bubble > button.active { border-width: 1.5px; }
+@keyframes bubble-spectrum {
+  from { background-position: 0% 50%; }
+  to { background-position: 220% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble-swatch.iridescent { animation: none; }
+}
 .row-slider { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .row-slider .slider { flex: 1; }
 

@@ -93,6 +93,24 @@ export class PetStateMachine {
     this.lastLinkedLetter = letter;
     return letter;
   }
+  onGamepadInput(label) {
+    if (typeof label !== 'string' || !label || this.standbyMode || this.dragging || this.edgePeek) return;
+    if (!this.prefs.keyboard || this.prefs.showKeyChips === false || this.prefs.privacyMode) return;
+    const now = performance.now();
+    this.wake(now);
+    this.lastVisual = now;
+    this.wellness?.recordActivity(now);
+    const kbBox = this.assets.layers.keyboard.box;
+    const spread = (Math.random() - 0.5) * Math.min(24, kbBox[2] * 0.12);
+    this.effects.spawnFloatingLetter(
+      label.slice(0, 2),
+      clamp(kbBox[0] + kbBox[2] * 0.5 + spread, kbBox[0] + 18, kbBox[0] + kbBox[2] - 18),
+      kbBox[1] + 2,
+      'gamepad',
+      this.prefs.keyBubbleStyle || 'classic'
+    );
+    this.emitEvent('pet:gamepad-input', { label });
+  }
   setModel(model) {
     this.model = model;
     this.model?.setOnHandoverStage?.(stage => {
@@ -205,6 +223,21 @@ export class PetStateMachine {
       case 'pet': this.pet(true); break;
       case 'poke': this.poked('nose'); break;
       case 'yarn': this.playToy(); break;
+      case 'spin':
+        this.wake();
+        this.model?.playSpin?.();
+        this.status(`${this.petName()}转圈给你看`);
+        break;
+      case 'angry':
+        this.wake();
+        this.model?.trigger('anger');
+        this.status(`${this.petName()}装作生气`);
+        break;
+      case 'curious':
+        this.wake();
+        this.model?.playCurious?.();
+        this.status(`${this.petName()}好奇地看着你`);
+        break;
       case 'butterfly': this.playButterfly(); break;
       case 'wash': this.playWash(); break;
       case 'yawn': this.playYawn(); break;
@@ -357,7 +390,13 @@ export class PetStateMachine {
       const spread = linked ? (Math.random() - 0.5) * kbBox[2] * 0.28 : (Math.random() - 0.5) * 10;
       const spawnX = clamp(keyObj.cx + spread, kbBox[0] + 18, kbBox[0] + kbBox[2] - 18);
       const spawnY = kbBox[1] + 2 + (Math.random() - 0.5) * 6;
-      this.effects.spawnFloatingLetter(visualLabel, spawnX, spawnY, isGamepad ? `gp_${visualLabel}` : keyObj.type);
+      this.effects.spawnFloatingLetter(
+        visualLabel,
+        spawnX,
+        spawnY,
+        isGamepad ? `gp_${visualLabel}` : keyObj.type,
+        this.prefs.keyBubbleStyle || 'classic'
+      );
     }
 
     const fire = (paw, x) => {

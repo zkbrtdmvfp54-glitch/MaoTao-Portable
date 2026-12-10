@@ -61,6 +61,9 @@ function render(state) {
   $('pet-name').textContent = coatInfo.name;
   $('pet-dot').style.background = coatInfo.color;
   $('fish-balance').textContent = String(w.fish ?? 0);
+  $('sel-eye-style').value = p.eyeStyle || 'auto';
+  $('sel-eye-color').value = p.eyeColor || 'auto';
+  $('sel-fur-length').value = p.furLength || 'auto';
   renderCoatDropdown(p.coat);
 
   // Focus CTA
@@ -108,6 +111,7 @@ function render(state) {
   $('pill-top').classList.toggle('active', Boolean(p.top));
   $('pill-through').classList.toggle('active', Boolean(p.clickThrough));
   $('pill-privacy').classList.toggle('active', Boolean(p.privacyMode));
+  $('pill-auto-edge-snap').classList.toggle('active', p.autoEdgeSnap !== false);
 }
 
 function bindEvents() {
@@ -115,7 +119,7 @@ function bindEvents() {
   const shell = $('qc-shell');
   shell.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
-    if (e.target.closest('button, input, label, a, .qc-note-row, .qc-card-head, .qc-pet-dropdown')) return;
+    if (e.target.closest('button, input, select, label, a, .qc-note-row, .qc-card-head, .qc-pet-dropdown')) return;
     api?.menuDragStart?.();
   });
   window.addEventListener('mouseup', () => api?.menuDragEnd?.());
@@ -204,13 +208,30 @@ function bindEvents() {
   $('pill-top').addEventListener('click', () => setPref('top', !currentState?.prefs?.top));
   $('pill-through').addEventListener('click', () => setPref('clickThrough', !currentState?.prefs?.clickThrough));
   $('pill-privacy').addEventListener('click', () => setPref('privacyMode', !currentState?.prefs?.privacyMode));
+  $('pill-auto-edge-snap').addEventListener('click', () => setPref('autoEdgeSnap', currentState?.prefs?.autoEdgeSnap === false));
+
+  $('sel-eye-style').addEventListener('change', e => setPref('eyeStyle', e.target.value));
+  $('sel-eye-color').addEventListener('change', e => setPref('eyeColor', e.target.value));
+  $('sel-fur-length').addEventListener('change', e => setPref('furLength', e.target.value));
+
+  const donateModal = $('donate-modal');
+  $('btn-donate').addEventListener('click', () => { donateModal.hidden = false; });
+  $('btn-close-donate').addEventListener('click', () => { donateModal.hidden = true; });
+  donateModal.addEventListener('click', e => {
+    if (e.target === donateModal) donateModal.hidden = true;
+  });
 
   // Quit
-  $('btn-quit').addEventListener('click', () => api?.menuCommand?.({ type: 'quit' }));
+  $('btn-quit').addEventListener('click', () => api?.closeMenu?.());
 
   // Escape closes popover
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') api?.closeMenu?.();
+    if (e.key !== 'Escape') return;
+    if (!$('donate-modal').hidden) {
+      $('donate-modal').hidden = true;
+      return;
+    }
+    api?.closeMenu?.();
   });
 }
 

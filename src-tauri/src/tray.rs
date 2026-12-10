@@ -156,6 +156,40 @@ pub fn build_tray_menu<R: Runtime>(
     }
     win_sub.append(&eye_sub)?;
 
+    let pupil_sub = Submenu::new(app, "瞳孔样式", true)?;
+    for (label, val) in [
+        ("跟随默认", "auto"),
+        ("猫眼", "cat"),
+        ("环形", "ring"),
+        ("圆瞳", "round"),
+        ("竖瞳", "slit"),
+        ("困倦", "sleepy"),
+        ("星形", "star"),
+    ] {
+        pupil_sub.append(&CheckMenuItem::with_id(
+            app,
+            format!("set:eyeStyle:{val}"),
+            label,
+            true,
+            prefs.eye_style == val,
+            None::<&str>,
+        )?)?;
+    }
+    win_sub.append(&pupil_sub)?;
+
+    let fur_sub = Submenu::new(app, "毛长", true)?;
+    for (label, val) in [("跟随花色", "auto"), ("短毛", "short"), ("蓬松长毛", "long")] {
+        fur_sub.append(&CheckMenuItem::with_id(
+            app,
+            format!("set:furLength:{val}"),
+            label,
+            true,
+            prefs.fur_length == val,
+            None::<&str>,
+        )?)?;
+    }
+    win_sub.append(&fur_sub)?;
+
     let acc_sub = Submenu::new(app, "头部配饰", true)?;
     for (label, val) in [
         ("无配饰", "none"),
@@ -244,6 +278,14 @@ pub fn build_tray_menu<R: Runtime>(
         "关闭时隐藏至托盘",
         true,
         prefs.hide_on_close,
+        None::<&str>,
+    )?)?;
+    win_sub.append(&CheckMenuItem::with_id(
+        app,
+        "toggle:autoEdgeSnap",
+        "拖动到屏幕边缘时自动收纳",
+        true,
+        prefs.auto_edge_snap,
         None::<&str>,
     )?)?;
     menu.append(&win_sub)?;

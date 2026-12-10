@@ -70,6 +70,8 @@ async function start() {
   const state = new PetStateMachine(assets, keyboard, new SoundManager(), new Effects(), notify);
   state.setEventBus(eventBus);
   state.setModel(model);
+  const onGamepadInput = event => state.onGamepadInput(event.detail?.label);
+  window.addEventListener('maotao:gamepad-input', onGamepadInput);
   state.onFocusComplete = () => api.finishFocus();
   renderer = new PetRenderer(canvas, assets, state, model);
   let maskRevision = 0;
@@ -190,7 +192,10 @@ async function start() {
       api.setHitMask(renderer.silhouette());
     }, 260);
   });
-  window.addEventListener('beforeunload', () => model?.destroy(), { once: true });
+  window.addEventListener('beforeunload', () => {
+    window.removeEventListener('maotao:gamepad-input', onGamepadInput);
+    model?.destroy();
+  }, { once: true });
   let previous = performance.now();
   let previousToyVisible = model?.toyVisible?.() ?? false;
   let previousEdgeTransition = false;

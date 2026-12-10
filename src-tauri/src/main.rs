@@ -29,7 +29,7 @@ const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 318.0;
-const MENU_H: f64 = 586.0;
+const MENU_H: f64 = 620.0;
 
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
     if !keyboard_visible {
@@ -100,6 +100,7 @@ struct InnerState {
     last_cursor: Option<(f64, f64)>,
     last_sent: Instant,
     confirming_input: bool,
+    input_resume_requested: bool,
 }
 
 struct AppState(Mutex<InnerState>);
@@ -512,13 +513,41 @@ fn send_prefs(app: &AppHandle) {
     push_menu_state(app);
 }
 
-fn stop_input(app: &AppHandle) {
+fn stop_input(app: &AppHandle, resume_when_ready: bool) {
     let was = input_hook::is_active();
+    if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+        if !resume_when_ready {
+            guard.input_resume_requested = false;
+        } else if was {
+            guard.input_resume_requested = true;
+        }
+    }
     let _ = input_hook::set_active(false);
     if was {
         let _ = app.emit_to("pet", "pet:action", "input-off");
     }
     push_menu_state(app);
+}
+
+fn resume_input_if_ready(app: &AppHandle) {
+    let resume_requested = {
+        let st = app.state::<AppState>();
+        st.0.lock()
+            .map(|guard| guard.input_resume_requested && !guard.store.prefs.standby_mode)
+            .unwrap_or(false)
+    };
+    let visible = app.get_webview_window("pet")
+        .and_then(|win| win.is_visible().ok())
+        .unwrap_or(false);
+    if !resume_requested || !visible || !input_hook::unavailable_reason().is_empty() {
+        return;
+    }
+    if input_hook::set_active(true).is_ok() {
+        if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+            guard.input_resume_requested = false;
+        }
+        let _ = app.emit_to("pet", "pet:action", "input-on");
+    }
 }
 
 fn apply_set(app: &AppHandle, key: &str, value: Value) {
@@ -528,8 +557,10 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
         }
         return;
     }
+    let resume_input_after_standby = key == "standbyMode" && value.as_bool() == Some(false);
+    let disable_auto_edge_snap = key == "autoEdgeSnap" && value.as_bool() == Some(false);
     if key == "standbyMode" && value.as_bool() == Some(true) {
-        stop_input(app);
+        stop_input(app, true);
         let st = app.state::<AppState>();
         let mut guard = st.0.lock().unwrap();
         if guard.store.prefs.focus_mode {
@@ -575,8 +606,14 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
             let _ = win.set_always_on_top(top_val);
         }
     }
+    if disable_auto_edge_snap {
+        restore_edge_peek(app);
+    }
     if key == "size" || key == "scale" || key == "keyboard" || key == "numpad" || key == "companionEnabled" {
         place_pet(app, if has_pos { "restore" } else { "dock" });
+    }
+    if resume_input_after_standby {
+        resume_input_if_ready(app);
     }
     send_prefs(app);
 }
@@ -607,6 +644,7 @@ fn show_pet(app: &AppHandle) {
         let _ = win.show();
         let _ = win.set_always_on_top(top);
     }
+    resume_input_if_ready(app);
     push_menu_state(app);
 }
 
@@ -620,7 +658,7 @@ fn hide_pet(app: &AppHandle) {
         guard.ignored = true;
         guard.drag = None;
     }
-    stop_input(app);
+    stop_input(app, true);
 }
 
 fn toggle_pet(app: &AppHandle) {
@@ -733,7 +771,7 @@ fn toggle_input(app: &AppHandle) {
         return;
     }
     if input_hook::is_active() {
-        stop_input(app);
+        stop_input(app, false);
         return;
     }
     {
@@ -761,6 +799,9 @@ fn toggle_input(app: &AppHandle) {
                     .unwrap_or(false);
                 if visible {
                     if input_hook::set_active(true).is_ok() {
+                        if let Ok(mut guard) = app_clone.state::<AppState>().0.lock() {
+                            guard.input_resume_requested = true;
+                        }
                         let _ = app_clone.emit_to("pet", "pet:action", "input-on");
                     } else {
                         app_clone
@@ -1152,14 +1193,23 @@ fn pet_drag_end(app: AppHandle) {
             return;
         }
     }
-    let (wx, wy, ww, wh, dpr) = monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
-    let actual = Position { x: pos.x, y: pos.y };
-    let viewport = {
+    let (viewport, auto_edge_snap) = {
         let st = app.state::<AppState>();
         let guard = st.0.lock().unwrap();
-        pet_viewport_for(&guard.store.prefs)
+        (
+            pet_viewport_for(&guard.store.prefs),
+            guard.store.prefs.auto_edge_snap,
+        )
     };
+    let actual = Position { x: pos.x, y: pos.y };
     let restore = scene_origin_from_viewport(actual.clone(), size, viewport);
+    if !auto_edge_snap {
+        if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+            guard.store.set_value("position", serde_json::json!({ "x": restore.x, "y": restore.y }));
+        }
+        return;
+    }
+    let (wx, wy, ww, wh, dpr) = monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
     let threshold = (26.0 * dpr).round() as i32;
     let left_gap = (pos.x - wx).abs();
     let right_gap = (wx + ww - (pos.x + size.width as i32)).abs();
@@ -1615,6 +1665,7 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
                 "numpad" => !g.store.prefs.numpad,
                 "top" => !g.store.prefs.top,
                 "hideOnClose" => !g.store.prefs.hide_on_close,
+                "autoEdgeSnap" => !g.store.prefs.auto_edge_snap,
                 "sound" => !g.store.prefs.sound,
                 "keySound" => !g.store.prefs.key_sound,
                 _ => return,
@@ -1922,6 +1973,7 @@ fn main() {
                 last_cursor: None,
                 last_sent: Instant::now(),
                 confirming_input: false,
+                input_resume_requested: false,
             })));
 
             input_hook::set_privacy(privacy);
@@ -1984,7 +2036,11 @@ fn main() {
             });
 
             if !standby && input_hook::unavailable_reason().is_empty() {
-                let _ = input_hook::set_active(true);
+                if input_hook::set_active(true).is_ok() {
+                    if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+                        guard.input_resume_requested = true;
+                    }
+                }
             }
 
             // Setup pet window placement & close behavior

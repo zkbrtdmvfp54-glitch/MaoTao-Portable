@@ -27,6 +27,32 @@
       <span>衣柜</span>
     </button>
   </header>
+  <div class="qc-appearance" aria-label="快速调整猫咪外观">
+    <select id="sel-eye-style" aria-label="瞳孔样式" title="瞳孔样式">
+      <option value="auto">瞳形 跟随</option>
+      <option value="cat">瞳形 猫眼</option>
+      <option value="ring">瞳形 环形</option>
+      <option value="round">瞳形 圆瞳</option>
+      <option value="slit">瞳形 竖瞳</option>
+      <option value="sleepy">瞳形 困倦</option>
+      <option value="star">瞳形 星形</option>
+    </select>
+    <select id="sel-eye-color" aria-label="瞳孔颜色" title="瞳孔颜色">
+      <option value="auto">瞳色 跟随</option>
+      <option value="gold">瞳色 金色</option>
+      <option value="emerald">瞳色 翠绿</option>
+      <option value="blue">瞳色 海蓝</option>
+      <option value="amber">瞳色 琥珀</option>
+      <option value="odd">瞳色 鸳鸯</option>
+      <option value="violet">瞳色 紫色</option>
+      <option value="rose">瞳色 粉色</option>
+    </select>
+    <select id="sel-fur-length" aria-label="猫咪毛长" title="猫咪毛长">
+      <option value="auto">毛长 跟随</option>
+      <option value="short">毛长 短毛</option>
+      <option value="long">毛长 长毛</option>
+    </select>
+  </div>
 
   <!-- Row 2: Primary Black Focus CTA -->
   <button type="button" class="qc-focus-cta" id="btn-focus-cta">
@@ -118,6 +144,7 @@
         <button type="button" class="qc-pill" id="pill-top"><i class="dot"></i>置顶</button>
         <button type="button" class="qc-pill" id="pill-through"><i class="dot"></i>穿透</button>
         <button type="button" class="qc-pill" id="pill-privacy"><i class="dot"></i>隐私</button>
+        <button type="button" class="qc-pill" id="pill-auto-edge-snap" title="拖动小猫靠近屏幕边缘时自动收纳"><i class="dot"></i>吸附</button>
       </div>
     </div>
   </section>
@@ -125,8 +152,17 @@
   <!-- Row 7: Footer -->
   <footer class="qc-footer">
     <button type="button" class="qc-all-btn" id="btn-open-console">⚙ 全部设置…</button>
+    <button type="button" class="qc-donate-btn" id="btn-donate" title="查看赞赏码" aria-label="查看赞赏码">♡</button>
     <button type="button" class="qc-quit-btn" id="btn-quit">退出</button>
   </footer>
+</div>
+<div class="qc-donate-backdrop" id="donate-modal" hidden>
+  <div class="qc-donate-dialog" role="dialog" aria-modal="true" aria-labelledby="donate-title">
+    <button type="button" class="qc-donate-close" id="btn-close-donate" aria-label="关闭赞赏码">×</button>
+    <strong id="donate-title">赞赏毛桃</strong>
+    <img src="donate-qr.jpg" alt="毛桃赞赏二维码">
+    <span>感谢你支持毛桃继续开发</span>
+  </div>
 </div>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="menu.js"></script>

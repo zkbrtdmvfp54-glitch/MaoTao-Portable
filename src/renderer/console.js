@@ -27,11 +27,11 @@ let stateCache = null;
 function setPref(key, value) {
   if (stateCache?.prefs) {
     stateCache.prefs[key] = value;
-    renderState(stateCache);
+    render(stateCache);
   }
   Promise.resolve(api?.menuCommand?.({ type: 'set', key, value }))
     .then(() => api?.getMenuState?.())
-    .then(s => { if (s) renderState(s); })
+    .then(s => { if (s) render(s); })
     .catch(() => {});
 }
 
@@ -124,6 +124,7 @@ function render(state) {
   // Face / fur
   document.querySelectorAll('#seg-fur button').forEach(b => b.classList.toggle('active', b.dataset.fur === (p.furLength || 'auto')));
   document.querySelectorAll('#seg-eye-color button').forEach(b => b.classList.toggle('active', b.dataset.eye === (p.eyeColor || 'auto')));
+  document.querySelectorAll('#seg-eye-style button').forEach(b => b.classList.toggle('active', b.dataset.eyeStyle === (p.eyeStyle || 'auto')));
   document.querySelectorAll('#seg-eye-hi button').forEach(b => b.classList.toggle('active', b.dataset.hi === (p.eyeHighlight || 'sparkle')));
   document.querySelectorAll('#seg-gloves button').forEach(b => b.classList.toggle('active', b.dataset.glove === (p.pawGloves || 'auto')));
   $('chk-whiskers').checked = p.showWhiskers !== false;
@@ -201,6 +202,7 @@ function render(state) {
   $('chk-autostart').checked = Boolean(p.launchAtStartup);
   $('chk-powersave').checked = Boolean(p.powerSave);
   $('chk-idle-fps').checked = p.idleFpsThrottle !== false;
+  $('chk-auto-edge-snap').checked = p.autoEdgeSnap !== false;
 
   // Cursor Studio state
   if ($('chk-cursor-enabled')) {
@@ -263,6 +265,7 @@ function bindEvents() {
   // Face / fur
   document.querySelectorAll('#seg-fur button').forEach(b => b.addEventListener('click', () => setPref('furLength', b.dataset.fur)));
   document.querySelectorAll('#seg-eye-color button').forEach(b => b.addEventListener('click', () => setPref('eyeColor', b.dataset.eye)));
+  document.querySelectorAll('#seg-eye-style button').forEach(b => b.addEventListener('click', () => setPref('eyeStyle', b.dataset.eyeStyle)));
   document.querySelectorAll('#seg-eye-hi button').forEach(b => b.addEventListener('click', () => setPref('eyeHighlight', b.dataset.hi)));
   document.querySelectorAll('#seg-gloves button').forEach(b => b.addEventListener('click', () => setPref('pawGloves', b.dataset.glove)));
   $('chk-whiskers').addEventListener('change', e => setPref('showWhiskers', e.target.checked));
@@ -424,6 +427,7 @@ function bindEvents() {
   $('chk-autostart').addEventListener('change', e => api?.setAutostart?.(e.target.checked));
   $('chk-powersave').addEventListener('change', e => setPref('powerSave', e.target.checked));
   $('chk-idle-fps').addEventListener('change', e => setPref('idleFpsThrottle', e.target.checked));
+  $('chk-auto-edge-snap').addEventListener('change', e => setPref('autoEdgeSnap', e.target.checked));
   initCursorStudio();
 
   const setStatus = msg => { $('backup-status').textContent = msg; };

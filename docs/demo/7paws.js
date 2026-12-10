@@ -6940,6 +6940,22 @@ return {
     S.angerUntil = t + 2800; S.anger = Math.max(S.anger, 0.42);
     S.pet = false; S.happyUntil = 0; S.act = null; S.rate = 0;
   },
+  playCurious(durationMs = 2400) {
+    const t = performance.now();
+    wake(t);
+    S.lastKey = S.lastMouse = -1e9;
+    S.rate = 0;
+    S.curiousUntil = Math.max(S.curiousUntil, t + durationMs);
+  },
+  playSpin() {
+    const t = performance.now();
+    wake(t);
+    S.lastKey = S.lastMouse = -1e9;
+    S.rate = 0;
+    S.spinning = true;
+    S.spin = 0;
+    S.nextAct = t + 7000;
+  },
   toyVisible() { return yarn.visible; },
   pickToy(x, y) {
     if (!yarn.visible || !stageEl.clientWidth || !stageEl.clientHeight) return false;

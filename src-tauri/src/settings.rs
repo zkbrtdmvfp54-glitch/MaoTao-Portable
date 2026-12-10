@@ -176,6 +176,7 @@ pub struct Preferences {
     pub focus_minutes: u32,
     pub break_minutes: u32,
     pub hide_on_close: bool,
+    pub auto_edge_snap: bool,
     pub launch_at_startup: bool,
     pub key_switch: String,
     pub key_pitch: f64,
@@ -249,6 +250,7 @@ impl Default for Preferences {
             focus_minutes: 25,
             break_minutes: 5,
             hide_on_close: true,
+            auto_edge_snap: true,
             launch_at_startup: false,
             key_switch: "brown".into(),
             key_pitch: 0.0,
@@ -681,6 +683,7 @@ impl SettingsStore {
             "privacyMode" => value.as_bool().map(|v| self.prefs.privacy_mode = v).is_some(),
             "clickThrough" => value.as_bool().map(|v| self.prefs.click_through = v).is_some(),
             "hideOnClose" => value.as_bool().map(|v| self.prefs.hide_on_close = v).is_some(),
+            "autoEdgeSnap" => value.as_bool().map(|v| self.prefs.auto_edge_snap = v).is_some(),
             "launchAtStartup" => value.as_bool().map(|v| self.prefs.launch_at_startup = v).is_some(),
             "keySwitch" => value
                 .as_str()

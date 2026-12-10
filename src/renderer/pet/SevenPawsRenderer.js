@@ -197,6 +197,14 @@ export class SevenPawsRenderer {
     this.api.playTilt?.();
   }
 
+  playCurious() {
+    this.api.playCurious?.();
+  }
+
+  playSpin() {
+    this.api.playSpin?.();
+  }
+
   playEar() {
     this.api.playEar?.();
   }

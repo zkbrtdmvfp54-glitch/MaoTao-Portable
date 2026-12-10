@@ -28,7 +28,7 @@ html, body {
   width: 100%; height: 34px; padding: 0 10px;
   background: #fffdf9; border: 1px solid #e6decb; border-radius: 12px;
   display: flex; align-items: center; gap: 7px; cursor: pointer;
-  font: 600 13px/1 inherit; color: #1f1c18;
+  font: 600 13px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #1f1c18;
   transition: border-color .15s, background .15s;
 }
 .qc-pet-btn:hover { border-color: #d0c4ad; background: #fff; }
@@ -51,7 +51,7 @@ html, body {
 .qc-pet-opt {
   display: flex; align-items: center; gap: 6px; padding: 6px 8px;
   border: 1px solid transparent; border-radius: 8px; background: transparent;
-  font: 500 12px/1 inherit; color: #2b2620; cursor: pointer; text-align: left;
+  font: 500 12px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #2b2620; cursor: pointer; text-align: left;
 }
 .qc-pet-opt:hover { background: #f4efe4; }
 .qc-pet-opt.active { background: #191816; color: #fff; }
@@ -61,17 +61,30 @@ html, body {
   height: 34px; padding: 0 11px; flex-shrink: 0;
   background: #fff6df; border: 1px solid #f0d79a; border-radius: 12px;
   display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
-  font: 700 12.5px/1 inherit; color: #a16207;
+  font: 700 12.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #a16207;
   transition: transform .12s, background .15s;
 }
 .qc-fish-btn:hover { background: #ffefc8; transform: translateY(-1px); }
+
+.qc-appearance {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.qc-appearance select {
+  width: 100%; height: 27px; min-width: 0; padding: 0 5px;
+  border: 1px solid #e6decb; border-radius: 8px; background: #fffdf9;
+  color: #5b5347; font: 500 10.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+.qc-appearance select:focus-visible { outline: 2px solid #bca77f; outline-offset: 1px; }
 
 /* Primary Focus CTA */
 .qc-focus-cta {
   height: 42px; padding: 0 14px; border: none; border-radius: 13px;
   background: #141311; color: #fff; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between;
-  font: 600 13.5px/1 inherit; transition: background .15s, transform .12s;
+  font: 600 13.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; transition: background .15s, transform .12s;
 }
 .qc-focus-cta:hover { background: #262420; }
 .qc-focus-cta:active { transform: scale(0.985); }
@@ -89,7 +102,7 @@ html, body {
   height: 52px; border: 1px solid transparent; border-radius: 12px;
   background: #f2ede2; color: #433c33; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  font: 600 11.5px/1 inherit; transition: all .14s;
+  font: 600 11.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; transition: all .14s;
 }
 .qc-tile:hover { background: #ebe4d5; }
 .qc-tile.active { background: #191816; color: #fff; }
@@ -103,14 +116,14 @@ html, body {
 }
 .qc-card-head {
   display: flex; align-items: center; justify-content: space-between;
-  font: 600 12.5px/1 inherit; color: #24201b; cursor: pointer;
+  font: 600 12.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #24201b; cursor: pointer;
 }
 .qc-card-head:hover { color: #b46914; }
 .qc-arrow { color: #9c9282; font-size: 14px; }
 .qc-mini-toggle {
   display: flex; align-items: center; justify-content: space-between;
   padding: 4px 7px; background: #f4efe4; border-radius: 9px;
-  font: 500 11px/1 inherit; color: #5c5346; cursor: pointer;
+  font: 500 11px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #5c5346; cursor: pointer;
 }
 .qc-mini-toggle input { display: none; }
 .qc-switch {
@@ -137,7 +150,7 @@ html, body {
 .qc-note-sub { font-size: 11px; color: #8c8272; }
 .qc-note-cta {
   padding: 4px 9px; border-radius: 999px; background: #f4efe4;
-  font: 600 11px/1 inherit; color: #2b2620;
+  font: 600 11px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #2b2620;
 }
 
 /* 4-Row Controls Group */
@@ -146,21 +159,21 @@ html, body {
   display: flex; flex-direction: column; gap: 7px;
 }
 .qc-ctrl-row { display: flex; align-items: center; gap: 8px; }
-.qc-ctrl-lbl { width: 28px; font: 600 11.5px/1 inherit; color: #6c6356; flex-shrink: 0; }
+.qc-ctrl-lbl { width: 28px; font: 600 11.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #6c6356; flex-shrink: 0; }
 .qc-seg {
   flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px;
   padding: 2px; background: #e8e1d3; border-radius: 9px;
 }
 .qc-seg button {
   height: 24px; border: none; border-radius: 7px; background: transparent;
-  font: 600 11px/1 inherit; color: #5b5347; cursor: pointer; transition: all .12s;
+  font: 600 11px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #5b5347; cursor: pointer; transition: all .12s;
 }
 .qc-seg button.active { background: #fff; color: #191816; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
 
 .qc-pills { flex: 1; display: flex; align-items: center; gap: 5px; }
 .qc-pill {
   flex: 1; height: 26px; padding: 0 6px; border: 1px solid #e2dacb; border-radius: 8px;
-  background: #fffdf9; font: 600 11px/1 inherit; color: #6e6558; cursor: pointer;
+  background: #fffdf9; font: 600 11px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #6e6558; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
 }
 .qc-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: #c5bdb0; display: inline-block; }
@@ -176,12 +189,36 @@ html, body {
 .qc-footer { display: flex; align-items: center; gap: 8px; }
 .qc-all-btn {
   flex: 1; height: 34px; border: 1px solid #e4dccb; border-radius: 11px;
-  background: #fffdf9; font: 600 12.5px/1 inherit; color: #1f1c18; cursor: pointer;
+  background: #fffdf9; font: 600 12.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #1f1c18; cursor: pointer;
   transition: background .14s;
 }
 .qc-all-btn:hover { background: #fff; border-color: #cfc4ae; }
 .qc-quit-btn {
   width: 56px; height: 34px; border: none; border-radius: 11px;
-  background: transparent; font: 600 12.5px/1 inherit; color: #786e60; cursor: pointer;
+  background: transparent; font: 600 12.5px/1 "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif; color: #786e60; cursor: pointer;
 }
 .qc-quit-btn:hover { background: #efe9dc; color: #b91c1c; }
+.qc-donate-btn {
+  width: 34px; height: 34px; border: 1px solid #e4dccb; border-radius: 10px;
+  background: #fff6df; color: #a16207; font-family: inherit; font-size: 20px;
+  font-weight: 700; line-height: 1; cursor: pointer;
+}
+.qc-donate-btn:hover { background: #ffefc8; }
+.qc-donate-backdrop {
+  position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+  padding: 18px; border-radius: 18px; background: rgba(24, 20, 14, 0.42); cursor: default;
+}
+.qc-donate-backdrop[hidden] { display: none; }
+.qc-donate-dialog {
+  position: relative; width: 228px; padding: 18px 16px 15px; border: 1px solid #e7dfd0;
+  border-radius: 16px; background: #fffdf9; box-shadow: 0 12px 32px rgba(24, 20, 14, 0.22);
+  display: flex; flex-direction: column; align-items: center; gap: 9px; cursor: default;
+  font-size: 12px; color: #5b5347;
+}
+.qc-donate-dialog strong { color: #1f1c18; font-size: 14px; }
+.qc-donate-dialog img { width: 174px; height: 174px; object-fit: contain; border-radius: 6px; }
+.qc-donate-close {
+  position: absolute; top: 7px; right: 9px; width: 27px; height: 27px; border: 0;
+  border-radius: 8px; background: transparent; color: #786e60; font-size: 20px; cursor: pointer;
+}
+.qc-donate-close:hover { background: #efe9dc; color: #1f1c18; }

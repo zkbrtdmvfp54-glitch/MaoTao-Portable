@@ -14,7 +14,7 @@
     <div class="con-brand">
       <span class="con-logo">🍑</span>
       <strong>毛桃</strong>
-      <span class="con-ver" id="con-version">v2.1.0</span>
+      <span class="con-ver" id="con-version">v2.1.8</span>
     </div>
     <nav class="con-nav" id="con-nav">
       <button type="button" class="con-nav-item active" data-tab="appearance">🐱 伙伴外观</button>
@@ -156,6 +156,20 @@
               <button type="button" data-eye="blue">海蓝</button>
               <button type="button" data-eye="amber">琥珀</button>
               <button type="button" data-eye="odd">鸳鸯眼</button>
+              <button type="button" data-eye="violet">紫罗兰</button>
+              <button type="button" data-eye="rose">樱花粉</button>
+            </div>
+          </div>
+          <div class="row-inline">
+            <span>瞳孔样式</span>
+            <div class="seg-inline wrap" id="seg-eye-style">
+              <button type="button" data-eye-style="auto">跟随</button>
+              <button type="button" data-eye-style="cat">猫眼</button>
+              <button type="button" data-eye-style="ring">环形</button>
+              <button type="button" data-eye-style="round">圆瞳</button>
+              <button type="button" data-eye-style="slit">竖瞳</button>
+              <button type="button" data-eye-style="sleepy">困倦</button>
+              <button type="button" data-eye-style="star">星形</button>
             </div>
           </div>
           <div class="row-inline">
@@ -442,9 +456,15 @@
           <div class="row-inline">
             <span>按键气泡样式</span>
             <div class="seg-inline" id="seg-bubble">
-              <button type="button" data-bubble="classic">默认暖白</button>
-              <button type="button" data-bubble="xmas">圣诞暖铃</button>
-              <button type="button" data-bubble="iridescent">幻彩琉璃</button>
+              <button type="button" data-bubble="classic">
+                <i class="bubble-swatch classic" aria-hidden="true">Aa</i><span>默认暖白</span>
+              </button>
+              <button type="button" data-bubble="xmas">
+                <i class="bubble-swatch xmas" aria-hidden="true">Aa</i><span>圣诞暖铃</span>
+              </button>
+              <button type="button" data-bubble="iridescent">
+                <i class="bubble-swatch iridescent" aria-hidden="true">Aa</i><span>幻彩琉璃</span>
+              </button>
             </div>
           </div>
           <div class="row-toggle">
@@ -544,6 +564,10 @@
           <div class="row-toggle">
             <div><strong>空闲自适应降帧</strong><small>不敲键时自动降至 20 FPS，打盹时降至 10 FPS</small></div>
             <label class="switch"><input type="checkbox" id="chk-idle-fps"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>拖到屏幕边缘时自动收纳</strong><small>关闭后，拖动小猫到边缘也会停留在原位</small></div>
+            <label class="switch"><input type="checkbox" id="chk-auto-edge-snap"><i></i></label>
           </div>
         </div>
         <div class="card">
