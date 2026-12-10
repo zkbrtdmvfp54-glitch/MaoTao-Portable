@@ -1851,18 +1851,23 @@ let wizardHaloRing = null;
   scarfWrap.rotation.x = Math.PI * 0.52; scarfWrap.scale.set(1.08, 0.90, 1.0);
   const scarfWrapRim = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.185, 14, 36), back('#4a1c1a'));
   scarfWrapRim.rotation.x = Math.PI * 0.52; scarfWrapRim.scale.set(1.08, 0.90, 1.0);
-  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.34, 0.58); tailPanel.rotation.set(-0.22, 0.18, 0.22);
-  const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.09), scarfMat);
-  const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.565, 0.115), back('#4a1c1a'));
-  const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.14;
-  const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st2.position.y = -0.21;
-  tailPanel.add(sTail, sTailRim, st1, st2);
+  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.08, 0.58); tailPanel.rotation.set(-0.22, 0.18, 0.22);
+  const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.09), scarfMat); sTail.position.y = -0.18;
+  const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.385, 0.115), back('#4a1c1a')); sTailRim.position.y = -0.18;
+  const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.32;
+  const tailTip = new THREE.Group(); tailTip.position.set(0, -0.36, 0);
+  const sTip = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.19, 0.085), scarfMat); sTip.position.y = -0.095;
+  const sTipRim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.215, 0.11), back('#4a1c1a')); sTipRim.position.y = -0.095;
+  const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.266, 0.038, 0.096), scarfStripeMat); st2.position.y = -0.11;
+  tailTip.add(sTip, sTipRim, st2);
   for (let i = -1; i <= 1; i++) {
-    const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.10, 6), scarfStripeMat);
-    fringe.position.set(i * 0.075, -0.31, 0);
-    tailPanel.add(fringe);
+    const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.11, 6), scarfStripeMat);
+    fringe.position.set(i * 0.075, -0.22, 0);
+    tailTip.add(fringe);
   }
+  tailPanel.add(sTail, sTailRim, st1, tailTip);
   scarf.add(scarfWrap, scarfWrapRim, tailPanel);
+  scarf.userData = { tailPanel, tailTip, angleZ: 0.22, velZ: 0, tipZ: 0, tipVelZ: 0 };
   neckAccessoriesGroup.add(scarf); accessoryMap.scarf = scarf;
 
   // 6. 迷你巫师尖帽 (wizard — bent indigo cone + gold band + orbiting star halo)
@@ -3022,7 +3027,19 @@ let wizardHaloRing = null;
   const omTassel = new THREE.Mesh(new THREE.ConeGeometry(0.040, 0.11, 10), omGold);
   omTassel.position.set(0, -0.20, 0); omTassel.renderOrder = 5;
   omFront.add(omBody, omBodyR, omStrip, omBadge, omKnot, omTassel);
-  omamori.add(omCord, omCordR, omFront); omamori.userData.pendant = omFront;
+  const omSparkles = [];
+  const omStarMat = flatD('#fff5b8', { transparent: true, opacity: 0.96, depthWrite: false });
+  for (const [idx, [ox, oy, oz, os]] of [
+    [-0.08, 0.09, 0.058, 0.032],
+    [0.09, -0.04, 0.058, 0.028],
+    [-0.02, -0.11, 0.060, 0.024]
+  ].entries()) {
+    const sp = makeStar4(os, omStarMat, 9);
+    sp.position.set(ox, oy, oz);
+    omFront.add(sp);
+    omSparkles.push({ obj: sp, phase: idx * 1.9 });
+  }
+  omamori.add(omCord, omCordR, omFront); omamori.userData = { pendant: omFront, sparkles: omSparkles };
   neckAccessoriesGroup.add(omamori); accessoryMap.omamori = omamori;
 
   // 36. 摸鱼工牌 (workbadge — flat-cel blue lanyard + crisp vertical ID card with blue header & avatar)
@@ -3164,6 +3181,25 @@ let wizardHaloRing = null;
   };
   // 38. 星光魔法披风 (magiccape)
   const magiccape = makeCapeGroup('magiccape', '#3b467a', '#f5c443', '#171c38', true);
+  const mcSparkles = [];
+  const mcGoldStar = flatD('#ffe77a', { transparent: true, opacity: 0.95, depthWrite: false });
+  const mcVioletStar = flatD('#d8b4fe', { transparent: true, opacity: 0.90, depthWrite: false });
+  for (const [idx, [mx, my, mz, mr, isViolet]] of [
+    [-0.74, -0.18, 0.36, 0.046, false],
+    [0.74, -0.18, 0.36, 0.046, false],
+    [-0.86, -0.46, 0.22, 0.038, true],
+    [0.86, -0.46, 0.22, 0.038, true],
+    [-0.52, -0.58, 0.56, 0.040, false],
+    [0.52, -0.58, 0.56, 0.040, false],
+    [-0.96, -0.30, -0.05, 0.036, true],
+    [0.96, -0.30, -0.05, 0.036, true]
+  ].entries()) {
+    const sp = makeStar4(mr, isViolet ? mcVioletStar : mcGoldStar, 9);
+    sp.position.set(mx, my, mz);
+    magiccape.add(sp);
+    mcSparkles.push({ obj: sp, baseY: my, phase: idx * 0.85 });
+  }
+  magiccape.userData = { sparkles: mcSparkles };
   neckAccessoriesGroup.add(magiccape); accessoryMap.magiccape = magiccape;
   // 39. 雪边圣诞小斗篷 (xmascape)
   const xmascape = makeCapeGroup('xmascape', '#c93236', '#fffdf8', '#541216', false);
@@ -6316,6 +6352,58 @@ function frame() {
         sp.obj.rotation.x = Math.cos(t * 0.0022 + sp.phase) * 0.45;
       } else {
         sp.obj.rotation.z = t * 0.0022 + sp.phase;
+      }
+    }
+  }
+  // Omamori plaque golden starlight sparkles
+  const omMesh = accessoryMap.omamori;
+  if (omMesh && omMesh.visible && omMesh.userData?.sparkles) {
+    for (const sp of omMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0062 + sp.phase);
+      sp.obj.scale.setScalar(0.20 + tw * 1.15);
+      sp.obj.rotation.z = t * 0.0025 + sp.phase;
+    }
+  }
+  // Scarf 2-segment spring-damped cloth physics (breeze + typing velocity + lean)
+  const scMesh = accessoryMap.scarf;
+  if (scMesh && scMesh.visible && scMesh.userData?.tailPanel) {
+    const sd = scMesh.userData;
+    const breeze = Math.sin(t * 0.0032) * 0.14 + Math.sin(t * 0.0071) * 0.06;
+    const impulse = (S.rate * 0.032) * Math.sin(t * 0.015) + (S.mouseLean || 0) * 0.16;
+    const targetZ = 0.22 + breeze + impulse;
+    const accZ = (targetZ - sd.angleZ) * 42 - sd.velZ * 6.5;
+    sd.velZ += accZ * dt;
+    sd.angleZ += sd.velZ * dt;
+    sd.tailPanel.rotation.z = sd.angleZ;
+    sd.tailPanel.rotation.x = -0.22 + Math.cos(t * 0.0028) * 0.09 + S.rate * 0.018;
+    const tipTarget = (sd.angleZ - 0.22) * 1.45 + Math.sin(t * 0.0055 - 0.9) * 0.20;
+    const tipAcc = (tipTarget - sd.tipZ) * 36 - sd.tipVelZ * 5.2;
+    sd.tipVelZ += tipAcc * dt;
+    sd.tipZ += sd.tipVelZ * dt;
+    sd.tailTip.rotation.z = sd.tipZ;
+    sd.tailTip.rotation.x = Math.sin(t * 0.0048) * 0.14;
+  }
+  // Magic cape starlight sparkles
+  const mcMesh = accessoryMap.magiccape;
+  if (mcMesh && mcMesh.visible && mcMesh.userData?.sparkles) {
+    for (const sp of mcMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0058 + sp.phase);
+      sp.obj.scale.setScalar(0.25 + tw * 1.20);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0028 + sp.phase) * 0.048;
+      sp.obj.rotation.z = t * 0.0024 + sp.phase;
+    }
+  }
+  // Christmas tree cape twinkling multicolor fairy lights (from cat-hoods.js)
+  for (const hostGrp of [body, cat, head]) {
+    if (!hostGrp) continue;
+    for (let bi = 0; bi < hostGrp.children.length; bi++) {
+      const lights = hostGrp.children[bi]?.userData?.xmasLights;
+      if (lights) {
+        for (const lt of lights) {
+          const tw = 0.5 + 0.5 * Math.sin(t * 0.0068 + lt.phase);
+          lt.mat.color.copy(lt.dimColor).lerp(lt.brightColor, tw);
+          lt.mesh.scale.setScalar(0.84 + tw * 0.34);
+        }
       }
     }
   }
