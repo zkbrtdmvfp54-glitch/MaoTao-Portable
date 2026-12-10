@@ -3352,7 +3352,7 @@ let wizardHaloRing = null;
     snowwings.add(obj);
     swSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 0.92, isShard });
   }
-  snowwings.userData = { sparkles: swSparkles };
+  snowwings.userData.extraSparkles = swSparkles;
   neckAccessoriesGroup.add(snowwings); accessoryMap.snowwings = snowwings;
   // 42. 迷你天使翼 (angelwings)
   const angelwings = makeBackWings('angelwings', '#fffcf5', '#f5c443', '#6e6254', 'angel');
@@ -6342,8 +6342,8 @@ function frame() {
     }
   }
   const swMesh = accessoryMap.snowwings;
-  if (swMesh && swMesh.visible && swMesh.userData?.sparkles) {
-    for (const sp of swMesh.userData.sparkles) {
+  if (swMesh && swMesh.visible && swMesh.userData?.extraSparkles) {
+    for (const sp of swMesh.userData.extraSparkles) {
       const tw = 0.5 + 0.5 * Math.sin(t * 0.0052 + sp.phase);
       sp.obj.scale.setScalar(0.32 + tw * 1.08);
       sp.obj.position.y = sp.baseY + Math.sin(t * 0.0026 + sp.phase) * 0.055;
