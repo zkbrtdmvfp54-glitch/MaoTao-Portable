@@ -301,10 +301,10 @@ let MOUSE_AT = activeLayout.mouseAt.clone();
 let showKeyboard = true;
 LAYOUTS['104'].group.visible = false;
 const mouseGroup = new THREE.Group(); mouseGroup.position.copy(MOUSE_AT); scene.add(mouseGroup);
-// Sculpted ergonomic 3D Cartoon Gamepad (scaled 1.42x, rotated 180° facing the cat, tilted +0.46 toward camera so all face buttons are clearly visible!)
+// Sculpted ergonomic 3D Cartoon Gamepad (scaled 1.42x, rotated 180° facing the cat, gentle +0.12rad tabletop tilt)
 const gamepadGroup = new THREE.Group();
-gamepadGroup.position.set(0, 0.28, KB.z0 + 0.44);
-gamepadGroup.rotation.set(0.46, Math.PI, 0);
+gamepadGroup.position.set(0, 0.20, KB.z0 + 0.44);
+gamepadGroup.rotation.set(0.12, Math.PI, 0);
 gamepadGroup.scale.setScalar(1.42);
 gamepadGroup.visible = false;
 scene.add(gamepadGroup);
