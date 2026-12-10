@@ -1655,11 +1655,15 @@
       depth: 0.055, bevelEnabled: true, bevelThickness: 0.058, bevelSize: 0.036, bevelSegments: 5
     });
     starGeo.center();
-    var topStar = new T.Mesh(starGeo, goldMat); topStar.position.set(0, 0.58, 0.03);
-    var topStarRim = new T.Mesh(starGeo, goldRim); topStarRim.position.copy(topStar.position); topStarRim.scale.set(1.13, 1.13, 1.22);
+    var starPivot = new T.Group();
+    starPivot.position.set(0, 0.58, 0.03);
+    var topStar = new T.Mesh(starGeo, goldMat); topStar.position.set(0, 0, 0);
+    var topStarRim = new T.Mesh(starGeo, goldRim); topStarRim.position.set(0, 0, 0); topStarRim.scale.set(1.13, 1.13, 1.22);
     var shine = new T.Mesh(new T.SphereGeometry(0.038, 10, 8), shineMat);
-    shine.scale.set(1.15, 0.85, 0.5); shine.position.set(-0.08, 0.66, 0.115);
-    g.add(topStar, topStarRim, shine);
+    shine.scale.set(1.15, 0.85, 0.5); shine.position.set(-0.08, 0.08, 0.085);
+    starPivot.add(topStar, topStarRim, shine);
+    g.add(starPivot);
+    g.userData.spinStar = starPivot;
     return g;
   });
 

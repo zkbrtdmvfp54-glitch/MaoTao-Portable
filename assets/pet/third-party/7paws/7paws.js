@@ -2836,13 +2836,30 @@ let wizardHaloRing = null;
   ccGem.position.set(0, 0.015, 0.275); ccGem.scale.set(0.84, 1.18, 0.48); ccGem.renderOrder = 7;
   const ccGemHi = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), ccSnow);
   ccGemHi.position.set(-0.012, 0.032, 0.302); ccGemHi.renderOrder = 8;
-  // Crisp 6-point white snowflake perched atop the center spire + tiny sparkles
+  // Crisp 6-point white snowflake perched atop the center spire + animated twinkling ice crystals
   const sfCrest = makeSnow6(0.115, ccSnow, 8);
   sfCrest.position.set(0, 0.46, 0.245);
   crystalcrown.add(ccGem, ccGemHi, sfCrest);
-  for (const [sx, sy, sz, sr] of [[-0.24, 0.42, 0.14, 0.042], [0.25, 0.40, 0.12, 0.038], [0.15, 0.54, 0.20, 0.032]]) {
-    const st = makeStar4(sr, ccSnow, 8); st.position.set(sx, sy, sz); crystalcrown.add(st);
+  const ccSparkles = [];
+  const ccIceShardMat = flatD('#b8f0ff', { transparent: true, opacity: 0.9, depthWrite: false });
+  for (const [idx, [sx, sy, sz, sr, isShard]] of [
+    [-0.26, 0.42, 0.16, 0.050, false],
+    [0.27, 0.40, 0.14, 0.046, false],
+    [0.16, 0.56, 0.22, 0.038, false],
+    [-0.16, 0.54, 0.20, 0.036, false],
+    [-0.34, 0.26, 0.18, 0.032, true],
+    [0.34, 0.28, 0.18, 0.032, true],
+    [0.0, 0.62, 0.24, 0.034, true]
+  ].entries()) {
+    const obj = isShard
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), ccIceShardMat)
+      : makeStar4(sr, ccSnow, 8);
+    obj.position.set(sx, sy, sz);
+    obj.renderOrder = 9;
+    crystalcrown.add(obj);
+    ccSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 1.15, isShard });
   }
+  crystalcrown.userData = { sfCrest, sparkles: ccSparkles };
   accessoriesGroup.add(crystalcrown); accessoryMap.crystalcrown = crystalcrown;
 
   // 32. 圣诞冬青丝绒蝴蝶结 (hollybow — MumuDesk-faithful flat-cel velvet red bow + gold torus trim + 4 dark-green holly leaves + snow cushion + 3 berries + dangling gold bell)
@@ -6247,6 +6264,31 @@ function frame() {
       }
     }
     shoulderW.copy(SHOULDER[side]); shoulderW.x += sx * shoulderW.y - 0.14 * loaf; shoulderW.z += fwd * shoulderW.y + 0.12 * loaf; shoulderW.y = shoulderW.y * (1 - fwd * fwd * 0.35) * squat + breath * 0.02 + bounce * 0.06; drawLimb(p, shoulderW, t);
+  }
+
+  // Accessory live VFX: sparkling ice-crystals on crystalcrown + 360° spinning star on xmas_star
+  const ccMesh = accessoryMap.crystalcrown;
+  if (ccMesh && ccMesh.visible && ccMesh.userData?.sparkles) {
+    if (ccMesh.userData.sfCrest) ccMesh.userData.sfCrest.rotation.z = Math.sin(t * 0.0016) * 0.35;
+    for (const sp of ccMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0055 + sp.phase);
+      const sc = 0.35 + tw * 1.05;
+      sp.obj.scale.setScalar(sc);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0028 + sp.phase) * 0.045;
+      if (sp.isShard) {
+        sp.obj.rotation.y = t * 0.003 + sp.phase;
+        sp.obj.rotation.x = Math.sin(t * 0.002 + sp.phase) * 0.4;
+      } else {
+        sp.obj.rotation.z = t * 0.002 + sp.phase;
+      }
+    }
+  }
+  for (let hi = 0; hi < head.children.length; hi++) {
+    const starPivot = head.children[hi]?.userData?.spinStar;
+    if (starPivot) {
+      starPivot.rotation.y = (t * 0.0026) % (Math.PI * 2);
+      starPivot.position.y = 0.58 + Math.sin(t * 0.0032) * 0.014;
+    }
   }
 
   if (wokHook) wokHook(t, dt);
