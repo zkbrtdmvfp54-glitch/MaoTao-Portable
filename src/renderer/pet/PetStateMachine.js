@@ -347,9 +347,10 @@ export class PetStateMachine {
     this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, keyObj.type);
     const allowChips = this.prefs.showKeyChips !== false && !this.prefs.privacyMode;
     const isGamepad = this.prefs.gamepadMode === 'gamepad';
-    const gpBtns = ['A', 'B', 'X', 'Y', 'LB', 'RB', '▲', '▼', '◀', '▶'];
+    const gpMap = { KeyW: '↑', ArrowUp: '↑', KeyS: '↓', ArrowDown: '↓', KeyA: '←', ArrowLeft: '←', KeyD: '→', ArrowRight: '→' };
+    const gpFace = ['X', 'Y', 'A', 'B', '↑', '↓', '←', '→'];
     const visualLabel = allowChips
-      ? (isGamepad ? gpBtns[(keyObj.id.charCodeAt(0) + keyObj.row) % gpBtns.length] : (label || (linked ? this.linkedVisualLabel(keyObj) : null)))
+      ? (isGamepad ? (gpMap[keyObj.id] || gpFace[(keyObj.id.charCodeAt(0) + keyObj.row) % gpFace.length]) : (label || (linked ? this.linkedVisualLabel(keyObj) : null)))
       : null;
     if (visualLabel) {
       const kbBox = this.assets.layers.keyboard.box;

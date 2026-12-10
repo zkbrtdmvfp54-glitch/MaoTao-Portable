@@ -318,6 +318,7 @@ const gpLedMat = flat('#38f2a8');
 const gpAbxy = [];
 const gpStickL = new THREE.Group();
 const gpStickR = new THREE.Group();
+let gpSimBtn = -1, gpSimUntil = 0, gpSimStickX = 0, gpSimStickZ = 0;
 {
   const makeGamepadShape = (s = 1) => {
     const sh = new THREE.Shape();
@@ -4419,8 +4420,26 @@ function strike(side, x, z, t, key) {
   if (!showKeyboard) return;
   const p = paws[side]; if (!p.landed) land(p, t);
   if (p.mode === 'up') p.pos.copy(UP[side]);
-  p.from.copy(p.pos); p.to.set(x, KEY_TOP + 0.09, z); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
-  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(x, KEY_TOP + 0.12, z); S.hasKeyAim = true;
+  let tx = x, ty = KEY_TOP + 0.09, tz = z;
+  if (gamepadGroup.visible) {
+    ty = 0.60;
+    if (side === 'L') {
+      const btnIdx = Math.abs(Math.round((x + z) * 10)) % 4;
+      const b = gpAbxy[btnIdx];
+      tx = -0.80 + (b ? (btnIdx === 1 ? -0.15 : btnIdx === 2 ? 0.15 : 0) : 0);
+      tz = KB.z0 + 0.56 + (b ? (btnIdx === 0 ? -0.15 : btnIdx === 3 ? 0.15 : 0) : 0);
+      gpSimBtn = btnIdx; gpSimUntil = t + 180;
+    } else {
+      const ang = (x + z) * 3.1;
+      tx = 0.72 + Math.cos(ang) * 0.12;
+      tz = KB.z0 + 0.48 + Math.sin(ang) * 0.12;
+      gpSimStickX = Math.cos(ang) * 0.45;
+      gpSimStickZ = Math.sin(ang) * 0.45;
+      gpSimUntil = t + 180;
+    }
+  }
+  p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
+  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
 }
 function keyDown(code, t = performance.now()) {
   if (!showKeyboard || S.down.has(code)) return; wake(t);
@@ -5569,10 +5588,16 @@ function frame() {
     }
   }
   if (!gpLive && gamepadGroup.visible) {
-    gpStickL.rotation.z = Math.sin(t * 0.0022) * 0.14;
-    gpStickL.rotation.x = Math.cos(t * 0.0017) * 0.10;
-    gpStickR.rotation.z = Math.cos(t * 0.0019) * 0.10;
-    gpStickR.rotation.x = Math.sin(t * 0.0024) * 0.08;
+    const simActive = t < gpSimUntil;
+    for (const b of gpAbxy) {
+      const pressed = simActive && b.idx === gpSimBtn;
+      b.mesh.position.y = b.baseY - (pressed ? 0.032 : 0);
+      b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.65 : 0);
+    }
+    gpStickL.rotation.z = simActive ? gpSimStickX : Math.sin(t * 0.0022) * 0.12;
+    gpStickL.rotation.x = simActive ? gpSimStickZ : Math.cos(t * 0.0017) * 0.09;
+    gpStickR.rotation.z = Math.cos(t * 0.0019) * 0.09;
+    gpStickR.rotation.x = Math.sin(t * 0.0024) * 0.07;
     gpLedMat.color.setHSL(0.42 + 0.04 * Math.sin(t * 0.003), 0.9, 0.62);
   }
 
@@ -6212,7 +6237,12 @@ function frame() {
           p.pos.y += Math.sin(t / 240 + (side === 'L' ? 0 : 1.8)) * 0.004;
         } else {
           p.mode = 'rest';
-          p.pos.lerp(REST[side], ease(9));
+          if (gamepadGroup.visible) {
+            tmpGoal.set(side === 'L' ? -0.76 : 0.72, 0.64, KB.z0 + (side === 'L' ? 0.54 : 0.48));
+            p.pos.lerp(tmpGoal, ease(10));
+          } else {
+            p.pos.lerp(REST[side], ease(9));
+          }
         }
       }
     }
