@@ -118,6 +118,7 @@ export class PetRenderer {
             : keyboard && inside(px, py, keyboard) ? 2 : 1;
         }
       }
+      this.includeOverlayInMask(mask);
       this.mask = mask;
       return mask;
     }
@@ -144,8 +145,31 @@ export class PetRenderer {
       add(2, () => this.state.keyboard.draw(ctx));
       add(3, () => ctx.drawImage(mouse.image, ...mouse.box));
     }
+    this.includeOverlayInMask(mask);
     this.mask = mask;
     return mask;
+  }
+  includeOverlayInMask(mask) {
+    if (typeof document === 'undefined') return;
+    const sceneEl = document.querySelector('#pet-scene');
+    if (!sceneEl) return;
+    const sRect = sceneEl.getBoundingClientRect();
+    if (sRect.width <= 0 || sRect.height <= 0) return;
+    for (const selector of ['#pet-note-cloud.visible', '#pet-daydream.visible']) {
+      const el = document.querySelector(selector);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const x0 = Math.max(0, Math.floor(((r.left - sRect.left) / sRect.width) * GRID_WIDTH) - 1);
+      const x1 = Math.min(GRID_WIDTH - 1, Math.ceil(((r.right - sRect.left) / sRect.width) * GRID_WIDTH) + 1);
+      const y0 = Math.max(0, Math.floor(((r.top - sRect.top) / sRect.height) * GRID_HEIGHT) - 1);
+      const y1 = Math.min(GRID_HEIGHT - 1, Math.ceil(((r.bottom - sRect.top) / sRect.height) * GRID_HEIGHT) + 1);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          if (!mask[y * GRID_WIDTH + x]) mask[y * GRID_WIDTH + x] = 1;
+        }
+      }
+    }
   }
   zone({ x, y }) {
     if (x < 0 || x >= 420 || y < 0 || y >= 340) return 'none';

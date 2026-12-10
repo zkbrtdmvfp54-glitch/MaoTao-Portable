@@ -105,17 +105,26 @@ async function start() {
         }
       }
     }
-    const syncNoteCloud = () => {
+    const syncNoteCloud = (overridePending) => {
       const cloud = document.querySelector('#pet-note-cloud');
       const cntEl = document.querySelector('#pet-note-cnt');
       if (!cloud) return;
-      let pending = 0;
-      try {
-        const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
-        pending = Array.isArray(items) ? items.filter(it => it && !it.done).length : 0;
-      } catch {}
-      cloud.classList.toggle('visible', pending > 0 && next.showNoteFab !== false && !next.clickThrough);
+      let pending = typeof overridePending === 'number' ? overridePending : 0;
+      if (typeof overridePending !== 'number') {
+        try {
+          const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
+          pending = Array.isArray(items) ? items.filter(it => it && !it.done).length : 0;
+        } catch {}
+      }
+      const curPrefs = activePreferences || next;
+      const shouldShow = pending > 0 && curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
+      const wasVisible = cloud.classList.contains('visible');
+      cloud.classList.toggle('visible', shouldShow);
       if (cntEl) cntEl.textContent = String(pending);
+      if (wasVisible !== shouldShow) {
+        if (model) refreshMask();
+        else api.setHitMask(renderer.silhouette());
+      }
       if (!cloud.dataset.bound) {
         cloud.dataset.bound = '1';
         cloud.addEventListener('click', (ev) => {
@@ -123,8 +132,22 @@ async function start() {
           api.openNotes?.();
         });
         window.addEventListener('storage', (ev) => {
-          if (ev.key === 'maotao_quick_notes_v1') syncNoteCloud();
+          if (!ev.key || ev.key === 'maotao_quick_notes_v1') syncNoteCloud();
         });
+        if (typeof BroadcastChannel !== 'undefined') {
+          try {
+            const ch = new BroadcastChannel('maotao_notes_sync');
+            ch.addEventListener('message', (ev) => {
+              syncNoteCloud(typeof ev.data?.pending === 'number' ? ev.data.pending : undefined);
+            });
+          } catch {}
+        }
+        try {
+          window.__TAURI__?.event?.listen?.('maotao:notes-updated', (ev) => {
+            syncNoteCloud(typeof ev.payload?.pending === 'number' ? ev.payload.pending : undefined);
+          });
+        } catch {}
+        setInterval(() => syncNoteCloud(), 1200);
       }
     };
     syncNoteCloud();

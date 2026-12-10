@@ -14,24 +14,35 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     drop-shadow(0 2px 3px rgba(24, 20, 16, 0.22));
 }
 #pet-scene[data-sticker-outline="off"] > canvas:not(#pet) { filter: none; }
-/* Head-top Cloud Todo Reminder Bubble (shown ONLY when active todos exist) */
+/* Head-top Cloud Todo Reminder Bubble (positioned in viewport above cat head, shown ONLY when active todos exist) */
 .pet-note-cloud {
-  position: absolute; left: 50%; top: 3%; transform: translateX(-50%); z-index: 6;
-  padding: 5px 11px; border-radius: 999px; border: 2px solid #e7decb;
+  position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 20;
+  padding: 5px 12px; border-radius: 999px; border: 2px solid #e7decb;
   background: radial-gradient(circle at 30% 25%, #ffffff 0%, #fffaf0 100%);
-  box-shadow: 0 5px 14px rgba(28, 24, 18, 0.18);
-  cursor: pointer; display: none; align-items: center; gap: 4px;
+  box-shadow: 0 4px 12px rgba(28, 24, 18, 0.2);
+  cursor: pointer; display: none; align-items: center; gap: 5px;
   font: 700 12px/1 "Microsoft YaHei UI", sans-serif; color: #b46914;
-  animation: maotao-float 2.4s ease-in-out infinite;
+  animation: maotao-cloud-float 2.4s ease-in-out infinite;
+}
+.pet-note-cloud::before {
+  content: ""; position: absolute; left: 10px; top: -6px;
+  width: 12px; height: 10px; border-radius: 50%; background: #ffffff;
+  border-top: 2px solid #e7decb; border-left: 1.5px solid #e7decb;
+  pointer-events: none;
 }
 .pet-note-cloud::after {
   content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
   width: 8px; height: 8px; border-radius: 50%; background: #fffaf0; border: 1.5px solid #e7decb;
+  pointer-events: none;
 }
 .pet-note-cloud.visible { display: inline-flex; }
-.pet-note-cloud:hover { transform: translateX(-50%) scale(1.08); }
+.pet-note-cloud:hover { animation-play-state: paused; transform: translateX(-50%) scale(1.08); }
 .pet-note-cloud .cloud-ico { font-size: 14px; line-height: 1; }
-.pet-note-cloud .cloud-cnt { font-size: 11px; background: #fef0d5; color: #a15208; padding: 1px 5px; border-radius: 999px; }
+.pet-note-cloud .cloud-cnt { font-size: 11px; background: #fef0d5; color: #a15208; padding: 1px 6px; border-radius: 999px; }
+@keyframes maotao-cloud-float {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
 /* Winter Snow Overlay — tightly masked around cat silhouette so rectangular window edge is never visible */
 .pet-snow-layer {
   position: absolute; left: 22%; right: 22%; top: 8%; bottom: 14%; z-index: 2;

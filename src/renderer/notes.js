@@ -1,5 +1,6 @@
 const KEY = 'maotao_quick_notes_v1';
 let tab = 'todo';
+const notesChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('maotao_notes_sync') : null;
 
 const $ = id => document.getElementById(id);
 function load() {
@@ -7,6 +8,9 @@ function load() {
 }
 function save(items) {
   localStorage.setItem(KEY, JSON.stringify(items));
+  const pending = items.filter(it => it && !it.done).length;
+  try { notesChannel?.postMessage({ type: 'notes-updated', pending }); } catch {}
+  try { window.__TAURI__?.event?.emit?.('maotao:notes-updated', { pending }); } catch {}
 }
 
 function render() {
