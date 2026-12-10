@@ -6394,7 +6394,7 @@ function frame() {
     }
   }
   // Christmas tree cape twinkling multicolor fairy lights (from cat-hoods.js)
-  for (const hostGrp of [body, cat, head]) {
+  for (const hostGrp of [torso, cat, head]) {
     if (!hostGrp) continue;
     for (let bi = 0; bi < hostGrp.children.length; bi++) {
       const lights = hostGrp.children[bi]?.userData?.xmasLights;
