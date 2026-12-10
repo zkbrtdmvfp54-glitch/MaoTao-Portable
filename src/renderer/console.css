@@ -212,11 +212,29 @@ html, body {
   padding: 9px 2px; border-bottom: 1px solid #f2ece1; font-size: 13px;
 }
 .hk-row:last-child { border-bottom: none; }
+.hk-right { display: flex; align-items: center; gap: 6px; }
 .hk-pill {
-  display: inline-block; min-width: 116px; text-align: center; padding: 5px 12px;
+  display: inline-block; min-width: 120px; text-align: center; padding: 5px 12px;
   border: 1px solid #dfd6c3; border-radius: 999px; background: #fffdf9;
-  font: 600 12px/1 "Consolas", monospace; color: #1f1c18;
+  font: 600 12px/1 "Consolas", monospace; color: #1f1c18; cursor: pointer;
 }
+.hk-pill.recording { border-color: #d97706; background: #fffbeb; color: #b45309; }
+.hk-clr {
+  width: 24px; height: 24px; border: 1px solid #e4dccb; border-radius: 50%;
+  background: #fffdf9; color: #8c8272; cursor: pointer; font-size: 13px; line-height: 1;
+}
+.hk-clr:hover { border-color: #f4c2c2; color: #b91c1c; background: #fff5f5; }
+.con-select, .con-input {
+  height: 30px; padding: 0 9px; border: 1px solid #dfd6c3; border-radius: 9px;
+  background: #fffdf9; font: 500 12.5px/1 inherit; color: #1f1c18; outline: none;
+}
+.con-input { flex: 1; }
+.dlg-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.dlg-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  background: #f6f1e6; border-radius: 999px; font-size: 12px; color: #3d372e;
+}
+.dlg-chip button { border: none; background: transparent; color: #8c8272; cursor: pointer; }
 
 /* Backup */
 .backup-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }

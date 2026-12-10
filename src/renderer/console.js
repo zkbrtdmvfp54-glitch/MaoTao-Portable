@@ -120,6 +120,7 @@ function render(state) {
   $('chk-whiskers').checked = p.showWhiskers !== false;
   $('chk-mug').checked = p.showMug !== false;
   $('chk-neon').checked = Boolean(p.keyboardNeon);
+  document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.classList.toggle('active', b.dataset.rgb === (p.keyboardRgbMode || 'wave')));
   $('chk-companion-2').checked = Boolean(p.companionEnabled);
 
   // Studio custom cat
@@ -178,6 +179,11 @@ function render(state) {
   $('chk-snow').checked = Boolean(p.snowEnabled);
   $('chk-easter').checked = p.easterEggsEnabled !== false;
   $('chk-mirror-mouse').checked = Boolean(p.mirrorMouse);
+  document.querySelectorAll('#seg-gp-mode button').forEach(b => b.classList.toggle('active', b.dataset.gpmode === (p.gamepadMode || 'auto')));
+  document.querySelectorAll('#seg-gp-style button').forEach(b => b.classList.toggle('active', b.dataset.gpstyle === (p.gamepadStyle || 'cream')));
+  const dzPct = Math.round(Number(p.gamepadDeadzone ?? 0.15) * 100);
+  $('gp-dz-slider').value = String(dzPct);
+  $('gp-dz-val').textContent = `${dzPct}%`;
 
   // Window & Backup
   $('chk-top').checked = Boolean(p.top);
@@ -244,6 +250,10 @@ function bindEvents() {
   $('chk-whiskers').addEventListener('change', e => setPref('showWhiskers', e.target.checked));
   $('chk-mug').addEventListener('change', e => setPref('showMug', e.target.checked));
   $('chk-neon').addEventListener('change', e => setPref('keyboardNeon', e.target.checked));
+  document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.addEventListener('click', () => {
+    setPref('keyboardNeon', true);
+    setPref('keyboardRgbMode', b.dataset.rgb);
+  }));
   $('chk-companion-2').addEventListener('change', e => setPref('companionEnabled', e.target.checked));
 
   // Studio
@@ -296,6 +306,98 @@ function bindEvents() {
   $('chk-snow').addEventListener('change', e => setPref('snowEnabled', e.target.checked));
   $('chk-easter').addEventListener('change', e => setPref('easterEggsEnabled', e.target.checked));
   $('chk-mirror-mouse').addEventListener('change', e => setPref('mirrorMouse', e.target.checked));
+  document.querySelectorAll('#seg-gp-mode button').forEach(b => b.addEventListener('click', () => setPref('gamepadMode', b.dataset.gpmode)));
+  document.querySelectorAll('#seg-gp-style button').forEach(b => b.addEventListener('click', () => setPref('gamepadStyle', b.dataset.gpstyle)));
+  $('gp-dz-slider').addEventListener('input', e => {
+    $('gp-dz-val').textContent = `${e.target.value}%`;
+    setPref('gamepadDeadzone', Number(e.target.value) / 100);
+  });
+
+  // Interactive Hotkey Recorder
+  const HK_KEY = 'maotao_hotkeys_ui_v1';
+  const HK_DEFAULTS = { top: 'Alt+Shift+T', through: 'Alt+Shift+L', privacy: 'Alt+Shift+P', mute: 'Alt+Shift+M', toggle: 'Alt+Shift+K', peek: 'Alt+Shift+D' };
+  const loadHk = () => { try { return { ...HK_DEFAULTS, ...JSON.parse(localStorage.getItem(HK_KEY) || '{}') }; } catch { return { ...HK_DEFAULTS }; } };
+  const renderHk = () => {
+    const map = loadHk();
+    document.querySelectorAll('[data-hk-rec]').forEach(btn => {
+      const k = btn.dataset.hkRec;
+      btn.textContent = map[k] || '未设置';
+      btn.classList.remove('recording');
+    });
+  };
+  let recordingKey = null;
+  document.querySelectorAll('[data-hk-rec]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      renderHk();
+      recordingKey = btn.dataset.hkRec;
+      btn.classList.add('recording');
+      btn.textContent = '请按组合键…';
+    });
+  });
+  document.querySelectorAll('[data-hk-clr]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const map = loadHk();
+      map[btn.dataset.hkClr] = '';
+      localStorage.setItem(HK_KEY, JSON.stringify(map));
+      renderHk();
+    });
+  });
+  $('btn-hk-reset').addEventListener('click', () => {
+    localStorage.setItem(HK_KEY, JSON.stringify(HK_DEFAULTS));
+    renderHk();
+  });
+  window.addEventListener('keydown', e => {
+    if (!recordingKey) return;
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    e.preventDefault();
+    const parts = [];
+    if (e.ctrlKey) parts.push('Ctrl');
+    if (e.altKey) parts.push('Alt');
+    if (e.shiftKey) parts.push('Shift');
+    parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+    const map = loadHk();
+    map[recordingKey] = parts.join('+');
+    localStorage.setItem(HK_KEY, JSON.stringify(map));
+    recordingKey = null;
+    renderHk();
+  });
+  renderHk();
+
+  // Custom Dialogue Pack Editor
+  const DLG_KEY = 'maotao_custom_dialogues_v1';
+  const loadDlg = () => { try { return JSON.parse(localStorage.getItem(DLG_KEY) || '{}'); } catch { return {}; } };
+  const renderDlg = () => {
+    const scene = $('dlg-scene').value;
+    const list = loadDlg()[scene] || [];
+    const box = $('dlg-list');
+    if (!list.length) {
+      box.innerHTML = '<span class="muted">当前场景使用默认台词，可添加最多 5 句自定义台词。</span>';
+      return;
+    }
+    box.innerHTML = list.map((txt, idx) =>
+      `<span class="dlg-chip">${txt.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}<button type="button" data-dlg-del="${idx}">×</button></span>`
+    ).join('');
+    box.querySelectorAll('[data-dlg-del]').forEach(b => b.addEventListener('click', () => {
+      const all = loadDlg();
+      all[scene] = (all[scene] || []).filter((_, i) => i !== Number(b.dataset.dlgDel));
+      localStorage.setItem(DLG_KEY, JSON.stringify(all));
+      renderDlg();
+    }));
+  };
+  $('dlg-scene').addEventListener('change', renderDlg);
+  $('btn-dlg-add').addEventListener('click', () => {
+    const txt = ($('dlg-input').value || '').trim().slice(0, 20);
+    if (!txt) return;
+    const scene = $('dlg-scene').value;
+    const all = loadDlg();
+    const arr = Array.isArray(all[scene]) ? all[scene] : [];
+    if (arr.length < 5) arr.push(txt);
+    all[scene] = arr;
+    localStorage.setItem(DLG_KEY, JSON.stringify(all));
+    $('dlg-input').value = '';
+    renderDlg();
+  });
+  renderDlg();
 
   // Window & Backup
   $('chk-top').addEventListener('change', e => setPref('top', e.target.checked));

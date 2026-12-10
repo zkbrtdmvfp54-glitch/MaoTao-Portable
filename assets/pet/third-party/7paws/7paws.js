@@ -7,6 +7,20 @@ const offs = [], on = (type, fn, opt) => { window.addEventListener(type, fn, opt
 let dead = false, raf = 0, followKeys = false, standbyMode = false, showKeyLabels = true, lastStrikeAt = -1e9;
 let idleFpsThrottle = options.idleFpsThrottle !== false, powerSaveMode = Boolean(options.powerSaveMode), lastRenderAt = 0, forceNextRender = true;
 let keyboardMaterialMode = options.keyboardMaterial || 'matte';
+let keyboardRgbMode = options.keyboardRgbMode || 'wave';
+const rgbRipples = [];
+let gamepadMode = options.gamepadMode || 'auto';
+let gamepadStyle = options.gamepadStyle || 'cream';
+let gamepadDeadzone = Number.isFinite(options.gamepadDeadzone) ? options.gamepadDeadzone : 0.15;
+let lastGamepadAt = -1e9;
+const GAMEPAD_PALETTES = {
+  cream:    { body: '#faf5ea', grip: '#ede5d5', accent: '#e8a848', rim: '#262320', stick: '#32302d' },
+  obsidian: { body: '#23252a', grip: '#191b1f', accent: '#60a5fa', rim: '#0d0e11', stick: '#464a54' },
+  sakura:   { body: '#fde4ec', grip: '#f6cad8', accent: '#ec6b93', rim: '#5e3545', stick: '#7d4b5e' },
+  ocean:    { body: '#dff0fa', grip: '#c2e0f4', accent: '#3b82f6', rim: '#24405c', stick: '#355c82' },
+  mint:     { body: '#def5ea', grip: '#bfe8d4', accent: '#10b981', rim: '#214d3d', stick: '#2d6a54' },
+  taro:     { body: '#ece4fa', grip: '#d8c8f5', accent: '#8b5cf6', rim: '#3f2e61', stick: '#5a4387' }
+};
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
 let previewPaused = Boolean(options.previewPaused);
@@ -269,6 +283,82 @@ let MOUSE_AT = activeLayout.mouseAt.clone();
 let showKeyboard = true;
 LAYOUTS['104'].group.visible = false;
 const mouseGroup = new THREE.Group(); mouseGroup.position.copy(MOUSE_AT); scene.add(mouseGroup);
+// 3D Cartoon Gamepad peripheral (swaps in automatically on Gamepad input or manual Gamepad mode)
+const gamepadGroup = new THREE.Group();
+gamepadGroup.position.set(0, 0.08, KB.z0 + 0.42);
+gamepadGroup.rotation.x = 0.24;
+gamepadGroup.visible = false;
+scene.add(gamepadGroup);
+const gpBodyMat = litSoft(GAMEPAD_PALETTES.cream.body);
+const gpGripMat = litSoft(GAMEPAD_PALETTES.cream.grip);
+const gpAccentMat = litSoft(GAMEPAD_PALETTES.cream.accent);
+const gpRimMat = back(GAMEPAD_PALETTES.cream.rim);
+const gpStickMat = litSoft(GAMEPAD_PALETTES.cream.stick);
+const gpAbxy = [];
+const gpStickL = new THREE.Group();
+const gpStickR = new THREE.Group();
+{
+  const center = new THREE.Mesh(roundedSlab(1.48, 0.74, 0.26, 0.22), gpBodyMat);
+  const centerRim = new THREE.Mesh(roundedSlab(1.56, 0.82, 0.29, 0.26), gpRimMat);
+  centerRim.position.y = -0.02;
+  gamepadGroup.add(center, centerRim);
+
+  for (const dir of [-1, 1]) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.62, 14), gpGripMat);
+    grip.rotation.x = Math.PI * 0.46;
+    grip.rotation.z = dir * 0.26;
+    grip.position.set(dir * 0.68, -0.02, 0.24);
+    const gripRim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.23, 0.66, 14), gpRimMat);
+    gripRim.rotation.copy(grip.rotation);
+    gripRim.position.copy(grip.position);
+    const bumper = new THREE.Mesh(roundedSlab(0.36, 0.14, 0.05, 0.09), gpAccentMat);
+    bumper.position.set(dir * 0.48, 0.14, -0.34);
+    gamepadGroup.add(grip, gripRim, bumper);
+  }
+  // D-Pad
+  const dpadH = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.085), gpStickMat);
+  const dpadV = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.06, 0.26), gpStickMat);
+  dpadH.position.set(-0.46, 0.24, -0.06);
+  dpadV.position.set(-0.46, 0.24, -0.06);
+  gamepadGroup.add(dpadH, dpadV);
+
+  // Left & Right 3D Thumbsticks
+  const buildStick = (grp, x, z) => {
+    grp.position.set(x, 0.22, z);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.12, 10), gpStickMat);
+    stem.position.y = 0.06;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.105, 0.045, 14), gpStickMat);
+    cap.position.y = 0.13;
+    grp.add(stem, cap);
+    gamepadGroup.add(grp);
+  };
+  buildStick(gpStickL, -0.22, 0.14);
+  buildStick(gpStickR, 0.22, 0.14);
+
+  // ABXY Buttons (A=green, B=red, X=blue, Y=yellow)
+  const abxyDefs = [
+    { idx: 0, dx: 0, dz: 0.11, color: '#22c55e' },
+    { idx: 1, dx: 0.11, dz: 0, color: '#ef4444' },
+    { idx: 2, dx: -0.11, dz: 0, color: '#3b82f6' },
+    { idx: 3, dx: 0, dz: -0.11, color: '#eab308' }
+  ];
+  for (const def of abxyDefs) {
+    const mat = litSoft(def.color);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.065, 12), mat);
+    btn.position.set(0.46 + def.dx, 0.24, -0.04 + def.dz);
+    gamepadGroup.add(btn);
+    gpAbxy.push({ idx: def.idx, mesh: btn, baseColor: new THREE.Color(def.color), baseY: 0.24 });
+  }
+}
+function applyGamepadPalette(style) {
+  const pal = GAMEPAD_PALETTES[style] || GAMEPAD_PALETTES.cream;
+  gpBodyMat.color.set(pal.body);
+  gpGripMat.color.set(pal.grip);
+  gpAccentMat.color.set(pal.accent);
+  gpRimMat.color.set(pal.rim);
+  gpStickMat.color.set(pal.stick);
+}
+applyGamepadPalette(gamepadStyle);
 // Which paw works the mouse, and which way the desk set is laid out. The picture mirrors its owner: a mouse in the owner's right
 // hand sits on the left of the picture. For a left-handed mouse the keyboard and mouse swap sides, still centred on the cat together.
 let MOUSE_PAW = 'L', DESK_DIR = 1;
@@ -4271,6 +4361,10 @@ function keyDown(code, t = performance.now()) {
   side = code === 'Space:second' ? (spaceSide === 'L' ? 'R' : 'L') : code === 'Space' ? spaceSide : pawFor(code);
   if (k) { x = k.x; z = k.z; if (code === 'Space' || code === 'Space:second') x += (side === 'L' ? -1 : 1) * 0.3; } else { x = (side === 'L' ? -1 : 1) * 0.8; z = KB.z0 + 0.55; }
   S.down.set(code, side); strike(side, x, z, t, k); paws[side].held = 1;
+  if (keyboardNeon && keyboardRgbMode === 'ripple') {
+    rgbRipples.push({ x, z, t });
+    if (rgbRipples.length > 5) rgbRipples.shift();
+  }
 }
 function keyUp(code) {
   const side = S.down.get(code); if (!side) return; S.down.delete(code);
@@ -5296,23 +5390,56 @@ function frame() {
   if (S.spinning) { S.spin += dt * 2.4; if (S.spin >= Math.PI * 2) { S.spin = 0; S.spinning = false; } }
   camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z); camera.lookAt(LOOK);
 
-  // keys
+  // keys & 4-mode RGB glow (wave / ripple / breathe / cyber)
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
   if (keyboardNeon && activeLayout?.plate) {
-    const pHue = ((t * 0.00018) % 1 + 1) % 1;
-    activeLayout.plate.material.color.setHSL(pHue, 0.82, 0.30);
+    if (keyboardRgbMode === 'cyber') {
+      const cy = 0.5 + 0.5 * Math.sin(t * 0.0022);
+      activeLayout.plate.material.color.setHSL(0.52 + cy * 0.34, 0.88, 0.28);
+    } else if (keyboardRgbMode === 'breathe') {
+      const br = 0.14 + 0.20 * (0.5 + 0.5 * Math.sin(t * 0.0028));
+      const pHue = ((t * 0.00009) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.85, br);
+    } else {
+      const pHue = ((t * 0.00022) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.84, 0.30);
+    }
   }
+  while (rgbRipples.length && t - rgbRipples[0].t > 950) rgbRipples.shift();
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
     if (keyboardNeon) {
-      const hue = (((t * 0.00018) + (k.ox || 0) * 0.16 + (k.z || 0) * 0.12) % 1 + 1) % 1;
-      neonColor.setHSL(hue, 0.92, 0.62);
+      let blend = k.down ? 0.62 : 0.22 + k.glow * 0.30;
+      if (keyboardRgbMode === 'ripple') {
+        let waveStrength = 0, waveHue = ((t * 0.0003) % 1 + 1) % 1;
+        for (let r = 0; r < rgbRipples.length; r++) {
+          const rp = rgbRipples[r];
+          const age = (t - rp.t) / 1000;
+          const dist = Math.hypot((k.x || 0) - rp.x, (k.z || 0) - rp.z);
+          const ring = Math.exp(-Math.pow((dist - age * 2.8) * 3.2, 2)) * Math.max(0, 1 - age * 1.05);
+          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.0005 + dist * 0.18) % 1; }
+        }
+        neonColor.setHSL(waveHue, 0.95, 0.60);
+        blend = k.down ? 0.78 : Math.min(0.82, 0.08 + waveStrength * 0.78 + k.glow * 0.35);
+      } else if (keyboardRgbMode === 'breathe') {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 0.003);
+        neonColor.setHSL(((t * 0.0001) % 1 + 1) % 1, 0.88, 0.50 + pulse * 0.18);
+        blend = k.down ? 0.72 : 0.12 + pulse * 0.24 + k.glow * 0.35;
+      } else if (keyboardRgbMode === 'cyber') {
+        const ratio = clamp(((k.ox || 0) + 1.6) / 3.2, 0, 1);
+        const shift = 0.5 + 0.5 * Math.sin(t * 0.002 + ratio * 3.14);
+        neonColor.setHSL(mix(0.52, 0.90, shift), 0.94, 0.60);
+        blend = k.down ? 0.75 : 0.22 + k.glow * 0.32;
+      } else {
+        const hue = (((t * 0.00024) + (k.ox || 0) * 0.18 + (k.z || 0) * 0.14) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.94, 0.62);
+      }
       const hitBoost = k.down ? 0.55 : k.glow * 0.42;
       if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
-      k.mesh.material.color.copy(k.base).lerp(neonColor, k.down ? 0.48 : 0.18 + k.glow * 0.25);
+      k.mesh.material.color.copy(k.base).lerp(neonColor, blend);
       if (k.skirt) k.skirt.material.color.copy(neonColor);
-      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.32);
+      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.35);
     } else if (k.down || k.glow > 0.01) {
       keyShadeColor.copy(k.base).lerp(KEYCAP.accent, k.down ? 0.82 : k.glow * 0.65);
       k.mesh.material.color.copy(keyShadeColor);
@@ -5324,6 +5451,34 @@ function frame() {
       if (k.legend) k.legend.material.color.copy(k.base).lerp(KEYCAP.caseShadow, 0.42);
     }
   });
+
+  // Poll Gamepad API (zero-cost when no gamepad connected)
+  if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' && gamepadMode !== 'keyboard') {
+    const pads = navigator.getGamepads();
+    const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+    if (gp && gp.connected) {
+      const dz = clamp(gamepadDeadzone, 0.05, 0.45);
+      const ax0 = Math.abs(gp.axes[0] || 0) > dz ? gp.axes[0] : 0;
+      const ax1 = Math.abs(gp.axes[1] || 0) > dz ? gp.axes[1] : 0;
+      const ax2 = Math.abs(gp.axes[2] || 0) > dz ? gp.axes[2] : 0;
+      const ax3 = Math.abs(gp.axes[3] || 0) > dz ? gp.axes[3] : 0;
+      let anyBtn = false;
+      for (const b of gpAbxy) {
+        const pressed = Boolean(gp.buttons?.[b.idx]?.pressed);
+        if (pressed) anyBtn = true;
+        b.mesh.position.y = b.baseY - (pressed ? 0.028 : 0);
+        b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.55 : 0);
+      }
+      gpStickL.rotation.z = -ax0 * 0.42;
+      gpStickL.rotation.x = ax1 * 0.42;
+      gpStickR.rotation.z = -ax2 * 0.42;
+      gpStickR.rotation.x = ax3 * 0.42;
+      if (anyBtn || ax0 || ax1 || ax2 || ax3) {
+        lastGamepadAt = t;
+        wake(t);
+      }
+    }
+  }
 
   // body
   const act0 = S.act, stretching = act0 === 'stretch', licking = act0 === 'lick' || act0 === 'wash', yawning = act0 === 'yawn', flicking = act0 === 'tail', pouncing = act0 === 'pounce', playing = act0 === 'play', chasingButterfly = act0 === 'butterfly', tilting = act0 === 'tilt', lookingAct = act0 === 'look', slowBlinking = act0 === 'slowBlink', actLeft = S.actUntil - t;
@@ -5344,8 +5499,10 @@ function frame() {
   const loaf = S.loaf, squat = 1 - 0.52 * loaf - 0.16 * S.low - 0.275 * hl;       // asleep / handover low-settle smooth continuous morph
   const fl = coatFlags(currentCoat);
   const hideDesk = previewOnly || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
-  activeLayout.group.visible = showKeyboard && !hideDesk;
-  mouseGroup.visible = showMousePref && !hideDesk;
+  const useGamepad = !hideDesk && showKeyboard && (gamepadMode === 'gamepad' || (gamepadMode === 'auto' && t - lastGamepadAt < 25000 && lastGamepadAt > S.lastKey));
+  activeLayout.group.visible = showKeyboard && !hideDesk && !useGamepad;
+  mouseGroup.visible = showMousePref && !hideDesk && !useGamepad;
+  gamepadGroup.visible = useGamepad;
   coffeeMug.visible = showKeyboard && showMugPref && !hideDesk;
   if (coffeeMug.visible) {
     for (const sw of mugSteams) {
@@ -6287,6 +6444,19 @@ return {
         k.skirt.material.needsUpdate = true;
       }
     });
+    forceNextRender = true;
+  },
+  setKeyboardRgbMode(mode) {
+    keyboardRgbMode = (mode === 'ripple' || mode === 'breathe' || mode === 'cyber') ? mode : 'wave';
+    forceNextRender = true;
+  },
+  setGamepadOptions(opts = {}) {
+    if (opts.mode === 'auto' || opts.mode === 'keyboard' || opts.mode === 'gamepad') gamepadMode = opts.mode;
+    if (opts.style && GAMEPAD_PALETTES[opts.style]) {
+      gamepadStyle = opts.style;
+      applyGamepadPalette(gamepadStyle);
+    }
+    if (Number.isFinite(opts.deadzone)) gamepadDeadzone = clamp(opts.deadzone, 0.05, 0.45);
     forceNextRender = true;
   },
   setDragging(enabled) {

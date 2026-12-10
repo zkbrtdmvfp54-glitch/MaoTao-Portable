@@ -32,7 +32,11 @@ export class SevenPawsRenderer {
       focusMode: !!preferences.focusMode,
       idleFpsThrottle: preferences.idleFpsThrottle !== false,
       powerSaveMode: Boolean(preferences.powerSave),
-      keyboardMaterial: preferences.keyboardMaterial || 'matte'
+      keyboardMaterial: preferences.keyboardMaterial || 'matte',
+      keyboardRgbMode: preferences.keyboardRgbMode || 'wave',
+      gamepadMode: preferences.gamepadMode || 'auto',
+      gamepadStyle: preferences.gamepadStyle || 'cream',
+      gamepadDeadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
     });
     if (!this.api) throw new Error('当前设备未能初始化 WebGL 3D 角色');
     this.canvas = [...host.querySelectorAll('canvas')].find(canvas => canvas.id !== 'pet');
@@ -95,6 +99,12 @@ export class SevenPawsRenderer {
     this.api.setIdleFpsThrottle?.(preferences.idleFpsThrottle !== false);
     this.api.setPowerSaveMode?.(Boolean(preferences.powerSave));
     this.api.setKeyboardMaterial?.(preferences.keyboardMaterial || 'matte');
+    this.api.setKeyboardRgbMode?.(preferences.keyboardRgbMode || 'wave');
+    this.api.setGamepadOptions?.({
+      mode: preferences.gamepadMode || 'auto',
+      style: preferences.gamepadStyle || 'cream',
+      deadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
+    });
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
   }

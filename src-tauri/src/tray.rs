@@ -13,9 +13,15 @@ pub fn build_tray_menu<R: Runtime>(
     let menu = Menu::new(app)?;
 
     let title = MenuItem::with_id(app, "noop:title", "毛桃桌面宠物", false, None::<&str>)?;
-    let open_panel = MenuItem::with_id(app, "action:openMenu", "打开控制面板…", true, None::<&str>)?;
+    let open_panel = MenuItem::with_id(app, "action:openMenu", "打开快捷卡片…", true, None::<&str>)?;
+    let open_console = MenuItem::with_id(app, "action:openConsole", "打开桌面控制台…", true, None::<&str>)?;
+    let open_wardrobe = MenuItem::with_id(app, "action:openWardrobe", "打开小鱼干衣柜…", true, None::<&str>)?;
+    let open_notes = MenuItem::with_id(app, "action:openNotes", "打开毛桃便签…", true, None::<&str>)?;
     menu.append(&title)?;
     menu.append(&open_panel)?;
+    menu.append(&open_console)?;
+    menu.append(&open_wardrobe)?;
+    menu.append(&open_notes)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
 
     // 花色子菜单

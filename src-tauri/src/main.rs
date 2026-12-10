@@ -1580,6 +1580,18 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
     } else if let Some(act) = id.strip_prefix("action:") {
         match act {
             "openMenu" => show_menu_near(app),
+            "openConsole" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_console_window(h, None).await; });
+            }
+            "openWardrobe" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_wardrobe_window(h).await; });
+            }
+            "openNotes" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_notes_window(h).await; });
+            }
             _ => run_command(app, act, None, None, None),
         }
     }

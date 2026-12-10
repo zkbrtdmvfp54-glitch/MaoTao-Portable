@@ -142,6 +142,7 @@ const defaults = Object.freeze({
   easterEggsEnabled: true, idleFpsThrottle: true,
   keyPitch: 0, mouseSound: 'crisp', purrSound: true, mirrorMouse: false, fullscreenHide: false,
   stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
+  keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
   snowEnabled: false, showNoteFab: true, keyBubbleStyle: 'classic',
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
@@ -173,6 +174,9 @@ const choices = {
   keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox', 'mahjong', 'woodenfish', 'piano', 'meowKey'],
   mouseSound: ['off', 'crisp', 'silent', 'paw', 'bubble', 'musicbox'],
   keyboardMaterial: ['matte', 'pudding', 'jelly'],
+  keyboardRgbMode: ['wave', 'ripple', 'breathe', 'cyber'],
+  gamepadMode: ['auto', 'keyboard', 'gamepad'],
+  gamepadStyle: ['cream', 'obsidian', 'sakura', 'ocean', 'mint', 'taro'],
   keyBubbleStyle: ['classic', 'xmas', 'iridescent'],
   sleepMinutes: [0, 1, 2, 3, 5, 10]
 };

@@ -183,8 +183,17 @@
             <label class="switch"><input type="checkbox" id="chk-mug"><i></i></label>
           </div>
           <div class="row-toggle">
-            <div><strong>键盘 RGB 霓虹灯效</strong></div>
+            <div><strong>键盘 RGB 炫光灯效</strong><small>支持 4 套流光与按键涟漪扩散光效</small></div>
             <label class="switch"><input type="checkbox" id="chk-neon"><i></i></label>
+          </div>
+          <div class="row-inline">
+            <span>炫光模式</span>
+            <div class="seg-inline" id="seg-rgb-mode">
+              <button type="button" data-rgb="wave">彩虹波浪</button>
+              <button type="button" data-rgb="ripple">按键涟漪</button>
+              <button type="button" data-rgb="breathe">霓虹呼吸</button>
+              <button type="button" data-rgb="cyber">赛博双色</button>
+            </div>
           </div>
           <div class="row-toggle">
             <div><strong>第二只猫（双猫陪伴）</strong><small>在主猫身旁出现一只副猫一起敲键盘</small></div>
@@ -287,6 +296,20 @@
         <div class="card">
           <div class="card-head"><strong>健康关怀与亲密度</strong><span class="muted" id="affinity-badge">Lv.1 初遇</span></div>
           <p class="muted-note">连续工作 50 分钟温和提醒休息；23:30 后进入深夜陪伴模式提醒早睡。所有统计仅保存在本机。</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><strong>自定义猫台词包</strong><span class="muted">每句 ≤20 字 · 本地存储</span></div>
+          <div class="row-inline">
+            <select id="dlg-scene" class="con-select">
+              <option value="typing">敲键鼓励</option>
+              <option value="pet">摸头撒娇</option>
+              <option value="rest">久坐催休息</option>
+              <option value="night">深夜催睡</option>
+            </select>
+            <input type="text" id="dlg-input" class="con-input" placeholder="写一句让毛桃说的话…" maxlength="20">
+            <button type="button" class="btn-black sm" id="btn-dlg-add">添加</button>
+          </div>
+          <div class="dlg-list" id="dlg-list"></div>
         </div>
       </section>
 
@@ -391,6 +414,33 @@
             <label class="switch"><input type="checkbox" id="chk-mirror-mouse"><i></i></label>
           </div>
         </div>
+        <div class="card">
+          <div class="card-head"><strong>3D 游戏手柄外设</strong><span class="muted">接入真实手柄自动联动摇杆与 ABXY</span></div>
+          <div class="row-inline">
+            <span>手柄切换模式</span>
+            <div class="seg-inline" id="seg-gp-mode">
+              <button type="button" data-gpmode="auto">自动切换</button>
+              <button type="button" data-gpmode="keyboard">一直键盘</button>
+              <button type="button" data-gpmode="gamepad">一直手柄</button>
+            </div>
+          </div>
+          <div class="row-inline">
+            <span>手柄配色</span>
+            <div class="seg-inline wrap" id="seg-gp-style">
+              <button type="button" data-gpstyle="cream">奶白</button>
+              <button type="button" data-gpstyle="obsidian">曜黑</button>
+              <button type="button" data-gpstyle="sakura">樱粉</button>
+              <button type="button" data-gpstyle="ocean">海盐蓝</button>
+              <button type="button" data-gpstyle="mint">薄荷绿</button>
+              <button type="button" data-gpstyle="taro">香芋紫</button>
+            </div>
+          </div>
+          <div class="row-slider">
+            <span>摇杆死区</span>
+            <input type="range" id="gp-dz-slider" min="5" max="45" step="1" value="15" class="slider">
+            <strong id="gp-dz-val">15%</strong>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 7: 快捷系统 -->
@@ -402,12 +452,12 @@
             <button type="button" class="btn-outline sm" id="btn-hk-reset">恢复默认</button>
           </div>
           <div class="hk-list" id="hk-list">
-            <div class="hk-row"><span>窗口置顶</span><div class="hk-right"><span class="hk-pill">Alt+Shift+T</span></div></div>
-            <div class="hk-row"><span>锁定穿透</span><div class="hk-right"><span class="hk-pill">Alt+Shift+L</span></div></div>
-            <div class="hk-row"><span>隐私模式</span><div class="hk-right"><span class="hk-pill">Alt+Shift+P</span></div></div>
-            <div class="hk-row"><span>一键静音</span><div class="hk-right"><span class="hk-pill">Alt+Shift+M</span></div></div>
-            <div class="hk-row"><span>显示 / 隐藏桌宠</span><div class="hk-right"><span class="hk-pill">Alt+Shift+K</span></div></div>
-            <div class="hk-row"><span>退出贴边收纳</span><div class="hk-right"><span class="hk-pill">Alt+Shift+D</span></div></div>
+            <div class="hk-row" data-hk="top"><span>窗口置顶</span><div class="hk-right"><button type="button" class="hk-pill" data-hk-rec="top">Alt+Shift+T</button><button type="button" class="hk-clr" data-hk-clr="top" title="清空">×</button></div></div>
+            <div class="hk-row" data-hk="through"><span>锁定穿透</span><div class="hk-right"><button type="button" class="hk-pill" data-hk-rec="through">Alt+Shift+L</button><button type="button" class="hk-clr" data-hk-clr="through" title="清空">×</button></div></div>
+            <div class="hk-row" data-hk="privacy"><span>隐私模式</span><div class="hk-right"><button type="button" class="hk-pill" data-hk-rec="privacy">Alt+Shift+P</button><button type="button" class="hk-clr" data-hk-clr="privacy" title="清空">×</button></div></div>
+            <div class="hk-row" data-hk="mute"><span>一键静音</span><div class="hk-right"><button type="button" class="hk-pill" data-hk-rec="mute">Alt+Shift+M</button><button type="button" class="hk-clr" data-hk-clr="mute" title="清空">×</button></div></div>
+            <div class="hk-row" data-hk="toggle"><span>显示 / 隐藏桌宠</span><div class="hk-right"><button type="button" class="hk-pill" data-hk-rec="toggle">Alt+Shift+K</button><button type="button" class="hk-clr" data-hk-clr="toggle" title="清空">×</button></div></div>
+            <div class="hk-row" data-hk="peek"><span>退出贴边收纳</span><div class="hk-right"><button type="button" class="hk-pill" data-hk-rec="peek">Alt+Shift+D</button><button type="button" class="hk-clr" data-hk-clr="peek" title="清空">×</button></div></div>
           </div>
           <p class="muted-note">提示：在桌宠上按住 <code>Ctrl + 滚轮</code> 可无级缩放（50%–200%）。</p>
         </div>

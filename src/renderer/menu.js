@@ -91,7 +91,7 @@ function render(state) {
   });
 
   // Peripheral mode segment
-  const mode = !p.keyboard ? 'cat' : p.numpad ? 'kb104' : 'kb65';
+  const mode = !p.keyboard ? 'cat' : p.gamepadMode === 'gamepad' ? 'gamepad' : 'kb65';
   document.querySelectorAll('#seg-mode button').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.mode === mode);
   });
@@ -172,9 +172,12 @@ function bindEvents() {
       const m = btn.dataset.mode;
       if (m === 'cat') {
         setPref('keyboard', false);
+      } else if (m === 'gamepad') {
+        setPref('keyboard', true);
+        setPref('gamepadMode', 'gamepad');
       } else {
         setPref('keyboard', true);
-        setPref('numpad', m === 'kb104');
+        setPref('gamepadMode', 'auto');
       }
     });
   });

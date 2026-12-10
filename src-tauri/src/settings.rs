@@ -186,6 +186,10 @@ pub struct Preferences {
     pub sticker_outline: bool,
     pub sticker_outline_color: String,
     pub keyboard_material: String,
+    pub keyboard_rgb_mode: String,
+    pub gamepad_mode: String,
+    pub gamepad_style: String,
+    pub gamepad_deadzone: f64,
     pub snow_enabled: bool,
     pub show_note_fab: bool,
     pub key_bubble_style: String,
@@ -251,6 +255,10 @@ impl Default for Preferences {
             sticker_outline: true,
             sticker_outline_color: "#EFE9DC".into(),
             keyboard_material: "matte".into(),
+            keyboard_rgb_mode: "wave".into(),
+            gamepad_mode: "auto".into(),
+            gamepad_style: "cream".into(),
+            gamepad_deadzone: 0.15,
             snow_enabled: false,
             show_note_fab: true,
             key_bubble_style: "classic".into(),
@@ -691,6 +699,26 @@ impl SettingsStore {
                 .as_str()
                 .filter(|v| matches!(*v, "matte" | "pudding" | "jelly"))
                 .map(|v| self.prefs.keyboard_material = v.into())
+                .is_some(),
+            "keyboardRgbMode" => value
+                .as_str()
+                .filter(|v| matches!(*v, "wave" | "ripple" | "breathe" | "cyber"))
+                .map(|v| self.prefs.keyboard_rgb_mode = v.into())
+                .is_some(),
+            "gamepadMode" => value
+                .as_str()
+                .filter(|v| matches!(*v, "auto" | "keyboard" | "gamepad"))
+                .map(|v| self.prefs.gamepad_mode = v.into())
+                .is_some(),
+            "gamepadStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "cream" | "obsidian" | "sakura" | "ocean" | "mint" | "taro"))
+                .map(|v| self.prefs.gamepad_style = v.into())
+                .is_some(),
+            "gamepadDeadzone" => value
+                .as_f64()
+                .filter(|v| v.is_finite() && *v >= 0.05 && *v <= 0.45)
+                .map(|v| self.prefs.gamepad_deadzone = v)
                 .is_some(),
             "snowEnabled" => value.as_bool().map(|v| self.prefs.snow_enabled = v).is_some(),
             "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
