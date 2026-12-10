@@ -155,7 +155,7 @@ const choices = {
   size: ['small', 'medium', 'large'],
   dock: ['left', 'right'],
   view: ['cat', 'mirror'],
-  keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'custom'],
+  keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'xmas', 'custom'],
   mouseStyle: ['classic', 'cheese', 'ladybug', 'orange', 'bone', 'seed', 'gift'],
   coat: COAT_LIST,
   companionCoat: COAT_LIST,
@@ -197,7 +197,7 @@ const WARDROBE_PRICES = Object.freeze({
   'neck:omamori': 15, 'neck:workbadge': 15, 'neck:camera': 20, 'neck:magiccape': 25, 'neck:xmascape': 0,
   'neck:butterflywings': 25, 'neck:snowwings': 25, 'neck:angelwings': 25,
   'neck:cone': 20, 'neck:donut': 25, 'neck:xmas_tree': 40,
-  'desk:cream': 0, 'desk:matcha': 0, 'desk:custom': 0,
+  'desk:cream': 0, 'desk:matcha': 0, 'desk:xmas': 0, 'desk:custom': 0,
   'desk:paw': 15, 'desk:strawberry': 15, 'desk:sakura': 15, 'desk:obsidian': 15, 'desk:ocean': 20
 });
 function localDate(date = new Date()) {

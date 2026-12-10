@@ -346,13 +346,17 @@ export class PetStateMachine {
     this.keyboard.pressKey(keyObj);
     this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, keyObj.type);
     const allowChips = this.prefs.showKeyChips !== false && !this.prefs.privacyMode;
-    const visualLabel = allowChips ? (label || (linked ? this.linkedVisualLabel(keyObj) : null)) : null;
+    const isGamepad = this.prefs.gamepadMode === 'gamepad';
+    const gpBtns = ['A', 'B', 'X', 'Y', 'LB', 'RB', '▲', '▼', '◀', '▶'];
+    const visualLabel = allowChips
+      ? (isGamepad ? gpBtns[(keyObj.id.charCodeAt(0) + keyObj.row) % gpBtns.length] : (label || (linked ? this.linkedVisualLabel(keyObj) : null)))
+      : null;
     if (visualLabel) {
       const kbBox = this.assets.layers.keyboard.box;
       const spread = linked ? (Math.random() - 0.5) * kbBox[2] * 0.28 : (Math.random() - 0.5) * 10;
       const spawnX = clamp(keyObj.cx + spread, kbBox[0] + 18, kbBox[0] + kbBox[2] - 18);
       const spawnY = kbBox[1] + 2 + (Math.random() - 0.5) * 6;
-      this.effects.spawnFloatingLetter(visualLabel, spawnX, spawnY, keyObj.type);
+      this.effects.spawnFloatingLetter(visualLabel, spawnX, spawnY, isGamepad ? `gp_${visualLabel}` : keyObj.type);
     }
 
     const fire = (paw, x) => {

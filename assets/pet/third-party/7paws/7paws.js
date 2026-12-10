@@ -226,6 +226,22 @@ function buildLayout(id, totalUnits, totalRows, specs) {
   const cornerX = escAnchor ? escAnchor.ox : ((totalUnits * 0.5 - 0.6) * KB.unit);
   const cornerZ = escAnchor ? (escAnchor.z - baseZ) : (-(totalRows * 0.5 - 0.5) * KB.unit);
 
+  // Corner little mini Christmas tree + gold star (`xmas`)
+  const cornerXmas = new THREE.Group();
+  cornerXmas.position.set(cornerX, 0.165, cornerZ);
+  const xTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.05, 8), flat('#6e472b'));
+  xTrunk.position.y = 0.02;
+  const xTier1 = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.12, 8), flat('#1d6b41'));
+  xTier1.position.y = 0.095;
+  const xTier2 = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.10, 8), flat('#258550'));
+  xTier2.position.y = 0.165;
+  const xStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), litGold('#ffd24a'));
+  xStar.position.y = 0.23;
+  cornerXmas.add(xTrunk, xTier1, xTier2, xStar);
+  cornerXmas.visible = false;
+  base.add(cornerXmas);
+  layout.charms.xmas = cornerXmas;
+
   // Corner little orange fish (`ocean`)
   const cornerFish = new THREE.Group();
   cornerFish.position.set(cornerX, 0.175, cornerZ);
@@ -285,10 +301,11 @@ let MOUSE_AT = activeLayout.mouseAt.clone();
 let showKeyboard = true;
 LAYOUTS['104'].group.visible = false;
 const mouseGroup = new THREE.Group(); mouseGroup.position.copy(MOUSE_AT); scene.add(mouseGroup);
-// Sculpted ergonomic 3D Cartoon Gamepad (Switch Pro / Xbox silhouette with smooth bevels & ink outline)
+// Sculpted ergonomic 3D Cartoon Gamepad (scaled 1.42x, rotated 180° facing the cat!)
 const gamepadGroup = new THREE.Group();
-gamepadGroup.position.set(0, 0.20, KB.z0 + 0.34);
-gamepadGroup.rotation.x = 0.44;
+gamepadGroup.position.set(0, 0.24, KB.z0 + 0.42);
+gamepadGroup.rotation.set(-0.34, Math.PI, 0);
+gamepadGroup.scale.setScalar(1.42);
 gamepadGroup.visible = false;
 scene.add(gamepadGroup);
 const gpBodyMat = litSoft(GAMEPAD_PALETTES.cream.body);
@@ -631,7 +648,8 @@ const KEYBOARD_STYLES = {
   obsidian:   { case: '#141518', plain: '#2c2f36', mod: '#202228', accent: '#e5a44d', mouse: '#2c2f36', wheel: '#e5a44d', mug: '#586274' },
   ocean:      { case: '#275987', plain: '#f4f9fd', mod: '#badbf5', accent: '#f0a64b', mouse: '#f4f9fd', wheel: '#f0a64b', mug: '#6aa9dc' },
   paw:        { case: '#463336', plain: '#fffbf8', mod: '#f4bfd0', accent: '#e87a98', mouse: '#fffaf8', wheel: '#e87a98', mug: '#f5ccd9' },
-  strawberry: { case: '#4f2a33', plain: '#fff5f7', mod: '#f7b7c6', accent: '#e24d6b', mouse: '#fff7f8', wheel: '#e24d6b', mug: '#f2a4b6' }
+  strawberry: { case: '#4f2a33', plain: '#fff5f7', mod: '#f7b7c6', accent: '#e24d6b', mouse: '#fff7f8', wheel: '#e24d6b', mug: '#f2a4b6' },
+  xmas:       { case: '#163f2a', plain: '#fffaf0', mod: '#c63636', accent: '#f0b83a', mouse: '#fffaf0', wheel: '#c63636', mug: '#c63636' }
 };
 let currentKeyboardStyle = 'cream';
 let customKeyboardColors = options.keyboardCustom || null;
@@ -670,6 +688,7 @@ function applyKeyboardStyle(id, customColors = customKeyboardColors) {
     if (layout.charms.strawberry) layout.charms.strawberry.visible = currentKeyboardStyle === 'strawberry';
     if (layout.charms.paw) layout.charms.paw.visible = currentKeyboardStyle === 'paw';
     if (layout.charms.matcha) layout.charms.matcha.visible = currentKeyboardStyle === 'matcha';
+    if (layout.charms.xmas) layout.charms.xmas.visible = currentKeyboardStyle === 'xmas';
   }
   if (mugPawGroup) mugPawGroup.visible = currentKeyboardStyle === 'cream' || currentKeyboardStyle === 'paw' || currentKeyboardStyle === 'sakura';
   if (mugFish) mugFish.visible = currentKeyboardStyle === 'ocean';

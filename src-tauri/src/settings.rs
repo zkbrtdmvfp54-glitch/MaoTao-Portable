@@ -346,7 +346,7 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
         "neck:tie" | "neck:magiccape" | "neck:donut"
         | "neck:butterflywings" | "neck:snowwings" | "neck:angelwings" => Some(25),
         "neck:xmas_tree" => Some(40),
-        "desk:cream" | "desk:matcha" | "desk:custom" => Some(0),
+        "desk:cream" | "desk:matcha" | "desk:custom" | "desk:xmas" => Some(0),
         "desk:paw" | "desk:strawberry" | "desk:sakura" | "desk:obsidian" => Some(15),
         "desk:ocean" => Some(20),
         _ => None,
@@ -840,7 +840,7 @@ impl SettingsStore {
                 .is_some(),
             "keyboardStyle" => value
                 .as_str()
-                .filter(|v| matches!(*v, "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "custom"))
+                .filter(|v| matches!(*v, "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "xmas" | "custom"))
                 .map(|v| self.prefs.keyboard_style = v.into())
                 .is_some(),
             "theme" => value
@@ -1079,7 +1079,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.companion_fur_length.as_str(), "auto" | "short" | "long") {
         p.companion_fur_length = d.companion_fur_length;
     }
-    if !matches!(p.keyboard_style.as_str(), "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "custom") {
+    if !matches!(p.keyboard_style.as_str(), "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "xmas" | "custom") {
         p.keyboard_style = d.keyboard_style;
     }
     if !matches!(p.paw_gloves.as_str(), "auto" | "white" | "black" | "pink") {

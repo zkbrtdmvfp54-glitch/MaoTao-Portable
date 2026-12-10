@@ -57,6 +57,7 @@ const CATALOG = {
   ],
   desk: [
     { id: 'cream', name: '经典奶白', ico: '⌨️', price: 0 },
+    { id: 'xmas', name: '圣诞雪夜键盘', ico: '🎄', price: 0 },
     { id: 'matcha', name: '抹茶团子', ico: '🍵', price: 0 },
     { id: 'custom', name: '自定义配色', ico: '🎨', price: 0 },
     { id: 'paw', name: '猫爪奶茶', ico: '🐾', price: 15 },
@@ -73,6 +74,14 @@ const CATALOG = {
     { id: 'bone', name: '奶酥小骨头', ico: '🦴', price: 0 },
     { id: 'seed', name: '香脆大瓜子', ico: '🌻', price: 0 },
     { id: 'gift', name: '圣诞星光礼盒', ico: '🎁', price: 0 }
+  ],
+  gamepad: [
+    { id: 'cream', name: '奶白手柄', ico: '🎮', price: 0 },
+    { id: 'obsidian', name: '曜黑手柄', ico: '🖤', price: 0 },
+    { id: 'sakura', name: '樱花粉手柄', ico: '🌸', price: 0 },
+    { id: 'ocean', name: '海盐蓝手柄', ico: '🌊', price: 0 },
+    { id: 'mint', name: '薄荷绿手柄', ico: '🌿', price: 0 },
+    { id: 'taro', name: '香芋紫手柄', ico: '🍇', price: 0 }
   ]
 };
 
@@ -130,6 +139,7 @@ function renderGrid() {
   $('cnt-neck').textContent = String(CATALOG.neck.length);
   $('cnt-desk').textContent = String(CATALOG.desk.length);
   $('cnt-mouse').textContent = String(CATALOG.mouse.length);
+  if ($('cnt-gamepad')) $('cnt-gamepad').textContent = String(CATALOG.gamepad.length);
 
   renderEquippedBar(p);
 
@@ -151,12 +161,14 @@ function renderGrid() {
   $('wd-grid').innerHTML = items.map(item => {
     const itemKey = `${currentSlot}:${item.id}`;
     const isMouse = currentSlot === 'mouse';
-    const isOwned = isMouse || item.price === 0 || unlocked.has(itemKey);
+    const isGamepad = currentSlot === 'gamepad';
+    const isOwned = isMouse || isGamepad || item.price === 0 || unlocked.has(itemKey);
     const isEquipped =
       (currentSlot === 'head' && p.accessory === item.id) ||
       (currentSlot === 'neck' && p.neckAccessory === item.id) ||
       (currentSlot === 'desk' && p.keyboardStyle === item.id) ||
-      (currentSlot === 'mouse' && (p.mouseStyle || 'classic') === item.id);
+      (currentSlot === 'mouse' && (p.mouseStyle || 'classic') === item.id) ||
+      (currentSlot === 'gamepad' && (p.gamepadStyle || 'cream') === item.id);
     const isTrying = trialKey === itemKey;
     const badge = isEquipped
       ? '<span class="wd-badge on">佩戴中</span>'
@@ -173,6 +185,11 @@ function renderGrid() {
       const id = card.dataset.id;
       if (currentSlot === 'mouse') {
         api?.menuCommand?.({ type: 'set', key: 'mouseStyle', value: id });
+        return;
+      }
+      if (currentSlot === 'gamepad') {
+        api?.menuCommand?.({ type: 'set', key: 'gamepadStyle', value: id });
+        api?.menuCommand?.({ type: 'set', key: 'gamepadMode', value: 'gamepad' });
         return;
       }
       const itemKey = `${currentSlot}:${id}`;

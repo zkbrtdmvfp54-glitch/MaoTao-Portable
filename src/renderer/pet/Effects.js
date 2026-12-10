@@ -94,11 +94,20 @@ export class Effects {
    * 在键帽实际 (x, y) 坐标位置弹出三段式「敲击 -> 悬浮 -> 渐变消散」字母！
    */
   spawnFloatingLetter(label, x, y, keyType) {
-    const palette = keyType === 'space'
-      ? { fg: '#8A5628', bg: 'rgba(255, 244, 212, 0.88)', border: 'rgba(138, 86, 40, 0.45)', glow: 'rgba(252, 214, 128, 0.48)', fade: 'rgba(244, 184, 134, 0.72)' }
-      : keyType === 'accent'
-        ? { fg: '#8F3E2E', bg: 'rgba(255, 234, 224, 0.88)', border: 'rgba(143, 62, 46, 0.42)', glow: 'rgba(248, 178, 152, 0.48)', fade: 'rgba(244, 165, 158, 0.72)' }
-        : { fg: '#4A352A', bg: 'rgba(255, 251, 242, 0.88)', border: 'rgba(74, 53, 42, 0.38)', glow: 'rgba(255, 226, 158, 0.45)', fade: 'rgba(156, 198, 232, 0.72)' };
+    const gpPalettes = {
+      gp_A: { fg: '#ffffff', bg: 'rgba(34, 197, 94, 0.94)', border: 'rgba(21, 128, 61, 0.8)', glow: 'rgba(74, 222, 128, 0.55)', fade: 'rgba(74, 222, 128, 0.72)' },
+      gp_B: { fg: '#ffffff', bg: 'rgba(239, 68, 68, 0.94)', border: 'rgba(185, 28, 28, 0.8)', glow: 'rgba(248, 113, 113, 0.55)', fade: 'rgba(248, 113, 113, 0.72)' },
+      gp_X: { fg: '#ffffff', bg: 'rgba(59, 130, 246, 0.94)', border: 'rgba(29, 78, 216, 0.8)', glow: 'rgba(96, 165, 250, 0.55)', fade: 'rgba(96, 165, 250, 0.72)' },
+      gp_Y: { fg: '#ffffff', bg: 'rgba(245, 158, 11, 0.94)', border: 'rgba(180, 83, 9, 0.8)', glow: 'rgba(251, 191, 36, 0.55)', fade: 'rgba(251, 191, 36, 0.72)' }
+    };
+    const isGp = typeof keyType === 'string' && keyType.startsWith('gp_');
+    const palette = gpPalettes[keyType]
+      || (isGp ? { fg: '#faf7f0', bg: 'rgba(38, 36, 33, 0.92)', border: 'rgba(232, 168, 72, 0.75)', glow: 'rgba(232, 168, 72, 0.45)', fade: 'rgba(232, 168, 72, 0.72)' }
+      : keyType === 'space'
+        ? { fg: '#8A5628', bg: 'rgba(255, 244, 212, 0.88)', border: 'rgba(138, 86, 40, 0.45)', glow: 'rgba(252, 214, 128, 0.48)', fade: 'rgba(244, 184, 134, 0.72)' }
+        : keyType === 'accent'
+          ? { fg: '#8F3E2E', bg: 'rgba(255, 234, 224, 0.88)', border: 'rgba(143, 62, 46, 0.42)', glow: 'rgba(248, 178, 152, 0.48)', fade: 'rgba(244, 165, 158, 0.72)' }
+          : { fg: '#4A352A', bg: 'rgba(255, 251, 242, 0.88)', border: 'rgba(74, 53, 42, 0.38)', glow: 'rgba(255, 226, 158, 0.45)', fade: 'rgba(156, 198, 232, 0.72)' });
 
     const now = performance.now();
     let spawnX = x + (Math.random() - 0.5) * 14;
