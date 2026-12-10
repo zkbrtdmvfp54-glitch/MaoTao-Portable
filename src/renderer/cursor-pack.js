@@ -74,9 +74,6 @@ function drawRoundedTriangle(ctx, x, y, r, rot = -0.68) {
   const grad = ctx.createLinearGradient(0, -r * 0.6, 0, r * 0.5);
   grad.addColorStop(0, '#fff9e6');
   grad.addColorStop(1, '#ffd9a0');
-  ctx.strokeStyle = '#fffdf8';
-  ctx.lineWidth = Math.max(2.6, r * 0.34);
-  ctx.stroke();
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.strokeStyle = '#e58e42';
@@ -161,7 +158,6 @@ function drawMochiCat(ctx, cx, cy, r, phase, pal, style, opts = {}) {
     ctx.moveTo(0, 0);
     ctx.quadraticCurveTo(r * 0.52, -r * 0.06, r * 0.42, -r * 0.44);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#fffdf7'; ctx.lineWidth = Math.max(4.5, r * 0.42); ctx.stroke();
     ctx.strokeStyle = pal.rim; ctx.lineWidth = Math.max(3.2, r * 0.30); ctx.stroke();
     ctx.strokeStyle = pal.fur; ctx.lineWidth = Math.max(1.8, r * 0.18); ctx.stroke();
     ctx.restore();
@@ -184,14 +180,7 @@ function drawMochiCat(ctx, cx, cy, r, phase, pal, style, opts = {}) {
     ctx.closePath();
   };
 
-  // Sticker white border
-  traceBody();
-  ctx.strokeStyle = '#fffdf7';
-  ctx.lineWidth = Math.max(3.5, r * 0.32);
-  ctx.lineJoin = 'round';
-  ctx.stroke();
-
-  // Soft shaded fur gradient
+  // Soft shaded fur gradient (no white outer halo)
   traceBody();
   const bodyGrad = ctx.createLinearGradient(0, -h, 0, h * 0.85);
   bodyGrad.addColorStop(0, pal.hi);
@@ -306,12 +295,11 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       drawMochiCat(ctx, 41 * s, 37 * s, 14.5 * s, phase, pal, style, { tail: false, paws: false, lookX: -1 });
       // Rounded warm-orange I-beam
       ctx.save();
-      ctx.strokeStyle = '#fffdf7'; ctx.lineWidth = 7.2 * s; ctx.lineCap = 'round';
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(21 * s, 11 * s); ctx.lineTo(21 * s, 53 * s);
       ctx.moveTo(14 * s, 11 * s); ctx.lineTo(28 * s, 11 * s);
       ctx.moveTo(14 * s, 53 * s); ctx.lineTo(28 * s, 53 * s);
-      ctx.stroke();
       ctx.strokeStyle = '#e89548'; ctx.lineWidth = 4.4 * s; ctx.stroke();
       ctx.strokeStyle = '#fff4d6'; ctx.lineWidth = 1.6 * s; ctx.stroke();
       // Little paw gripping the I-beam!
@@ -355,7 +343,6 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       ctx.font = `900 ${Math.round(23 * s)}px "Segoe UI", sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const qy = 20 * s + Math.sin(phase) * 2.5 * s;
-      ctx.lineWidth = 5 * s; ctx.strokeStyle = '#fffdf8'; ctx.lineJoin = 'round'; ctx.strokeText('?', 49 * s, qy);
       ctx.fillStyle = '#5aa2db'; ctx.fillText('?', 49 * s, qy);
       ctx.restore();
       break;
@@ -385,8 +372,6 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
     case 'no':
       drawMochiCat(ctx, 32 * s, 36 * s, 15 * s, phase, pal, style, { tail: false, blink: true });
       ctx.save();
-      ctx.strokeStyle = '#fffdf8'; ctx.lineWidth = 7.2 * s;
-      ctx.beginPath(); ctx.arc(32 * s, 32 * s, 22 * s, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = '#f28ca8'; ctx.lineWidth = 4.5 * s;
       ctx.beginPath(); ctx.arc(32 * s, 32 * s, 22 * s, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(16.5 * s, 16.5 * s); ctx.lineTo(47.5 * s, 47.5 * s); ctx.stroke();
@@ -433,7 +418,6 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
         ctx.quadraticCurveTo(p1[0], p1[1], (p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5);
       }
       ctx.closePath();
-      ctx.strokeStyle = '#fffdf8'; ctx.lineWidth = 4.5 * s; ctx.stroke();
       const sg = ctx.createLinearGradient(0, -18 * s, 0, 18 * s);
       sg.addColorStop(0, '#fff4bd'); sg.addColorStop(1, '#ffd46b');
       ctx.fillStyle = sg; ctx.fill();
@@ -458,7 +442,6 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       ctx.arc(0, 0, 14.5 * s, 0.38, Math.PI * 1.72, false);
       ctx.arc(5.5 * s, -1.5 * s, 10.5 * s, Math.PI * 1.52, 0.55, true);
       ctx.closePath();
-      ctx.strokeStyle = '#fffdf8'; ctx.lineWidth = 4 * s; ctx.stroke();
       const mg = ctx.createLinearGradient(-12 * s, -14 * s, 10 * s, 14 * s);
       mg.addColorStop(0, '#fff3b0'); mg.addColorStop(1, '#f7c548');
       ctx.fillStyle = mg; ctx.fill();

@@ -534,20 +534,33 @@ function initCursorStudio() {
   });
 
   $('chk-cursor-enabled')?.addEventListener('change', e => {
+    if (stateCache?.prefs) stateCache.prefs.cursorEnabled = e.target.checked;
     setPref('cursorEnabled', e.target.checked);
     applySystemOrWebCursor(e.target.checked);
   });
   document.querySelectorAll('#seg-cur-link button').forEach(b => b.addEventListener('click', () => {
-    setPref('cursorLinkCoat', b.dataset.curlink === 'true');
-    if (stateCache?.prefs?.cursorEnabled) setTimeout(() => applySystemOrWebCursor(true), 50);
+    const val = b.dataset.curlink === 'true';
+    if (stateCache?.prefs) stateCache.prefs.cursorLinkCoat = val;
+    document.querySelectorAll('#seg-cur-link button').forEach(x => x.classList.toggle('active', x === b));
+    setPref('cursorLinkCoat', val);
+    refreshCursorThumbs();
+    if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
   }));
   document.querySelectorAll('#seg-cur-style button').forEach(b => b.addEventListener('click', () => {
-    setPref('cursorStyle', b.dataset.curstyle);
-    if (stateCache?.prefs?.cursorEnabled) setTimeout(() => applySystemOrWebCursor(true), 50);
+    const val = b.dataset.curstyle;
+    if (stateCache?.prefs) stateCache.prefs.cursorStyle = val;
+    document.querySelectorAll('#seg-cur-style button').forEach(x => x.classList.toggle('active', x === b));
+    setPref('cursorStyle', val);
+    refreshCursorThumbs();
+    if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
   }));
   document.querySelectorAll('#seg-cur-size button').forEach(b => b.addEventListener('click', () => {
-    setPref('cursorSize', Number(b.dataset.cursize));
-    if (stateCache?.prefs?.cursorEnabled) setTimeout(() => applySystemOrWebCursor(true), 50);
+    const val = Number(b.dataset.cursize);
+    if (stateCache?.prefs) stateCache.prefs.cursorSize = val;
+    document.querySelectorAll('#seg-cur-size button').forEach(x => x.classList.toggle('active', x === b));
+    setPref('cursorSize', val);
+    refreshCursorThumbs();
+    if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
   }));
 
   refreshCursorThumbs();
