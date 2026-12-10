@@ -41,8 +41,9 @@
     onMenuState: callback => on('menu:state', callback),
     menuCommand: cmd => {
       if (cmd && typeof cmd.type === 'string') {
-        invoke('menu_command', { cmd }).catch(() => {});
+        return invoke('menu_command', { cmd }).catch(() => {});
       }
+      return Promise.resolve();
     },
     menuDragStart: () => { invoke('menu_drag_start').catch(() => {}); },
     menuDragEnd: () => { invoke('menu_drag_end').catch(() => {}); },

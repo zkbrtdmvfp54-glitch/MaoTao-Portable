@@ -196,21 +196,27 @@ function renderGrid() {
   $('wd-grid').querySelectorAll('.wd-card').forEach(card => {
     card.addEventListener('click', () => {
       const id = card.dataset.id;
+      const syncAfter = (p) => Promise.resolve(p)
+        .then(() => api?.getMenuState?.())
+        .then(s => { if (s) { stateCache = s; renderGrid(); } })
+        .catch(() => {});
       if (currentSlot === 'mouse') {
-        api?.menuCommand?.({ type: 'set', key: 'mouseStyle', value: id });
+        syncAfter(api?.menuCommand?.({ type: 'set', key: 'mouseStyle', value: id }));
         return;
       }
       if (currentSlot === 'gamepad') {
-        api?.menuCommand?.({ type: 'set', key: 'gamepadStyle', value: id });
-        api?.menuCommand?.({ type: 'set', key: 'gamepadMode', value: 'gamepad' });
+        syncAfter(Promise.all([
+          api?.menuCommand?.({ type: 'set', key: 'gamepadStyle', value: id }),
+          api?.menuCommand?.({ type: 'set', key: 'gamepadMode', value: 'gamepad' })
+        ]));
         return;
       }
       const itemKey = `${currentSlot}:${id}`;
       const isOwned = card.dataset.owned === 'true';
       if (tryonMode && !isOwned) {
-        api?.menuCommand?.({ type: 'wardrobePreview', value: { itemKey, colorId: getCurrentColorId() } });
+        syncAfter(api?.menuCommand?.({ type: 'wardrobePreview', value: { itemKey, colorId: getCurrentColorId() } }));
       } else {
-        api?.menuCommand?.({ type: 'wardrobeSelect', value: itemKey, colorId: getCurrentColorId() });
+        syncAfter(api?.menuCommand?.({ type: 'wardrobeSelect', value: itemKey, colorId: getCurrentColorId() }));
       }
     });
   });

@@ -29,29 +29,29 @@ const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 318.0;
-const MENU_H: f64 = 562.0;
+const MENU_H: f64 = 586.0;
 
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
     if !keyboard_visible {
-        (126.0, 38.0, 174.0, 228.0)
+        (150.0, 20.0, 124.0, 262.0)
     } else if numpad {
-        (10.0, 38.0, 400.0, 260.0)
+        (20.0, 18.0, 380.0, 294.0)
     } else {
-        (10.0, 38.0, 400.0, 260.0)
+        (40.0, 18.0, 340.0, 294.0)
     }
 }
 
 fn pet_viewport_for(prefs: &Preferences) -> (f64, f64, f64, f64) {
     if !prefs.keyboard {
         if prefs.companion_enabled {
-            (132.0, 48.0, 224.0, 196.0)
+            (144.0, 20.0, 208.0, 262.0)
         } else {
-            (138.0, 48.0, 148.0, 196.0)
+            (150.0, 20.0, 124.0, 262.0)
         }
     } else if prefs.numpad {
-        (14.0, 46.0, 392.0, 238.0)
+        (20.0, 18.0, 380.0, 294.0)
     } else {
-        (32.0, 46.0, 356.0, 236.0)
+        (40.0, 18.0, 340.0, 294.0)
     }
 }
 

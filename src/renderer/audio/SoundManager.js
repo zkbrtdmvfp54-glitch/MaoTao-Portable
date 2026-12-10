@@ -318,44 +318,61 @@ export class SoundManager {
     }
   }
 
-  /** 抚摸时的轻柔呼噜声 */
+  /** 抚摸时的轻柔呼噜声（温暖可听的猫喉共振 + 26Hz 颤振） */
   playPurr() {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.purrEnabled) return;
     const t = performance.now();
-    if (t - this.lastPurr < 360) return;
+    if (t - this.lastPurr < 420) return;
     this.lastPurr = t;
 
     this.ensure();
     if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
 
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
     const filter = this.ctx.createBiquadFilter();
     const master = this.ctx.createGain();
 
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(58, now);
+    // 基频 78Hz + 温暖二倍泛音 156Hz（普通笔记本/桌面音箱也能清晰听到呼噜声）
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(78, now);
+    osc1.frequency.linearRampToValueAtTime(72, now + 0.56);
 
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(156, now);
+    osc2.frequency.linearRampToValueAtTime(144, now + 0.56);
+
+    // 26Hz 猫呼噜声特有的喉部振幅颤动
     lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(23, now);
-    lfoGain.gain.setValueAtTime(0.036, now);
+    lfo.frequency.setValueAtTime(26, now);
+    lfoGain.gain.setValueAtTime(0.11, now);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(190, now);
+    filter.frequency.setValueAtTime(420, now);
+    filter.Q.setValueAtTime(1.8, now);
 
     master.gain.setValueAtTime(0.001, now);
-    master.gain.linearRampToValueAtTime(0.052, now + 0.07);
-    master.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    master.gain.linearRampToValueAtTime(0.24, now + 0.09);
+    master.gain.linearRampToValueAtTime(0.21, now + 0.36);
+    master.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
 
     lfo.connect(lfoGain).connect(master.gain);
-    osc.connect(filter).connect(master).connect(this.output);
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(master).connect(this.output);
 
-    osc.start(now);
+    osc1.start(now);
+    osc2.start(now);
     lfo.start(now);
-    osc.stop(now + 0.36);
-    lfo.stop(now + 0.36);
+    osc1.stop(now + 0.6);
+    osc2.stop(now + 0.6);
+    lfo.stop(now + 0.6);
   }
 
   /** 换花色接班时的“老吴老吴老吴”双猫对峙原声音效（带 Web Audio 兜底） */

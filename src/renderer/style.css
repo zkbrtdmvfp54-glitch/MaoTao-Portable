@@ -43,12 +43,12 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   0%, 100% { transform: translateX(-50%) translateY(0); }
   50% { transform: translateX(-50%) translateY(-4px); }
 }
-/* Winter Snow Overlay — tightly masked around cat silhouette so rectangular window edge is never visible */
+/* Winter Snow Overlay — full-window snowfall with soft radial fade so rectangular edge stays invisible */
 .pet-snow-layer {
-  position: absolute; left: 22%; right: 22%; top: 8%; bottom: 14%; z-index: 2;
+  position: fixed; inset: 0; z-index: 2;
   pointer-events: none; overflow: hidden; display: none;
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 48%, #000 45%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 48%, #000 45%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 58%, transparent 100%);
 }
 .pet-snow-layer.visible { display: block; }
 .pet-snowflake {

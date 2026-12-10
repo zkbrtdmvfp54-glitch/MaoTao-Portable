@@ -25,7 +25,14 @@ const COATS = [
 let stateCache = null;
 
 function setPref(key, value) {
-  api?.menuCommand?.({ type: 'set', key, value });
+  if (stateCache?.prefs) {
+    stateCache.prefs[key] = value;
+    renderState(stateCache);
+  }
+  Promise.resolve(api?.menuCommand?.({ type: 'set', key, value }))
+    .then(() => api?.getMenuState?.())
+    .then(s => { if (s) renderState(s); })
+    .catch(() => {});
 }
 
 function fmtTime(sec) {

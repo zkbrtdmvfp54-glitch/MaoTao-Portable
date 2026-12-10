@@ -16,10 +16,10 @@ const status = document.querySelector('#status');
 const scene = document.querySelector('#pet-scene');
 const SCENE_WIDTH = 420;
 const SCENE_HEIGHT = 340;
-const FULL_VIEWPORT = { x: 32, y: 46, width: 356, height: 236 };
-const NUMPAD_VIEWPORT = { x: 14, y: 46, width: 392, height: 238 };
-const CAT_VIEWPORT = { x: 138, y: 48, width: 148, height: 196 };
-const DUAL_CAT_VIEWPORT = { x: 132, y: 48, width: 224, height: 196 };
+const FULL_VIEWPORT = { x: 40, y: 18, width: 340, height: 294 };
+const NUMPAD_VIEWPORT = { x: 20, y: 18, width: 380, height: 294 };
+const CAT_VIEWPORT = { x: 150, y: 20, width: 124, height: 262 };
+const DUAL_CAT_VIEWPORT = { x: 144, y: 20, width: 208, height: 262 };
 let activePreferences = null;
 let renderer = null;
 function viewportFor(prefs) {
@@ -96,11 +96,11 @@ async function start() {
       const snowOn = Boolean(next.snowEnabled);
       snowLayer.classList.toggle('visible', snowOn);
       if (snowOn && !snowLayer.childElementCount) {
-        for (let i = 0; i < 16; i += 1) {
+        for (let i = 0; i < 24; i += 1) {
           const flake = document.createElement('span');
           flake.className = 'pet-snowflake';
           const sz = 3 + (i % 4);
-          flake.style.cssText = `left:${(i * 6.3) % 98}%;width:${sz}px;height:${sz}px;animation-duration:${3.8 + (i % 5) * 0.9}s;animation-delay:${-(i * 0.45)}s;`;
+          flake.style.cssText = `left:${4 + ((i * 17.3) % 92)}%;width:${sz}px;height:${sz}px;animation-duration:${3.4 + (i % 5) * 0.85}s;animation-delay:${-(i * 0.38)}s;`;
           snowLayer.appendChild(flake);
         }
       }
