@@ -25,7 +25,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 
 const PET_W: f64 = 420.0;
 const PET_H: f64 = 340.0;
-const KEYBOARD_WINDOW_SCALE: f64 = 1.55;
+const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 318.0;
@@ -42,10 +42,16 @@ fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
 }
 
 fn pet_viewport_for(prefs: &Preferences) -> (f64, f64, f64, f64) {
-    if !prefs.keyboard && prefs.companion_enabled {
-        (118.0, 38.0, 256.0, 228.0)
+    if !prefs.keyboard {
+        if prefs.companion_enabled {
+            (132.0, 48.0, 224.0, 196.0)
+        } else {
+            (138.0, 48.0, 148.0, 196.0)
+        }
+    } else if prefs.numpad {
+        (14.0, 46.0, 392.0, 238.0)
     } else {
-        pet_viewport(prefs.keyboard, prefs.numpad)
+        (32.0, 46.0, 356.0, 236.0)
     }
 }
 

@@ -16,10 +16,10 @@ const status = document.querySelector('#status');
 const scene = document.querySelector('#pet-scene');
 const SCENE_WIDTH = 420;
 const SCENE_HEIGHT = 340;
-const FULL_VIEWPORT = { x: 10, y: 38, width: 400, height: 260 };
-const NUMPAD_VIEWPORT = { x: 10, y: 38, width: 400, height: 260 };
-const CAT_VIEWPORT = { x: 126, y: 38, width: 174, height: 228 };
-const DUAL_CAT_VIEWPORT = { x: 118, y: 38, width: 256, height: 228 };
+const FULL_VIEWPORT = { x: 32, y: 46, width: 356, height: 236 };
+const NUMPAD_VIEWPORT = { x: 14, y: 46, width: 392, height: 238 };
+const CAT_VIEWPORT = { x: 138, y: 48, width: 148, height: 196 };
+const DUAL_CAT_VIEWPORT = { x: 132, y: 48, width: 224, height: 196 };
 let activePreferences = null;
 let renderer = null;
 function viewportFor(prefs) {
