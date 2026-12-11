@@ -41,12 +41,35 @@
     onMenuState: callback => on('menu:state', callback),
     menuCommand: cmd => {
       if (cmd && typeof cmd.type === 'string') {
-        invoke('menu_command', { cmd }).catch(() => {});
+        return invoke('menu_command', { cmd }).catch(() => {});
       }
+      return Promise.resolve();
     },
     menuDragStart: () => { invoke('menu_drag_start').catch(() => {}); },
     menuDragEnd: () => { invoke('menu_drag_end').catch(() => {}); },
     closeMenu: () => { invoke('menu_close').catch(() => {}); },
+    openConsole: tab => { invoke('open_console_window', { tab: tab ? String(tab) : null }).catch(() => {}); },
+    openWardrobe: () => { invoke('open_wardrobe_window').catch(() => {}); },
+    openNotes: () => { invoke('open_notes_window').catch(() => {}); },
+    openStudioPreview: payload => invoke('studio_preview_open', { payload }),
+    closeStudioPreview: () => invoke('studio_preview_close'),
+    getStudioPreviewState: () => invoke('studio_preview_get_state'),
+    updateStudioPreview: payload => invoke('studio_preview_update', { payload }),
+    updateStudioPaint: (slot, dataUrl) => invoke('studio_preview_paint', { slot, dataUrl }),
+    setStudioPreviewHideFur: hidden => invoke('studio_preview_hide_fur', { hidden: Boolean(hidden) }),
+    onStudioPreviewUpdate: callback => on('studio-preview:update', callback),
+    onStudioPreviewPaint: callback => on('studio-preview:paint', callback),
+    onStudioPreviewHideFur: callback => on('studio-preview:hide-fur', callback),
+    applyCursorPack: pack => invoke('cursor_apply_pack', { pack }),
+    restoreCursorPack: () => invoke('cursor_restore'),
+    onConsoleTab: callback => on('console:tab', callback),
+    undoPreferences: () => invoke('settings_undo'),
+    resetPreferenceKey: key => invoke('settings_reset_key', { key: String(key || '') }),
+    resetAllPreferences: () => invoke('settings_reset_all'),
+    exportBackup: () => invoke('settings_export_backup'),
+    importBackup: raw => invoke('settings_import_backup', { raw: String(raw || '') }),
+    isElevated: () => invoke('system_is_elevated'),
+    relaunchAsAdmin: () => invoke('system_relaunch_as_admin'),
     onPreferences: callback => on('pet:preferences', callback),
     onCursor: callback => on('pet:cursor', callback),
     onDragMove: callback => on('pet:drag-move', callback),

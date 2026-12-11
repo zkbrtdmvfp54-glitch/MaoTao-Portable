@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for pet, menu, and typing windows",
-  "windows": ["pet", "menu", "typing"],
+  "description": "Capabilities for all MAOTAO desktop windows",
+  "windows": ["pet", "menu", "typing", "console", "wardrobe", "notes", "studio-preview"],
   "permissions": [
     "core:default",
     "dialog:default",

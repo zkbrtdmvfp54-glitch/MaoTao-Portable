@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cursor_skin;
 mod input_hook;
 mod settings;
 mod tray;
@@ -24,19 +25,33 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 
 const PET_W: f64 = 420.0;
 const PET_H: f64 = 340.0;
-const KEYBOARD_WINDOW_SCALE: f64 = 1.55;
+const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
-const MENU_W: f64 = 388.0;
-const MENU_H: f64 = 626.0;
+const MENU_W: f64 = 318.0;
+const MENU_H: f64 = 620.0;
 
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
     if !keyboard_visible {
-        (126.0, 38.0, 174.0, 228.0)
+        (150.0, 20.0, 124.0, 262.0)
     } else if numpad {
-        (10.0, 38.0, 400.0, 260.0)
+        (20.0, 18.0, 380.0, 294.0)
     } else {
-        (10.0, 38.0, 400.0, 260.0)
+        (40.0, 18.0, 340.0, 294.0)
+    }
+}
+
+fn pet_viewport_for(prefs: &Preferences) -> (f64, f64, f64, f64) {
+    if !prefs.keyboard {
+        if prefs.companion_enabled {
+            (144.0, 20.0, 208.0, 262.0)
+        } else {
+            (150.0, 20.0, 124.0, 262.0)
+        }
+    } else if prefs.numpad {
+        (20.0, 18.0, 380.0, 294.0)
+    } else {
+        (40.0, 18.0, 340.0, 294.0)
     }
 }
 
@@ -82,9 +97,12 @@ struct InnerState {
     edge_peek_press_held: bool,
     menu_drag: Option<MenuDrag>,
     menu_positioned: bool,
+    studio_preview_payload: Value,
+    studio_preview_hide_fur: bool,
     last_cursor: Option<(f64, f64)>,
     last_sent: Instant,
     confirming_input: bool,
+    input_resume_requested: bool,
 }
 
 struct AppState(Mutex<InnerState>);
@@ -384,7 +402,7 @@ fn place_pet(app: &AppHandle, mode: &str) {
         let guard = st.0.lock().unwrap();
         (guard.store.prefs.clone(), guard.store.prefs.position.clone())
     };
-    let viewport = pet_viewport(prefs.keyboard, prefs.numpad);
+    let viewport = pet_viewport_for(&prefs);
     let raw_scale = if prefs.scale.is_finite() {
         prefs.scale
     } else {
@@ -469,7 +487,9 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
 
 fn push_menu_state(app: &AppHandle) {
     let state = build_menu_state(app);
-    let _ = app.emit_to("menu", "menu:state", &state);
+    for target in ["menu", "console", "wardrobe", "notes"] {
+        let _ = app.emit_to(target, "menu:state", &state);
+    }
     if let Some(tray_icon) = app.tray_by_id("main-tray") {
         if let Ok(menu) = tray::build_tray_menu(
             app,
@@ -495,13 +515,41 @@ fn send_prefs(app: &AppHandle) {
     push_menu_state(app);
 }
 
-fn stop_input(app: &AppHandle) {
+fn stop_input(app: &AppHandle, resume_when_ready: bool) {
     let was = input_hook::is_active();
+    if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+        if !resume_when_ready {
+            guard.input_resume_requested = false;
+        } else if was {
+            guard.input_resume_requested = true;
+        }
+    }
     let _ = input_hook::set_active(false);
     if was {
         let _ = app.emit_to("pet", "pet:action", "input-off");
     }
     push_menu_state(app);
+}
+
+fn resume_input_if_ready(app: &AppHandle) {
+    let resume_requested = {
+        let st = app.state::<AppState>();
+        st.0.lock()
+            .map(|guard| guard.input_resume_requested && !guard.store.prefs.standby_mode)
+            .unwrap_or(false)
+    };
+    let visible = app.get_webview_window("pet")
+        .and_then(|win| win.is_visible().ok())
+        .unwrap_or(false);
+    if !resume_requested || !visible || !input_hook::unavailable_reason().is_empty() {
+        return;
+    }
+    if input_hook::set_active(true).is_ok() {
+        if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+            guard.input_resume_requested = false;
+        }
+        let _ = app.emit_to("pet", "pet:action", "input-on");
+    }
 }
 
 fn apply_set(app: &AppHandle, key: &str, value: Value) {
@@ -511,8 +559,10 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
         }
         return;
     }
+    let resume_input_after_standby = key == "standbyMode" && value.as_bool() == Some(false);
+    let disable_auto_edge_snap = key == "autoEdgeSnap" && value.as_bool() == Some(false);
     if key == "standbyMode" && value.as_bool() == Some(true) {
-        stop_input(app);
+        stop_input(app, true);
         let st = app.state::<AppState>();
         let mut guard = st.0.lock().unwrap();
         if guard.store.prefs.focus_mode {
@@ -558,8 +608,14 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) {
             let _ = win.set_always_on_top(top_val);
         }
     }
-    if key == "size" || key == "scale" || key == "keyboard" || key == "numpad" {
+    if disable_auto_edge_snap {
+        restore_edge_peek(app);
+    }
+    if key == "size" || key == "scale" || key == "keyboard" || key == "numpad" || key == "companionEnabled" {
         place_pet(app, if has_pos { "restore" } else { "dock" });
+    }
+    if resume_input_after_standby {
+        resume_input_if_ready(app);
     }
     send_prefs(app);
 }
@@ -590,6 +646,7 @@ fn show_pet(app: &AppHandle) {
         let _ = win.show();
         let _ = win.set_always_on_top(top);
     }
+    resume_input_if_ready(app);
     push_menu_state(app);
 }
 
@@ -603,7 +660,7 @@ fn hide_pet(app: &AppHandle) {
         guard.ignored = true;
         guard.drag = None;
     }
-    stop_input(app);
+    stop_input(app, true);
 }
 
 fn toggle_pet(app: &AppHandle) {
@@ -716,7 +773,7 @@ fn toggle_input(app: &AppHandle) {
         return;
     }
     if input_hook::is_active() {
-        stop_input(app);
+        stop_input(app, false);
         return;
     }
     {
@@ -744,6 +801,9 @@ fn toggle_input(app: &AppHandle) {
                     .unwrap_or(false);
                 if visible {
                     if input_hook::set_active(true).is_ok() {
+                        if let Ok(mut guard) = app_clone.state::<AppState>().0.lock() {
+                            guard.input_resume_requested = true;
+                        }
                         let _ = app_clone.emit_to("pet", "pet:action", "input-on");
                     } else {
                         app_clone
@@ -793,7 +853,7 @@ fn run_command(
                     let origin = scene_origin_from_viewport(
                         Position { x: pos.x, y: pos.y },
                         size,
-                        pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad),
+                        pet_viewport_for(&g.store.prefs),
                     );
                     g.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
                 }
@@ -815,6 +875,38 @@ fn run_command(
             if let Some(action) = value.and_then(|v| v.as_str().map(String::from)) {
                 show_pet(app);
                 let _ = app.emit_to("pet", "pet:action", action);
+            }
+        }
+        "edgePeekToggle" => {
+            let currently_peeking = app.state::<AppState>().0.lock().ok()
+                .map(|g| g.edge_peek.is_some())
+                .unwrap_or(false);
+            if currently_peeking {
+                restore_edge_peek(app);
+            } else if let Some(win) = app.get_webview_window("pet") {
+                if let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) {
+                    let (wx, wy, ww, wh, _) = monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
+                    let actual = Position { x: pos.x, y: pos.y };
+                    let side = if (pos.x + size.width as i32 / 2) < (wx + ww / 2) { "left" } else { "right" };
+                    let viewport = {
+                        let st = app.state::<AppState>();
+                        let guard = st.0.lock().unwrap();
+                        pet_viewport_for(&guard.store.prefs)
+                    };
+                    if let Ok(mut g) = app.state::<AppState>().0.lock() {
+                        g.edge_peek = Some(EdgePeek {
+                            side: side.to_string(),
+                            restore: actual.clone(),
+                            work_area: (wx, wy, ww, wh),
+                        });
+                        g.last_cursor = None;
+                    }
+                    let visible = scaled_peek_visible_width(size.width, side, viewport);
+                    let target_x = if side == "left" { wx - size.width as i32 + visible } else { wx + ww - visible };
+                    let target_y = actual.y.clamp(wy, wy + (wh - size.height as i32).max(0));
+                    let _ = app.emit_to("pet", "pet:edge-peek", side);
+                    animate_pet_position(app.clone(), actual, Position { x: target_x, y: target_y }, side.to_string());
+                }
             }
         }
         "focusStart" => {
@@ -966,6 +1058,7 @@ fn run_command(
         }
         "typing" => open_typing_window(app),
         "quit" => {
+            cursor_skin::restore_windows_cursors();
             if let Ok(g) = app.state::<AppState>().0.lock() {
                 g.store.flush();
             }
@@ -1003,7 +1096,7 @@ fn pet_drag_start(app: AppHandle, point: PointArg) {
     let viewport = {
         let st = app.state::<AppState>();
         let Ok(g) = st.0.lock() else { return };
-        pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad)
+        pet_viewport_for(&g.store.prefs)
     };
     if point.x < viewport.0 || point.x > viewport.0 + viewport.2
         || point.y < viewport.1 || point.y > viewport.1 + viewport.3 {
@@ -1095,21 +1188,30 @@ fn pet_drag_end(app: AppHandle) {
                 let origin = scene_origin_from_viewport(
                     Position { x: pos.x, y: pos.y },
                     size,
-                    pet_viewport(g.store.prefs.keyboard, g.store.prefs.numpad),
+                    pet_viewport_for(&g.store.prefs),
                 );
                 g.store.set_value("position", serde_json::json!({ "x": origin.x, "y": origin.y }));
             }
             return;
         }
     }
-    let (wx, wy, ww, wh, dpr) = monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
-    let actual = Position { x: pos.x, y: pos.y };
-    let viewport = {
+    let (viewport, auto_edge_snap) = {
         let st = app.state::<AppState>();
         let guard = st.0.lock().unwrap();
-        pet_viewport(guard.store.prefs.keyboard, guard.store.prefs.numpad)
+        (
+            pet_viewport_for(&guard.store.prefs),
+            guard.store.prefs.auto_edge_snap,
+        )
     };
+    let actual = Position { x: pos.x, y: pos.y };
     let restore = scene_origin_from_viewport(actual.clone(), size, viewport);
+    if !auto_edge_snap {
+        if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+            guard.store.set_value("position", serde_json::json!({ "x": restore.x, "y": restore.y }));
+        }
+        return;
+    }
+    let (wx, wy, ww, wh, dpr) = monitor_work_area_for_rect(&win, pos.x, pos.y, size.width, size.height);
     let threshold = (26.0 * dpr).round() as i32;
     let left_gap = (pos.x - wx).abs();
     let right_gap = (wx + ww - (pos.x + size.width as i32)).abs();
@@ -1319,6 +1421,336 @@ fn menu_close(app: AppHandle) {
     }
 }
 
+#[tauri::command]
+async fn open_console_window(app: AppHandle, tab: Option<String>) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("console") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        if let Some(t) = tab {
+            let _ = app.emit_to("console", "console:tab", t);
+        }
+        push_menu_state(&app);
+        return;
+    }
+    let url = match tab.as_deref() {
+        Some(t) if !t.is_empty() => format!("/src/renderer/console.html?tab={t}"),
+        _ => "/src/renderer/console.html".to_string(),
+    };
+    if let Ok(win) = WebviewWindowBuilder::new(&app, "console", WebviewUrl::App(url.into()))
+        .title("毛桃 · 桌面控制台")
+        .inner_size(680.0, 660.0)
+        .min_inner_size(600.0, 560.0)
+        .resizable(true)
+        .decorations(true)
+        .center()
+        .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
+async fn open_wardrobe_window(app: AppHandle) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("wardrobe") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        push_menu_state(&app);
+        return;
+    }
+    if let Ok(win) = WebviewWindowBuilder::new(
+        &app,
+        "wardrobe",
+        WebviewUrl::App("/src/renderer/wardrobe.html".into()),
+    )
+    .title("毛桃 · 小鱼干衣柜")
+    .inner_size(900.0, 640.0)
+    .min_inner_size(760.0, 540.0)
+    .resizable(true)
+    .decorations(true)
+    .center()
+    .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
+async fn open_notes_window(app: AppHandle) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("notes") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        push_menu_state(&app);
+        return;
+    }
+    if let Ok(win) = WebviewWindowBuilder::new(
+        &app,
+        "notes",
+        WebviewUrl::App("/src/renderer/notes.html".into()),
+    )
+    .title("毛桃便签")
+    .inner_size(340.0, 440.0)
+    .min_inner_size(300.0, 360.0)
+    .resizable(true)
+    .decorations(true)
+    .always_on_top(true)
+    .center()
+    .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
+fn studio_preview_open(app: AppHandle, payload: Value) -> Result<(), String> {
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        state.studio_preview_payload = payload.clone();
+    }
+
+    let win = if let Some(win) = app.get_webview_window("studio-preview") {
+        win
+    } else {
+        WebviewWindowBuilder::new(
+            &app,
+            "studio-preview",
+            WebviewUrl::App("/src/renderer/studio-preview.html".into()),
+        )
+        .title("毛桃捏猫 · 3D 独立观察窗")
+        .inner_size(430.0, 520.0)
+        .min_inner_size(340.0, 390.0)
+        .resizable(true)
+        .decorations(true)
+        .always_on_top(true)
+        .center()
+        .build()
+        .map_err(|err| err.to_string())?
+    };
+
+    let _ = win.unminimize();
+    let _ = win.show();
+    let _ = win.set_focus();
+    let hidden = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|state| state.studio_preview_hide_fur)
+        .unwrap_or(false);
+    let _ = app.emit_to("studio-preview", "studio-preview:update", payload);
+    let _ = app.emit_to("studio-preview", "studio-preview:hide-fur", hidden);
+    Ok(())
+}
+
+#[tauri::command]
+fn studio_preview_close(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("studio-preview") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+fn studio_preview_get_state(app: AppHandle) -> Value {
+    app.state::<AppState>()
+        .0
+        .lock()
+        .map(|state| {
+            serde_json::json!({
+                "payload": state.studio_preview_payload.clone(),
+                "hideFur": state.studio_preview_hide_fur,
+            })
+        })
+        .unwrap_or(Value::Null)
+}
+
+#[tauri::command]
+fn studio_preview_update(app: AppHandle, payload: Value) {
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        state.studio_preview_payload = payload.clone();
+    }
+    if app.get_webview_window("studio-preview").is_some() {
+        let _ = app.emit_to("studio-preview", "studio-preview:update", payload);
+    }
+}
+
+#[tauri::command]
+fn studio_preview_paint(app: AppHandle, slot: String, data_url: String) {
+    if !matches!(slot.as_str(), "head" | "body" | "tail" | "armL" | "armR")
+        || (!data_url.is_empty()
+            && (!data_url.starts_with("data:image/png;base64,") || data_url.len() > 2_400_000))
+    {
+        return;
+    }
+
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        let payload = &mut state.studio_preview_payload;
+        if let Some(custom) = payload.get_mut("customCat").and_then(Value::as_object_mut) {
+            let layers = custom
+                .entry("paintLayers")
+                .or_insert_with(|| Value::Object(Default::default()));
+            if !layers.is_object() {
+                *layers = Value::Object(Default::default());
+            }
+            if let Some(layers) = layers.as_object_mut() {
+                layers.insert(slot.clone(), Value::String(data_url.clone()));
+            }
+        }
+    }
+
+    if app.get_webview_window("studio-preview").is_some() {
+        let _ = app.emit_to(
+            "studio-preview",
+            "studio-preview:paint",
+            serde_json::json!({ "slot": slot, "dataUrl": data_url }),
+        );
+    }
+}
+
+#[tauri::command]
+fn studio_preview_hide_fur(app: AppHandle, hidden: bool) {
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        state.studio_preview_hide_fur = hidden;
+    }
+    if app.get_webview_window("studio-preview").is_some() {
+        let _ = app.emit_to("studio-preview", "studio-preview:hide-fur", hidden);
+        let _ = app.emit_to("console", "studio-preview:hide-fur", hidden);
+    }
+}
+
+#[tauri::command]
+fn cursor_apply_pack(pack: std::collections::HashMap<u32, Vec<u8>>) -> Result<usize, String> {
+    cursor_skin::apply_windows_cursors(&pack)
+}
+
+#[tauri::command]
+fn cursor_restore() {
+    cursor_skin::restore_windows_cursors();
+}
+
+#[tauri::command]
+fn settings_undo(app: AppHandle) -> bool {
+    let changed = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|mut g| g.store.undo_prefs())
+        .unwrap_or(false);
+    if changed {
+        send_prefs(&app);
+        push_menu_state(&app);
+    }
+    changed
+}
+
+#[tauri::command]
+fn settings_reset_key(app: AppHandle, key: String) -> bool {
+    let changed = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|mut g| g.store.reset_key(&key))
+        .unwrap_or(false);
+    if changed {
+        send_prefs(&app);
+        push_menu_state(&app);
+    }
+    changed
+}
+
+#[tauri::command]
+fn settings_reset_all(app: AppHandle) -> bool {
+    let changed = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|mut g| g.store.reset_all_prefs())
+        .unwrap_or(false);
+    if changed {
+        send_prefs(&app);
+        push_menu_state(&app);
+    }
+    changed
+}
+
+#[tauri::command]
+fn settings_export_backup(app: AppHandle) -> Result<String, String> {
+    let st = app.state::<AppState>();
+    let g = st.0.lock().map_err(|_| "设置状态锁定失败".to_string())?;
+    g.store.export_backup_json()
+}
+
+#[tauri::command]
+fn settings_import_backup(app: AppHandle, raw: String) -> Result<(), String> {
+    {
+        let st = app.state::<AppState>();
+        let mut g = st.0.lock().map_err(|_| "设置状态锁定失败".to_string())?;
+        g.store.import_backup_json(&raw)?;
+    }
+    send_prefs(&app);
+    push_menu_state(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn system_is_elevated() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("net")
+            .arg("session")
+            .creation_flags(0x08000000)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
+fn system_relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let exe = std::env::current_exe().map_err(|e| format!("获取程序路径失败: {e}"))?;
+        let escaped = exe.to_string_lossy().replace('\'', "''");
+        let status = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                &format!("Start-Process -FilePath '{}' -Verb RunAs", escaped),
+            ])
+            .creation_flags(0x08000000)
+            .status()
+            .map_err(|e| format!("提权启动失败: {e}"))?;
+        if status.success() {
+            app.exit(0);
+            Ok(())
+        } else {
+            Err("用户取消或拒绝了管理员提权请求".into())
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err("当前操作系统不支持 Windows UAC 提权重启".into())
+    }
+}
+
 fn handle_tray_menu_click(app: &AppHandle, id: &str) {
     if let Some(rest) = id.strip_prefix("set:") {
         if let Some((key, val)) = rest.split_once(':') {
@@ -1349,6 +1781,7 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
                 "numpad" => !g.store.prefs.numpad,
                 "top" => !g.store.prefs.top,
                 "hideOnClose" => !g.store.prefs.hide_on_close,
+                "autoEdgeSnap" => !g.store.prefs.auto_edge_snap,
                 "sound" => !g.store.prefs.sound,
                 "keySound" => !g.store.prefs.key_sound,
                 _ => return,
@@ -1362,6 +1795,18 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
     } else if let Some(act) = id.strip_prefix("action:") {
         match act {
             "openMenu" => show_menu_near(app),
+            "openConsole" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_console_window(h, None).await; });
+            }
+            "openWardrobe" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_wardrobe_window(h).await; });
+            }
+            "openNotes" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_notes_window(h).await; });
+            }
             _ => run_command(app, act, None, None, None),
         }
     }
@@ -1547,6 +1992,15 @@ fn main() {
             if app.get_webview_window("pet").is_some() {
                 show_pet(app);
             }
+            if let Some(menu) = app.get_webview_window("menu") {
+                if menu.is_visible().unwrap_or(false) {
+                    let _ = menu.set_focus();
+                } else {
+                    toggle_menu_near(app);
+                }
+            } else {
+                toggle_menu_near(app);
+            }
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -1562,6 +2016,16 @@ fn main() {
                     } else if s.contains("keyl") || s.ends_with("+l") {
                         let next = !app.state::<AppState>().0.lock().unwrap().store.prefs.click_through;
                         apply_set(app, "clickThrough", Value::Bool(next));
+                    } else if s.contains("keyt") || s.ends_with("+t") {
+                        let next = !app.state::<AppState>().0.lock().unwrap().store.prefs.top;
+                        apply_set(app, "top", Value::Bool(next));
+                    } else if s.contains("keym") || s.ends_with("+m") {
+                        let next = !app.state::<AppState>().0.lock().unwrap().store.prefs.sound;
+                        apply_set(app, "sound", Value::Bool(next));
+                    } else if s.contains("keyk") || s.ends_with("+k") {
+                        toggle_pet(app);
+                    } else if s.contains("keyd") || s.ends_with("+d") {
+                        restore_edge_peek(app);
                     }
                 })
                 .build(),
@@ -1584,6 +2048,24 @@ fn main() {
             menu_drag_start,
             menu_drag_end,
             menu_close,
+            open_console_window,
+            open_wardrobe_window,
+            open_notes_window,
+            studio_preview_open,
+            studio_preview_close,
+            studio_preview_get_state,
+            studio_preview_update,
+            studio_preview_paint,
+            studio_preview_hide_fur,
+            cursor_apply_pack,
+            cursor_restore,
+            settings_undo,
+            settings_reset_key,
+            settings_reset_all,
+            settings_export_backup,
+            settings_import_backup,
+            system_is_elevated,
+            system_relaunch_as_admin,
         ])
         .setup(|app| {
             let data_dir = app
@@ -1610,9 +2092,12 @@ fn main() {
                 edge_peek_press_held: false,
                 menu_drag: None,
                 menu_positioned: false,
+                studio_preview_payload: Value::Null,
+                studio_preview_hide_fur: false,
                 last_cursor: None,
                 last_sent: Instant::now(),
                 confirming_input: false,
+                input_resume_requested: false,
             })));
 
             input_hook::set_privacy(privacy);
@@ -1675,7 +2160,11 @@ fn main() {
             });
 
             if !standby && input_hook::unavailable_reason().is_empty() {
-                let _ = input_hook::set_active(true);
+                if input_hook::set_active(true).is_ok() {
+                    if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+                        guard.input_resume_requested = true;
+                    }
+                }
             }
 
             // Setup pet window placement & close behavior
@@ -1756,9 +2245,17 @@ fn main() {
                 })
                 .build(app)?;
 
-            // Register best-effort global shortcuts
-            let _ = app.global_shortcut().register("Alt+Shift+P");
-            let _ = app.global_shortcut().register("Alt+Shift+L");
+            // Register best-effort global shortcuts (Privacy, Click-Through, Top, Mute, Show/Hide, Edge-Peek)
+            for combo in [
+                "Alt+Shift+P",
+                "Alt+Shift+L",
+                "Alt+Shift+T",
+                "Alt+Shift+M",
+                "Alt+Shift+K",
+                "Alt+Shift+D",
+            ] {
+                let _ = app.global_shortcut().register(combo);
+            }
 
             // Start 60fps cursor/drag/hit-mask poller & 1Hz Pomodoro thread
             start_poll_thread(handle.clone());

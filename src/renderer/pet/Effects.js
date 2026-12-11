@@ -1,35 +1,66 @@
 import { clamp, lerp, smoothstep } from '../geometry.js';
 
+const MAX_PARTICLES = 64;
+const MAX_KEY_RIPPLES = 20;
+const MAX_FLOATING_LETTERS = 24;
+const MAX_MOUSE_CLICKS = 12;
+
 export class Effects {
   constructor() {
     this.particles = [];
     this.floatingLetters = [];
     this.keyRipples = [];
     this.mouseClicks = [];
+    this._particlePool = [];
+    this._letterPool = [];
+    this._ripplePool = [];
+    this._mousePool = [];
     this.theme = 'cream';
     this.heartSequenceUntil = 0;
     this.lastLetterAt = 0;
     this.lastLetterX = null;
   }
 
+  _acquire(pool) {
+    return pool.length > 0 ? pool.pop() : {};
+  }
+
+  _release(pool, item, limit) {
+    if (pool.length < limit) pool.push(item);
+  }
+
   spawnParticle(type, x, y, opts = {}) {
-    if (this.particles.length >= 100) this.particles.shift();
-    this.particles.push({
-      type,
-      x,
-      y,
-      delay: Math.max(0, opts.delay || 0),
-      vx: opts.vx !== undefined ? opts.vx : (Math.random() - 0.5) * 26,
-      vy: opts.vy !== undefined ? opts.vy : (type === 'zzz' ? -22 : -40 - Math.random() * 18),
-      life: 1.0,
-      decay: opts.decay || (type === 'stardust' ? 1.55 : type === 'zzz' ? 0.52 : 0.85),
-      size: opts.size || (type === 'heart' ? 10 + Math.random() * 5 : type === 'stardust' ? 2.5 + Math.random() * 2.5 : 14),
-      color: opts.color || '#F4978E',
-      text: opts.text || '',
-      expression: opts.expression || '',
-      phase: Math.random() * Math.PI * 2,
-      rot: (Math.random() - 0.5) * 0.5
-    });
+    let pt;
+    if (this.particles.length >= MAX_PARTICLES) {
+      pt = this.particles.shift();
+    } else {
+      pt = this._acquire(this._particlePool);
+    }
+    pt.type = type;
+    pt.x = x;
+    pt.y = y;
+    pt.delay = Math.max(0, opts.delay || 0);
+    pt.vx = opts.vx !== undefined ? opts.vx : (Math.random() - 0.5) * 26;
+    pt.vy = opts.vy !== undefined ? opts.vy : (type === 'zzz' ? -22 : type === 'sweat' ? 28 + Math.random() * 14 : -40 - Math.random() * 18);
+    pt.life = 1.0;
+    pt.decay = opts.decay || (type === 'stardust' ? 1.55 : type === 'zzz' ? 0.52 : type === 'sweat' ? 1.15 : 0.85);
+    pt.size = opts.size || (type === 'heart' ? 10 + Math.random() * 5 : type === 'stardust' ? 2.5 + Math.random() * 2.5 : type === 'sweat' ? 8.5 : 14);
+    pt.color = opts.color || (type === 'sweat' ? '#6BB6F0' : '#F4978E');
+    pt.text = opts.text || '';
+    pt.expression = opts.expression || '';
+    pt.phase = Math.random() * Math.PI * 2;
+    pt.rot = (Math.random() - 0.5) * 0.5;
+    this.particles.push(pt);
+    return pt;
+  }
+
+  spawnSweatDrops(x, y) {
+    this.spawnParticle('sweat', x + 22, y + 6, { vx: 12, vy: 22, size: 8.5, decay: 1.1 });
+    this.spawnParticle('sweat', x + 28, y + 14, { delay: 0.14, vx: 16, vy: 28, size: 6.5, decay: 1.25 });
+  }
+
+  spawnEasterBadge(x, y, text, color = '#8A5628') {
+    return this.spawnHeadBubble('badge', x, y, { text, color, decay: 0.95, vy: -26 });
   }
 
   spawnHeadBubble(type, x, y, opts = {}) {
@@ -62,12 +93,14 @@ export class Effects {
   /**
    * 在键帽实际 (x, y) 坐标位置弹出三段式「敲击 -> 悬浮 -> 渐变消散」字母！
    */
-  spawnFloatingLetter(label, x, y, keyType) {
-    const palette = keyType === 'space'
-      ? { fg: '#8A5628', bg: 'rgba(255, 244, 212, 0.88)', border: 'rgba(138, 86, 40, 0.45)', glow: 'rgba(252, 214, 128, 0.48)', fade: 'rgba(244, 184, 134, 0.72)' }
-      : keyType === 'accent'
-        ? { fg: '#8F3E2E', bg: 'rgba(255, 234, 224, 0.88)', border: 'rgba(143, 62, 46, 0.42)', glow: 'rgba(248, 178, 152, 0.48)', fade: 'rgba(244, 165, 158, 0.72)' }
-        : { fg: '#4A352A', bg: 'rgba(255, 251, 242, 0.88)', border: 'rgba(74, 53, 42, 0.38)', glow: 'rgba(255, 226, 158, 0.45)', fade: 'rgba(156, 198, 232, 0.72)' };
+  spawnFloatingLetter(label, x, y, _keyType, bubbleStyle = 'classic') {
+    const style = ['classic', 'xmas', 'iridescent'].includes(bubbleStyle) ? bubbleStyle : 'classic';
+    const palettes = {
+      classic: { fg: '#503c2d', bg: 'rgba(255, 250, 237, 0.98)', border: '#cdb997', glow: 'rgba(244, 211, 142, 0.48)', fade: 'rgba(191, 158, 111, 0.76)' },
+      xmas: { fg: '#692c2b', bg: 'rgba(255, 246, 220, 0.98)', border: '#bd8b35', glow: 'rgba(222, 62, 56, 0.66)', fade: 'rgba(166, 58, 52, 0.78)' },
+      iridescent: { fg: '#382754', bg: 'rgba(226, 218, 247, 0.94)', border: '#a777e8', glow: 'rgba(134, 92, 255, 0.9)', fade: 'rgba(111, 86, 151, 0.80)' }
+    };
+    const palette = palettes[style];
 
     const now = performance.now();
     let spawnX = x + (Math.random() - 0.5) * 14;
@@ -77,25 +110,27 @@ export class Effects {
     this.lastLetterAt = now;
     this.lastLetterX = spawnX;
 
-    if (this.floatingLetters.length >= 32) this.floatingLetters.shift();
-    this.floatingLetters.push({
-      label,
-      x: spawnX,
-      y: y - 4,
-      startX: spawnX,
-      startY: y - 4,
-      age: 0,
-      duration: 1.18 + Math.random() * 0.22,
-      tilt: (Math.random() - 0.5) * 0.30,
-      baseScale: 0.88 + Math.random() * 0.20,
-      driftX: (Math.random() - 0.5) * 18,
-      swayPhase: Math.random() * Math.PI * 2,
-      swayAmp: 4.5 + Math.random() * 4.0,
-      swayFreq: 3.8 + Math.random() * 1.4,
-      riseDist: 36 + Math.random() * 14,
-      palette,
-      stardustSpawned: false
-    });
+    let fl;
+    if (this.floatingLetters.length >= MAX_FLOATING_LETTERS) fl = this.floatingLetters.shift();
+    else fl = this._acquire(this._letterPool);
+    fl.label = label;
+    fl.x = spawnX;
+    fl.y = y - 4;
+    fl.startX = spawnX;
+    fl.startY = y - 4;
+    fl.age = 0;
+    fl.duration = 1.18 + Math.random() * 0.22;
+    fl.tilt = (Math.random() - 0.5) * 0.30;
+    fl.baseScale = 0.88 + Math.random() * 0.20;
+    fl.driftX = (Math.random() - 0.5) * 18;
+    fl.swayPhase = Math.random() * Math.PI * 2;
+    fl.swayAmp = 4.5 + Math.random() * 4.0;
+    fl.swayFreq = 3.8 + Math.random() * 1.4;
+    fl.riseDist = 36 + Math.random() * 14;
+    fl.palette = palette;
+    fl.bubbleStyle = style;
+    fl.stardustSpawned = false;
+    this.floatingLetters.push(fl);
   }
 
   /** 在键帽敲击点绽放极细腻的手绘小星芒与水彩涟漪 */
@@ -110,16 +145,17 @@ export class Effects {
         size: 3 + Math.random() * 2.5
       });
     }
-    if (this.keyRipples.length >= 25) this.keyRipples.shift();
-    this.keyRipples.push({
-      x,
-      y,
-      age: 0,
-      duration: 0.42,
-      color: { mint: '#8BC9A1', night: '#AAB8ED', green: '#74D690' }[this.theme]
-        ?? (keyType === 'accent' ? '#F4A59E' : '#F3C669'),
-      sparks
-    });
+    let r;
+    if (this.keyRipples.length >= MAX_KEY_RIPPLES) r = this.keyRipples.shift();
+    else r = this._acquire(this._ripplePool);
+    r.x = x;
+    r.y = y;
+    r.age = 0;
+    r.duration = 0.38;
+    r.color = { mint: '#8BC9A1', night: '#AAB8ED', green: '#74D690' }[this.theme]
+      ?? (keyType === 'accent' ? '#F4A59E' : '#F3C669');
+    r.sparks = sparks;
+    this.keyRipples.push(r);
   }
 
   /** 鼠标点击时的轻盈暖色反馈特效（无青色） */
@@ -130,27 +166,34 @@ export class Effects {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
       rays.push({ ang, len: 5 + Math.random() * 4.5 });
     }
-    if (this.mouseClicks.length >= 16) this.mouseClicks.shift();
-    this.mouseClicks.push({
-      x: x + (side === 'right' ? 5 : -3),
-      y: y - 3,
-      age: 0,
-      duration: 0.36,
-      color: side === 'right' ? '#ec9383' : '#f2b85c',
-      rays
-    });
+    let mc;
+    if (this.mouseClicks.length >= MAX_MOUSE_CLICKS) mc = this.mouseClicks.shift();
+    else mc = this._acquire(this._mousePool);
+    mc.x = x + (side === 'right' ? 5 : -3);
+    mc.y = y - 3;
+    mc.age = 0;
+    mc.duration = 0.36;
+    mc.color = side === 'right' ? '#ec9383' : '#f2b85c';
+    mc.rays = rays;
+    this.mouseClicks.push(mc);
   }
 
   update(dt, now) {
     for (let i = this.mouseClicks.length - 1; i >= 0; i--) {
       const mc = this.mouseClicks[i];
       mc.age += dt;
-      if (mc.age >= mc.duration) this.mouseClicks.splice(i, 1);
+      if (mc.age >= mc.duration) {
+        this.mouseClicks.splice(i, 1);
+        this._release(this._mousePool, mc, MAX_MOUSE_CLICKS);
+      }
     }
     for (let i = this.keyRipples.length - 1; i >= 0; i--) {
       const r = this.keyRipples[i];
       r.age += dt;
-      if (r.age >= r.duration) this.keyRipples.splice(i, 1);
+      if (r.age >= r.duration) {
+        this.keyRipples.splice(i, 1);
+        this._release(this._ripplePool, r, MAX_KEY_RIPPLES);
+      }
     }
 
     // 11) 更新三段式敲击悬浮字母（并在渐变消散期释放微小彩铅星尘）
@@ -160,6 +203,7 @@ export class Effects {
       const p = fl.age / fl.duration;
       if (p >= 1) {
         this.floatingLetters.splice(i, 1);
+        this._release(this._letterPool, fl, MAX_FLOATING_LETTERS);
         continue;
       }
       // 进入渐变消散阶段（70%）时绽放 2~3 颗彩铅星尘粒子
@@ -189,7 +233,10 @@ export class Effects {
       pt.x += pt.vx * dt + Math.sin(now * 0.005 + pt.phase) * floatDrift * dt;
       pt.y += pt.vy * dt;
       pt.life -= pt.decay * dt;
-      if (pt.life <= 0) this.particles.splice(i, 1);
+      if (pt.life <= 0) {
+        this.particles.splice(i, 1);
+        this._release(this._particlePool, pt, MAX_PARTICLES);
+      }
     }
   }
 
@@ -297,6 +344,21 @@ export class Effects {
   }
 
   drawFloatingLetters(ctx) {
+    const drawSparkle = (x, y, size, color, rotation = 0) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -size);
+      ctx.quadraticCurveTo(size * 0.18, -size * 0.18, size, 0);
+      ctx.quadraticCurveTo(size * 0.18, size * 0.18, 0, size);
+      ctx.quadraticCurveTo(-size * 0.18, size * 0.18, -size, 0);
+      ctx.quadraticCurveTo(-size * 0.18, -size * 0.18, 0, -size);
+      ctx.fill();
+      ctx.restore();
+    };
+
     for (const fl of this.floatingLetters) {
       const tf = this.evaluateLetterTransform(fl);
       if (tf.alpha <= 0.01) continue;
@@ -310,33 +372,186 @@ export class Effects {
       const isLong = fl.label.length > 2;
       ctx.font = `700 ${isLong ? 11 : 14}px "Segoe UI", "Microsoft YaHei UI", sans-serif`;
       const textW = ctx.measureText(fl.label).width;
-      const pillW = Math.max(22, textW + 11);
-      const pillH = 21;
+      const style = fl.bubbleStyle || 'classic';
+      const pillW = Math.max(26, textW + (style === 'xmas' ? 26 : style === 'iridescent' ? 24 : 14));
+      const pillH = style === 'xmas' ? 27 : style === 'iridescent' ? 25 : 21;
 
       if (tf.glowAlpha > 0.02) {
-        const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, pillW * 0.78);
-        halo.addColorStop(0, fl.palette.glow);
-        halo.addColorStop(1, 'rgba(255, 232, 180, 0)');
+        const haloRadius = pillW * (style === 'iridescent' ? 1.18 : style === 'xmas' ? 0.98 : 0.78);
+        const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, haloRadius);
+        if (style === 'iridescent') {
+          halo.addColorStop(0, 'rgba(255, 130, 219, 0.66)');
+          halo.addColorStop(0.30, 'rgba(129, 116, 255, 0.52)');
+          halo.addColorStop(0.62, 'rgba(64, 223, 255, 0.34)');
+          halo.addColorStop(1, 'rgba(108, 96, 255, 0)');
+        } else if (style === 'xmas') {
+          halo.addColorStop(0, 'rgba(248, 198, 102, 0.72)');
+          halo.addColorStop(0.52, 'rgba(190, 54, 53, 0.24)');
+          halo.addColorStop(1, 'rgba(41, 112, 69, 0)');
+        } else {
+          halo.addColorStop(0, fl.palette.glow);
+          halo.addColorStop(1, 'rgba(255, 232, 180, 0)');
+        }
         ctx.save();
-        ctx.globalAlpha = tf.alpha * tf.glowAlpha;
+        ctx.globalAlpha = tf.alpha * tf.glowAlpha * (style === 'iridescent' ? 0.82 : 0.72);
         ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(0, 0, pillW * 0.78, 0, Math.PI * 2);
+        ctx.arc(0, 0, haloRadius, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
+      const radius = style === 'iridescent' ? pillH * 0.5 : style === 'xmas' ? 9 : 8.5;
       ctx.beginPath();
-      ctx.roundRect(-pillW * 0.5, -pillH * 0.5, pillW, pillH, 8.5);
-      ctx.fillStyle = tf.fadeMix > 0.35 ? fl.palette.fade : fl.palette.bg;
+      ctx.roundRect(-pillW * 0.5, -pillH * 0.5, pillW, pillH, radius);
+      if (tf.fadeMix > 0.35) {
+        ctx.fillStyle = fl.palette.fade;
+      } else if (style === 'classic') {
+        const warmFill = ctx.createLinearGradient(0, -pillH * 0.5, 0, pillH * 0.5);
+        warmFill.addColorStop(0, '#fffefb');
+        warmFill.addColorStop(0.55, '#fff9eb');
+        warmFill.addColorStop(1, '#f0dfc0');
+        ctx.fillStyle = warmFill;
+      } else if (style === 'xmas') {
+        const xmasFill = ctx.createLinearGradient(0, -pillH * 0.5, 0, pillH * 0.5);
+        xmasFill.addColorStop(0, '#fffdf4');
+        xmasFill.addColorStop(0.42, '#ffe8b6');
+        xmasFill.addColorStop(0.78, '#f4d28e');
+        xmasFill.addColorStop(1, '#d8ad61');
+        ctx.fillStyle = xmasFill;
+      } else if (style === 'iridescent') {
+        const sweep = ((fl.age / Math.max(0.1, fl.duration)) % 1) * (pillW + 28) - 14;
+        const glassFill = ctx.createLinearGradient(-pillW * 0.5, -pillH * 0.45, pillW * 0.5, pillH * 0.45);
+        glassFill.addColorStop(0, 'rgba(255, 89, 178, 0.96)');
+        glassFill.addColorStop(0.18, 'rgba(255, 179, 100, 0.94)');
+        glassFill.addColorStop(0.36, 'rgba(249, 237, 111, 0.92)');
+        glassFill.addColorStop(0.54, 'rgba(99, 236, 185, 0.94)');
+        glassFill.addColorStop(0.72, 'rgba(83, 202, 255, 0.95)');
+        glassFill.addColorStop(0.88, 'rgba(151, 124, 255, 0.96)');
+        glassFill.addColorStop(1, 'rgba(255, 104, 203, 0.96)');
+        ctx.fillStyle = glassFill;
+      }
+      if (tf.fadeMix <= 0.55 && (style === 'iridescent' || style === 'xmas')) {
+        ctx.shadowColor = style === 'iridescent' ? 'rgba(119, 83, 255, 0.82)' : 'rgba(181, 51, 51, 0.48)';
+        ctx.shadowBlur = style === 'iridescent' ? 17 : 10;
+        ctx.shadowOffsetY = 1;
+      }
       ctx.fill();
-      ctx.strokeStyle = fl.palette.border || 'rgba(62, 43, 35, 0.38)';
-      ctx.lineWidth = 1.3;
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      if (style === 'iridescent' && tf.fadeMix <= 0.35) {
+        const glassEdge = ctx.createLinearGradient(-pillW * 0.5, 0, pillW * 0.5, 0);
+        glassEdge.addColorStop(0, '#ff4b9b');
+        glassEdge.addColorStop(0.22, '#ffb83d');
+        glassEdge.addColorStop(0.46, '#65dd9c');
+        glassEdge.addColorStop(0.68, '#38cafa');
+        glassEdge.addColorStop(0.84, '#8463f5');
+        glassEdge.addColorStop(1, '#f64fc4');
+        ctx.strokeStyle = glassEdge;
+      } else {
+        ctx.strokeStyle = fl.palette.border || 'rgba(62, 43, 35, 0.38)';
+      }
+      ctx.lineWidth = style === 'classic' ? 1.25 : style === 'iridescent' ? 2.2 : 1.8;
       ctx.stroke();
 
-      ctx.fillStyle = tf.fadeMix > 0.5 ? '#FFFDF8' : fl.palette.fg;
+      if (style === 'xmas' && tf.fadeMix <= 0.35) {
+        // Festive ornament: warm gold loop, winter holly and a visible little bell.
+        ctx.strokeStyle = '#a87324';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(0, -pillH * 0.5, 2.7, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        const hollyX = -pillW * 0.5 + 9;
+        ctx.fillStyle = '#1f7747';
+        ctx.beginPath();
+        ctx.ellipse(hollyX - 1.5, -2.4, 3.5, 1.45, -0.58, 0, Math.PI * 2);
+        ctx.ellipse(hollyX + 1.5, -1.4, 3.2, 1.35, 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#e6f4dc';
+        ctx.lineWidth = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(hollyX - 3.8, -2.4); ctx.lineTo(hollyX - 0.3, -2.4);
+        ctx.moveTo(hollyX - 2.8, -0.7); ctx.lineTo(hollyX + 3.8, -0.7);
+        ctx.stroke();
+        ctx.fillStyle = '#c42e3a';
+        ctx.beginPath();
+        ctx.arc(hollyX - 0.5, 1.1, 1.65, 0, Math.PI * 2);
+        ctx.arc(hollyX + 2.3, 0.5, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        const bellX = pillW * 0.5 - 8;
+        const bellFill = ctx.createLinearGradient(bellX - 3, -5, bellX + 3, 5);
+        bellFill.addColorStop(0, '#fff0a2');
+        bellFill.addColorStop(0.5, '#e8b744');
+        bellFill.addColorStop(1, '#a86a1d');
+        ctx.fillStyle = bellFill;
+        ctx.strokeStyle = '#89541d';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(bellX - 2.9, -1.9);
+        ctx.quadraticCurveTo(bellX - 2.5, -4.3, bellX, -4.3);
+        ctx.quadraticCurveTo(bellX + 2.5, -4.3, bellX + 2.9, -1.9);
+        ctx.lineTo(bellX + 3.8, 2.4);
+        ctx.quadraticCurveTo(bellX + 4, 3.4, bellX + 2.5, 3.4);
+        ctx.lineTo(bellX - 2.5, 3.4);
+        ctx.quadraticCurveTo(bellX - 4, 3.4, bellX - 3.8, 2.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(bellX, 4.1, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        drawSparkle(-pillW * 0.5 + 8, -8, 1.9, '#fff9db', -0.15);
+        drawSparkle(pillW * 0.5 - 7, -8, 1.6, '#fff6d1', 0.22);
+      }
+      if (style === 'iridescent' && tf.fadeMix <= 0.35) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-pillW * 0.5 + 2, -pillH * 0.5 + 2, pillW - 4, pillH - 4, pillH * 0.42);
+        ctx.clip();
+        const shimmer = ((fl.age / Math.max(0.1, fl.duration)) % 1) * (pillW + 24) - pillW * 0.62;
+        ctx.globalAlpha *= 0.76;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+        ctx.beginPath();
+        ctx.ellipse(-pillW * 0.15, -pillH * 0.31, pillW * 0.25, 2.5, -0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(shimmer - 7, -pillH * 0.5);
+        ctx.lineTo(shimmer - 1.5, -pillH * 0.5);
+        ctx.lineTo(shimmer + 8, pillH * 0.5);
+        ctx.lineTo(shimmer + 2.5, pillH * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.roundRect(-pillW * 0.5 + 2.2, -pillH * 0.5 + 2.2, pillW - 4.4, pillH - 4.4, pillH * 0.42);
+        ctx.stroke();
+        ctx.restore();
+        const glint = 0.55 + Math.sin(fl.age * 9) * 0.25;
+        ctx.globalAlpha = tf.alpha * glint;
+        drawSparkle(-pillW * 0.5 + 1, -pillH * 0.5 + 1, 2.8, '#ffffff', fl.age * 1.4);
+        drawSparkle(pillW * 0.5 - 1, pillH * 0.5 - 1, 2.2, '#b9f7ff', -fl.age * 1.2);
+        ctx.globalAlpha = tf.alpha;
+      }
+
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      if (style === 'iridescent' && tf.fadeMix <= 0.35) {
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeText(fl.label, 0, 0.6);
+        ctx.fillStyle = fl.palette.fg;
+      } else if (style === 'xmas' && tf.fadeMix <= 0.35) {
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = 'rgba(255, 250, 222, 0.95)';
+        ctx.strokeText(fl.label, 0, 0.6);
+        ctx.fillStyle = fl.palette.fg;
+      } else {
+        ctx.fillStyle = tf.fadeMix > 0.5 ? '#FFFDF8' : fl.palette.fg;
+      }
       ctx.fillText(fl.label, 0, 0.6);
 
       ctx.restore();
@@ -406,6 +621,32 @@ export class Effects {
         ctx.strokeText('!', 0, 0);
         ctx.fillStyle = '#E87A64';
         ctx.fillText('!', 0, 0);
+      } else if (pt.type === 'sweat') {
+        const s = pt.size * (0.85 + pt.life * 0.2);
+        ctx.fillStyle = pt.color || '#6BB6F0';
+        ctx.strokeStyle = '#FFFBF2';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.bezierCurveTo(s * 0.72, -s * 0.1, s * 0.65, s * 0.78, 0, s * 0.85);
+        ctx.bezierCurveTo(-s * 0.65, s * 0.78, -s * 0.72, -s * 0.1, 0, -s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (pt.type === 'badge') {
+        ctx.font = '700 10.5px "Segoe UI", "Microsoft YaHei UI", sans-serif';
+        const tw = ctx.measureText(pt.text).width;
+        ctx.beginPath();
+        ctx.roundRect(-tw * 0.5 - 7, -10, tw + 14, 19, 9.5);
+        ctx.fillStyle = 'rgba(255, 251, 242, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = pt.color || '#8A5628';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = pt.color || '#4A352A';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pt.text, 0, 0);
       } else if (pt.type === 'bubble') {
         ctx.font = '600 12px "Segoe UI", "Microsoft YaHei UI", sans-serif';
         const tw = ctx.measureText(pt.text).width;

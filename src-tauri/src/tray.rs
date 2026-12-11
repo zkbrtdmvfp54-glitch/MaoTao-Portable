@@ -13,9 +13,15 @@ pub fn build_tray_menu<R: Runtime>(
     let menu = Menu::new(app)?;
 
     let title = MenuItem::with_id(app, "noop:title", "毛桃桌面宠物", false, None::<&str>)?;
-    let open_panel = MenuItem::with_id(app, "action:openMenu", "打开控制面板…", true, None::<&str>)?;
+    let open_panel = MenuItem::with_id(app, "action:openMenu", "打开快捷卡片…", true, None::<&str>)?;
+    let open_console = MenuItem::with_id(app, "action:openConsole", "打开桌面控制台…", true, None::<&str>)?;
+    let open_wardrobe = MenuItem::with_id(app, "action:openWardrobe", "打开小鱼干衣柜…", true, None::<&str>)?;
+    let open_notes = MenuItem::with_id(app, "action:openNotes", "打开毛桃便签…", true, None::<&str>)?;
     menu.append(&title)?;
     menu.append(&open_panel)?;
+    menu.append(&open_console)?;
+    menu.append(&open_wardrobe)?;
+    menu.append(&open_notes)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
 
     // 花色子菜单
@@ -150,6 +156,40 @@ pub fn build_tray_menu<R: Runtime>(
     }
     win_sub.append(&eye_sub)?;
 
+    let pupil_sub = Submenu::new(app, "瞳孔样式", true)?;
+    for (label, val) in [
+        ("跟随默认", "auto"),
+        ("猫眼", "cat"),
+        ("环形", "ring"),
+        ("圆瞳", "round"),
+        ("竖瞳", "slit"),
+        ("困倦", "sleepy"),
+        ("星形", "star"),
+    ] {
+        pupil_sub.append(&CheckMenuItem::with_id(
+            app,
+            format!("set:eyeStyle:{val}"),
+            label,
+            true,
+            prefs.eye_style == val,
+            None::<&str>,
+        )?)?;
+    }
+    win_sub.append(&pupil_sub)?;
+
+    let fur_sub = Submenu::new(app, "毛长", true)?;
+    for (label, val) in [("跟随花色", "auto"), ("短毛", "short"), ("蓬松长毛", "long")] {
+        fur_sub.append(&CheckMenuItem::with_id(
+            app,
+            format!("set:furLength:{val}"),
+            label,
+            true,
+            prefs.fur_length == val,
+            None::<&str>,
+        )?)?;
+    }
+    win_sub.append(&fur_sub)?;
+
     let acc_sub = Submenu::new(app, "头部配饰", true)?;
     for (label, val) in [
         ("无配饰", "none"),
@@ -238,6 +278,14 @@ pub fn build_tray_menu<R: Runtime>(
         "关闭时隐藏至托盘",
         true,
         prefs.hide_on_close,
+        None::<&str>,
+    )?)?;
+    win_sub.append(&CheckMenuItem::with_id(
+        app,
+        "toggle:autoEdgeSnap",
+        "拖动到屏幕边缘时自动收纳",
+        true,
+        prefs.auto_edge_snap,
         None::<&str>,
     )?)?;
     menu.append(&win_sub)?;

@@ -1655,11 +1655,15 @@
       depth: 0.055, bevelEnabled: true, bevelThickness: 0.058, bevelSize: 0.036, bevelSegments: 5
     });
     starGeo.center();
-    var topStar = new T.Mesh(starGeo, goldMat); topStar.position.set(0, 0.58, 0.03);
-    var topStarRim = new T.Mesh(starGeo, goldRim); topStarRim.position.copy(topStar.position); topStarRim.scale.set(1.13, 1.13, 1.22);
+    var starPivot = new T.Group();
+    starPivot.position.set(0, 0.58, 0.03);
+    var topStar = new T.Mesh(starGeo, goldMat); topStar.position.set(0, 0, 0);
+    var topStarRim = new T.Mesh(starGeo, goldRim); topStarRim.position.set(0, 0, 0); topStarRim.scale.set(1.13, 1.13, 1.22);
     var shine = new T.Mesh(new T.SphereGeometry(0.038, 10, 8), shineMat);
-    shine.scale.set(1.15, 0.85, 0.5); shine.position.set(-0.08, 0.66, 0.115);
-    g.add(topStar, topStarRim, shine);
+    shine.scale.set(1.15, 0.85, 0.5); shine.position.set(-0.08, 0.08, 0.085);
+    starPivot.add(topStar, topStarRim, shine);
+    g.add(starPivot);
+    g.userData.spinStar = starPivot;
     return g;
   });
 
@@ -1749,15 +1753,26 @@
     addGarland(0.86, 1.12, 0.44, -0.26, 0.62);
     addGarland(1.00, 1.24, 0.50, -0.60, 0.72);
 
-    // 立体 Q 版圣诞挂球与暖光灯点（带深色描边 + 白色高光点，与头顶星星风格一致）
-    function addBauble(rTop, rBot, height, yPos, u, v, isGold) {
+    // 立体 Q 版圣诞挂球与闪烁彩色圣诞灯串（带深色描边 + 白色高光点 + 呼吸闪烁）
+    var xmasLights = [];
+    var bulbPalette = ['#ffe45c', '#ff4757', '#48dbfb', '#4ade80', '#fff8d6'];
+    function addBauble(rTop, rBot, height, yPos, u, v, isGold, idx) {
       var p = tierPoint(rTop, rBot, height, yPos, u, v, 0.080);
-      var r = isGold ? 0.052 : 0.042;
-      var m = new T.Mesh(new T.SphereGeometry(r, 12, 10), isGold ? goldMat : lightMat);
+      var r = isGold ? 0.052 : 0.044;
+      var colHex = bulbPalette[idx % bulbPalette.length];
+      var bMat = new T.MeshBasicMaterial({ color: colHex });
+      var m = new T.Mesh(new T.SphereGeometry(r, 12, 10), bMat);
       m.position.set(p[0], p[1], p[2]); m.renderOrder = 7;
       var mr = new T.Mesh(new T.SphereGeometry(r + 0.015, 10, 8), goldRim);
       mr.position.copy(m.position); mr.renderOrder = 6;
       g.add(m, mr);
+      xmasLights.push({
+        mesh: m,
+        mat: bMat,
+        brightColor: new T.Color(colHex).lerp(new T.Color('#ffffff'), 0.35),
+        dimColor: new T.Color(colHex).multiplyScalar(0.42),
+        phase: idx * 0.95
+      });
       if (isGold) {
         var sh = new T.Mesh(new T.SphereGeometry(0.015, 8, 6), shineMat);
         sh.position.set(p[0] - 0.016, p[1] + 0.018, p[2] + r * 0.85); sh.renderOrder = 8;
@@ -1765,9 +1780,10 @@
       }
     }
     for (var i = 0; i < 7; i++) {
-      addBauble(0.86, 1.12, 0.44, -0.26, 0.10 + (i / 6) * 0.30, 0.68, i % 2 === 0);
-      addBauble(1.00, 1.24, 0.50, -0.60, 0.08 + (i / 6) * 0.34, 0.78, i % 2 === 1);
+      addBauble(0.86, 1.12, 0.44, -0.26, 0.10 + (i / 6) * 0.30, 0.68, i % 2 === 0, i);
+      addBauble(1.00, 1.24, 0.50, -0.60, 0.08 + (i / 6) * 0.34, 0.78, i % 2 === 1, i + 7);
     }
+    g.userData.xmasLights = xmasLights;
 
     // 胸前与下摆立体红蝴蝶结（立体双耳 + 下垂飘带 + 中心结 + 深色描边 + 高光）
     function addBow(bx, by, bz, sc) {

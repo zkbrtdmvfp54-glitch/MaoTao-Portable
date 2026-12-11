@@ -4,6 +4,20 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+fn deserialize_sock_height<'de, D>(deserializer: D) -> Result<f64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let Some(value) = Option::<f64>::deserialize(deserializer)? else {
+        return Ok(45.0);
+    };
+    Ok(if value > 0.0 && value <= 1.0 {
+        value * 100.0
+    } else {
+        value
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Position {
     pub x: i32,
@@ -40,7 +54,12 @@ pub struct CustomCatConfig {
     pub show_nose_mouth: bool,
     pub shaded: bool,
     pub long_hair: bool,
+    pub fur_scale: f64,
     pub ear_tufts: bool,
+    pub face_pattern: String,
+    pub body_pattern: String,
+    pub tail_pattern: String,
+    pub face_spread: f64,
     pub head_size: f64,
     pub head_w: f64,
     pub body_w: f64,
@@ -51,8 +70,10 @@ pub struct CustomCatConfig {
     pub eye_tilt: f64,
     pub tail_thick: f64,
     pub muzzle_white: f64,
+    #[serde(deserialize_with = "deserialize_sock_height")]
     pub sock_height: f64,
     pub pattern_strength: f64,
+    pub pattern_intensity: f64,
     pub paint_layers: Option<Value>,
 }
 
@@ -86,7 +107,12 @@ impl Default for CustomCatConfig {
             show_nose_mouth: true,
             shaded: false,
             long_hair: false,
+            fur_scale: 0.0,
             ear_tufts: false,
+            face_pattern: "auto".into(),
+            body_pattern: "auto".into(),
+            tail_pattern: "auto".into(),
+            face_spread: 50.0,
             head_size: 1.0,
             head_w: 1.0,
             body_w: 1.0,
@@ -97,8 +123,9 @@ impl Default for CustomCatConfig {
             eye_tilt: 0.11,
             tail_thick: 1.0,
             muzzle_white: 0.42,
-            sock_height: 0.34,
+            sock_height: 45.0,
             pattern_strength: 0.88,
+            pattern_intensity: 88.0,
             paint_layers: None,
         }
     }
@@ -127,7 +154,7 @@ impl Default for KeyboardCustomConfig {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
     pub top: bool,
@@ -171,11 +198,33 @@ pub struct Preferences {
     pub click_through: bool,
     pub pass_through_opacity: f64,
     pub power_save: bool,
+    pub easter_eggs_enabled: bool,
+    pub idle_fps_throttle: bool,
     pub focus_minutes: u32,
     pub break_minutes: u32,
     pub hide_on_close: bool,
+    pub auto_edge_snap: bool,
     pub launch_at_startup: bool,
     pub key_switch: String,
+    pub key_pitch: f64,
+    pub mouse_sound: String,
+    pub purr_sound: bool,
+    pub mirror_mouse: bool,
+    pub fullscreen_hide: bool,
+    pub sticker_outline: bool,
+    pub sticker_outline_color: String,
+    pub keyboard_material: String,
+    pub keyboard_rgb_mode: String,
+    pub gamepad_mode: String,
+    pub gamepad_style: String,
+    pub gamepad_deadzone: f64,
+    pub snow_enabled: bool,
+    pub show_note_fab: bool,
+    pub key_bubble_style: String,
+    pub cursor_enabled: bool,
+    pub cursor_style: String,
+    pub cursor_size: u32,
+    pub cursor_link_coat: bool,
     pub position: Option<Position>,
 }
 
@@ -223,11 +272,33 @@ impl Default for Preferences {
             click_through: false,
             pass_through_opacity: 0.28,
             power_save: false,
+            easter_eggs_enabled: true,
+            idle_fps_throttle: true,
             focus_minutes: 25,
             break_minutes: 5,
             hide_on_close: true,
+            auto_edge_snap: true,
             launch_at_startup: false,
             key_switch: "brown".into(),
+            key_pitch: 0.0,
+            mouse_sound: "crisp".into(),
+            purr_sound: true,
+            mirror_mouse: false,
+            fullscreen_hide: false,
+            sticker_outline: true,
+            sticker_outline_color: "#EFE9DC".into(),
+            keyboard_material: "matte".into(),
+            keyboard_rgb_mode: "wave".into(),
+            gamepad_mode: "auto".into(),
+            gamepad_style: "cream".into(),
+            gamepad_deadzone: 0.15,
+            snow_enabled: false,
+            show_note_fab: true,
+            key_bubble_style: "classic".into(),
+            cursor_enabled: false,
+            cursor_style: "mochi".into(),
+            cursor_size: 48,
+            cursor_link_coat: true,
             position: None,
         }
     }
@@ -305,6 +376,10 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
         | "head:heartarrow" => Some(20),
         "head:halo" | "head:crystalcrown" => Some(25),
         "head:xmas_star" => Some(35),
+        "head:toastring" | "head:chickenring" | "head:applegreen" | "head:applered"
+        | "head:chestnutring" | "head:toasthood" | "head:pighood" | "head:orangehood"
+        | "head:persimmonhood" | "head:trashbaghood" | "head:carrothood" => Some(20),
+        "head:dragonyellow" | "head:dragonpink" => Some(25),
         "neck:none" | "neck:bell" | "neck:xmascape" => Some(0),
         "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl"
         | "neck:omamori" | "neck:workbadge" => Some(15),
@@ -312,7 +387,7 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
         "neck:tie" | "neck:magiccape" | "neck:donut"
         | "neck:butterflywings" | "neck:snowwings" | "neck:angelwings" => Some(25),
         "neck:xmas_tree" => Some(40),
-        "desk:cream" | "desk:matcha" | "desk:custom" => Some(0),
+        "desk:cream" | "desk:matcha" | "desk:custom" | "desk:xmas" => Some(0),
         "desk:paw" | "desk:strawberry" | "desk:sakura" | "desk:obsidian" => Some(15),
         "desk:ocean" => Some(20),
         _ => None,
@@ -383,6 +458,20 @@ struct PersistedFile {
     prefs: Preferences,
     stats: Option<Stats>,
     wardrobe: Option<WardrobeState>,
+    #[serde(default)]
+    presets: Vec<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupArchive {
+    pub schema_version: u32,
+    pub exported_at: String,
+    pub config: Preferences,
+    pub stats: Stats,
+    pub inventory: WardrobeState,
+    #[serde(default)]
+    pub presets: Vec<Value>,
 }
 
 pub fn local_date() -> String {
@@ -394,6 +483,8 @@ pub struct SettingsStore {
     pub prefs: Preferences,
     pub stats: Stats,
     pub wardrobe: WardrobeState,
+    pub presets: Vec<Value>,
+    history: Vec<Preferences>,
 }
 
 impl SettingsStore {
@@ -402,6 +493,7 @@ impl SettingsStore {
         let mut prefs = Preferences::default();
         let mut stats = Stats::today();
         let mut wardrobe = WardrobeState::default();
+        let mut presets = Vec::new();
         let mut had_wardrobe = false;
 
         if let Ok(raw) = fs::read_to_string(&file) {
@@ -416,6 +508,7 @@ impl SettingsStore {
                     had_wardrobe = true;
                     wardrobe = w;
                 }
+                presets = parsed.presets;
             }
         }
 
@@ -449,7 +542,14 @@ impl SettingsStore {
         }
         wardrobe.unlocked = clean_unlocked;
 
-        let mut store = Self { file, prefs, stats, wardrobe };
+        let mut store = Self {
+            file,
+            prefs,
+            stats,
+            wardrobe,
+            presets,
+            history: Vec::new(),
+        };
         store.rollover();
         if got_bonus {
             store.flush();
@@ -525,7 +625,78 @@ impl SettingsStore {
         true
     }
 
+    fn push_undo_snapshot(&mut self, snapshot: Preferences) {
+        if self.history.len() >= 20 {
+            self.history.remove(0);
+        }
+        self.history.push(snapshot);
+    }
+
+    pub fn undo_prefs(&mut self) -> bool {
+        if let Some(prev) = self.history.pop() {
+            self.prefs = prev;
+            self.flush();
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn reset_key(&mut self, key: &str) -> bool {
+        if let Ok(Value::Object(map)) = serde_json::to_value(Preferences::default()) {
+            if let Some(default_val) = map.get(key) {
+                return self.set_value(key, default_val.clone());
+            }
+        }
+        false
+    }
+
+    pub fn reset_all_prefs(&mut self) -> bool {
+        let before = self.prefs.clone();
+        let keep_pos = self.prefs.position.clone();
+        let mut next = Preferences::default();
+        next.position = keep_pos;
+        if next == before {
+            return false;
+        }
+        self.push_undo_snapshot(before);
+        self.prefs = next;
+        self.flush();
+        true
+    }
+
+    pub fn export_backup_json(&self) -> Result<String, String> {
+        let mut cfg = self.prefs.clone();
+        cfg.position = None;
+        let archive = BackupArchive {
+            schema_version: 1,
+            exported_at: Local::now().to_rfc3339(),
+            config: cfg,
+            stats: self.stats.clone(),
+            inventory: self.wardrobe.clone(),
+            presets: self.presets.clone(),
+        };
+        serde_json::to_string_pretty(&archive).map_err(|e| format!("序列化备份失败: {e}"))
+    }
+
+    pub fn import_backup_json(&mut self, raw: &str) -> Result<(), String> {
+        let parsed: BackupArchive =
+            serde_json::from_str(raw).map_err(|e| format!("备份文件格式无效: {e}"))?;
+        let keep_pos = self.prefs.position.clone();
+        self.push_undo_snapshot(self.prefs.clone());
+        let mut next_prefs = sanitize_prefs(parsed.config);
+        next_prefs.position = keep_pos;
+        self.prefs = next_prefs;
+        self.stats = parsed.stats;
+        self.wardrobe = parsed.inventory;
+        self.presets = parsed.presets;
+        self.rollover();
+        self.flush();
+        Ok(())
+    }
+
     pub fn set_value(&mut self, key: &str, value: Value) -> bool {
+        let before = self.prefs.clone();
         let updated = match key {
             "top" => value.as_bool().map(|v| self.prefs.top = v).is_some(),
             "keyboard" => value.as_bool().map(|v| self.prefs.keyboard = v).is_some(),
@@ -539,10 +710,11 @@ impl SettingsStore {
             "privacyMode" => value.as_bool().map(|v| self.prefs.privacy_mode = v).is_some(),
             "clickThrough" => value.as_bool().map(|v| self.prefs.click_through = v).is_some(),
             "hideOnClose" => value.as_bool().map(|v| self.prefs.hide_on_close = v).is_some(),
+            "autoEdgeSnap" => value.as_bool().map(|v| self.prefs.auto_edge_snap = v).is_some(),
             "launchAtStartup" => value.as_bool().map(|v| self.prefs.launch_at_startup = v).is_some(),
             "keySwitch" => value
                 .as_str()
-                .filter(|v| matches!(*v, "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox"))
+                .filter(|v| matches!(*v, "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox" | "mahjong" | "woodenfish" | "piano" | "meowKey"))
                 .map(|v| self.prefs.key_switch = v.into())
                 .is_some(),
             "showMug" => value.as_bool().map(|v| self.prefs.show_mug = v).is_some(),
@@ -554,6 +726,71 @@ impl SettingsStore {
                 .map(|v| self.prefs.paw_gloves = v.into())
                 .is_some(),
             "powerSave" => value.as_bool().map(|v| self.prefs.power_save = v).is_some(),
+            "easterEggsEnabled" => value.as_bool().map(|v| self.prefs.easter_eggs_enabled = v).is_some(),
+            "idleFpsThrottle" => value.as_bool().map(|v| self.prefs.idle_fps_throttle = v).is_some(),
+            "purrSound" => value.as_bool().map(|v| self.prefs.purr_sound = v).is_some(),
+            "mirrorMouse" => value.as_bool().map(|v| self.prefs.mirror_mouse = v).is_some(),
+            "fullscreenHide" => value.as_bool().map(|v| self.prefs.fullscreen_hide = v).is_some(),
+            "stickerOutline" => value.as_bool().map(|v| self.prefs.sticker_outline = v).is_some(),
+            "stickerOutlineColor" => value
+                .as_str()
+                .filter(|v| v.starts_with('#') && v.len() == 7)
+                .map(|v| self.prefs.sticker_outline_color = v.into())
+                .is_some(),
+            "keyboardMaterial" => value
+                .as_str()
+                .filter(|v| matches!(*v, "matte" | "pudding" | "jelly"))
+                .map(|v| self.prefs.keyboard_material = v.into())
+                .is_some(),
+            "keyboardRgbMode" => value
+                .as_str()
+                .filter(|v| matches!(*v, "wave" | "ripple" | "breathe" | "cyber"))
+                .map(|v| self.prefs.keyboard_rgb_mode = v.into())
+                .is_some(),
+            "gamepadMode" => value
+                .as_str()
+                .filter(|v| matches!(*v, "auto" | "keyboard" | "gamepad"))
+                .map(|v| self.prefs.gamepad_mode = v.into())
+                .is_some(),
+            "gamepadStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "cream" | "obsidian" | "sakura" | "ocean" | "mint" | "taro"))
+                .map(|v| self.prefs.gamepad_style = v.into())
+                .is_some(),
+            "gamepadDeadzone" => value
+                .as_f64()
+                .filter(|v| v.is_finite() && *v >= 0.05 && *v <= 0.45)
+                .map(|v| self.prefs.gamepad_deadzone = v)
+                .is_some(),
+            "snowEnabled" => value.as_bool().map(|v| self.prefs.snow_enabled = v).is_some(),
+            "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
+            "keyBubbleStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "classic" | "xmas" | "iridescent"))
+                .map(|v| self.prefs.key_bubble_style = v.into())
+                .is_some(),
+            "cursorEnabled" => value.as_bool().map(|v| self.prefs.cursor_enabled = v).is_some(),
+            "cursorStyle" => value
+                .as_str()
+                .filter(|v| matches!(*v, "mochi" | "doodle"))
+                .map(|v| self.prefs.cursor_style = v.into())
+                .is_some(),
+            "cursorSize" => value
+                .as_u64()
+                .filter(|v| matches!(*v, 32 | 48 | 64 | 80 | 96))
+                .map(|v| self.prefs.cursor_size = v as u32)
+                .is_some(),
+            "cursorLinkCoat" => value.as_bool().map(|v| self.prefs.cursor_link_coat = v).is_some(),
+            "keyPitch" => value
+                .as_f64()
+                .filter(|v| v.is_finite() && *v >= -0.25 && *v <= 0.25)
+                .map(|v| self.prefs.key_pitch = v)
+                .is_some(),
+            "mouseSound" => value
+                .as_str()
+                .filter(|v| matches!(*v, "off" | "crisp" | "silent" | "paw" | "bubble" | "musicbox"))
+                .map(|v| self.prefs.mouse_sound = v.into())
+                .is_some(),
             "companionEnabled" => value.as_bool().map(|v| self.prefs.companion_enabled = v).is_some(),
             "passThroughOpacity" => value
                 .as_f64()
@@ -615,7 +852,7 @@ impl SettingsStore {
                 .is_some(),
             "scale" => value
                 .as_f64()
-                .filter(|v| v.is_finite() && *v >= 0.75 && *v <= 1.5)
+                .filter(|v| v.is_finite() && *v >= 0.5 && *v <= 2.0)
                 .map(|v| self.prefs.scale = v)
                 .is_some(),
             "focusMinutes" => value
@@ -630,7 +867,7 @@ impl SettingsStore {
                 .is_some(),
             "sleepMinutes" => value
                 .as_u64()
-                .filter(|v| matches!(*v, 2 | 5 | 10))
+                .filter(|v| matches!(*v, 0 | 1 | 2 | 3 | 5 | 10))
                 .map(|v| self.prefs.sleep_minutes = v as u32)
                 .is_some(),
             "size" => value
@@ -657,7 +894,7 @@ impl SettingsStore {
                 .is_some(),
             "keyboardStyle" => value
                 .as_str()
-                .filter(|v| matches!(*v, "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "custom"))
+                .filter(|v| matches!(*v, "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "xmas" | "custom"))
                 .map(|v| self.prefs.keyboard_style = v.into())
                 .is_some(),
             "theme" => value
@@ -734,6 +971,20 @@ impl SettingsStore {
                             | "hollybow"
                             | "heartarrow"
                             | "rose"
+                            | "xmas_star"
+                            | "toastring"
+                            | "chickenring"
+                            | "applegreen"
+                            | "applered"
+                            | "chestnutring"
+                            | "toasthood"
+                            | "dragonyellow"
+                            | "dragonpink"
+                            | "pighood"
+                            | "orangehood"
+                            | "persimmonhood"
+                            | "trashbaghood"
+                            | "carrothood"
                     )
                 })
                 .map(|v| self.prefs.accessory = v.into())
@@ -810,6 +1061,9 @@ impl SettingsStore {
             _ => false,
         };
         if updated {
+            if self.prefs != before {
+                self.push_undo_snapshot(before);
+            }
             self.flush();
         }
         updated
@@ -823,6 +1077,7 @@ impl SettingsStore {
             prefs: self.prefs.clone(),
             stats: Some(self.stats.clone()),
             wardrobe: Some(self.wardrobe.clone()),
+            presets: self.presets.clone(),
         };
         if let Ok(json) = serde_json::to_string_pretty(&payload) {
             let tmp = self.file.with_extension("json.tmp");
@@ -842,14 +1097,20 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !p.volume.is_finite() || p.volume < 0.0 || p.volume > 1.0 {
         p.volume = d.volume;
     }
-    if !p.scale.is_finite() || p.scale < 0.75 || p.scale > 1.5 {
+    if !p.scale.is_finite() || p.scale < 0.5 || p.scale > 2.0 {
         p.scale = d.scale;
     }
     if p.focus_minutes < 1 || p.focus_minutes > 120 {
         p.focus_minutes = d.focus_minutes;
     }
-    if !matches!(p.key_switch.as_str(), "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox") {
+    if !matches!(p.key_switch.as_str(), "blue" | "brown" | "red" | "silentRed" | "silver" | "starPink" | "typewriter" | "paw" | "bubble" | "musicbox" | "mahjong" | "woodenfish" | "piano" | "meowKey") {
         p.key_switch = d.key_switch;
+    }
+    if !p.key_pitch.is_finite() || p.key_pitch < -0.25 || p.key_pitch > 0.25 {
+        p.key_pitch = d.key_pitch;
+    }
+    if !matches!(p.mouse_sound.as_str(), "off" | "crisp" | "silent" | "paw" | "bubble" | "musicbox") {
+        p.mouse_sound = d.mouse_sound;
     }
     if !p.pass_through_opacity.is_finite() || p.pass_through_opacity < 0.0 || p.pass_through_opacity > 1.0 {
         p.pass_through_opacity = d.pass_through_opacity;
@@ -866,6 +1127,9 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
             | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "birthday" | "halo" | "dizzy"
             | "shark" | "bunny" | "bear" | "egg" | "panda" | "chick" | "frog" | "puppy"
             | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose" | "xmas_star"
+            | "toastring" | "chickenring" | "applegreen" | "applered" | "chestnutring"
+            | "toasthood" | "dragonyellow" | "dragonpink" | "pighood" | "orangehood"
+            | "persimmonhood" | "trashbaghood" | "carrothood"
     ) {
         p.accessory = d.accessory;
     }
@@ -886,7 +1150,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.companion_fur_length.as_str(), "auto" | "short" | "long") {
         p.companion_fur_length = d.companion_fur_length;
     }
-    if !matches!(p.keyboard_style.as_str(), "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "custom") {
+    if !matches!(p.keyboard_style.as_str(), "cream" | "matcha" | "paw" | "strawberry" | "sakura" | "obsidian" | "ocean" | "xmas" | "custom") {
         p.keyboard_style = d.keyboard_style;
     }
     if !matches!(p.paw_gloves.as_str(), "auto" | "white" | "black" | "pink") {

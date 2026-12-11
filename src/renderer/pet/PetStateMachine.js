@@ -1,5 +1,6 @@
 import { clamp, lerp } from '../geometry.js';
-import { createPaw, strike, updatePaw } from './PawMotion.js';
+import { createPaw, springStep, strike, updatePaw } from './PawMotion.js';
+import { WellnessMonitor } from './WellnessAndLoop.js';
 
 export class PetStateMachine {
   constructor(assets, keyboard, sound, effects, status) {
@@ -14,7 +15,7 @@ export class PetStateMachine {
     this.lastActivity = performance.now();
     this.nextBlink = this.lastActivity + 2800;
     this.nextZzz = 0;
-    this.tilt = this.targetTilt = 0;
+    this.tilt = this.targetTilt = this.tiltVel = 0;
     this.sleepBlend = this.poke = this.petEnergy = this.blink = this.lean = this.mousePress = 0;
     this.tailPhase = this.spaceToggle = this.typeEnergy = 0;
     this.lastMouse = -Infinity;
@@ -32,6 +33,52 @@ export class PetStateMachine {
     this.focusRemaining = 25 * 60;
     this.onFocusComplete = null;
     this.lastLinkedLetter = '';
+    this.eventBus = null;
+    this.keyTimestamps = [];
+    this.typingCps = 0;
+    this.frenzy = false;
+    this.frenzyCandidateSince = 0;
+    this.lastFrenzyBadgeAt = -Infinity;
+    this.shake = 0;
+    this.easterUntil = 0;
+    this.lastEasterByKind = new Map();
+    this.backspaceTimes = [];
+    this.enterTimes = [];
+    this.lastCursorMoveAt = this.lastActivity;
+    this.lastIdleTickAt = this.lastActivity;
+    this.wellness = new WellnessMonitor();
+    this.fsmState = 'IDLE_BREATHE';
+  }
+  onSystemResume(now = performance.now()) {
+    this.lastActivity = now;
+    this.lastCursorMoveAt = now;
+    this.lastIdleTickAt = now;
+    this.clearPaws();
+    this.keyTimestamps.length = 0;
+    this.frenzy = false;
+    this.frenzyCandidateSince = 0;
+    this.shake = 0;
+    if (!this.manualSleep) this.wake(now);
+    this.model?.notifyActivity?.();
+  }
+  setEventBus(bus) {
+    this.eventBus = bus || null;
+  }
+  emitEvent(type, detail) {
+    this.eventBus?.emit?.(type, detail);
+  }
+  currentFsmState() {
+    const now = performance.now();
+    if (this.dragging) return 'DRAGGING';
+    if (this.edgePeek) return 'EDGE_PEEK';
+    if (this.poke > 0) return 'POKE_ANGRY';
+    if (now < this.easterUntil) return 'SHORTCUT_EASTER';
+    if (this.petEnergy > 0.12) return 'PETTING_HAPPY';
+    if (this.frenzy && this.typeEnergy > 0.02) return 'TYPING_FRENZY';
+    if (this.typeEnergy > 0.02) return 'TYPING_NORMAL';
+    if (this.focusMode) return 'FOCUS_POMODORO';
+    if (this.sleeping) return 'SLEEPING';
+    return 'IDLE_BREATHE';
   }
   linkedVisualLabel(keyObj) {
     const leftPool = 'QWERASDFZXCVTGB';
@@ -45,6 +92,24 @@ export class PetStateMachine {
     }
     this.lastLinkedLetter = letter;
     return letter;
+  }
+  onGamepadInput(label) {
+    if (typeof label !== 'string' || !label || this.standbyMode || this.dragging || this.edgePeek) return;
+    if (!this.prefs.keyboard || this.prefs.showKeyChips === false || this.prefs.privacyMode) return;
+    const now = performance.now();
+    this.wake(now);
+    this.lastVisual = now;
+    this.wellness?.recordActivity(now);
+    const kbBox = this.assets.layers.keyboard.box;
+    const spread = (Math.random() - 0.5) * Math.min(24, kbBox[2] * 0.12);
+    this.effects.spawnFloatingLetter(
+      label.slice(0, 2),
+      clamp(kbBox[0] + kbBox[2] * 0.5 + spread, kbBox[0] + 18, kbBox[0] + kbBox[2] - 18),
+      kbBox[1] + 2,
+      'gamepad',
+      this.prefs.keyBubbleStyle || 'classic'
+    );
+    this.emitEvent('pet:gamepad-input', { label });
   }
   setModel(model) {
     this.model = model;
@@ -135,6 +200,7 @@ export class PetStateMachine {
   }
   wake(now = performance.now()) {
     this.lastActivity = now;
+    this.model?.notifyActivity?.();
     if (!this.sleeping && !this.model?.isSleeping?.()) return;
     this.manualSleep = false;
     this.model?.trigger('wake');
@@ -157,6 +223,21 @@ export class PetStateMachine {
       case 'pet': this.pet(true); break;
       case 'poke': this.poked('nose'); break;
       case 'yarn': this.playToy(); break;
+      case 'spin':
+        this.wake();
+        this.model?.playSpin?.();
+        this.status(`${this.petName()}转圈给你看`);
+        break;
+      case 'angry':
+        this.wake();
+        this.model?.trigger('anger');
+        this.status(`${this.petName()}装作生气`);
+        break;
+      case 'curious':
+        this.wake();
+        this.model?.playCurious?.();
+        this.status(`${this.petName()}好奇地看着你`);
+        break;
       case 'butterfly': this.playButterfly(); break;
       case 'wash': this.playWash(); break;
       case 'yawn': this.playYawn(); break;
@@ -168,12 +249,12 @@ export class PetStateMachine {
       case 'input-off': this.status('跨应用联动已暂停'); break;
     }
   }
-  pet(withMeow) {
+  pet(withMeow, kind = 'tap') {
     if (this.dragging) return;
     this.model?.trigger('pet');
     this.wake();
     this.poke = 0;
-    this.petEnergy = clamp(this.petEnergy + 0.95, 1.15, 2.25);
+    this.petEnergy = clamp(this.petEnergy + (kind === 'long_press' ? 0.65 : 0.95), 1.15, 2.5);
     this.clearPaws();
     const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
     this.effects.spawnHeartBubbles(headX, headY - 3);
@@ -187,7 +268,8 @@ export class PetStateMachine {
       this.sound.playMeow();
     }
     this.sound.playPurr();
-    this.status(`${this.petName()}眯起眼睛`);
+    this.emitEvent('pet:petted', { kind, energy: Number(this.petEnergy.toFixed(2)) });
+    this.status(kind === 'long_press' ? `${this.petName()}舒服地呼噜噜` : `${this.petName()}眯起眼睛`);
   }
   poked(part) {
     const mood = this.prefs.personality || 'balanced';
@@ -244,17 +326,19 @@ export class PetStateMachine {
     if (moved) {
       if (!this.manualSleep) this.wake(now);
       this.lastVisual = now;
+      this.lastCursorMoveAt = now;
     }
     this.model?.setCursor(x, y);
     if (moved && this.lastPointer) {
       this.model?.pointerMoved(x - this.lastPointer.x, y - this.lastPointer.y);
     }
     if (moved) this.lastPointer = { x, y };
-    this.targetTilt = clamp((x - 199) / 8000, -0.026, 0.026);
+    const mirror = this.prefs.mirrorMouse ? -1 : 1;
+    this.targetTilt = clamp(((x - 199) * mirror) / 8000, -0.026, 0.026);
     if (followMouse && this.prefs.keyboard) {
       this.lastMouse = now;
-      this.targetMouseX = 70 + clamp((x - 199) / 19, -7, 7);
-      this.targetMouseY = 287 + clamp((y - 139) / 22, -5, 5);
+      this.targetMouseX = 70 + clamp(((x - 199) * mirror) / 19, -7, 7);
+      this.targetMouseY = 287 + clamp(((y - 139) * mirror) / 22, -5, 5);
     }
   }
   mouse(toyMouse, side = 'left') {
@@ -266,35 +350,53 @@ export class PetStateMachine {
     if (!this.prefs.keyboard || !toyMouse || this.dragging || this.petEnergy > 0.12 || this.poke > 0) return;
     this.lastMouse = now;
     this.mousePress = 1;
+    this.emitEvent('pet:mouse', { side });
     const mBox = this.model?.regions?.()?.[4];
     const mx = mBox ? mBox[0] + mBox[2] * 0.5 : this.mouseX;
     const my = mBox ? mBox[1] + mBox[3] * 0.42 : this.mouseY - 6;
     this.effects.spawnMouseClick?.(mx, my, side);
     this.effects.spawnKeyRipple(this.mouseX + (side === 'right' ? 7 : -4), this.mouseY - 6, 'accent');
   }
-  key(keyObj, label, linked = false) {
+  key(keyObj, label, linked = false, meta = {}) {
     if (this.model?.host) this.model.host.dataset.keyGate = JSON.stringify({
       keyboard: !!this.prefs.keyboard, standby: this.standbyMode, dragging: this.dragging,
       linked, petting: this.petEnergy > 0.12, poked: this.poke > 0
     });
     if (!keyObj || this.standbyMode || this.dragging || this.edgePeek) return;
-    this.wake();
+    const now = performance.now();
+    this.wake(now);
     if (!this.prefs.keyboard) return;
     if (!linked && (this.petEnergy > 0.12 || this.poke > 0)) return;
+    this.keyTimestamps.push(now);
+    if (this.keyTimestamps.length > 64) this.keyTimestamps.shift();
+    this.wellness?.recordActivity(now);
     this.typeEnergy = 1;
+    this.emitEvent('pet:keystroke', { keyId: keyObj.id, cps: Number(this.typingCps.toFixed(1)), isFrenzy: this.frenzy });
+    const heavySlam = this.handleShortcutEaster(keyObj, meta, now);
     this.model?.tapKey(keyObj.id);
     const space = keyObj.id === 'Space';
     this.sound.playKeyClick(keyObj.uCenter, keyObj.row, space);
     this.keyboard.pressKey(keyObj);
     this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, keyObj.type);
     const allowChips = this.prefs.showKeyChips !== false && !this.prefs.privacyMode;
-    const visualLabel = allowChips ? (label || (linked ? this.linkedVisualLabel(keyObj) : null)) : null;
+    const isGamepad = this.prefs.gamepadMode === 'gamepad';
+    const gpMap = { KeyW: '↑', ArrowUp: '↑', KeyS: '↓', ArrowDown: '↓', KeyA: '←', ArrowLeft: '←', KeyD: '→', ArrowRight: '→' };
+    const gpFace = ['X', 'Y', 'A', 'B', '↑', '↓', '←', '→'];
+    const visualLabel = allowChips
+      ? (isGamepad ? (gpMap[keyObj.id] || gpFace[(keyObj.id.charCodeAt(0) + keyObj.row) % gpFace.length]) : (label || (linked ? this.linkedVisualLabel(keyObj) : null)))
+      : null;
     if (visualLabel) {
       const kbBox = this.assets.layers.keyboard.box;
       const spread = linked ? (Math.random() - 0.5) * kbBox[2] * 0.28 : (Math.random() - 0.5) * 10;
       const spawnX = clamp(keyObj.cx + spread, kbBox[0] + 18, kbBox[0] + kbBox[2] - 18);
       const spawnY = kbBox[1] + 2 + (Math.random() - 0.5) * 6;
-      this.effects.spawnFloatingLetter(visualLabel, spawnX, spawnY, keyObj.type);
+      this.effects.spawnFloatingLetter(
+        visualLabel,
+        spawnX,
+        spawnY,
+        isGamepad ? `gp_${visualLabel}` : keyObj.type,
+        this.prefs.keyBubbleStyle || 'classic'
+      );
     }
 
     const fire = (paw, x) => {
@@ -302,7 +404,12 @@ export class PetStateMachine {
       strike(paw, x, keyObj.cy, this.assets.states['type_' + side].duration);
     };
     const holdingMouse = this.lean > 0.34 || this.mousePress > 0;
-    if (space) {
+    if (heavySlam && !holdingMouse) {
+      this.shake = 1.0;
+      fire(this.leftPaw, keyObj.cx - 14);
+      fire(this.rightPaw, keyObj.cx + 14);
+      this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, 'space');
+    } else if (space) {
       if (holdingMouse) return fire(this.rightPaw, keyObj.cx + 14);
       this.spaceToggle = (this.spaceToggle + 1) % 3;
       if (this.spaceToggle !== 1) fire(this.leftPaw, keyObj.cx - 16);
@@ -311,6 +418,74 @@ export class PetStateMachine {
       const left = keyObj.uCenter < (holdingMouse ? -0.42 : -0.02);
       fire(left ? this.leftPaw : this.rightPaw, keyObj.cx);
     }
+  }
+  handleShortcutEaster(keyObj, meta, now) {
+    if (this.prefs.easterEggsEnabled === false) return false;
+    const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+    const canTrigger = kind => now - (this.lastEasterByKind.get(kind) || -Infinity) >= 1200;
+    const trigger = (kind, durationMs = 850) => {
+      this.lastEasterByKind.set(kind, now);
+      this.easterUntil = Math.max(this.easterUntil, now + durationMs);
+      this.emitEvent('pet:shortcut', { action: kind });
+    };
+
+    // Privacy Redline: never inspect specific Ctrl+letter combinations when privacyMode is enabled.
+    if (!this.prefs.privacyMode && meta?.ctrl) {
+      if (keyObj.id === 'KeyC' && canTrigger('copy')) {
+        trigger('copy', 800);
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'COPY!', '#7C5D3B');
+        this.sound.playEasterChime?.('copy');
+        return false;
+      }
+      if (keyObj.id === 'KeyV' && canTrigger('paste')) {
+        trigger('paste', 800);
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'PASTE!', '#B85D43');
+        this.sound.playEasterChime?.('paste');
+        return true;
+      }
+      if (keyObj.id === 'KeyS' && canTrigger('save')) {
+        trigger('save', 1000);
+        this.model?.slowBlink?.();
+        this.model?.playEar?.();
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'SAVED✓', '#4F8A5B');
+        this.effects.spawnParticle?.('stardust', headX + 18, headY - 8, { color: '#F3C669', size: 4.5 });
+        this.sound.playEasterChime?.('save');
+        return false;
+      }
+      if (keyObj.id === 'KeyZ' && canTrigger('undo')) {
+        trigger('undo', 850);
+        this.model?.playTilt?.();
+        this.effects.spawnEasterBadge?.(headX, headY - 6, 'UNDO?', '#5B76A8');
+        this.sound.playEasterChime?.('undo');
+        return false;
+      }
+    }
+
+    // Backspace burst (>= 4 presses in 1.2s)
+    if (keyObj.id === 'Backspace') {
+      const cut = now - 1200;
+      this.backspaceTimes.push(now);
+      while (this.backspaceTimes.length && this.backspaceTimes[0] < cut) this.backspaceTimes.shift();
+      if (this.backspaceTimes.length >= 4 && canTrigger('backspace_burst')) {
+        this.backspaceTimes.length = 0;
+        trigger('backspace_burst', 950);
+        this.effects.spawnSweatDrops?.(headX, headY);
+        this.effects.spawnKaomojiBubble?.('face', headX, headY - 4, { color: '#f3f0e9', size: 15, expression: 'angry' });
+        this.sound.playEasterChime?.('sweat');
+      }
+      return false;
+    }
+
+    // Heavy Enter / Space slam
+    if (keyObj.id === 'Enter') {
+      const cut = now - 650;
+      this.enterTimes.push(now);
+      while (this.enterTimes.length && this.enterTimes[0] < cut) this.enterTimes.shift();
+      if (this.enterTimes.length >= 2 || this.frenzy) return true;
+    } else if (keyObj.id === 'Space' && this.frenzy) {
+      return true;
+    }
+    return false;
   }
   update(dt, now) {
     if (this.edgePeekTransition) {
@@ -330,24 +505,75 @@ export class PetStateMachine {
         this.focusMode = false;
         this.model?.setFocusMode(false);
         this.status('专注时间结束，休息一下吧');
+        this.emitEvent('onFocusComplete', { minutes: this.prefs.focusMinutes || 25 });
         this.onFocusComplete?.();
+      }
+    }
+    if (!this.dragging && !this.typeEnergy && now - this.lastIdleTickAt >= 10000) {
+      this.lastIdleTickAt = now;
+      this.emitEvent('onIdleTick', { idleMs: Math.round(now - this.lastActivity), sleeping: this.sleeping });
+      const remind = this.wellness?.evaluate(now);
+      if (remind && !this.sleeping && !this.standbyMode) {
+        const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+        this.effects.spawnHeadBubble?.('bubble', headX, headY - 8, { text: remind.text, decay: 0.45, vy: -14 });
+        if (remind.kind === 'lateNight') this.model?.playYawn?.();
+        this.emitEvent('onMilestoneReached', { kind: remind.kind, text: remind.text });
       }
     }
     if (!this.standbyMode && !this.focusMode && !this.sleeping && !this.dragging
         && now - this.lastActivity > this.prefs.sleepMinutes * 60000) this.setSleep();
-    const blend = speed => Math.min(1, dt * speed);
-    this.sleepBlend = lerp(this.sleepBlend, Number(this.sleeping), blend(5));
-    this.tilt = lerp(this.tilt, this.targetTilt, blend(9));
+    const expBlend = lambda => 1 - Math.exp(-lambda * dt);
+    this.sleepBlend = lerp(this.sleepBlend, Number(this.sleeping), expBlend(5));
+    // Smooth gaze recenter when cursor has been idle for > 2s
+    const gazeIdle = now - this.lastCursorMoveAt > 2000;
+    if (gazeIdle) {
+      this.targetTilt = lerp(this.targetTilt, 0, expBlend(2.5));
+    }
+    [this.tilt, this.tiltVel] = springStep(this.tilt, this.tiltVel || 0, this.targetTilt, 140, 18, dt);
     this.poke = Math.max(0, this.poke - dt);
-    this.petEnergy = Math.max(0, this.petEnergy - 1.1 * dt);
-    this.typeEnergy = Math.max(0, this.typeEnergy - 3 * dt);
+    this.petEnergy = Math.max(0, this.petEnergy - 1.05 * dt);
+    this.typeEnergy = Math.max(0, this.typeEnergy - 2.8 * dt);
     this.mousePress = Math.max(0, this.mousePress - 7 * dt);
-    this.tailPhase += dt * (this.sleeping ? 0.8 : 2 + this.petEnergy + this.typeEnergy);
+    this.shake = this.shake > 0.01 ? this.shake * Math.exp(-dt * 28) : 0;
+    // Sliding-window CPS & frenzy hysteresis (enter >= 5.5 CPS for 300ms, exit < 3.0 CPS)
+    const cutoff = now - 2000;
+    while (this.keyTimestamps.length && this.keyTimestamps[0] < cutoff) {
+      this.keyTimestamps.shift();
+    }
+    this.typingCps = this.keyTimestamps.length / 2.0;
+    if (!this.frenzy) {
+      if (this.typingCps >= 5.5) {
+        if (!this.frenzyCandidateSince) this.frenzyCandidateSince = now;
+        else if (now - this.frenzyCandidateSince >= 300) {
+          this.frenzy = true;
+          this.emitEvent('pet:combo', { level: 'frenzy', cps: Number(this.typingCps.toFixed(1)) });
+          if (this.prefs.easterEggsEnabled !== false && now - this.lastFrenzyBadgeAt >= 3000) {
+            this.lastFrenzyBadgeAt = now;
+            const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+            this.effects.spawnEasterBadge?.(headX, headY - 6, 'COMBO!', '#D97B38');
+            this.effects.spawnParticle?.('stardust', headX - 14, headY - 6, { color: '#F3C669', size: 4 });
+            this.effects.spawnParticle?.('stardust', headX + 14, headY - 8, { color: '#F4A59E', size: 4 });
+          }
+        }
+      } else {
+        this.frenzyCandidateSince = 0;
+      }
+    } else if (this.typingCps < 3.0) {
+      this.frenzy = false;
+      this.frenzyCandidateSince = 0;
+    }
+    this.tailPhase += dt * (this.sleeping ? 0.8 : 2 + this.petEnergy + this.typeEnergy + (this.frenzy ? 1.4 : 0));
     const free = !this.sleeping && !this.dragging && this.petEnergy <= 0.12 && this.poke === 0;
     const wantsMouse = free && this.prefs.keyboard && now - this.lastMouse < 510 && this.typeEnergy === 0;
-    this.lean = lerp(this.lean, Number(wantsMouse), blend(12));
-    this.mouseX = lerp(this.mouseX, this.targetMouseX, blend(14));
-    this.mouseY = lerp(this.mouseY, this.targetMouseY, blend(14));
+    this.lean = lerp(this.lean, Number(wantsMouse), expBlend(12));
+    this.mouseX = lerp(this.mouseX, this.targetMouseX, expBlend(14));
+    this.mouseY = lerp(this.mouseY, this.targetMouseY, expBlend(14));
+    const nextFsm = this.currentFsmState();
+    if (nextFsm !== this.fsmState) {
+      const prevFsm = this.fsmState;
+      this.fsmState = nextFsm;
+      this.emitEvent('pet:state_change', { from: prevFsm, to: nextFsm });
+    }
     const mouseTarget = wantsMouse || this.lean > 0.04 ? { x: this.mouseX, y: this.mouseY } : null;
     updatePaw(this.leftPaw, dt, mouseTarget && this.leftPaw.timer <= 0 ? mouseTarget : null, true, this.lean, this.mousePress);
     updatePaw(this.rightPaw, dt, null, false, this.lean, this.mousePress);

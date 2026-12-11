@@ -3,7 +3,76 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 body { font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; user-select: none; }
 #pet-scene { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-#pet-scene > canvas:not(#pet) { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
+:root { --sticker-color: #EFE9DC; }
+#pet-scene > canvas:not(#pet) {
+  position: absolute; inset: 0; z-index: 0; opacity: 1; pointer-events: none;
+  filter:
+    drop-shadow(1.5px 0 0 var(--sticker-color))
+    drop-shadow(-1.5px 0 0 var(--sticker-color))
+    drop-shadow(0 1.5px 0 var(--sticker-color))
+    drop-shadow(0 -1.5px 0 var(--sticker-color))
+    drop-shadow(0 2px 3px rgba(24, 20, 16, 0.22));
+}
+#pet-scene[data-sticker-outline="off"] > canvas:not(#pet) { filter: none; }
+/* Head-top Cloud Todo Reminder Bubble (positioned in viewport above cat head, shown ONLY when active todos exist) */
+.pet-note-cloud {
+  position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 20;
+  padding: 5px 12px; border-radius: 999px; border: 2px solid #e7decb;
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #fffaf0 100%);
+  box-shadow: 0 4px 12px rgba(28, 24, 18, 0.2);
+  cursor: pointer; display: none; align-items: center; gap: 5px;
+  font: 700 12px/1 "Microsoft YaHei UI", sans-serif; color: #b46914;
+  animation: maotao-cloud-float 2.4s ease-in-out infinite;
+}
+.pet-note-cloud::before {
+  content: ""; position: absolute; left: 10px; top: -6px;
+  width: 12px; height: 10px; border-radius: 50%; background: #ffffff;
+  border-top: 2px solid #e7decb; border-left: 1.5px solid #e7decb;
+  pointer-events: none;
+}
+.pet-note-cloud::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
+  width: 8px; height: 8px; border-radius: 50%; background: #fffaf0; border: 1.5px solid #e7decb;
+  pointer-events: none;
+}
+.pet-note-cloud.visible { display: inline-flex; }
+.pet-note-cloud:hover { animation-play-state: paused; transform: translateX(-50%) scale(1.08); }
+.pet-note-cloud .cloud-ico { font-size: 14px; line-height: 1; }
+.pet-note-cloud .cloud-cnt { font-size: 11px; background: #fef0d5; color: #a15208; padding: 1px 6px; border-radius: 999px; }
+@keyframes maotao-cloud-float {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
+/* Winter Snow Overlay — full-window snowfall with soft radial fade so rectangular edge stays invisible */
+.pet-snow-layer {
+  position: fixed; inset: 0; z-index: 2;
+  pointer-events: none; overflow: hidden; display: none;
+  -webkit-mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 68% 66% at 50% 48%, #000 58%, transparent 100%);
+}
+.pet-snow-layer.visible { display: block; }
+.pet-snowflake {
+  position: absolute; top: -10px; border-radius: 50%; background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 4px rgba(180, 210, 240, 0.8);
+  animation: maotao-snowfall linear infinite;
+}
+@keyframes maotao-snowfall {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.85; }
+  100% { transform: translate3d(18px, 340px, 0); opacity: 0; }
+}
+/* Poppable Daydream Bubble */
+.pet-daydream {
+  position: absolute; top: 8%; left: 16%; z-index: 6;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(255, 252, 245, 0.96); color: #2b2620;
+  border: 1.5px solid #e5dac7; box-shadow: 0 4px 12px rgba(28, 24, 18, 0.16);
+  font: 600 12px/1.2 "Microsoft YaHei UI", sans-serif;
+  cursor: pointer; display: none; animation: maotao-float 2.4s ease-in-out infinite;
+}
+.pet-daydream.visible { display: inline-flex; align-items: center; gap: 4px; }
+@keyframes maotao-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 #pet { position: absolute; inset: 0; z-index: 1; }
 #status { display: none; }
 .zzz { display: none; position: absolute; z-index: 3; top: 8%; right: 25%; color: #8495a5;

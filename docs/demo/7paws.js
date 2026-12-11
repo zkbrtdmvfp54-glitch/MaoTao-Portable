@@ -5,6 +5,22 @@ const stageEl = host, hintEl = document.createElement('div');
 const stubs = {}, $ = id => stubs[id] || (stubs[id] = document.createElement(id.startsWith('btn') ? 'button' : 'div'));
 const offs = [], on = (type, fn, opt) => { window.addEventListener(type, fn, opt); offs.push(() => window.removeEventListener(type, fn, opt)); };
 let dead = false, raf = 0, followKeys = false, standbyMode = false, showKeyLabels = true, lastStrikeAt = -1e9;
+let idleFpsThrottle = options.idleFpsThrottle !== false, powerSaveMode = Boolean(options.powerSaveMode), lastRenderAt = 0, forceNextRender = true;
+let keyboardMaterialMode = options.keyboardMaterial || 'matte';
+let keyboardRgbMode = options.keyboardRgbMode || 'wave';
+const rgbRipples = [];
+let gamepadMode = options.gamepadMode || 'auto';
+let gamepadStyle = options.gamepadStyle || 'cream';
+let gamepadDeadzone = Number.isFinite(options.gamepadDeadzone) ? options.gamepadDeadzone : 0.15;
+let lastGamepadAt = -1e9;
+const GAMEPAD_PALETTES = {
+  cream:    { body: '#faf5ea', grip: '#ede5d5', accent: '#e8a848', rim: '#262320', stick: '#32302d' },
+  obsidian: { body: '#23252a', grip: '#191b1f', accent: '#60a5fa', rim: '#0d0e11', stick: '#464a54' },
+  sakura:   { body: '#fde4ec', grip: '#f6cad8', accent: '#ec6b93', rim: '#5e3545', stick: '#7d4b5e' },
+  ocean:    { body: '#dff0fa', grip: '#c2e0f4', accent: '#3b82f6', rim: '#24405c', stick: '#355c82' },
+  mint:     { body: '#def5ea', grip: '#bfe8d4', accent: '#10b981', rim: '#214d3d', stick: '#2d6a54' },
+  taro:     { body: '#ece4fa', grip: '#d8c8f5', accent: '#8b5cf6', rim: '#3f2e61', stick: '#5a4387' }
+};
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
 let previewPaused = Boolean(options.previewPaused);
@@ -13,8 +29,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
 catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
+const MAX_ANISO = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -159,6 +176,8 @@ function buildLayout(id, totalUnits, totalRows, specs) {
   base.position.set(baseCenterX, 0, baseZ); group.add(base);
   const baseRim = new THREE.Mesh(roundedSlab(baseW + 0.036, baseD + 0.036, 0.125, 0.092), back('#111214'));
   baseRim.position.set(0, -0.002, 0); base.add(baseRim);
+  const neonStrip = new THREE.Mesh(roundedSlab(baseW + 0.064, baseD + 0.064, 0.138, 0.036), new THREE.MeshBasicMaterial({ color: '#00f0ff', transparent: true, opacity: 0.92 }));
+  neonStrip.position.set(0, 0.022, 0); neonStrip.visible = false; base.add(neonStrip);
   const plate = new THREE.Mesh(roundedSlab(totalUnits * KB.unit + 0.04, totalRows * KB.unit + 0.04, 0.055, 0.020), flat('#15171b'));
   plate.position.set(0, 0.088, 0); base.add(plate);
   const keyMap = new Map();
@@ -186,7 +205,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     keyMap.set(spec.code, kEntry);
   }
   const mouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
-  const layout = { id, totalUnits, totalRows, group, base, plate, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
+  const layout = { id, totalUnits, totalRows, group, base, plate, neonStrip, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
   const frontZ = totalRows * KB.unit * 0.5 + 0.106;
   const frontW = totalUnits * KB.unit + 0.04;
   // White wavy sea stripe along the keyboard front bezel for `ocean` theme
@@ -206,6 +225,22 @@ function buildLayout(id, totalUnits, totalRows, specs) {
   const escAnchor = keyMap.get('Escape');
   const cornerX = escAnchor ? escAnchor.ox : ((totalUnits * 0.5 - 0.6) * KB.unit);
   const cornerZ = escAnchor ? (escAnchor.z - baseZ) : (-(totalRows * 0.5 - 0.5) * KB.unit);
+
+  // Corner little mini Christmas tree + gold star (`xmas`)
+  const cornerXmas = new THREE.Group();
+  cornerXmas.position.set(cornerX, 0.165, cornerZ);
+  const xTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.05, 8), flat('#6e472b'));
+  xTrunk.position.y = 0.02;
+  const xTier1 = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.12, 8), flat('#1d6b41'));
+  xTier1.position.y = 0.095;
+  const xTier2 = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.10, 8), flat('#258550'));
+  xTier2.position.y = 0.165;
+  const xStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), litGold('#ffd24a'));
+  xStar.position.y = 0.23;
+  cornerXmas.add(xTrunk, xTier1, xTier2, xStar);
+  cornerXmas.visible = false;
+  base.add(cornerXmas);
+  layout.charms.xmas = cornerXmas;
 
   // Corner little orange fish (`ocean`)
   const cornerFish = new THREE.Group();
@@ -266,6 +301,132 @@ let MOUSE_AT = activeLayout.mouseAt.clone();
 let showKeyboard = true;
 LAYOUTS['104'].group.visible = false;
 const mouseGroup = new THREE.Group(); mouseGroup.position.copy(MOUSE_AT); scene.add(mouseGroup);
+// Sculpted ergonomic 3D Cartoon Gamepad (scaled 1.42x, rotated 180° facing the cat, gentle +0.12rad tabletop tilt)
+const gamepadGroup = new THREE.Group();
+gamepadGroup.position.set(0, 0.20, KB.z0 + 0.44);
+gamepadGroup.rotation.set(0.12, Math.PI, 0);
+gamepadGroup.scale.setScalar(1.42);
+gamepadGroup.visible = false;
+scene.add(gamepadGroup);
+const gpBodyMat = litSoft(GAMEPAD_PALETTES.cream.body);
+const gpGripMat = litSoft(GAMEPAD_PALETTES.cream.grip);
+const gpAccentMat = litSoft(GAMEPAD_PALETTES.cream.accent);
+const gpRimMat = back(GAMEPAD_PALETTES.cream.rim);
+const gpStickMat = litSoft(GAMEPAD_PALETTES.cream.stick);
+const gpWellMat = flat('#1c1b1a');
+const gpLedMat = flat('#38f2a8');
+const gpAbxy = [];
+const gpStickL = new THREE.Group();
+const gpStickR = new THREE.Group();
+let gpSimBtn = -1, gpSimUntil = 0, gpSimStickX = 0, gpSimStickZ = 0;
+{
+  const makeGamepadShape = (s = 1) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.52 * s, 0.44 * s);
+    sh.bezierCurveTo(-0.18 * s, 0.48 * s, 0.18 * s, 0.48 * s, 0.52 * s, 0.44 * s);
+    sh.bezierCurveTo(0.82 * s, 0.40 * s, 0.96 * s, 0.14 * s, 1.04 * s, -0.22 * s);
+    sh.bezierCurveTo(1.10 * s, -0.50 * s, 0.94 * s, -0.70 * s, 0.72 * s, -0.64 * s);
+    sh.bezierCurveTo(0.55 * s, -0.58 * s, 0.46 * s, -0.34 * s, 0.34 * s, -0.24 * s);
+    sh.bezierCurveTo(0.16 * s, -0.20 * s, -0.16 * s, -0.20 * s, -0.34 * s, -0.24 * s);
+    sh.bezierCurveTo(-0.46 * s, -0.34 * s, -0.55 * s, -0.58 * s, -0.72 * s, -0.64 * s);
+    sh.bezierCurveTo(-0.94 * s, -0.70 * s, -1.10 * s, -0.50 * s, -1.04 * s, -0.22 * s);
+    sh.bezierCurveTo(-0.96 * s, 0.14 * s, -0.82 * s, 0.40 * s, -0.52 * s, 0.44 * s);
+    return sh;
+  };
+  const bodyGeo = new THREE.ExtrudeGeometry(makeGamepadShape(1.0), {
+    depth: 0.16, bevelEnabled: true, bevelThickness: 0.065, bevelSize: 0.055, bevelSegments: 4, curveSegments: 16
+  });
+  bodyGeo.rotateX(-Math.PI / 2);
+  const bodyMesh = new THREE.Mesh(bodyGeo, gpBodyMat);
+  gamepadGroup.add(bodyMesh);
+
+  const rimGeo = new THREE.ExtrudeGeometry(makeGamepadShape(1.045), {
+    depth: 0.19, bevelEnabled: true, bevelThickness: 0.075, bevelSize: 0.065, bevelSegments: 3, curveSegments: 14
+  });
+  rimGeo.rotateX(-Math.PI / 2);
+  const rimMesh = new THREE.Mesh(rimGeo, gpRimMat);
+  rimMesh.position.y = -0.015;
+  gamepadGroup.add(rimMesh);
+
+  // Sculpted Grip Pads + Curved Shoulder Bumpers (LB/RB) & Triggers
+  for (const dir of [-1, 1]) {
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), gpGripMat);
+    pad.scale.set(0.88, 0.34, 1.38);
+    pad.position.set(dir * 0.74, 0.18, 0.36);
+    pad.rotation.y = -dir * 0.24;
+    const lb = new THREE.Mesh(roundedSlab(0.42, 0.12, 0.05, 0.08), gpAccentMat);
+    lb.position.set(dir * 0.56, 0.11, -0.49);
+    lb.rotation.y = -dir * 0.16;
+    gamepadGroup.add(pad, lb);
+  }
+
+  // Center Touch/Logo Plate + Start/Select + Home + Player-1 LED
+  const centerPlate = new THREE.Mesh(roundedSlab(0.42, 0.20, 0.06, 0.025), gpGripMat);
+  centerPlate.position.set(0, 0.222, -0.22);
+  const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.028), gpLedMat);
+  ledBar.position.set(0, 0.242, -0.30);
+  const homeBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.028, 16), gpAccentMat);
+  homeBtn.position.set(0, 0.232, 0.02);
+  const selBtn = new THREE.Mesh(roundedSlab(0.09, 0.038, 0.016, 0.022), gpStickMat);
+  selBtn.position.set(-0.18, 0.232, -0.04);
+  const stBtn = new THREE.Mesh(roundedSlab(0.09, 0.038, 0.016, 0.022), gpStickMat);
+  stBtn.position.set(0.18, 0.232, -0.04);
+  gamepadGroup.add(centerPlate, ledBar, homeBtn, selBtn, stBtn);
+
+  // Asymmetric Ergonomic Thumbsticks (Left upper-left, Right lower-right) with recessed wells
+  const buildStick = (grp, x, z) => {
+    const well = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.018, 20), gpWellMat);
+    well.position.set(x, 0.224, z);
+    gamepadGroup.add(well);
+    grp.position.set(x, 0.225, z);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.10, 14), gpStickMat);
+    stem.position.y = 0.05;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.118, 0.048, 20), gpStickMat);
+    cap.position.y = 0.112;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.016, 8, 20), gpAccentMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.136;
+    grp.add(stem, cap, ring);
+    gamepadGroup.add(grp);
+  };
+  buildStick(gpStickL, -0.56, -0.10);
+  buildStick(gpStickR, 0.30, 0.14);
+
+  // Sculpted Cross D-Pad (lower-left)
+  const dpadBase = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.18, 0.016, 20), gpWellMat);
+  dpadBase.position.set(-0.30, 0.224, 0.14);
+  const dpadH = new THREE.Mesh(roundedSlab(0.27, 0.092, 0.024, 0.052), gpStickMat);
+  const dpadV = new THREE.Mesh(roundedSlab(0.092, 0.27, 0.024, 0.052), gpStickMat);
+  dpadH.position.set(-0.30, 0.23, 0.14);
+  dpadV.position.set(-0.30, 0.23, 0.14);
+  gamepadGroup.add(dpadBase, dpadH, dpadV);
+
+  // Glossy Jewelled ABXY Face Buttons (upper-right)
+  const abxyDefs = [
+    { idx: 0, dx: 0, dz: 0.135, color: '#22c55e' },
+    { idx: 1, dx: 0.135, dz: 0, color: '#ef4444' },
+    { idx: 2, dx: -0.135, dz: 0, color: '#3b82f6' },
+    { idx: 3, dx: 0, dz: -0.135, color: '#f59e0b' }
+  ];
+  for (const def of abxyDefs) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.075, 0.018, 16), gpWellMat);
+    collar.position.set(0.58 + def.dx, 0.224, -0.10 + def.dz);
+    const mat = litPearl(def.color);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.058, 16), mat);
+    btn.position.set(0.58 + def.dx, 0.252, -0.10 + def.dz);
+    gamepadGroup.add(collar, btn);
+    gpAbxy.push({ idx: def.idx, mesh: btn, baseColor: new THREE.Color(def.color), baseY: 0.252 });
+  }
+}
+function applyGamepadPalette(style) {
+  const pal = GAMEPAD_PALETTES[style] || GAMEPAD_PALETTES.cream;
+  gpBodyMat.color.set(pal.body);
+  gpGripMat.color.set(pal.grip);
+  gpAccentMat.color.set(pal.accent);
+  gpRimMat.color.set(pal.rim);
+  gpStickMat.color.set(pal.stick);
+}
+applyGamepadPalette(gamepadStyle);
 // Which paw works the mouse, and which way the desk set is laid out. The picture mirrors its owner: a mouse in the owner's right
 // hand sits on the left of the picture. For a left-handed mouse the keyboard and mouse swap sides, still centred on the cat together.
 let MOUSE_PAW = 'L', DESK_DIR = 1;
@@ -488,7 +649,8 @@ const KEYBOARD_STYLES = {
   obsidian:   { case: '#141518', plain: '#2c2f36', mod: '#202228', accent: '#e5a44d', mouse: '#2c2f36', wheel: '#e5a44d', mug: '#586274' },
   ocean:      { case: '#275987', plain: '#f4f9fd', mod: '#badbf5', accent: '#f0a64b', mouse: '#f4f9fd', wheel: '#f0a64b', mug: '#6aa9dc' },
   paw:        { case: '#463336', plain: '#fffbf8', mod: '#f4bfd0', accent: '#e87a98', mouse: '#fffaf8', wheel: '#e87a98', mug: '#f5ccd9' },
-  strawberry: { case: '#4f2a33', plain: '#fff5f7', mod: '#f7b7c6', accent: '#e24d6b', mouse: '#fff7f8', wheel: '#e24d6b', mug: '#f2a4b6' }
+  strawberry: { case: '#4f2a33', plain: '#fff5f7', mod: '#f7b7c6', accent: '#e24d6b', mouse: '#fff7f8', wheel: '#e24d6b', mug: '#f2a4b6' },
+  xmas:       { case: '#163f2a', plain: '#fffaf0', mod: '#c63636', accent: '#f0b83a', mouse: '#fffaf0', wheel: '#c63636', mug: '#c63636' }
 };
 let currentKeyboardStyle = 'cream';
 let customKeyboardColors = options.keyboardCustom || null;
@@ -527,6 +689,7 @@ function applyKeyboardStyle(id, customColors = customKeyboardColors) {
     if (layout.charms.strawberry) layout.charms.strawberry.visible = currentKeyboardStyle === 'strawberry';
     if (layout.charms.paw) layout.charms.paw.visible = currentKeyboardStyle === 'paw';
     if (layout.charms.matcha) layout.charms.matcha.visible = currentKeyboardStyle === 'matcha';
+    if (layout.charms.xmas) layout.charms.xmas.visible = currentKeyboardStyle === 'xmas';
   }
   if (mugPawGroup) mugPawGroup.visible = currentKeyboardStyle === 'cream' || currentKeyboardStyle === 'paw' || currentKeyboardStyle === 'sakura';
   if (mugFish) mugFish.visible = currentKeyboardStyle === 'ocean';
@@ -968,7 +1131,7 @@ const HEAD_R = [0.9, 0.7, 0.72];
 upper.matrixAutoUpdate = false;                              // the chest leans by shearing, so its base never leaves the desk
 const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(headFix);   // undoes the shear so the head keeps its shape
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
-const TEX = 512, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; return { c, g: c.getContext('2d'), t: new THREE.CanvasTexture(c) }; };
+const TEX = 768, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; const t = new THREE.CanvasTexture(c); t.anisotropy = MAX_ANISO; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return { c, g: c.getContext('2d'), t }; };
 const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t }); M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
@@ -1688,18 +1851,23 @@ let wizardHaloRing = null;
   scarfWrap.rotation.x = Math.PI * 0.52; scarfWrap.scale.set(1.08, 0.90, 1.0);
   const scarfWrapRim = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.185, 14, 36), back('#4a1c1a'));
   scarfWrapRim.rotation.x = Math.PI * 0.52; scarfWrapRim.scale.set(1.08, 0.90, 1.0);
-  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.34, 0.58); tailPanel.rotation.set(-0.22, 0.18, 0.22);
-  const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.09), scarfMat);
-  const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.565, 0.115), back('#4a1c1a'));
-  const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.14;
-  const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st2.position.y = -0.21;
-  tailPanel.add(sTail, sTailRim, st1, st2);
+  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.08, 0.58); tailPanel.rotation.set(-0.22, 0.18, 0.22);
+  const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.09), scarfMat); sTail.position.y = -0.18;
+  const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.385, 0.115), back('#4a1c1a')); sTailRim.position.y = -0.18;
+  const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.32;
+  const tailTip = new THREE.Group(); tailTip.position.set(0, -0.36, 0);
+  const sTip = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.19, 0.085), scarfMat); sTip.position.y = -0.095;
+  const sTipRim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.215, 0.11), back('#4a1c1a')); sTipRim.position.y = -0.095;
+  const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.266, 0.038, 0.096), scarfStripeMat); st2.position.y = -0.11;
+  tailTip.add(sTip, sTipRim, st2);
   for (let i = -1; i <= 1; i++) {
-    const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.10, 6), scarfStripeMat);
-    fringe.position.set(i * 0.075, -0.31, 0);
-    tailPanel.add(fringe);
+    const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.11, 6), scarfStripeMat);
+    fringe.position.set(i * 0.075, -0.22, 0);
+    tailTip.add(fringe);
   }
+  tailPanel.add(sTail, sTailRim, st1, tailTip);
   scarf.add(scarfWrap, scarfWrapRim, tailPanel);
+  scarf.userData = { tailPanel, tailTip, angleZ: 0.22, velZ: 0, tipZ: 0, tipVelZ: 0 };
   neckAccessoriesGroup.add(scarf); accessoryMap.scarf = scarf;
 
   // 6. 迷你巫师尖帽 (wizard — bent indigo cone + gold band + orbiting star halo)
@@ -2673,13 +2841,30 @@ let wizardHaloRing = null;
   ccGem.position.set(0, 0.015, 0.275); ccGem.scale.set(0.84, 1.18, 0.48); ccGem.renderOrder = 7;
   const ccGemHi = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), ccSnow);
   ccGemHi.position.set(-0.012, 0.032, 0.302); ccGemHi.renderOrder = 8;
-  // Crisp 6-point white snowflake perched atop the center spire + tiny sparkles
+  // Crisp 6-point white snowflake perched atop the center spire + animated twinkling ice crystals
   const sfCrest = makeSnow6(0.115, ccSnow, 8);
   sfCrest.position.set(0, 0.46, 0.245);
   crystalcrown.add(ccGem, ccGemHi, sfCrest);
-  for (const [sx, sy, sz, sr] of [[-0.24, 0.42, 0.14, 0.042], [0.25, 0.40, 0.12, 0.038], [0.15, 0.54, 0.20, 0.032]]) {
-    const st = makeStar4(sr, ccSnow, 8); st.position.set(sx, sy, sz); crystalcrown.add(st);
+  const ccSparkles = [];
+  const ccIceShardMat = flatD('#b8f0ff', { transparent: true, opacity: 0.9, depthWrite: false });
+  for (const [idx, [sx, sy, sz, sr, isShard]] of [
+    [-0.26, 0.42, 0.16, 0.050, false],
+    [0.27, 0.40, 0.14, 0.046, false],
+    [0.16, 0.56, 0.22, 0.038, false],
+    [-0.16, 0.54, 0.20, 0.036, false],
+    [-0.34, 0.26, 0.18, 0.032, true],
+    [0.34, 0.28, 0.18, 0.032, true],
+    [0.0, 0.62, 0.24, 0.034, true]
+  ].entries()) {
+    const obj = isShard
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), ccIceShardMat)
+      : makeStar4(sr, ccSnow, 8);
+    obj.position.set(sx, sy, sz);
+    obj.renderOrder = 9;
+    crystalcrown.add(obj);
+    ccSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 1.15, isShard });
   }
+  crystalcrown.userData = { sfCrest, sparkles: ccSparkles };
   accessoriesGroup.add(crystalcrown); accessoryMap.crystalcrown = crystalcrown;
 
   // 32. 圣诞冬青丝绒蝴蝶结 (hollybow — MumuDesk-faithful flat-cel velvet red bow + gold torus trim + 4 dark-green holly leaves + snow cushion + 3 berries + dangling gold bell)
@@ -2842,7 +3027,19 @@ let wizardHaloRing = null;
   const omTassel = new THREE.Mesh(new THREE.ConeGeometry(0.040, 0.11, 10), omGold);
   omTassel.position.set(0, -0.20, 0); omTassel.renderOrder = 5;
   omFront.add(omBody, omBodyR, omStrip, omBadge, omKnot, omTassel);
-  omamori.add(omCord, omCordR, omFront); omamori.userData.pendant = omFront;
+  const omSparkles = [];
+  const omStarMat = flatD('#fff5b8', { transparent: true, opacity: 0.96, depthWrite: false });
+  for (const [idx, [ox, oy, oz, os]] of [
+    [-0.08, 0.09, 0.058, 0.032],
+    [0.09, -0.04, 0.058, 0.028],
+    [-0.02, -0.11, 0.060, 0.024]
+  ].entries()) {
+    const sp = makeStar4(os, omStarMat, 9);
+    sp.position.set(ox, oy, oz);
+    omFront.add(sp);
+    omSparkles.push({ obj: sp, phase: idx * 1.9 });
+  }
+  omamori.add(omCord, omCordR, omFront); omamori.userData = { pendant: omFront, sparkles: omSparkles };
   neckAccessoriesGroup.add(omamori); accessoryMap.omamori = omamori;
 
   // 36. 摸鱼工牌 (workbadge — flat-cel blue lanyard + crisp vertical ID card with blue header & avatar)
@@ -2984,6 +3181,25 @@ let wizardHaloRing = null;
   };
   // 38. 星光魔法披风 (magiccape)
   const magiccape = makeCapeGroup('magiccape', '#3b467a', '#f5c443', '#171c38', true);
+  const mcSparkles = [];
+  const mcGoldStar = flatD('#ffe77a', { transparent: true, opacity: 0.95, depthWrite: false });
+  const mcVioletStar = flatD('#d8b4fe', { transparent: true, opacity: 0.90, depthWrite: false });
+  for (const [idx, [mx, my, mz, mr, isViolet]] of [
+    [-0.74, -0.18, 0.36, 0.046, false],
+    [0.74, -0.18, 0.36, 0.046, false],
+    [-0.86, -0.46, 0.22, 0.038, true],
+    [0.86, -0.46, 0.22, 0.038, true],
+    [-0.52, -0.58, 0.56, 0.040, false],
+    [0.52, -0.58, 0.56, 0.040, false],
+    [-0.96, -0.30, -0.05, 0.036, true],
+    [0.96, -0.30, -0.05, 0.036, true]
+  ].entries()) {
+    const sp = makeStar4(mr, isViolet ? mcVioletStar : mcGoldStar, 9);
+    sp.position.set(mx, my, mz);
+    magiccape.add(sp);
+    mcSparkles.push({ obj: sp, baseY: my, phase: idx * 0.85 });
+  }
+  magiccape.userData = { sparkles: mcSparkles };
   neckAccessoriesGroup.add(magiccape); accessoryMap.magiccape = magiccape;
   // 39. 雪边圣诞小斗篷 (xmascape)
   const xmascape = makeCapeGroup('xmascape', '#c93236', '#fffdf8', '#541216', false);
@@ -3113,8 +3329,30 @@ let wizardHaloRing = null;
   // 40. 琉璃小蝶翼 (butterflywings)
   const butterflywings = makeBackWings('butterflywings', '#8ec5f0', '#f7d87c', '#35587c', 'butterfly');
   neckAccessoriesGroup.add(butterflywings); accessoryMap.butterflywings = butterflywings;
-  // 41. 圣诞冰晶雪花翼 (snowwings)
+  // 41. 圣诞冰晶雪花翼 (snowwings) + 悬浮闪烁冰晶特效
   const snowwings = makeBackWings('snowwings', '#5ec8ff', '#ffffff', '#40b8f5', 'snow');
+  const swSparkles = [];
+  const swSnowMat = flatD('#ffffff', { transparent: true, opacity: 0.95, depthWrite: false });
+  const swIceMat = flatD('#9ce8ff', { transparent: true, opacity: 0.88, depthWrite: false });
+  for (const [idx, [sx, sy, sz, sr, isShard]] of [
+    [-0.78, 0.34, -0.10, 0.056, false],
+    [0.78, 0.34, -0.10, 0.056, false],
+    [-1.02, 0.14, -0.06, 0.044, true],
+    [1.02, 0.14, -0.06, 0.044, true],
+    [-0.64, -0.06, -0.04, 0.042, false],
+    [0.64, -0.06, -0.04, 0.042, false],
+    [-0.92, 0.44, -0.12, 0.036, true],
+    [0.92, 0.44, -0.12, 0.036, true]
+  ].entries()) {
+    const obj = isShard
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), swIceMat)
+      : makeStar4(sr, swSnowMat, 9);
+    obj.position.set(sx, sy, sz);
+    obj.renderOrder = 9;
+    snowwings.add(obj);
+    swSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 0.92, isShard });
+  }
+  snowwings.userData.extraSparkles = swSparkles;
   neckAccessoriesGroup.add(snowwings); accessoryMap.snowwings = snowwings;
   // 42. 迷你天使翼 (angelwings)
   const angelwings = makeBackWings('angelwings', '#fffcf5', '#f5c443', '#6e6254', 'angel');
@@ -4257,8 +4495,26 @@ function strike(side, x, z, t, key) {
   if (!showKeyboard) return;
   const p = paws[side]; if (!p.landed) land(p, t);
   if (p.mode === 'up') p.pos.copy(UP[side]);
-  p.from.copy(p.pos); p.to.set(x, KEY_TOP + 0.09, z); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
-  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(x, KEY_TOP + 0.12, z); S.hasKeyAim = true;
+  let tx = x, ty = KEY_TOP + 0.09, tz = z;
+  if (gamepadGroup.visible) {
+    ty = 0.60;
+    if (side === 'L') {
+      const btnIdx = Math.abs(Math.round((x + z) * 10)) % 4;
+      const b = gpAbxy[btnIdx];
+      tx = -0.80 + (b ? (btnIdx === 1 ? -0.15 : btnIdx === 2 ? 0.15 : 0) : 0);
+      tz = KB.z0 + 0.56 + (b ? (btnIdx === 0 ? -0.15 : btnIdx === 3 ? 0.15 : 0) : 0);
+      gpSimBtn = btnIdx; gpSimUntil = t + 180;
+    } else {
+      const ang = (x + z) * 3.1;
+      tx = 0.72 + Math.cos(ang) * 0.12;
+      tz = KB.z0 + 0.48 + Math.sin(ang) * 0.12;
+      gpSimStickX = Math.cos(ang) * 0.45;
+      gpSimStickZ = Math.sin(ang) * 0.45;
+      gpSimUntil = t + 180;
+    }
+  }
+  p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
+  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
 }
 function keyDown(code, t = performance.now()) {
   if (!showKeyboard || S.down.has(code)) return; wake(t);
@@ -4268,6 +4524,10 @@ function keyDown(code, t = performance.now()) {
   side = code === 'Space:second' ? (spaceSide === 'L' ? 'R' : 'L') : code === 'Space' ? spaceSide : pawFor(code);
   if (k) { x = k.x; z = k.z; if (code === 'Space' || code === 'Space:second') x += (side === 'L' ? -1 : 1) * 0.3; } else { x = (side === 'L' ? -1 : 1) * 0.8; z = KB.z0 + 0.55; }
   S.down.set(code, side); strike(side, x, z, t, k); paws[side].held = 1;
+  if (keyboardNeon && keyboardRgbMode === 'ripple') {
+    rgbRipples.push({ x, z, t });
+    if (rgbRipples.length > 5) rgbRipples.shift();
+  }
 }
 function keyUp(code) {
   const side = S.down.get(code); if (!side) return; S.down.delete(code);
@@ -5219,7 +5479,27 @@ function updateHandover(t, dt) {
 /* ---------- frame ---------- */
 const shoulderW = V(0, 0, 0), proj = V(0, 0, 0), tmpGoal = V(0, 0, 0), angerAnchor = V(0, 0, 0), tailImpactAt = V(0, 0, 0);
 function frame() {
-  const t = performance.now(), realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
+  if (dead || previewPaused) { raf = 0; return; }
+  if (typeof document !== 'undefined' && document.hidden) { raf = requestAnimationFrame(frame); return; }
+  const t = performance.now();
+  if (idleFpsThrottle && !forceNextRender && !previewOnly) {
+    const isAsleep = sleeping(t);
+    const isBusy = S.dragging || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
+      || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
+      || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
+      || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
+      || S.spinning;
+    const minIntervalMs = powerSaveMode
+      ? (isBusy ? 33 : isAsleep ? 160 : 85)
+      : (isBusy ? 0 : isAsleep ? 100 : 50);
+    if (minIntervalMs > 0 && t - lastRenderAt < minIntervalMs) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+  }
+  forceNextRender = false;
+  lastRenderAt = t;
+  const realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
   const ease = k => 1 - Math.exp(-dt * k);
   if (S.edgePeekTransition) {
     const transition = S.edgePeekTransition;
@@ -5266,28 +5546,81 @@ function frame() {
 
   if (dead || previewPaused) { raf = 0; return; }
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
-  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = previewOnly ? 29 : (w / h < 1 ? 38 : 31); camera.updateProjectionMatrix(); }
+  const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
+  if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
+  if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = previewOnly ? 29 : (w / h < 1 ? 38 : 31); camera.updateProjectionMatrix(); }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
   if (S.spinning) { S.spin += dt * 2.4; if (S.spin >= Math.PI * 2) { S.spin = 0; S.spinning = false; } }
   camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z); camera.lookAt(LOOK);
 
-  // keys
+  // keys & high-contrast 4-mode RGB underglow (wave / ripple / breathe / cyber)
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
+  if (activeLayout?.neonStrip) activeLayout.neonStrip.visible = Boolean(keyboardNeon);
   if (keyboardNeon && activeLayout?.plate) {
-    const pHue = ((t * 0.00018) % 1 + 1) % 1;
-    activeLayout.plate.material.color.setHSL(pHue, 0.82, 0.30);
+    if (keyboardRgbMode === 'cyber') {
+      const cy = 0.5 + 0.5 * Math.sin(t * 0.0028);
+      activeLayout.plate.material.color.setHSL(0.52 + cy * 0.36, 1.0, 0.42);
+      activeLayout.neonStrip?.material.color.setHSL(0.88 - cy * 0.36, 1.0, 0.58);
+    } else if (keyboardRgbMode === 'breathe') {
+      const br = 0.18 + 0.34 * (0.5 + 0.5 * Math.sin(t * 0.0032));
+      const pHue = ((t * 0.00012) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.96, br);
+      activeLayout.neonStrip?.material.color.setHSL(pHue, 1.0, 0.35 + br * 0.65);
+    } else if (keyboardRgbMode === 'ripple') {
+      // Gentle ambient demo ripple when idle so ripple ring is immediately visible
+      if (!rgbRipples.length && (Math.floor(t / 1900) !== Math.floor((t - dt * 1000) / 1900))) {
+        rgbRipples.push({ x: DESK_DX + Math.sin(t * 0.001) * 0.55, z: KB.z0 + 0.45, t });
+      }
+      const pHue = ((t * 0.0002) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.72, 0.16);
+      activeLayout.neonStrip?.material.color.setHSL(pHue, 1.0, 0.52);
+    } else {
+      const pHue = ((t * 0.00028) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.98, 0.44);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.15) % 1, 1.0, 0.58);
+    }
   }
+  while (rgbRipples.length && t - rgbRipples[0].t > 1050) rgbRipples.shift();
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
     if (keyboardNeon) {
-      const hue = (((t * 0.00018) + (k.ox || 0) * 0.16 + (k.z || 0) * 0.12) % 1 + 1) % 1;
-      neonColor.setHSL(hue, 0.92, 0.62);
-      const hitBoost = k.down ? 0.55 : k.glow * 0.42;
+      let topBlend = k.down ? 0.76 : 0.12 + k.glow * 0.45;
+      let skirtL = 0.58;
+      if (keyboardRgbMode === 'ripple') {
+        let waveStrength = 0, waveHue = ((t * 0.00035) % 1 + 1) % 1;
+        for (let r = 0; r < rgbRipples.length; r++) {
+          const rp = rgbRipples[r];
+          const age = (t - rp.t) / 1000;
+          const dist = Math.hypot((k.x || 0) - rp.x, (k.z || 0) - rp.z);
+          const ring = Math.exp(-Math.pow((dist - age * 2.5) * 3.6, 2)) * Math.max(0, 1 - age * 0.95);
+          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.00045 + dist * 0.22) % 1; }
+        }
+        neonColor.setHSL(waveHue, 1.0, 0.56);
+        topBlend = k.down ? 0.85 : Math.min(0.88, 0.04 + waveStrength * 0.82 + k.glow * 0.42);
+        skirtL = 0.18 + waveStrength * 0.52;
+      } else if (keyboardRgbMode === 'breathe') {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 0.0032);
+        neonColor.setHSL(((t * 0.00012) % 1 + 1) % 1, 0.96, 0.48 + pulse * 0.18);
+        topBlend = k.down ? 0.80 : 0.08 + pulse * 0.22 + k.glow * 0.40;
+        skirtL = 0.28 + pulse * 0.34;
+      } else if (keyboardRgbMode === 'cyber') {
+        const ratio = clamp(((k.ox || 0) + 1.6) / 3.2, 0, 1);
+        const shift = 0.5 + 0.5 * Math.sin(t * 0.0028 + ratio * 3.14);
+        neonColor.setHSL(mix(0.51, 0.91, shift), 1.0, 0.58);
+        topBlend = k.down ? 0.84 : 0.16 + k.glow * 0.42;
+      } else {
+        const hue = (((t * 0.00028) + (k.ox || 0) * 0.22 + (k.z || 0) * 0.16) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 1.0, 0.58);
+      }
+      const hitBoost = k.down ? 0.65 : k.glow * 0.48;
       if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
-      k.mesh.material.color.copy(k.base).lerp(neonColor, k.down ? 0.48 : 0.18 + k.glow * 0.25);
-      if (k.skirt) k.skirt.material.color.copy(neonColor);
-      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.32);
+      k.mesh.material.color.copy(k.base).lerp(neonColor, topBlend);
+      if (k.skirt) {
+        const hsl = {}; neonColor.getHSL(hsl);
+        k.skirt.material.color.setHSL(hsl.h, 1.0, clamp(skirtL + (k.down ? 0.25 : 0), 0.15, 0.85));
+      }
+      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.45);
     } else if (k.down || k.glow > 0.01) {
       keyShadeColor.copy(k.base).lerp(KEYCAP.accent, k.down ? 0.82 : k.glow * 0.65);
       k.mesh.material.color.copy(keyShadeColor);
@@ -5299,6 +5632,49 @@ function frame() {
       if (k.legend) k.legend.material.color.copy(k.base).lerp(KEYCAP.caseShadow, 0.42);
     }
   });
+
+  // Poll Gamepad API (zero-cost when no gamepad connected; gentle idle stick motion in manual gamepad preview)
+  let gpLive = false;
+  if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' && gamepadMode !== 'keyboard') {
+    const pads = navigator.getGamepads();
+    const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+    if (gp && gp.connected) {
+      gpLive = true;
+      const dz = clamp(gamepadDeadzone, 0.05, 0.45);
+      const ax0 = Math.abs(gp.axes[0] || 0) > dz ? gp.axes[0] : 0;
+      const ax1 = Math.abs(gp.axes[1] || 0) > dz ? gp.axes[1] : 0;
+      const ax2 = Math.abs(gp.axes[2] || 0) > dz ? gp.axes[2] : 0;
+      const ax3 = Math.abs(gp.axes[3] || 0) > dz ? gp.axes[3] : 0;
+      let anyBtn = false;
+      for (const b of gpAbxy) {
+        const pressed = Boolean(gp.buttons?.[b.idx]?.pressed);
+        if (pressed) anyBtn = true;
+        b.mesh.position.y = b.baseY - (pressed ? 0.026 : 0);
+        b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.55 : 0);
+      }
+      gpStickL.rotation.z = -ax0 * 0.42;
+      gpStickL.rotation.x = ax1 * 0.42;
+      gpStickR.rotation.z = -ax2 * 0.42;
+      gpStickR.rotation.x = ax3 * 0.42;
+      if (anyBtn || ax0 || ax1 || ax2 || ax3) {
+        lastGamepadAt = t;
+        wake(t);
+      }
+    }
+  }
+  if (!gpLive && gamepadGroup.visible) {
+    const simActive = t < gpSimUntil;
+    for (const b of gpAbxy) {
+      const pressed = simActive && b.idx === gpSimBtn;
+      b.mesh.position.y = b.baseY - (pressed ? 0.032 : 0);
+      b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.65 : 0);
+    }
+    gpStickL.rotation.z = simActive ? gpSimStickX : Math.sin(t * 0.0022) * 0.12;
+    gpStickL.rotation.x = simActive ? gpSimStickZ : Math.cos(t * 0.0017) * 0.09;
+    gpStickR.rotation.z = Math.cos(t * 0.0019) * 0.09;
+    gpStickR.rotation.x = Math.sin(t * 0.0024) * 0.07;
+    gpLedMat.color.setHSL(0.42 + 0.04 * Math.sin(t * 0.003), 0.9, 0.62);
+  }
 
   // body
   const act0 = S.act, stretching = act0 === 'stretch', licking = act0 === 'lick' || act0 === 'wash', yawning = act0 === 'yawn', flicking = act0 === 'tail', pouncing = act0 === 'pounce', playing = act0 === 'play', chasingButterfly = act0 === 'butterfly', tilting = act0 === 'tilt', lookingAct = act0 === 'look', slowBlinking = act0 === 'slowBlink', actLeft = S.actUntil - t;
@@ -5319,8 +5695,10 @@ function frame() {
   const loaf = S.loaf, squat = 1 - 0.52 * loaf - 0.16 * S.low - 0.275 * hl;       // asleep / handover low-settle smooth continuous morph
   const fl = coatFlags(currentCoat);
   const hideDesk = previewOnly || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
-  activeLayout.group.visible = showKeyboard && !hideDesk;
-  mouseGroup.visible = showMousePref && !hideDesk;
+  const useGamepad = !hideDesk && showKeyboard && (gamepadMode === 'gamepad' || (gamepadMode === 'auto' && t - lastGamepadAt < 25000 && lastGamepadAt > S.lastKey));
+  activeLayout.group.visible = showKeyboard && !hideDesk && !useGamepad;
+  mouseGroup.visible = showMousePref && !hideDesk && !useGamepad;
+  gamepadGroup.visible = useGamepad;
   coffeeMug.visible = showKeyboard && showMugPref && !hideDesk;
   if (coffeeMug.visible) {
     for (const sw of mugSteams) {
@@ -5934,11 +6312,107 @@ function frame() {
           p.pos.y += Math.sin(t / 240 + (side === 'L' ? 0 : 1.8)) * 0.004;
         } else {
           p.mode = 'rest';
-          p.pos.lerp(REST[side], ease(9));
+          if (gamepadGroup.visible) {
+            tmpGoal.set(side === 'L' ? -0.76 : 0.72, 0.64, KB.z0 + (side === 'L' ? 0.54 : 0.48));
+            p.pos.lerp(tmpGoal, ease(10));
+          } else {
+            p.pos.lerp(REST[side], ease(9));
+          }
         }
       }
     }
     shoulderW.copy(SHOULDER[side]); shoulderW.x += sx * shoulderW.y - 0.14 * loaf; shoulderW.z += fwd * shoulderW.y + 0.12 * loaf; shoulderW.y = shoulderW.y * (1 - fwd * fwd * 0.35) * squat + breath * 0.02 + bounce * 0.06; drawLimb(p, shoulderW, t);
+  }
+
+  // Accessory live VFX: sparkling ice-crystals on crystalcrown + 360° spinning star on xmas_star
+  const ccMesh = accessoryMap.crystalcrown;
+  if (ccMesh && ccMesh.visible && ccMesh.userData?.sparkles) {
+    if (ccMesh.userData.sfCrest) ccMesh.userData.sfCrest.rotation.z = Math.sin(t * 0.0016) * 0.35;
+    for (const sp of ccMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0055 + sp.phase);
+      const sc = 0.35 + tw * 1.05;
+      sp.obj.scale.setScalar(sc);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0028 + sp.phase) * 0.045;
+      if (sp.isShard) {
+        sp.obj.rotation.y = t * 0.003 + sp.phase;
+        sp.obj.rotation.x = Math.sin(t * 0.002 + sp.phase) * 0.4;
+      } else {
+        sp.obj.rotation.z = t * 0.002 + sp.phase;
+      }
+    }
+  }
+  const swMesh = accessoryMap.snowwings;
+  if (swMesh && swMesh.visible && swMesh.userData?.extraSparkles) {
+    for (const sp of swMesh.userData.extraSparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0052 + sp.phase);
+      sp.obj.scale.setScalar(0.32 + tw * 1.08);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0026 + sp.phase) * 0.055;
+      if (sp.isShard) {
+        sp.obj.rotation.y = t * 0.0032 + sp.phase;
+        sp.obj.rotation.x = Math.cos(t * 0.0022 + sp.phase) * 0.45;
+      } else {
+        sp.obj.rotation.z = t * 0.0022 + sp.phase;
+      }
+    }
+  }
+  // Omamori plaque golden starlight sparkles
+  const omMesh = accessoryMap.omamori;
+  if (omMesh && omMesh.visible && omMesh.userData?.sparkles) {
+    for (const sp of omMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0062 + sp.phase);
+      sp.obj.scale.setScalar(0.20 + tw * 1.15);
+      sp.obj.rotation.z = t * 0.0025 + sp.phase;
+    }
+  }
+  // Scarf 2-segment spring-damped cloth physics (breeze + typing velocity + lean)
+  const scMesh = accessoryMap.scarf;
+  if (scMesh && scMesh.visible && scMesh.userData?.tailPanel) {
+    const sd = scMesh.userData;
+    const breeze = Math.sin(t * 0.0032) * 0.14 + Math.sin(t * 0.0071) * 0.06;
+    const impulse = (S.rate * 0.032) * Math.sin(t * 0.015) + (S.mouseLean || 0) * 0.16;
+    const targetZ = 0.22 + breeze + impulse;
+    const accZ = (targetZ - sd.angleZ) * 42 - sd.velZ * 6.5;
+    sd.velZ += accZ * dt;
+    sd.angleZ += sd.velZ * dt;
+    sd.tailPanel.rotation.z = sd.angleZ;
+    sd.tailPanel.rotation.x = -0.22 + Math.cos(t * 0.0028) * 0.09 + S.rate * 0.018;
+    const tipTarget = (sd.angleZ - 0.22) * 1.45 + Math.sin(t * 0.0055 - 0.9) * 0.20;
+    const tipAcc = (tipTarget - sd.tipZ) * 36 - sd.tipVelZ * 5.2;
+    sd.tipVelZ += tipAcc * dt;
+    sd.tipZ += sd.tipVelZ * dt;
+    sd.tailTip.rotation.z = sd.tipZ;
+    sd.tailTip.rotation.x = Math.sin(t * 0.0048) * 0.14;
+  }
+  // Magic cape starlight sparkles
+  const mcMesh = accessoryMap.magiccape;
+  if (mcMesh && mcMesh.visible && mcMesh.userData?.sparkles) {
+    for (const sp of mcMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0058 + sp.phase);
+      sp.obj.scale.setScalar(0.25 + tw * 1.20);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0028 + sp.phase) * 0.048;
+      sp.obj.rotation.z = t * 0.0024 + sp.phase;
+    }
+  }
+  // Christmas tree cape twinkling multicolor fairy lights (from cat-hoods.js)
+  for (const hostGrp of [torso, cat, head]) {
+    if (!hostGrp) continue;
+    for (let bi = 0; bi < hostGrp.children.length; bi++) {
+      const lights = hostGrp.children[bi]?.userData?.xmasLights;
+      if (lights) {
+        for (const lt of lights) {
+          const tw = 0.5 + 0.5 * Math.sin(t * 0.0068 + lt.phase);
+          lt.mat.color.copy(lt.dimColor).lerp(lt.brightColor, tw);
+          lt.mesh.scale.setScalar(0.84 + tw * 0.34);
+        }
+      }
+    }
+  }
+  for (let hi = 0; hi < head.children.length; hi++) {
+    const starPivot = head.children[hi]?.userData?.spinStar;
+    if (starPivot) {
+      starPivot.rotation.y = (t * 0.0026) % (Math.PI * 2);
+      starPivot.position.y = 0.58 + Math.sin(t * 0.0032) * 0.014;
+    }
   }
 
   if (wokHook) wokHook(t, dt);
@@ -6233,6 +6707,50 @@ return {
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
   },
+  renderNow() {
+    if (!dead) renderer.render(scene, camera);
+  },
+  notifyActivity() {
+    forceNextRender = true;
+  },
+  setIdleFpsThrottle(enabled) {
+    idleFpsThrottle = Boolean(enabled);
+    forceNextRender = true;
+  },
+  setPowerSaveMode(enabled) {
+    powerSaveMode = Boolean(enabled);
+    forceNextRender = true;
+  },
+  setKeyboardMaterial(mode) {
+    const next = (mode === 'pudding' || mode === 'jelly') ? mode : 'matte';
+    keyboardMaterialMode = next;
+    keys.forEach(k => {
+      if (k.mesh && k.mesh.material) {
+        k.mesh.material.transparent = next === 'jelly';
+        k.mesh.material.opacity = next === 'jelly' ? 0.82 : 1;
+        k.mesh.material.needsUpdate = true;
+      }
+      if (k.skirt && k.skirt.material) {
+        k.skirt.material.transparent = next !== 'matte';
+        k.skirt.material.opacity = next === 'pudding' ? 0.42 : next === 'jelly' ? 0.56 : 1;
+        k.skirt.material.needsUpdate = true;
+      }
+    });
+    forceNextRender = true;
+  },
+  setKeyboardRgbMode(mode) {
+    keyboardRgbMode = (mode === 'ripple' || mode === 'breathe' || mode === 'cyber') ? mode : 'wave';
+    forceNextRender = true;
+  },
+  setGamepadOptions(opts = {}) {
+    if (opts.mode === 'auto' || opts.mode === 'keyboard' || opts.mode === 'gamepad') gamepadMode = opts.mode;
+    if (opts.style && GAMEPAD_PALETTES[opts.style]) {
+      gamepadStyle = opts.style;
+      applyGamepadPalette(gamepadStyle);
+    }
+    if (Number.isFinite(opts.deadzone)) gamepadDeadzone = clamp(opts.deadzone, 0.05, 0.45);
+    forceNextRender = true;
+  },
   setDragging(enabled) {
     const next = Boolean(enabled);
     if (S.dragging === next) return;
@@ -6421,6 +6939,22 @@ return {
     const t = performance.now(); wake(t);
     S.angerUntil = t + 2800; S.anger = Math.max(S.anger, 0.42);
     S.pet = false; S.happyUntil = 0; S.act = null; S.rate = 0;
+  },
+  playCurious(durationMs = 2400) {
+    const t = performance.now();
+    wake(t);
+    S.lastKey = S.lastMouse = -1e9;
+    S.rate = 0;
+    S.curiousUntil = Math.max(S.curiousUntil, t + durationMs);
+  },
+  playSpin() {
+    const t = performance.now();
+    wake(t);
+    S.lastKey = S.lastMouse = -1e9;
+    S.rate = 0;
+    S.spinning = true;
+    S.spin = 0;
+    S.nextAct = t + 7000;
   },
   toyVisible() { return yarn.visible; },
   pickToy(x, y) {

@@ -139,6 +139,12 @@ const defaults = Object.freeze({
   companionEnabled: false, companionCoat: 'calico', companionFurLength: 'auto', customCat: DEFAULT_CUSTOM_CAT,
   personality: 'balanced', sleepMinutes: 5, leftMouse: false, numpad: false, showKeyChips: true,
   privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
+  easterEggsEnabled: true, idleFpsThrottle: true,
+  keyPitch: 0, mouseSound: 'crisp', purrSound: true, mirrorMouse: false, fullscreenHide: false,
+  stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
+  keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
+  snowEnabled: false, showNoteFab: true, keyBubbleStyle: 'classic',
+  cursorEnabled: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
@@ -150,7 +156,7 @@ const choices = {
   size: ['small', 'medium', 'large'],
   dock: ['left', 'right'],
   view: ['cat', 'mirror'],
-  keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'custom'],
+  keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'xmas', 'custom'],
   mouseStyle: ['classic', 'cheese', 'ladybug', 'orange', 'bone', 'seed', 'gift'],
   coat: COAT_LIST,
   companionCoat: COAT_LIST,
@@ -160,14 +166,22 @@ const choices = {
   eyeColor: ['auto', 'gold', 'emerald', 'blue', 'amber', 'odd', 'violet', 'rose'],
   eyeHighlight: ['none', 'classic', 'sparkle'],
   eyeStyle: ['auto', 'cat', 'ring', 'round', 'slit', 'sleepy', 'star'],
-  accessory: ['none', 'crown', 'headphones', 'retro', 'fish', 'wizard', 'star', 'shades', 'glasses', 'beret', 'sprout', 'flower', 'xmas', 'birthday', 'halo', 'dizzy', 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish', 'crystalcrown', 'hollybow', 'heartarrow', 'rose', 'xmas_star'],
+  accessory: ['none', 'crown', 'headphones', 'retro', 'fish', 'wizard', 'star', 'shades', 'glasses', 'beret', 'sprout', 'flower', 'xmas', 'birthday', 'halo', 'dizzy', 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish', 'crystalcrown', 'hollybow', 'heartarrow', 'rose', 'xmas_star', 'toastring', 'chickenring', 'applegreen', 'applered', 'chestnutring', 'toasthood', 'dragonyellow', 'dragonpink', 'pighood', 'orangehood', 'persimmonhood', 'trashbaghood', 'carrothood'],
   accessoryColor: ['auto', 'crimson', 'sage', 'obsidian', 'cream', 'caramel', 'mist', 'sakura'],
   neckAccessory: ['none', 'bell', 'bowtie', 'bib', 'lace', 'pearl', 'scarf', 'tie', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'cone', 'donut', 'xmas_tree'],
   neckColor: ['auto', 'crimson', 'mist', 'sakura', 'sage', 'obsidian', 'cream', 'caramel'],
   personality: ['balanced', 'aloof', 'clingy', 'feisty', 'timid'],
   theme: ['cream', 'mint', 'night', 'green'],
-  keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox'],
-  sleepMinutes: [2, 5, 10]
+  keySwitch: ['blue', 'brown', 'red', 'silentRed', 'silver', 'starPink', 'typewriter', 'paw', 'bubble', 'musicbox', 'mahjong', 'woodenfish', 'piano', 'meowKey'],
+  mouseSound: ['off', 'crisp', 'silent', 'paw', 'bubble', 'musicbox'],
+  keyboardMaterial: ['matte', 'pudding', 'jelly'],
+  keyboardRgbMode: ['wave', 'ripple', 'breathe', 'cyber'],
+  gamepadMode: ['auto', 'keyboard', 'gamepad'],
+  gamepadStyle: ['cream', 'obsidian', 'sakura', 'ocean', 'mint', 'taro'],
+  keyBubbleStyle: ['classic', 'xmas', 'iridescent'],
+  cursorStyle: ['mochi', 'doodle'],
+  cursorSize: [32, 48, 64, 80, 96],
+  sleepMinutes: [0, 1, 2, 3, 5, 10]
 };
 const STARTER_UNLOCKED = [
   'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:birthday',
@@ -181,12 +195,15 @@ const WARDROBE_PRICES = Object.freeze({
   'head:shark': 20, 'head:bunny': 20, 'head:bear': 20, 'head:egg': 20,
   'head:panda': 20, 'head:chick': 20, 'head:frog': 20, 'head:puppy': 20, 'head:saltedfish': 20,
   'head:crystalcrown': 25, 'head:hollybow': 15, 'head:heartarrow': 20, 'head:rose': 15, 'head:xmas_star': 35,
+  'head:toastring': 20, 'head:chickenring': 20, 'head:applegreen': 20, 'head:applered': 20, 'head:chestnutring': 20,
+  'head:toasthood': 20, 'head:dragonyellow': 25, 'head:dragonpink': 25, 'head:pighood': 20, 'head:orangehood': 20,
+  'head:persimmonhood': 20, 'head:trashbaghood': 20, 'head:carrothood': 20,
   'neck:none': 0, 'neck:bell': 0,
   'neck:bowtie': 15, 'neck:bib': 15, 'neck:lace': 15, 'neck:pearl': 15, 'neck:scarf': 20, 'neck:tie': 25,
   'neck:omamori': 15, 'neck:workbadge': 15, 'neck:camera': 20, 'neck:magiccape': 25, 'neck:xmascape': 0,
   'neck:butterflywings': 25, 'neck:snowwings': 25, 'neck:angelwings': 25,
   'neck:cone': 20, 'neck:donut': 25, 'neck:xmas_tree': 40,
-  'desk:cream': 0, 'desk:matcha': 0, 'desk:custom': 0,
+  'desk:cream': 0, 'desk:matcha': 0, 'desk:xmas': 0, 'desk:custom': 0,
   'desk:paw': 15, 'desk:strawberry': 15, 'desk:sakura': 15, 'desk:obsidian': 15, 'desk:ocean': 20
 });
 function localDate(date = new Date()) {
@@ -260,7 +277,64 @@ class SettingsStore {
       petProgress: Number.isSafeInteger(rawW.petProgress) && rawW.petProgress >= 0 ? rawW.petProgress % 12 : 0,
       lastDailyBonus: today
     };
+    this.presets = Array.isArray(data.presets) ? data.presets : [];
+    this._history = [];
     if (gotDailyBonus) this.schedule();
+  }
+  _pushHistory() {
+    if (this._history.length >= 20) this._history.shift();
+    this._history.push(structuredClone(this.prefs));
+  }
+  undo() {
+    if (!this._history.length) return false;
+    this.prefs = this._history.pop();
+    this.schedule();
+    return true;
+  }
+  resetKey(key) {
+    if (!Object.hasOwn(defaults, key)) return false;
+    this.set(key, structuredClone(defaults[key]));
+    return true;
+  }
+  resetAll() {
+    this._pushHistory();
+    const keepPos = this.prefs.position;
+    this.prefs = { ...structuredClone(defaults), position: keepPos };
+    this.schedule();
+    return true;
+  }
+  exportBackupJson() {
+    const cfg = structuredClone(this.prefs);
+    cfg.position = null;
+    return JSON.stringify({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      config: cfg,
+      stats: structuredClone(this.stats),
+      inventory: structuredClone(this.wardrobe),
+      presets: structuredClone(this.presets)
+    }, null, 2);
+  }
+  importBackupJson(raw) {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.config) {
+      throw new Error('Invalid backup archive');
+    }
+    this._pushHistory();
+    const keepPos = this.prefs.position;
+    const nextPrefs = { ...structuredClone(defaults), position: keepPos };
+    for (const [k, v] of Object.entries(parsed.config)) {
+      if (k !== 'position' && validate(k, v)) {
+        nextPrefs[k] = k === 'customCat' ? sanitizeCustomCat(v) : k === 'keyboardCustom' ? sanitizeKeyboardCustom(v) : v;
+      }
+    }
+    this.prefs = nextPrefs;
+    if (parsed.stats && typeof parsed.stats === 'object') this.stats = parsed.stats;
+    if (parsed.inventory && typeof parsed.inventory === 'object') this.wardrobe = parsed.inventory;
+    if (Array.isArray(parsed.presets)) this.presets = parsed.presets;
+    this.rollover();
+    this.flush();
+    return true;
   }
   rollover() {
     const date = localDate();
@@ -271,6 +345,7 @@ class SettingsStore {
   }
   set(key, value) {
     if (!validate(key, value)) return;
+    this._pushHistory();
     this.prefs[key] = key === 'customCat'
       ? sanitizeCustomCat(value)
       : key === 'keyboardCustom'
@@ -332,7 +407,7 @@ class SettingsStore {
     this.pending = null;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe }, null, 2));
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets }, null, 2));
       fs.renameSync(this.file + '.tmp', this.file);
     } catch (error) {
       console.error('毛桃设置写入失败', error.code);

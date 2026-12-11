@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>毛桃桌面宠物 · 本地预览</title>
+  <link rel="stylesheet" href="/preview/preview.css">
+</head>
+<body>
+  <main class="preview-shell">
+    <header class="preview-heading">
+      <span class="peach-mark">🍑</span>
+      <div>
+        <p class="eyebrow">MAOTAO DESKTOP PET</p>
+        <h1>毛桃桌面宠物</h1>
+        <p class="subheading">当前开发分支的交互预览</p>
+      </div>
+    </header>
+
+    <section class="preview-stage">
+      <div class="stage-copy">
+        <span class="live-dot"></span><span>本地运行 · 独立演示数据</span>
+        <h2>打开一个窗口，开始体验</h2>
+        <p>桌面宠物、快捷卡片和控制台使用当前源码。外观、声音、习性、交互显示、衣柜与便签都可以点击操作。</p>
+        <button type="button" class="primary" data-open="pet">打开毛桃舞台 <span>↗</span></button>
+      </div>
+      <div class="stage-orbit" aria-hidden="true">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="stage-spark spark-a">✦</div><div class="stage-spark spark-b">✧</div>
+        <div class="peach-emoji">🐈</div>
+      </div>
+    </section>
+
+    <section class="window-grid" aria-label="打开预览界面">
+      <button type="button" class="window-card" data-open="menu"><span class="card-icon">☰</span><span><strong>快捷卡片</strong><small>花色、瞳色、毛长与快捷操作</small></span><i>↗</i></button>
+      <button type="button" class="window-card" data-open="console"><span class="card-icon">⚙</span><span><strong>桌面控制台</strong><small>外观、习性、声音、交互与系统</small></span><i>↗</i></button>
+      <button type="button" class="window-card" data-open="wardrobe"><span class="card-icon">🐟</span><span><strong>小鱼干衣柜</strong><small>穿戴配饰、键盘与鼠标主题</small></span><i>↗</i></button>
+      <button type="button" class="window-card" data-open="notes"><span class="card-icon">📝</span><span><strong>毛桃便签</strong><small>添加、完成与整理待办</small></span><i>↗</i></button>
+      <button type="button" class="window-card" data-open="typing"><span class="card-icon">⌨</span><span><strong>中英文试打</strong><small>输入时查看键盘动画</small></span><i>↗</i></button>
+    </section>
+
+    <footer class="preview-footer">
+      <span>预览数据与正式应用设置隔离。</span>
+      <button type="button" id="reset-preview">重置演示数据</button>
+    </footer>
+    <p class="preview-note">浏览器不能接管系统托盘、真实桌面拖动或跨应用全局输入；这些入口在此窗口以模拟状态体验。</p>
+  </main>
+  <script src="/preview/mock-tauri.js"></script>
+  <script src="/src/renderer/tauri-bridge.js"></script>
+  <script src="/preview/launcher.js"></script>
+</body>
+</html>

@@ -10,6 +10,7 @@
 <body>
 <div id="pet-scene" aria-hidden="true">
   <canvas id="pet" aria-label="毛桃桌面宠物"></canvas>
+  <div id="pet-snow-layer" class="pet-snow-layer" aria-hidden="true"></div>
   <div class="anger-mark" aria-hidden="true">
     <svg viewBox="0 0 100 100" focusable="false">
       <path d="M21 12 C33 27 67 27 79 12 M10 27 C25 39 25 61 10 73 M90 27 C75 39 75 61 90 73 M21 88 C33 73 67 73 79 88" />
@@ -21,6 +22,8 @@
     </svg>
   </div>
 </div>
+<button id="pet-daydream" class="pet-daydream" type="button" title="点击戳破发呆气泡">☁️ 发呆中…</button>
+<button id="pet-note-cloud" class="pet-note-cloud" type="button" title="你有待办提醒，点击查看毛桃便签"><span class="cloud-ico">📝</span><span class="cloud-cnt" id="pet-note-cnt">1</span></button>
 <div id="status" role="status"></div>
 <script src="tauri-bridge.js"></script>
 <script src="/assets/pet/third-party/7paws/three.min.js"></script>

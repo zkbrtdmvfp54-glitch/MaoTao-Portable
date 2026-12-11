@@ -8,7 +8,20 @@ export const KEY_SWITCH_PROFILES = Object.freeze({
   typewriter: Object.freeze({ pitch: 1.16, bodyGain: 0.14, bodyEnd: 155, bodyDuration: 0.055, clickGain: 0.18, clickFrequency: 3400, clickQ: 2.8, noiseTail: 0.15 }),
   paw: Object.freeze({ pitch: 0.72, bodyGain: 0.16, bodyEnd: 68, bodyDuration: 0.055, clickGain: 0.012, clickFrequency: 720, clickQ: 1.0, noiseTail: 0.48 }),
   bubble: Object.freeze({ pitch: 1.12, bodyGain: 0.11, bodyEnd: 480, bodyDuration: 0.048, clickGain: 0.015, clickFrequency: 1200, clickQ: 1.2, noiseTail: 0.3, bubble: true }),
-  musicbox: Object.freeze({ pitch: 1.0, bodyGain: 0.04, bodyEnd: 220, bodyDuration: 0.045, clickGain: 0.01, clickFrequency: 2400, clickQ: 1.5, noiseTail: 0.25, chime: true })
+  musicbox: Object.freeze({ pitch: 1.0, bodyGain: 0.04, bodyEnd: 220, bodyDuration: 0.045, clickGain: 0.01, clickFrequency: 2400, clickQ: 1.5, noiseTail: 0.25, chime: true }),
+  mahjong: Object.freeze({ pitch: 0.88, bodyGain: 0.15, bodyEnd: 165, bodyDuration: 0.046, clickGain: 0.115, clickFrequency: 1720, clickQ: 2.3, noiseTail: 0.22 }),
+  woodenfish: Object.freeze({ pitch: 0.94, bodyGain: 0.14, bodyEnd: 310, bodyDuration: 0.062, clickGain: 0.025, clickFrequency: 1120, clickQ: 3.1, noiseTail: 0.18 }),
+  piano: Object.freeze({ pitch: 1.0, bodyGain: 0.05, bodyEnd: 196, bodyDuration: 0.055, clickGain: 0.012, clickFrequency: 1650, clickQ: 1.4, noiseTail: 0.28, chime: true }),
+  meowKey: Object.freeze({ pitch: 1.18, bodyGain: 0.09, bodyEnd: 520, bodyDuration: 0.068, clickGain: 0.014, clickFrequency: 1480, clickQ: 1.6, noiseTail: 0.32, bubble: true })
+});
+
+export const MOUSE_SOUND_PROFILES = Object.freeze({
+  off: null,
+  crisp: Object.freeze({ type: 'sine', startFreq: 1180, endFreq: 380, gain: 0.09, dur: 0.018 }),
+  silent: Object.freeze({ type: 'sine', startFreq: 560, endFreq: 210, gain: 0.032, dur: 0.016 }),
+  paw: Object.freeze({ type: 'triangle', startFreq: 320, endFreq: 95, gain: 0.085, dur: 0.028 }),
+  bubble: Object.freeze({ type: 'sine', startFreq: 420, endFreq: 860, gain: 0.06, dur: 0.045 }),
+  musicbox: Object.freeze({ type: 'triangle', startFreq: 987.77, endFreq: 987.77, gain: 0.05, dur: 0.09 })
 });
 
 export class SoundManager {
@@ -19,9 +32,16 @@ export class SoundManager {
     this.lastKey = -Infinity;
     this.lastMeow = -Infinity;
     this.lastClick = -Infinity;
+    this.lastEaster = -Infinity;
     this.keyEnabled = true;
     this.keySwitch = 'brown';
+    this.keyPitch = 0;
+    this.mouseSound = 'crisp';
+    this.purrEnabled = true;
     this.volume = 0.7;
+    this.activeVoices = 0;
+    this.maxVoices = 4;
+    this.noiseBuffers = new Map();
     this.handoverAudio = null;
     this.handoverAudioReady = false;
     if (typeof Audio !== 'undefined') {
@@ -42,7 +62,17 @@ export class SoundManager {
         this.ctx = new AC();
         this.output = this.ctx.createGain();
         this.output.gain.value = this.enabled ? this.volume : 0;
-        this.output.connect(this.ctx.destination);
+        if (typeof this.ctx.createDynamicsCompressor === 'function') {
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.value = -14;
+          this.compressor.ratio.value = 6;
+          this.compressor.attack.value = 0.003;
+          this.compressor.release.value = 0.08;
+          this.output.connect(this.compressor);
+          this.compressor.connect(this.ctx.destination);
+        } else {
+          this.output.connect(this.ctx.destination);
+        }
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -54,20 +84,42 @@ export class SoundManager {
     this.enabled = prefs.sound;
     this.keyEnabled = prefs.keySound;
     this.keySwitch = KEY_SWITCH_PROFILES[prefs.keySwitch] ? prefs.keySwitch : 'brown';
+    this.keyPitch = Number.isFinite(prefs.keyPitch) ? Math.max(-0.25, Math.min(0.25, prefs.keyPitch)) : 0;
+    this.mouseSound = Object.hasOwn(MOUSE_SOUND_PROFILES, prefs.mouseSound) ? prefs.mouseSound : 'crisp';
+    this.purrEnabled = prefs.purrSound !== false;
     this.volume = prefs.volume;
     if (this.output) this.output.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.012);
+  }
+
+  getNoiseBuffer(profileKey, noiseTail) {
+    const cacheKey = `${profileKey}:${this.ctx.sampleRate}`;
+    let buf = this.noiseBuffers.get(cacheKey);
+    if (!buf) {
+      const bufLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
+      buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * noiseTail));
+      }
+      this.noiseBuffers.set(cacheKey, buf);
+    }
+    return buf;
   }
 
   /** 选定键轴的机械声，按键位置会带来轻微音高变化。 */
   playKeyClick(normX = 0, row = 2, isSpace = false) {
     if (!this.enabled || !this.keyEnabled || performance.now() - this.lastKey < 36) return;
+    if (this.activeVoices >= this.maxVoices) return;
     this.lastKey = performance.now();
     this.ensure();
     if (!this.ctx) return;
 
+    this.activeVoices++;
     const now = this.ctx.currentTime;
-    const profile = KEY_SWITCH_PROFILES[this.keySwitch] || KEY_SWITCH_PROFILES.brown;
-    const baseFreq = (isSpace ? 205 : (265 + normX * 42 + (2 - row) * 14)) * profile.pitch;
+    const profileKey = KEY_SWITCH_PROFILES[this.keySwitch] ? this.keySwitch : 'brown';
+    const profile = KEY_SWITCH_PROFILES[profileKey];
+    const pitchMul = 1 + (this.keyPitch || 0);
+    const baseFreq = (isSpace ? 205 : (265 + normX * 42 + (2 - row) * 14)) * profile.pitch * pitchMul;
     const jitter = 0.96 + Math.random() * 0.08;
 
     // 1) Low body. Profiles change pitch, attack weight and decay for each switch family.
@@ -80,19 +132,14 @@ export class SoundManager {
     gain.gain.setValueAtTime(isSpace ? profile.bodyGain * 1.24 : profile.bodyGain, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + profile.bodyDuration + 0.006);
 
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
     osc.connect(gain).connect(this.output);
     osc.start(now);
     osc.stop(now + profile.bodyDuration + 0.01);
 
-    // 2) Filtered contact noise: crisp for blue/silver, restrained for red and silent red.
-    const bufLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
-    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) {
-      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * profile.noiseTail));
-    }
+    // 2) Filtered contact noise (pre-allocated per switch profile to eliminate GC churn).
     const noise = this.ctx.createBufferSource();
-    noise.buffer = buf;
+    noise.buffer = this.getNoiseBuffer(profileKey, profile.noiseTail);
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -145,25 +192,65 @@ export class SoundManager {
     }
   }
 
-  /** 轻柔鼠标微动点击声 */
+  /** 轻柔鼠标微动点击声（支持 5 种音色档位） */
   playMouseClick() {
-    if (!this.enabled || performance.now() - this.lastClick < 42) return;
+    const profile = MOUSE_SOUND_PROFILES[this.mouseSound];
+    if (!this.enabled || !profile || performance.now() - this.lastClick < 42 || this.activeVoices >= this.maxVoices) return;
     this.lastClick = performance.now();
     this.ensure();
     if (!this.ctx) return;
 
+    this.activeVoices++;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(1180, now);
-    osc.frequency.exponentialRampToValueAtTime(380, now + 0.018);
-    gain.gain.setValueAtTime(0.09, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+    osc.type = profile.type;
+    osc.frequency.setValueAtTime(profile.startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(profile.endFreq, now + profile.dur);
+    gain.gain.setValueAtTime(profile.gain, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + profile.dur + 0.005);
 
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
     osc.connect(gain).connect(this.output);
     osc.start(now);
-    osc.stop(now + 0.024);
+    osc.stop(now + profile.dur + 0.01);
+  }
+
+  /** 快捷键彩蛋轻量提示音（带防刷屏节流与声部限流） */
+  playEasterChime(kind = 'save') {
+    const t = performance.now();
+    if (!this.enabled || t - this.lastEaster < 180 || this.activeVoices >= this.maxVoices) return;
+    this.lastEaster = t;
+    this.ensure();
+    if (!this.ctx) return;
+
+    this.activeVoices++;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = kind === 'sweat' ? 'triangle' : 'sine';
+    if (kind === 'save') {
+      osc.frequency.setValueAtTime(659.25, now);
+      osc.frequency.setValueAtTime(880.0, now + 0.065);
+    } else if (kind === 'copy') {
+      osc.frequency.setValueAtTime(783.99, now);
+      osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.07);
+    } else if (kind === 'paste') {
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.07);
+    } else if (kind === 'undo') {
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.exponentialRampToValueAtTime(440.0, now + 0.09);
+    } else {
+      osc.frequency.setValueAtTime(420.0, now);
+      osc.frequency.exponentialRampToValueAtTime(310.0, now + 0.08);
+    }
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+    osc.connect(gain).connect(this.output);
+    osc.start(now);
+    osc.stop(now + 0.145);
   }
 
   /** 软萌小猫喵叫声 */
@@ -231,44 +318,61 @@ export class SoundManager {
     }
   }
 
-  /** 抚摸时的轻柔呼噜声 */
+  /** 抚摸时的柔和呼噜声，用低频共鸣与轻微喉音脉动合成。 */
   playPurr() {
-    if (!this.enabled) return;
+    if (!this.enabled || !this.purrEnabled) return;
     const t = performance.now();
-    if (t - this.lastPurr < 360) return;
+    if (t - this.lastPurr < 520) return;
     this.lastPurr = t;
 
     this.ensure();
     if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
 
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
     const lfo = this.ctx.createOscillator();
     const lfoGain = this.ctx.createGain();
     const filter = this.ctx.createBiquadFilter();
     const master = this.ctx.createGain();
 
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(58, now);
+    // 柔和基频与二倍泛音提供可听的低沉共鸣，避免锯齿波带来的刺耳高频。
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(58, now);
+    osc1.frequency.linearRampToValueAtTime(55, now + 0.72);
 
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(116, now);
+    osc2.frequency.linearRampToValueAtTime(110, now + 0.72);
+
+    // 轻微 26Hz 振幅脉动模拟喉部的连续震颤。
     lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(23, now);
-    lfoGain.gain.setValueAtTime(0.036, now);
+    lfo.frequency.setValueAtTime(25.5, now);
+    lfoGain.gain.setValueAtTime(0.035, now);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(190, now);
+    filter.frequency.setValueAtTime(270, now);
+    filter.Q.setValueAtTime(0.65, now);
 
     master.gain.setValueAtTime(0.001, now);
-    master.gain.linearRampToValueAtTime(0.052, now + 0.07);
-    master.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    master.gain.linearRampToValueAtTime(0.14, now + 0.13);
+    master.gain.linearRampToValueAtTime(0.12, now + 0.58);
+    master.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
 
     lfo.connect(lfoGain).connect(master.gain);
-    osc.connect(filter).connect(master).connect(this.output);
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(master).connect(this.output);
 
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + 0.36);
-    lfo.stop(now + 0.36);
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now + 0.1);
+    osc1.stop(now + 0.84);
+    osc2.stop(now + 0.84);
+    lfo.stop(now + 0.84);
   }
 
   /** 换花色接班时的“老吴老吴老吴”双猫对峙原声音效（带 Web Audio 兜底） */

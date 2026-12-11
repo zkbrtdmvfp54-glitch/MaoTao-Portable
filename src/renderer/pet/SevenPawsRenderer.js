@@ -29,7 +29,14 @@ export class SevenPawsRenderer {
       companionFurLength: preferences.companionFurLength || 'auto',
       customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes,
-      focusMode: !!preferences.focusMode
+      focusMode: !!preferences.focusMode,
+      idleFpsThrottle: preferences.idleFpsThrottle !== false,
+      powerSaveMode: Boolean(preferences.powerSave),
+      keyboardMaterial: preferences.keyboardMaterial || 'matte',
+      keyboardRgbMode: preferences.keyboardRgbMode || 'wave',
+      gamepadMode: preferences.gamepadMode || 'auto',
+      gamepadStyle: preferences.gamepadStyle || 'cream',
+      gamepadDeadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
     });
     if (!this.api) throw new Error('当前设备未能初始化 WebGL 3D 角色');
     this.canvas = [...host.querySelectorAll('canvas')].find(canvas => canvas.id !== 'pet');
@@ -89,6 +96,15 @@ export class SevenPawsRenderer {
     this.api.setLayout(preferences.numpad ? '104' : '65');
     this.api.setFocusMode(!!preferences.focusMode);
     this.api.setStandbyMode?.(this.standbyMode);
+    this.api.setIdleFpsThrottle?.(preferences.idleFpsThrottle !== false);
+    this.api.setPowerSaveMode?.(Boolean(preferences.powerSave));
+    this.api.setKeyboardMaterial?.(preferences.keyboardMaterial || 'matte');
+    this.api.setKeyboardRgbMode?.(preferences.keyboardRgbMode || 'wave');
+    this.api.setGamepadOptions?.({
+      mode: preferences.gamepadMode || 'auto',
+      style: preferences.gamepadStyle || 'cream',
+      deadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
+    });
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
   }
@@ -99,6 +115,14 @@ export class SevenPawsRenderer {
 
   captureSnapshot() {
     return this.api.captureSnapshot?.() || null;
+  }
+
+  renderNow() {
+    this.api.renderNow?.();
+  }
+
+  notifyActivity() {
+    this.api.notifyActivity?.();
   }
 
   setOnHandoverStage(cb) {
@@ -171,6 +195,14 @@ export class SevenPawsRenderer {
 
   playTilt() {
     this.api.playTilt?.();
+  }
+
+  playCurious() {
+    this.api.playCurious?.();
+  }
+
+  playSpin() {
+    this.api.playSpin?.();
   }
 
   playEar() {
@@ -261,10 +293,8 @@ export class SevenPawsRenderer {
   }
 
   draw(context) {
+    // 3D WebGL canvas renders directly at native DPR (z-index: 0); avoid 2D drawImage resampling blur.
     this.host.dataset.modelState = this.api.state();
-    if (this.canvas.width && this.canvas.height) {
-      context.drawImage(this.canvas, 0, 0, WIDTH, HEIGHT);
-    }
   }
 
   destroy() {
