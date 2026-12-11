@@ -1,7 +1,29 @@
 import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
+import { createCatStudio } from './cat-studio.js';
 
 const api = window.maotao;
 const $ = id => document.getElementById(id);
+const BROWSER_PREVIEW_PREFS = 'maotao-console-preview-prefs-v1';
+
+function createBrowserPreviewState() {
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(BROWSER_PREVIEW_PREFS) || '{}') || {}; } catch {}
+  const defaults = {
+    coat: 'maotao', scale: 1, stickerOutline: true, keyboardMaterial: 'matte', furLength: 'auto',
+    eyeColor: 'auto', eyeStyle: 'auto', eyeHighlight: 'sparkle', pawGloves: 'auto',
+    showWhiskers: true, showMug: true, keyboardRgbMode: 'wave', personality: 'balanced',
+    sleepMinutes: 5, volume: 0.7, keySwitch: 'brown', mouseSound: 'crisp',
+    keyBubbleStyle: 'classic', showNoteFab: true, easterEggsEnabled: true,
+    gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
+    idleFpsThrottle: true, autoEdgeSnap: true
+  };
+  return {
+    version: '2.1.9', prefs: { ...defaults, ...prefs },
+    stats: { keys: 0, clicks: 0 },
+    wardrobe: { fish: 0, keyProgress: 0 },
+    pomodoro: { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0 }
+  };
+}
 
 const COATS = [
   { id: 'maotao', name: '毛桃', color: '#f3b778' },
@@ -22,14 +44,22 @@ const COATS = [
   { id: 'custom', name: '我的捏猫', color: '#f2a7b8' }
 ];
 
-let stateCache = null;
+let stateCache = api ? null : createBrowserPreviewState();
+const catStudio = createCatStudio({
+  api,
+  getPrefs: () => stateCache?.prefs || {},
+  setPref
+});
 
 function setPref(key, value) {
-  if (stateCache?.prefs) {
-    stateCache.prefs[key] = value;
-    render(stateCache);
+  stateCache ??= createBrowserPreviewState();
+  stateCache.prefs[key] = value;
+  render(stateCache);
+  if (!api) {
+    try { localStorage.setItem(BROWSER_PREVIEW_PREFS, JSON.stringify(stateCache.prefs)); } catch {}
+    return Promise.resolve();
   }
-  Promise.resolve(api?.menuCommand?.({ type: 'set', key, value }))
+  return Promise.resolve(api?.menuCommand?.({ type: 'set', key, value }))
     .then(() => api?.getMenuState?.())
     .then(s => { if (s) render(s); })
     .catch(() => {});
@@ -47,6 +77,7 @@ function switchTab(tab) {
   document.querySelectorAll('.con-panel').forEach(panel => {
     panel.classList.toggle('active', panel.dataset.panel === tab);
   });
+  catStudio.setActive(tab === 'studio');
   $('con-scroll').scrollTop = 0;
 }
 
@@ -59,27 +90,6 @@ function buildCoatGrid() {
   grid.querySelectorAll('.coat-pill').forEach(btn => {
     btn.addEventListener('click', () => setPref('coat', btn.dataset.coat));
   });
-}
-
-function syncCustomCatFromUI() {
-  const cur = stateCache?.prefs?.customCat || {};
-  const next = {
-    ...cur,
-    fur: $('cc-fur').value,
-    patternColor: $('cc-pat').value,
-    chestColor: $('cc-chest').value,
-    eyeLeft: $('cc-eyeL').value,
-    eyeRight: $('cc-eyeR').value,
-    blushColor: $('cc-blush').value,
-    tabby: $('cc-tabby').checked,
-    calicoPatches: $('cc-calico').checked,
-    whiteSocks: $('cc-socks').checked,
-    tuxedo: $('cc-tuxedo').checked,
-    longHair: $('cc-longhair').checked,
-    earTufts: $('cc-eartufts').checked,
-    blushEnabled: $('cc-blush-on').checked
-  };
-  setPref('customCat', next);
 }
 
 function render(state) {
@@ -133,21 +143,7 @@ function render(state) {
   document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.classList.toggle('active', b.dataset.rgb === (p.keyboardRgbMode || 'wave')));
   $('chk-companion-2').checked = Boolean(p.companionEnabled);
 
-  // Studio custom cat
-  const cc = p.customCat || {};
-  if (cc.fur) $('cc-fur').value = cc.fur;
-  if (cc.patternColor) $('cc-pat').value = cc.patternColor;
-  if (cc.chestColor) $('cc-chest').value = cc.chestColor;
-  if (cc.eyeLeft) $('cc-eyeL').value = cc.eyeLeft;
-  if (cc.eyeRight) $('cc-eyeR').value = cc.eyeRight;
-  if (cc.blushColor) $('cc-blush').value = cc.blushColor;
-  $('cc-tabby').checked = Boolean(cc.tabby);
-  $('cc-calico').checked = Boolean(cc.calicoPatches);
-  $('cc-socks').checked = Boolean(cc.whiteSocks);
-  $('cc-tuxedo').checked = Boolean(cc.tuxedo);
-  $('cc-longhair').checked = Boolean(cc.longHair);
-  $('cc-eartufts').checked = Boolean(cc.earTufts);
-  $('cc-blush-on').checked = cc.blushEnabled !== false;
+  catStudio.render(state);
 
   // Habit
   document.querySelectorAll('#seg-personality button').forEach(b => b.classList.toggle('active', b.dataset.p === (p.personality || 'balanced')));
@@ -277,14 +273,7 @@ function bindEvents() {
   }));
   $('chk-companion-2').addEventListener('change', e => setPref('companionEnabled', e.target.checked));
 
-  // Studio
-  ['cc-fur', 'cc-pat', 'cc-chest', 'cc-eyeL', 'cc-eyeR', 'cc-blush', 'cc-tabby', 'cc-calico', 'cc-socks', 'cc-tuxedo', 'cc-longhair', 'cc-eartufts', 'cc-blush-on'].forEach(id => {
-    $(id).addEventListener('change', syncCustomCatFromUI);
-  });
-  $('btn-use-custom').addEventListener('click', () => {
-    syncCustomCatFromUI();
-    setPref('coat', 'custom');
-  });
+  catStudio.bindEvents();
 
   // Habit & demos
   document.querySelectorAll('#seg-personality button').forEach(b => b.addEventListener('click', () => setPref('personality', b.dataset.p)));
@@ -594,5 +583,6 @@ bindEvents();
 const initialTab = new URLSearchParams(location.search).get('tab');
 if (initialTab) switchTab(initialTab);
 api?.onConsoleTab?.(tab => { if (tab) switchTab(tab); });
-api?.getMenuState?.().then(render).catch(() => {});
+if (api) api.getMenuState?.().then(render).catch(() => {});
+else render(stateCache);
 api?.onMenuState?.(render);

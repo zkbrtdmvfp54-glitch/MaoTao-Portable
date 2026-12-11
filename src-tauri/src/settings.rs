@@ -4,6 +4,20 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+fn deserialize_sock_height<'de, D>(deserializer: D) -> Result<f64, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let Some(value) = Option::<f64>::deserialize(deserializer)? else {
+        return Ok(45.0);
+    };
+    Ok(if value > 0.0 && value <= 1.0 {
+        value * 100.0
+    } else {
+        value
+    })
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Position {
     pub x: i32,
@@ -40,7 +54,12 @@ pub struct CustomCatConfig {
     pub show_nose_mouth: bool,
     pub shaded: bool,
     pub long_hair: bool,
+    pub fur_scale: f64,
     pub ear_tufts: bool,
+    pub face_pattern: String,
+    pub body_pattern: String,
+    pub tail_pattern: String,
+    pub face_spread: f64,
     pub head_size: f64,
     pub head_w: f64,
     pub body_w: f64,
@@ -51,8 +70,10 @@ pub struct CustomCatConfig {
     pub eye_tilt: f64,
     pub tail_thick: f64,
     pub muzzle_white: f64,
+    #[serde(deserialize_with = "deserialize_sock_height")]
     pub sock_height: f64,
     pub pattern_strength: f64,
+    pub pattern_intensity: f64,
     pub paint_layers: Option<Value>,
 }
 
@@ -86,7 +107,12 @@ impl Default for CustomCatConfig {
             show_nose_mouth: true,
             shaded: false,
             long_hair: false,
+            fur_scale: 0.0,
             ear_tufts: false,
+            face_pattern: "auto".into(),
+            body_pattern: "auto".into(),
+            tail_pattern: "auto".into(),
+            face_spread: 50.0,
             head_size: 1.0,
             head_w: 1.0,
             body_w: 1.0,
@@ -97,8 +123,9 @@ impl Default for CustomCatConfig {
             eye_tilt: 0.11,
             tail_thick: 1.0,
             muzzle_white: 0.42,
-            sock_height: 0.34,
+            sock_height: 45.0,
             pattern_strength: 0.88,
+            pattern_intensity: 88.0,
             paint_layers: None,
         }
     }

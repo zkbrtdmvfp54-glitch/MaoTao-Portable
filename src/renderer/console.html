@@ -14,7 +14,7 @@
     <div class="con-brand">
       <span class="con-logo">🍑</span>
       <strong>毛桃</strong>
-      <span class="con-ver" id="con-version">v2.1.8</span>
+      <span class="con-ver" id="con-version">v2.1.9</span>
     </div>
     <nav class="con-nav" id="con-nav">
       <button type="button" class="con-nav-item active" data-tab="appearance">🐱 伙伴外观</button>
@@ -272,28 +272,67 @@
 
       <!-- TAB 2: 自由捏猫 -->
       <section class="con-panel" data-panel="studio">
-        <div class="panel-head"><h2>自由捏猫</h2><span>调配独一无二的毛色、瞳色与花纹</span></div>
-        <div class="card">
-          <div class="card-head"><strong>基础配色</strong><button type="button" class="btn-black sm" id="btn-use-custom">立即换上我的捏猫</button></div>
-          <div class="color-grid">
-            <label>主毛色 <input type="color" id="cc-fur" value="#ebb064"></label>
-            <label>花纹色 <input type="color" id="cc-pat" value="#c97b34"></label>
-            <label>胸腹毛 <input type="color" id="cc-chest" value="#fff8ec"></label>
-            <label>左眼色 <input type="color" id="cc-eyeL" value="#99b854"></label>
-            <label>右眼色 <input type="color" id="cc-eyeR" value="#99b854"></label>
-            <label>腮红色 <input type="color" id="cc-blush" value="#f38da1"></label>
-          </div>
-          <div class="divider"></div>
-          <div class="chip-toggles">
-            <label class="chip-chk"><input type="checkbox" id="cc-tabby"> 虎斑条纹</label>
-            <label class="chip-chk"><input type="checkbox" id="cc-calico"> 三花斑块</label>
-            <label class="chip-chk"><input type="checkbox" id="cc-socks"> 白手套袜</label>
-            <label class="chip-chk"><input type="checkbox" id="cc-tuxedo"> 奶牛礼服</label>
-            <label class="chip-chk"><input type="checkbox" id="cc-longhair"> 蓬松长毛</label>
-            <label class="chip-chk"><input type="checkbox" id="cc-eartufts"> 缅因耳簇</label>
-            <label class="chip-chk"><input type="checkbox" id="cc-blush-on"> 脸颊腮红</label>
+        <div class="panel-head"><h2>自由捏猫工作室</h2><span>配色 · 花纹 · 手绘 · 体型，实时保存到本地</span></div>
+        <div class="card studio-hero-card">
+          <div id="studio-preview" class="studio-preview-inline" aria-label="当前小猫 3D 预览"></div>
+          <div class="studio-hero-side">
+            <label class="studio-name-field"><span>小猫名字</span><input id="custom-cat-name" type="text" maxlength="20" value="我的小猫" placeholder="起个名字"></label>
+            <div class="studio-template-row"><select id="studio-template-select" class="warm-select" aria-label="选择内置猫作起点"></select><button id="btn-apply-template" class="btn-outline sm" type="button">作为起点</button></div>
+            <div class="studio-quick-btns"><button id="btn-use-custom" class="btn-black sm" type="button">穿上这只猫</button><button id="btn-random-custom" class="btn-outline sm" type="button">🎲 随机灵感</button></div>
+            <button id="btn-open-studio-win" class="btn-outline sm studio-open-win-btn" type="button">🪟 打开独立 3D 观察窗</button>
+            <div class="studio-io-row"><button id="btn-export-custom" class="btn-outline sm" type="button">导出猫咪配置</button><button id="btn-import-custom" class="btn-outline sm" type="button">导入猫咪配置</button></div>
+            <input id="studio-import-fallback" type="file" accept=".json,application/json" hidden>
           </div>
         </div>
+
+        <div class="studio-subtabs" role="tablist" aria-label="捏猫分类">
+          <button class="studio-subtab active" data-stab="colors" type="button">配色</button>
+          <button class="studio-subtab" data-stab="patterns" type="button">花纹</button>
+          <button class="studio-subtab" data-stab="paint" type="button">🎨 手绘</button>
+          <button class="studio-subtab" data-stab="morph" type="button">体型取色</button>
+        </div>
+
+        <div id="studio-pane-colors" class="studio-pane active card">
+          <div class="card-head"><strong>小猫毛色与五官颜色</strong><span class="muted">选择颜色后 3D 窗口实时同步</span></div>
+          <div id="studio-color-grid" class="studio-color-grid"></div>
+        </div>
+
+        <div id="studio-pane-patterns" class="studio-pane card">
+          <div class="param-markings-box">
+            <div class="param-select-grid">
+              <label class="param-field"><span>脸部开脸 / 面罩</span><select id="studio-face-pattern" class="warm-select"><option value="auto">跟随花纹开关</option><option value="none">纯色无面纹</option><option value="bicolor_v">布偶倒 V 八字开脸</option><option value="colorpoint">暹罗 / 重点色面罩</option><option value="bangs_center">可爱中分刘海</option><option value="bangs_side">俏皮斜刘海</option><option value="calico_face">三花不对称脸斑</option><option value="cow_patch">奶牛猫眼罩斑</option><option value="tabby_mask">虎斑脸颊线</option></select></label>
+              <label class="param-field"><span>背部 / 身体花纹</span><select id="studio-body-pattern" class="warm-select"><option value="auto">跟随花纹开关</option><option value="none">纯色无背纹</option><option value="saddle">双色背鞍</option><option value="shaded_back">渐层背脊晕染</option><option value="tuxedo_bib">礼服白胸兜</option><option value="tabby_mackerel">鱼骨虎斑纹</option><option value="calico">三花双色斑块</option><option value="tortie">玳瑁暖柔斑</option></select></label>
+              <label class="param-field"><span>尾巴花纹</span><select id="studio-tail-pattern" class="warm-select"><option value="auto">跟随花纹开关</option><option value="none">纯色尾巴</option><option value="tip">重点色尾尖渐变</option><option value="rings">虎斑环纹尾</option><option value="bicolor">双色拼尾巴</option></select></label>
+            </div>
+            <div class="param-slider-grid">
+              <label class="morph-slider-item"><span class="morph-slider-head"><span>毛发长度（短毛 ↔ 长毛）</span><span class="tabular" id="val-fur-scale">短毛 (0%)</span></span><input id="studio-fur-scale" type="range" class="slider" min="0" max="140" step="5" value="0"></label>
+              <label class="morph-slider-item"><span class="morph-slider-head"><span>开脸 / 面罩幅度</span><span class="tabular" id="val-face-spread">50%</span></span><input id="studio-face-spread" type="range" class="slider" min="0" max="100" step="1" value="50"></label>
+              <label class="morph-slider-item"><span class="morph-slider-head"><span>前肢白袜高度</span><span class="tabular" id="val-sock-height">45%</span></span><input id="studio-sock-height" type="range" class="slider" min="0" max="100" step="1" value="45"></label>
+              <label class="morph-slider-item"><span class="morph-slider-head"><span>花纹浓淡</span><span class="tabular" id="val-pattern-intensity">88%</span></span><input id="studio-pattern-intensity" type="range" class="slider" min="15" max="100" step="1" value="88"></label>
+            </div>
+          </div>
+          <div id="studio-pattern-list" class="studio-pattern-list"></div>
+        </div>
+
+        <div id="studio-pane-paint" class="studio-pane card">
+          <div class="paint-head-row"><strong>2D 精修画板</strong><button id="btn-paint-guide" class="paint-button active" type="button">隐藏参考线</button></div>
+          <div class="paint-part-tabs" id="paint-part-tabs"><button class="paint-button active" data-slot="head" type="button">头部</button><button class="paint-button" data-slot="body" type="button">身体</button><button class="paint-button" data-slot="tail" type="button">尾巴</button><button class="paint-button" data-slot="armL" type="button">左前腿</button><button class="paint-button" data-slot="armR" type="button">右前腿</button></div>
+          <div class="paint-view-row"><div class="paint-view-pills" id="paint-view-pills"><button class="paint-button active" data-pview="front" type="button">正脸居中</button><button class="paint-button" data-pview="back" type="button">后脑居中</button><button class="paint-button" data-pview="full" type="button">展开全图</button></div><div class="paint-zoom-ctrl"><button id="btn-paint-zoom-out" class="paint-button" type="button">−</button><span id="paint-zoom-label">155%</span><button id="btn-paint-zoom-in" class="paint-button" type="button">＋</button><button id="btn-paint-zoom-reset" class="paint-button" type="button">复位</button></div></div>
+          <div class="paint-canvas-wrap" id="paint-canvas-wrap"><canvas id="studio-paint-canvas" width="280" height="280"></canvas></div>
+          <div class="paint-tool-row" id="paint-tool-row"><button class="paint-button active" data-ptool="brush" type="button">画笔</button><button class="paint-button" data-ptool="stamp" type="button">印章</button><button class="paint-button" data-ptool="eraser" type="button">橡皮</button><button class="paint-button" data-ptool="eyedropper" type="button">吸色</button><input id="paint-color-input" type="color" value="#e85d75" title="画笔颜色"><div class="paint-swatches" id="paint-swatches"><button class="paint-swatch active" data-color="#e85d75" style="background:#e85d75" type="button"></button><button class="paint-swatch" data-color="#fffdf8" style="background:#fffdf8" type="button"></button><button class="paint-swatch" data-color="#e69e4a" style="background:#e69e4a" type="button"></button><button class="paint-swatch" data-color="#7c563c" style="background:#7c563c" type="button"></button><button class="paint-swatch" data-color="#3c3734" style="background:#3c3734" type="button"></button></div></div>
+          <div class="paint-stamp-row" id="paint-stamp-row" hidden><button class="paint-button active" data-stamp="beauty_mark" type="button">眉心痣</button><button class="paint-button" data-stamp="heart" type="button">小爱心</button><button class="paint-button" data-stamp="star" type="button">小星星</button><button class="paint-button" data-stamp="freckles" type="button">小雀斑</button><button class="paint-button" data-stamp="cow_spot" type="button">奶牛斑</button></div>
+          <div class="paint-sliders"><label><span>大小</span><input id="paint-size" type="range" class="slider" min="3" max="72" value="18"><span id="paint-size-val">18</span></label><label><span>柔边</span><input id="paint-soft" type="range" class="slider" min="0" max="95" value="40"><span id="paint-soft-val">40%</span></label><label><span>透明</span><input id="paint-alpha" type="range" class="slider" min="10" max="100" value="92"><span id="paint-alpha-val">92%</span></label></div>
+          <div class="paint-toggle-row"><button id="btn-paint-mirror" class="paint-button active" type="button">对称镜像</button><button id="btn-paint-hidefur" class="paint-button" type="button">暂隐长毛</button><button id="btn-paint-undo" class="paint-button" type="button" disabled>撤销</button><button id="btn-paint-redo" class="paint-button" type="button" disabled>重做</button></div>
+          <div class="paint-io-row"><button id="btn-paint-clear" class="paint-button" type="button">清空当前部位</button><button id="btn-paint-export" class="paint-button" type="button">导出部位 PNG</button><label class="paint-button paint-upload-lbl"><span>上传 PNG</span><input id="paint-upload-input" type="file" accept="image/png,image/*" hidden></label></div>
+          <div class="paint-hint" id="paint-hint">可直接涂画或拖入透明 PNG，笔触会同步到独立 3D 窗口。</div>
+        </div>
+
+        <div id="studio-pane-morph" class="studio-pane card">
+          <div class="studio-photo-box"><div class="card-head"><strong>从照片里取色</strong><label class="btn-outline sm upload-pill"><span>选择照片…</span><input id="studio-photo-input" type="file" accept="image/*" hidden></label></div><div class="photo-target-row" id="photo-target-row"><button class="paint-button active" data-pick-target="fur" type="button">主毛色</button><button class="paint-button" data-pick-target="patternColor" type="button">花纹色</button><button class="paint-button" data-pick-target="chestColor" type="button">浅色/兜</button><button class="paint-button" data-pick-target="eyeLeft" type="button">瞳色</button><button class="paint-button" data-pick-target="noseColor" type="button">鼻尖</button></div><canvas id="studio-photo-canvas" class="studio-photo-canvas" width="320" height="140"></canvas><div class="photo-hint-row"><span id="studio-photo-hint" class="muted">选一张照片，点选颜色或自动配色</span><button id="btn-auto-palette" class="btn-outline sm" type="button" disabled>✨ 自动取色</button></div></div>
+          <div id="studio-morph-sliders" class="studio-morph-sliders"></div>
+          <button id="btn-reset-morph" class="btn-outline" type="button">恢复默认体型比例</button>
+        </div>
+        <div class="toast-inline" id="studio-toast" role="status" aria-live="polite"></div>
       </section>
 
       <!-- TAB 3: 习性互动 -->
@@ -585,6 +624,9 @@
     </div>
   </main>
 </div>
+<script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+<script src="../wok/cat-hoods.js"></script>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="console.js"></script>
 </body>

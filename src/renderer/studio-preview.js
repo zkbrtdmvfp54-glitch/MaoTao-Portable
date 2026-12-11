@@ -39,6 +39,7 @@
       showMug: false
     });
     catApi?.setOrbitYaw?.(yaw);
+    catApi?.setStudioFurHidden?.(hideFur);
     return catApi;
   }
 
@@ -93,6 +94,22 @@
     catApi?.setStudioFurHidden?.(hideFur);
   });
 
+  // Browser preview mode uses a same-origin popup and postMessage; Tauri uses its native event bridge above.
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.data?.source !== 'maotao-studio') return;
+    const message = event.data;
+    if (message.type === 'update') applyUpdate(message.payload);
+    else if (message.type === 'paint') applyLivePaint(message.slot, message.dataUrl);
+    else if (message.type === 'hide-fur') {
+      hideFur = Boolean(message.hidden);
+      document.querySelector('#btn-hidefur')?.classList.toggle('active', hideFur);
+      catApi?.setStudioFurHidden?.(hideFur);
+    }
+  });
+  if (!api?.getStudioPreviewState && window.opener) {
+    window.opener.postMessage({ source: 'maotao-studio-preview', type: 'ready' }, location.origin);
+  }
+
   // 360° free drag orbit rotation
   stageBox?.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
@@ -128,8 +145,21 @@
     hideFur = !hideFur;
     e.currentTarget.classList.toggle('active', hideFur);
     catApi?.setStudioFurHidden?.(hideFur);
+    if (api?.setStudioPreviewHideFur) api.setStudioPreviewHideFur(hideFur);
+    else window.opener?.postMessage({ source: 'maotao-studio-preview', type: 'hide-fur', hidden: hideFur }, location.origin);
   });
 
-  // Fallback init if opened directly
-  setTimeout(() => { if (!catApi) ensureCat({}); }, 300);
+  // Restore the editor's latest draft even if the Tauri window was created after its first update event.
+  Promise.resolve(api?.getStudioPreviewState?.())
+    .then(result => {
+      const payload = result && Object.prototype.hasOwnProperty.call(result, 'payload') ? result.payload : result;
+      if (typeof result?.hideFur === 'boolean') {
+        hideFur = result.hideFur;
+        document.querySelector('#btn-hidefur')?.classList.toggle('active', hideFur);
+      }
+      if (payload && !catApi) ensureCat(payload);
+      catApi?.setStudioFurHidden?.(hideFur);
+    })
+    .catch(() => {})
+    .finally(() => setTimeout(() => { if (!catApi) ensureCat({}); }, 350));
 })();

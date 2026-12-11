@@ -97,6 +97,8 @@ struct InnerState {
     edge_peek_press_held: bool,
     menu_drag: Option<MenuDrag>,
     menu_positioned: bool,
+    studio_preview_payload: Value,
+    studio_preview_hide_fur: bool,
     last_cursor: Option<(f64, f64)>,
     last_sent: Instant,
     confirming_input: bool,
@@ -1514,6 +1516,120 @@ async fn open_notes_window(app: AppHandle) {
 }
 
 #[tauri::command]
+fn studio_preview_open(app: AppHandle, payload: Value) -> Result<(), String> {
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        state.studio_preview_payload = payload.clone();
+    }
+
+    let win = if let Some(win) = app.get_webview_window("studio-preview") {
+        win
+    } else {
+        WebviewWindowBuilder::new(
+            &app,
+            "studio-preview",
+            WebviewUrl::App("/src/renderer/studio-preview.html".into()),
+        )
+        .title("毛桃捏猫 · 3D 独立观察窗")
+        .inner_size(430.0, 520.0)
+        .min_inner_size(340.0, 390.0)
+        .resizable(true)
+        .decorations(true)
+        .always_on_top(true)
+        .center()
+        .build()
+        .map_err(|err| err.to_string())?
+    };
+
+    let _ = win.unminimize();
+    let _ = win.show();
+    let _ = win.set_focus();
+    let hidden = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .map(|state| state.studio_preview_hide_fur)
+        .unwrap_or(false);
+    let _ = app.emit_to("studio-preview", "studio-preview:update", payload);
+    let _ = app.emit_to("studio-preview", "studio-preview:hide-fur", hidden);
+    Ok(())
+}
+
+#[tauri::command]
+fn studio_preview_close(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("studio-preview") {
+        let _ = win.hide();
+    }
+}
+
+#[tauri::command]
+fn studio_preview_get_state(app: AppHandle) -> Value {
+    app.state::<AppState>()
+        .0
+        .lock()
+        .map(|state| {
+            serde_json::json!({
+                "payload": state.studio_preview_payload.clone(),
+                "hideFur": state.studio_preview_hide_fur,
+            })
+        })
+        .unwrap_or(Value::Null)
+}
+
+#[tauri::command]
+fn studio_preview_update(app: AppHandle, payload: Value) {
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        state.studio_preview_payload = payload.clone();
+    }
+    if app.get_webview_window("studio-preview").is_some() {
+        let _ = app.emit_to("studio-preview", "studio-preview:update", payload);
+    }
+}
+
+#[tauri::command]
+fn studio_preview_paint(app: AppHandle, slot: String, data_url: String) {
+    if !matches!(slot.as_str(), "head" | "body" | "tail" | "armL" | "armR")
+        || (!data_url.is_empty()
+            && (!data_url.starts_with("data:image/png;base64,") || data_url.len() > 2_400_000))
+    {
+        return;
+    }
+
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        let payload = &mut state.studio_preview_payload;
+        if let Some(custom) = payload.get_mut("customCat").and_then(Value::as_object_mut) {
+            let layers = custom
+                .entry("paintLayers")
+                .or_insert_with(|| Value::Object(Default::default()));
+            if !layers.is_object() {
+                *layers = Value::Object(Default::default());
+            }
+            if let Some(layers) = layers.as_object_mut() {
+                layers.insert(slot.clone(), Value::String(data_url.clone()));
+            }
+        }
+    }
+
+    if app.get_webview_window("studio-preview").is_some() {
+        let _ = app.emit_to(
+            "studio-preview",
+            "studio-preview:paint",
+            serde_json::json!({ "slot": slot, "dataUrl": data_url }),
+        );
+    }
+}
+
+#[tauri::command]
+fn studio_preview_hide_fur(app: AppHandle, hidden: bool) {
+    if let Ok(mut state) = app.state::<AppState>().0.lock() {
+        state.studio_preview_hide_fur = hidden;
+    }
+    if app.get_webview_window("studio-preview").is_some() {
+        let _ = app.emit_to("studio-preview", "studio-preview:hide-fur", hidden);
+        let _ = app.emit_to("console", "studio-preview:hide-fur", hidden);
+    }
+}
+
+#[tauri::command]
 fn cursor_apply_pack(pack: std::collections::HashMap<u32, Vec<u8>>) -> Result<usize, String> {
     cursor_skin::apply_windows_cursors(&pack)
 }
@@ -1935,6 +2051,12 @@ fn main() {
             open_console_window,
             open_wardrobe_window,
             open_notes_window,
+            studio_preview_open,
+            studio_preview_close,
+            studio_preview_get_state,
+            studio_preview_update,
+            studio_preview_paint,
+            studio_preview_hide_fur,
             cursor_apply_pack,
             cursor_restore,
             settings_undo,
@@ -1970,6 +2092,8 @@ fn main() {
                 edge_peek_press_held: false,
                 menu_drag: None,
                 menu_positioned: false,
+                studio_preview_payload: Value::Null,
+                studio_preview_hide_fur: false,
                 last_cursor: None,
                 last_sent: Instant::now(),
                 confirming_input: false,
