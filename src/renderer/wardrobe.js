@@ -102,6 +102,10 @@ const PRESETS_KEY = 'maotao_local_outfit_presets_v1';
 let currentSlot = 'head';
 let tryonMode = false;
 let stateCache = null;
+let previewItem = null;
+let previewCat = null;
+let previewYaw = 0;
+let previewDragX = null;
 
 function loadPresets() {
   try { return JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]'); } catch { return []; }
@@ -213,6 +217,10 @@ function renderGrid() {
       }
       const itemKey = `${currentSlot}:${id}`;
       const isOwned = card.dataset.owned === 'true';
+      if (!isOwned) {
+        openItemPreview(itemKey);
+        return;
+      }
       if (tryonMode && !isOwned) {
         syncAfter(api?.menuCommand?.({ type: 'wardrobePreview', value: { itemKey, colorId: getCurrentColorId() } }));
       } else {
@@ -220,6 +228,86 @@ function renderGrid() {
       }
     });
   });
+}
+
+function itemOptions() {
+  const p = stateCache?.prefs || {};
+  const item = previewItem;
+  const options = {
+    coat: p.coat || 'maotao',
+    customCat: p.customCat || null,
+    furLength: p.furLength || 'auto',
+    eyeColor: p.eyeColor || 'auto',
+    eyeHighlight: p.eyeHighlight || 'sparkle',
+    eyeStyle: p.eyeStyle || 'auto',
+    showWhiskers: p.showWhiskers !== false,
+    pawGloves: p.pawGloves || 'auto',
+    showKeyboard: false,
+    showMouse: false,
+    showMug: false
+  };
+  if (item.slot === 'head') {
+    options.accessory = item.id;
+    options.accessoryColor = getCurrentColorId();
+    options.neckAccessory = p.neckAccessory || 'none';
+    options.neckColor = p.neckColor || 'auto';
+  } else if (item.slot === 'neck') {
+    options.accessory = p.accessory || 'none';
+    options.accessoryColor = p.accessoryColor || 'auto';
+    options.neckAccessory = item.id;
+    options.neckColor = getCurrentColorId();
+  } else {
+    options.accessory = p.accessory || 'none';
+    options.accessoryColor = p.accessoryColor || 'auto';
+    options.neckAccessory = p.neckAccessory || 'none';
+    options.neckColor = p.neckColor || 'auto';
+    options.showKeyboard = true;
+    options.keyboardStyle = item.id;
+  }
+  return options;
+}
+
+function updatePreviewCat() {
+  const stage = $('wd-preview-stage');
+  if (!previewCat && typeof window.createCat === 'function') {
+    previewCat = window.createCat(stage, { previewOnly: true, ...itemOptions() });
+    previewCat?.setOrbitYaw?.(previewYaw);
+  } else {
+    previewCat?.setOptions?.(itemOptions());
+  }
+}
+
+function renderItemPreview() {
+  if (!previewItem || !stateCache) return;
+  const { item, key } = previewItem;
+  const fish = Number(stateCache.wardrobe?.fish || 0);
+  $('wd-preview-icon').textContent = item.ico;
+  $('wd-preview-name').textContent = item.name;
+  $('wd-preview-cost').textContent = `需要 🐟 ${item.price}`;
+  $('wd-preview-balance').textContent = `现有 🐟 ${fish}`;
+  const buy = $('wd-preview-buy');
+  buy.disabled = fish < item.price;
+  buy.textContent = fish < item.price ? '鱼币不足' : '确认购买';
+  buy.dataset.itemKey = key;
+  updatePreviewCat();
+}
+
+async function openItemPreview(itemKey) {
+  const [slot, id] = itemKey.split(':');
+  const item = CATALOG[slot]?.find(entry => entry.id === id);
+  if (!item) return;
+  previewItem = { slot, id, item, key: itemKey };
+  $('wd-preview').hidden = false;
+  renderItemPreview();
+  await api?.menuCommand?.({ type: 'wardrobePreview', value: { itemKey, colorId: getCurrentColorId() } });
+}
+
+async function closeItemPreview() {
+  $('wd-preview').hidden = true;
+  previewItem = null;
+  previewCat?.destroy?.();
+  previewCat = null;
+  await api?.menuCommand?.({ type: 'wardrobePreview', value: 'cancel' });
 }
 
 function renderPresets() {
@@ -264,6 +352,40 @@ function applyOutfit(outfit) {
 }
 
 function bindEvents() {
+  $('wd-preview-cancel').addEventListener('click', closeItemPreview);
+  $('wd-preview-close').addEventListener('click', closeItemPreview);
+  $('wd-preview').addEventListener('click', e => {
+    if (e.target === $('wd-preview')) closeItemPreview();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('wd-preview').hidden) closeItemPreview();
+  });
+  $('wd-preview-stage').addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    previewDragX = e.clientX;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  });
+  $('wd-preview-stage').addEventListener('pointermove', e => {
+    if (previewDragX === null) return;
+    previewYaw += (e.clientX - previewDragX) * 0.014;
+    previewDragX = e.clientX;
+    previewCat?.setOrbitYaw?.(previewYaw);
+  });
+  $('wd-preview-stage').addEventListener('pointerup', () => { previewDragX = null; });
+  $('wd-preview-stage').addEventListener('pointercancel', () => { previewDragX = null; });
+  $('wd-preview-buy').addEventListener('click', async e => {
+    const itemKey = e.currentTarget.dataset.itemKey;
+    if (!itemKey || e.currentTarget.disabled) return;
+    await api?.menuCommand?.({ type: 'wardrobeSelect', value: itemKey, colorId: getCurrentColorId() });
+    const next = await api?.getMenuState?.();
+    if (next) {
+      stateCache = next;
+      renderGrid();
+      const unlocked = new Set(next.wardrobe?.unlocked || []);
+      if (unlocked.has(itemKey)) closeItemPreview();
+      else renderItemPreview();
+    }
+  });
   document.querySelectorAll('#wd-slots .wd-slot').forEach(btn => {
     btn.addEventListener('click', () => {
       currentSlot = btn.dataset.slot;
@@ -324,4 +446,9 @@ function bindEvents() {
 
 bindEvents();
 api?.getMenuState?.().then(s => { stateCache = s; renderGrid(); }).catch(() => {});
-api?.onMenuState?.(s => { stateCache = s; renderGrid(); });
+api?.onMenuState?.(s => {
+  stateCache = s;
+  renderGrid();
+  renderItemPreview();
+});
+api?.onPreferences?.(() => api?.getMenuState?.().then(s => { if (s) { stateCache = s; renderGrid(); renderItemPreview(); } }).catch(() => {}));

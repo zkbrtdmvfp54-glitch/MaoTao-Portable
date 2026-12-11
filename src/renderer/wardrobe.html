@@ -78,6 +78,16 @@
     </main>
   </div>
 </div>
+<section class="wd-preview" id="wd-preview" role="dialog" aria-modal="true" aria-labelledby="wd-preview-name" hidden>
+  <div class="wd-preview-card">
+    <div class="wd-preview-head"><div><span id="wd-preview-icon"></span><div><strong id="wd-preview-name"></strong><small id="wd-preview-cost"></small></div></div><button type="button" id="wd-preview-close" aria-label="关闭">×</button></div>
+    <div class="wd-preview-stage" id="wd-preview-stage"><span class="wd-preview-hint">拖动小猫可旋转查看</span></div>
+    <div class="wd-preview-foot"><span id="wd-preview-balance"></span><span class="wd-preview-actions"><button class="wd-btn-outline" id="wd-preview-cancel" type="button">取消</button><button class="wd-btn-black" id="wd-preview-buy" type="button">确认购买</button></span></div>
+  </div>
+</section>
+<script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+<script src="../wok/cat-hoods.js"></script>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="wardrobe.js"></script>
 </body>

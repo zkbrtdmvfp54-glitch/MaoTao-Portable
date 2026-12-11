@@ -29,7 +29,7 @@ const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 318.0;
-const MENU_H: f64 = 620.0;
+const MENU_H: f64 = 650.0;
 
 #[allow(dead_code)]
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
@@ -121,6 +121,7 @@ struct MenuDrag {
 
 struct InnerState {
     store: SettingsStore,
+    pet_layout: Option<PetLayout>,
     pomodoro: PomodoroState,
     wardrobe_trial: Option<WardrobeTrial>,
     mask: Option<Vec<u8>>,
@@ -139,6 +140,12 @@ struct InnerState {
 }
 
 struct AppState(Mutex<InnerState>);
+
+#[derive(Clone, Copy, Serialize)]
+struct PetLayout {
+    viewport: (f64, f64, f64, f64),
+    scale: f64,
+}
 
 #[derive(Debug, Deserialize)]
 struct PointArg {
@@ -486,55 +493,57 @@ fn place_pet(app: &AppHandle, mode: &str) {
     };
 
     let (fx, fy) = fit_position(x, y, phys_w as i32, phys_h as i32, wx, wy, ww, wh);
-    let _ = win.set_size(TauriSize::Physical(PhysicalSize::new(phys_w, phys_h)));
+    if win.set_size(TauriSize::Physical(PhysicalSize::new(phys_w, phys_h))).is_err() {
+        return;
+    }
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(fx, fy)));
+    publish_pet_layout(app, PetLayout { viewport, scale });
+}
+
+fn publish_pet_layout(app: &AppHandle, layout: PetLayout) {
     if let Ok(mut guard) = app.state::<AppState>().0.lock() {
+        guard.pet_layout = Some(layout);
         guard.last_cursor = None;
     }
+    let _ = app.emit_to("pet", "pet:layout", layout);
+}
+
+#[tauri::command]
+fn pet_get_layout(app: AppHandle) -> Option<PetLayout> {
+    app.state::<AppState>().0.lock().ok()?.pet_layout
 }
 
 fn apply_reported_viewport(
-    app: &AppHandle,
-    old: (f64, f64, f64, f64),
+    win: &WebviewWindow,
+    layout: PetLayout,
     next: (f64, f64, f64, f64),
-) {
-    let Some(win) = app.get_webview_window("pet") else {
-        return;
-    };
-    if !win.is_visible().unwrap_or(false) {
-        return;
-    }
-    let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) else {
-        return;
-    };
-    if size.width == 0 || size.height == 0 || old.2 <= 0.0 || old.3 <= 0.0 {
-        return;
-    }
-    let unit = size.width as f64 / old.2;
-    if !unit.is_finite() || unit <= 0.0 {
-        return;
-    }
+) -> Option<()> {
+    let pos = win.outer_position().ok()?;
+    let unit = layout.scale * win.scale_factor().ok()?;
+    let old = layout.viewport;
     let origin_x = pos.x as f64 - old.0 * unit;
     let origin_y = pos.y as f64 - old.1 * unit;
     let new_w = (next.2 * unit).round().max(1.0) as u32;
     let new_h = (next.3 * unit).round().max(1.0) as u32;
     let new_x = (origin_x + next.0 * unit).round() as i32;
     let new_y = (origin_y + next.1 * unit).round() as i32;
-    let (wx, wy, ww, wh, _) = monitor_work_area_for_rect(&win, new_x, new_y, new_w, new_h);
+    let (wx, wy, ww, wh, _) = monitor_work_area_for_rect(win, new_x, new_y, new_w, new_h);
     let (fx, fy) = fit_position(new_x, new_y, new_w as i32, new_h as i32, wx, wy, ww, wh);
-    let _ = win.set_size(TauriSize::Physical(PhysicalSize::new(new_w, new_h)));
+    win.set_size(TauriSize::Physical(PhysicalSize::new(new_w, new_h))).ok()?;
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(fx, fy)));
+    Some(())
 }
 
 #[tauri::command]
 async fn pet_report_viewport(
     app: AppHandle,
     key: String,
+    snow_enabled: bool,
     x: f64,
     y: f64,
     width: f64,
     height: f64,
-) -> Option<(f64, f64, f64, f64)> {
+) -> Option<bool> {
     if !x.is_finite() || !y.is_finite() || !width.is_finite() || !height.is_finite() {
         return None;
     }
@@ -542,31 +551,43 @@ async fn pet_report_viewport(
         return None;
     }
     let next = clamp_viewport((x, y, width, height));
-    let (old, changed) = {
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let applied = report_pet_viewport(&handle, key, snow_enabled, next).is_some();
+        let _ = sender.try_send(applied);
+    }).ok()?;
+    receiver.recv().await
+}
+
+fn report_pet_viewport(
+    app: &AppHandle,
+    key: String,
+    snow_enabled: bool,
+    next: (f64, f64, f64, f64),
+) -> Option<()> {
+    let layout = {
         let st = app.state::<AppState>();
-        let Ok(g) = st.0.lock() else {
-            return None;
-        };
+        let g = st.0.lock().ok()?;
         let prefs = &g.store.prefs;
-        if key != viewport_key(prefs.keyboard, prefs.numpad, prefs.companion_enabled) {
-            return Some(pet_viewport_for(prefs));
+        if key != viewport_key(prefs.keyboard, prefs.numpad, prefs.companion_enabled)
+            || snow_enabled != prefs.snow_enabled
+            || g.drag.is_some()
+            || g.edge_peek.is_some()
+        {
+            return None;
         }
-        if g.drag.is_some() || g.edge_peek.is_some() {
-            return Some(pet_viewport_for(prefs));
-        }
-        let old = pet_viewport_for(prefs);
-        let mut slot = match REPORTED_VIEWPORT.lock() {
-            Ok(slot) => slot,
-            Err(_) => return None,
-        };
-        let changed = slot.as_ref().map(|(_, v)| *v) != Some(next);
-        *slot = Some((key, next));
-        (old, changed)
+        g.pet_layout?
     };
-    if changed {
-        apply_reported_viewport(&app, old, next);
+    if layout.viewport != next {
+        let win = app.get_webview_window("pet")?;
+        apply_reported_viewport(&win, layout, next)?;
     }
-    Some(next)
+    *REPORTED_VIEWPORT.lock().ok()? = Some((key, next));
+    if layout.viewport != next {
+        publish_pet_layout(app, PetLayout { viewport: next, ..layout });
+    }
+    Some(())
 }
 
 fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
@@ -2169,6 +2190,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             pet_get_preferences,
+            pet_get_layout,
             pet_set_mask,
             pet_report_viewport,
             pet_drag_start,
@@ -2221,6 +2243,7 @@ fn main() {
 
             app.manage(AppState(Mutex::new(InnerState {
                 store,
+                pet_layout: None,
                 pomodoro: PomodoroState::new(focus_min),
                 wardrobe_trial: None,
                 mask: None,

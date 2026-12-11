@@ -24,15 +24,10 @@ const STROKE_PAD = 6;
 let activePreferences = null;
 let renderer = null;
 let contentBounds = null;
-let appliedViewport = null;
-let pendingViewport = null;
-let currentScale = 1;
+let nativeLayout = null;
 function legacyViewportFor(prefs) {
   if (!prefs.keyboard) return prefs.companionEnabled ? DUAL_CAT_VIEWPORT : CAT_VIEWPORT;
   return prefs.numpad ? NUMPAD_VIEWPORT : FULL_VIEWPORT;
-}
-function viewportFor(prefs) {
-  return appliedViewport || legacyViewportFor(prefs);
 }
 function compositionKey(prefs) {
   return `${prefs.keyboard ? 'k' : '-'}${prefs.numpad ? 'n' : '-'}${prefs.companionEnabled ? 'c' : '-'}`;
@@ -64,6 +59,7 @@ function layoutSnow(prefs, viewport, scale) {
   snowLayer.style.top = `${(rect.top - viewport.y) * scale}px`;
   snowLayer.style.width = `${(rect.right - rect.left) * scale}px`;
   snowLayer.style.height = `${(rect.bottom - rect.top) * scale}px`;
+  snowLayer.style.setProperty('--snow-fall-distance', `${(rect.bottom - rect.top) * scale + 10}px`);
 }
 function desiredViewport(prefs) {
   if (!contentBounds) return legacyViewportFor(prefs);
@@ -77,32 +73,31 @@ function desiredViewport(prefs) {
   return { x: merged.left, y: merged.top, width: merged.right - merged.left, height: merged.bottom - merged.top };
 }
 function applyViewport(prefs) {
-  const viewport = viewportFor(prefs);
+  const viewport = nativeLayout?.viewport || legacyViewportFor(prefs);
   const measuredScale = window.innerWidth / viewport.width;
-  const scale = measuredScale >= 0.5 && measuredScale <= 2.5
-    ? measuredScale
-    : Number.isFinite(prefs.scale) ? prefs.scale : 1;
-  currentScale = scale;
+  const preferenceScale = Number.isFinite(prefs.scale) ? prefs.scale : 1;
+  const scale = api.getPetLayout
+    ? nativeLayout?.scale ?? preferenceScale * (prefs.keyboard ? 1.28 : 1)
+    : measuredScale >= 0.5 && measuredScale <= 2.5 ? measuredScale : preferenceScale;
   scene.style.width = `${SCENE_WIDTH * scale}px`;
   scene.style.height = `${SCENE_HEIGHT * scale}px`;
   scene.style.left = `${-viewport.x * scale}px`;
   scene.style.top = `${-viewport.y * scale}px`;
   layoutSnow(prefs, viewport, scale);
 }
-// 只有窗口尺寸已经跟上新视口时才切换，避免小猫被临时缩放。
-function tryApplyPending() {
-  if (!pendingViewport || !activePreferences) return;
-  if (Math.abs(window.innerWidth - pendingViewport.width * currentScale) > 2) return;
-  appliedViewport = pendingViewport;
-  pendingViewport = null;
+function redrawLayout() {
+  if (!activePreferences) return;
   applyViewport(activePreferences);
   renderer?.scale();
 }
+function setNativeLayout(layout) {
+  if (!layout || !Array.isArray(layout.viewport) || !Number.isFinite(layout.scale)) return;
+  const [x, y, width, height] = layout.viewport;
+  nativeLayout = { viewport: { x, y, width, height }, scale: layout.scale };
+  redrawLayout();
+}
 window.addEventListener('resize', () => {
-  if (!activePreferences) return;
-  tryApplyPending();
-  applyViewport(activePreferences);
-  renderer?.scale();
+  if (!api.getPetLayout) redrawLayout();
 });
 let statusTimeout;
 function notify(message) {
@@ -113,7 +108,12 @@ function notify(message) {
 }
 
 async function start() {
-  const [assets, prefs] = await Promise.all([loadAssets(), api.getPreferences()]);
+  const nativeLayoutReady = api.onPetLayout?.(setNativeLayout).then(async () => {
+    const prior = nativeLayout;
+    const layout = await api.getPetLayout();
+    if (nativeLayout === prior) setNativeLayout(layout);
+  }).catch(() => {});
+  const [assets, prefs] = await Promise.all([loadAssets(), api.getPreferences(), nativeLayoutReady]);
   activePreferences = prefs;
   applyViewport(prefs);
   const canvas = document.querySelector('#pet');
@@ -163,8 +163,12 @@ async function start() {
         for (let i = 0; i < 24; i += 1) {
           const flake = document.createElement('span');
           flake.className = 'pet-snowflake';
-          const sz = 3 + (i % 4);
-          flake.style.cssText = `left:${4 + ((i * 17.3) % 92)}%;width:${sz}px;height:${sz}px;animation-duration:${3.4 + (i % 5) * 0.85}s;animation-delay:${-(i * 0.38)}s;`;
+          const pair = Math.floor(i / 2);
+          const sz = 3 + (pair % 4);
+          const offset = 6 + pair * 3.5;
+          const rightSide = i % 2 === 1;
+          const left = rightSide ? 50 + offset : 50 - offset;
+          flake.style.cssText = `left:${left}%;width:${sz}px;height:${sz}px;animation-duration:${3.4 + (i % 5) * 0.85}s;animation-delay:${-(i * 0.38)}s;--snow-drift:${rightSide ? -12 : 12}px;`;
           snowLayer.appendChild(flake);
         }
       }
@@ -226,7 +230,6 @@ async function start() {
         notify('啵~ 戳破发呆气泡 ✨');
       });
     }
-    tryApplyPending();
     applyViewport(next);
     model?.setPreferences(next);
     state.configure(next);
@@ -286,10 +289,11 @@ async function start() {
   let boundsEpochKey = '';
   let lastReportAt = 0;
   let lastReported = '';
+  let reporting = false;
   const refreshBounds = (force = false) => {
     if (document.hidden) return;
     const prefs = activePreferences;
-    if (!prefs || !renderer) return;
+    if (!prefs || !renderer || !api.reportViewport || reporting) return;
     if (state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
     const epochKey = `${compositionKey(prefs)}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
     if (epochKey !== boundsEpochKey) {
@@ -300,21 +304,20 @@ async function start() {
     if (!parts.length) return;
     const measured = parts.reduce(unionRect);
     contentBounds = contentBounds ? unionRect(contentBounds, measured) : measured;
+    applyViewport(prefs);
     const next = desiredViewport(prefs);
-    const signature = `${next.x},${next.y},${next.width},${next.height}`;
+    const key = compositionKey(prefs);
+    const snowEnabled = Boolean(prefs.snowEnabled);
+    const signature = `${key}|${snowEnabled}|${next.x},${next.y},${next.width},${next.height}`;
     if (!force && signature === lastReported) return;
     const now = performance.now();
     if (!force && now - lastReportAt < 180) return;
     lastReportAt = now;
     lastReported = signature;
-    Promise.resolve(api.reportViewport?.(compositionKey(prefs), next)).then(applied => {
-      if (!Array.isArray(applied) || applied.length !== 4) return;
-      if (applied[0] !== next.x || applied[1] !== next.y || applied[2] !== next.width || applied[3] !== next.height) {
-        lastReported = '';
-      }
-      pendingViewport = { x: applied[0], y: applied[1], width: applied[2], height: applied[3] };
-      tryApplyPending();
-    }).catch(() => {});
+    reporting = true;
+    api.reportViewport(key, snowEnabled, next).then(applied => {
+      if (!applied) lastReported = '';
+    }).finally(() => { reporting = false; });
   };
   function scheduleBounds() {
     for (const delay of [0, 350, 1200, 2600]) {

@@ -34,7 +34,7 @@
         "title": "毛桃桌面宠物 · 快捷卡片",
         "url": "/src/renderer/menu.html",
         "width": 318,
-        "height": 620,
+        "height": 650,
         "resizable": false,
         "fullscreen": false,
         "decorations": false,

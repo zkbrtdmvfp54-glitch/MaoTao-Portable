@@ -5,16 +5,18 @@
 
   function on(channel, callback) {
     if (typeof callback !== 'function') return;
-    listen(channel, event => callback(event.payload));
+    return listen(channel, event => callback(event.payload));
   }
 
   window.maotao = Object.freeze({
     getPreferences: () => invoke('pet_get_preferences'),
-    reportViewport: (key, rect) => {
+    getPetLayout: () => invoke('pet_get_layout'),
+    onPetLayout: callback => on('pet:layout', callback),
+    reportViewport: (key, snowEnabled, rect) => {
       if (typeof key !== 'string' || !rect) return Promise.resolve(null);
       const { x, y, width, height } = rect;
       if (![x, y, width, height].every(Number.isFinite)) return Promise.resolve(null);
-      return invoke('pet_report_viewport', { key, x, y, width, height }).catch(() => null);
+      return invoke('pet_report_viewport', { key, snowEnabled, x, y, width, height }).catch(() => null);
     },
     setHitMask: bytes => {
       if (bytes instanceof Uint8Array && bytes.length === 8925) {

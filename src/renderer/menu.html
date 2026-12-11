@@ -113,7 +113,7 @@
   <!-- Row 6: 4-Row Grouped Quick Controls -->
   <section class="qc-controls">
     <div class="qc-ctrl-row">
-      <span class="qc-ctrl-lbl">大小</span>
+      <label class="qc-ctrl-lbl" for="quick-scale">大小</label>
       <div class="qc-seg" id="seg-scale">
         <button type="button" data-scale="0.75">75%</button>
         <button type="button" data-scale="1">100%</button>
@@ -121,6 +121,10 @@
         <button type="button" data-scale="1.5">150%</button>
       </div>
     </div>
+    <label class="qc-ctrl-row qc-scale-row">
+      <input type="range" id="quick-scale" min="50" max="200" step="1" value="100" aria-label="小猫大小">
+      <output id="quick-scale-value" for="quick-scale">100%</output>
+    </label>
     <div class="qc-ctrl-row">
       <span class="qc-ctrl-lbl">外设</span>
       <div class="qc-seg" id="seg-mode">
