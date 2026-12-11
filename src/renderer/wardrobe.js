@@ -106,6 +106,7 @@ let previewItem = null;
 let previewCat = null;
 let previewYaw = 0;
 let previewDragX = null;
+let previousPreviewFrame = 0;
 
 function loadPresets() {
   try { return JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]'); } catch { return []; }
@@ -310,6 +311,18 @@ async function closeItemPreview() {
   await api?.menuCommand?.({ type: 'wardrobePreview', value: 'cancel' });
 }
 
+function rotatePreview(now) {
+  requestAnimationFrame(rotatePreview);
+  if (!previewCat || previewDragX !== null) {
+    previousPreviewFrame = now;
+    return;
+  }
+  const elapsed = previousPreviewFrame ? Math.min(now - previousPreviewFrame, 50) : 0;
+  previousPreviewFrame = now;
+  previewYaw = (previewYaw + elapsed * 0.00025) % (Math.PI * 2);
+  previewCat.setOrbitYaw?.(previewYaw);
+}
+
 function renderPresets() {
   const list = loadPresets();
   const box = $('preset-list');
@@ -445,6 +458,7 @@ function bindEvents() {
 }
 
 bindEvents();
+requestAnimationFrame(rotatePreview);
 api?.getMenuState?.().then(s => { stateCache = s; renderGrid(); }).catch(() => {});
 api?.onMenuState?.(s => {
   stateCache = s;
