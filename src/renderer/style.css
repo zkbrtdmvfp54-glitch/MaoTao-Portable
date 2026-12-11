@@ -43,7 +43,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   0%, 100% { transform: translateX(-50%) translateY(0); }
   50% { transform: translateX(-50%) translateY(-4px); }
 }
-/* Winter Snow Overlay — full-window snowfall with soft radial fade so rectangular edge stays invisible */
+/* The snow area has its own bounds, with a soft fade at the edges. */
 .pet-snow-layer {
   position: fixed; inset: 0; z-index: 2;
   pointer-events: none; overflow: hidden; display: none;
@@ -60,7 +60,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   0% { transform: translate3d(0, 0, 0); opacity: 0; }
   12% { opacity: 0.95; }
   88% { opacity: 0.85; }
-  100% { transform: translate3d(18px, 340px, 0); opacity: 0; }
+  100% { transform: translate3d(var(--snow-drift), var(--snow-fall-distance), 0); opacity: 0; }
 }
 /* Poppable Daydream Bubble */
 .pet-daydream {

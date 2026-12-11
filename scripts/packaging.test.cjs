@@ -76,21 +76,13 @@ test('focus headset is a minimal two-part flat model with BackSide outline and a
 });
 
 test('standby is persistent, visible in the common menu, and disables global key animation gates', () => {
-  const settings = fs.readFileSync(path.join(root, 'src/main/settings.js'), 'utf8');
-  const tray = fs.readFileSync(path.join(root, 'src/main/tray.js'), 'utf8');
-  const main = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
-  const state = fs.readFileSync(path.join(root, 'src/renderer/pet/PetStateMachine.js'), 'utf8');
-  const renderer = fs.readFileSync(path.join(root, 'src/renderer/pet/SevenPawsRenderer.js'), 'utf8');
-  const model = fs.readFileSync(path.join(root, 'assets/pet/third-party/7paws/7paws.js'), 'utf8');
-  assert.match(settings, /standbyMode: false/);
-  assert.match(tray, /label: '更换花色'/);
-  assert.match(tray, /label: '打开控制面板…'/);
-  assert.match(tray, /prefs\.standbyMode \? '（待机中）'/);
-  assert.match(tray, /label: '外观与窗口'/);
-  assert.match(main, /if \(store\.prefs\.standbyMode\) return;/);
-  assert.match(state, /key\(keyObj, label, linked = false\)/);
-  assert.match(state, /this\.standbyMode \|\| this\.dragging/);
-  assert.match(state, /if \(!this\.prefs\.keyboard\) return/);
-  assert.match(renderer, /this\.standbyMode \|\| !this\.preferences\.keyboard/);
-  assert.match(model, /setStandbyMode\(enabled\)/);
+  const settings = fs.readFileSync(path.join(root, 'src-tauri/src/settings.rs'), 'utf8');
+  const tray = fs.readFileSync(path.join(root, 'src-tauri/src/tray.rs'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'src-tauri/src/main.rs'), 'utf8');
+  assert.match(settings, /pub standby_mode: bool/);
+  assert.match(settings, /"standbyMode" => value\.as_bool\(\)/);
+  assert.match(tray, /prefs\.standby_mode/);
+  assert.match(main, /key == "standbyMode" && value\.as_bool\(\) == Some\(true\)/);
+  assert.match(main, /let standby = .*standby_mode/);
+  assert.match(main, /if standby \{\s+return false;/);
 });

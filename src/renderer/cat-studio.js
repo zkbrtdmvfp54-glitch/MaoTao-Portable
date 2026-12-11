@@ -1,4 +1,4 @@
-const $ = id => document.getElementById(id);
+const $ = id => (typeof id === 'string' ? document.getElementById(id.replace(/^#/, '')) : null);
 const PAINT_SIZE = 512;
 const PAINT_SLOTS = ['head', 'body', 'tail', 'armL', 'armR'];
 const EMPTY_PAINT = Object.fromEntries(PAINT_SLOTS.map(slot => [slot, '']));
@@ -60,11 +60,15 @@ const PRESETS = {
   silvershaded: { name: '银渐层·改', fur: '#fafbfc', patternColor: '#7d8692', chestColor: '#ffffff', eyeLeft: '#7bc844', eyeRight: '#7bc844', shaded: true, tabby: false }
 };
 
-const stableStringify = value => {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
-  return JSON.stringify(value);
-};
+function sameConfig(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length
+    && keys.every(key => Object.hasOwn(right, key) && sameConfig(left[key], right[key]));
+}
 
 function normalizeCustom(raw) {
   const cfg = { ...DEFAULT_CUSTOM, ...(raw && typeof raw === 'object' ? raw : {}) };
@@ -100,10 +104,12 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   }
 
   let prefs = getPrefs() || {};
-  let draft = normalizeCustom(prefs.customCat);
+  let lastIncoming = prefs.customCat;
+  let draft = normalizeCustom(lastIncoming);
   let studioCatApi = null;
   let studioActive = false;
-  let lastPayloadKey = '';
+  let lastPayload = null;
+  let nativePreviewOperation = Promise.resolve();
   let studioPreviewWindow = null;
   let browserPreviewReady = false;
   let saveTimer = 0;
@@ -162,15 +168,10 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     return { x: ((du - 0.5 + paintState.panX) * z + 0.5), y: (((1 - v) - 0.5 + paintState.panY) * z + 0.5) };
   }
 
-  function makeOptions() {
-    const p = prefs || {};
+  function makeOptions(payload = makePayload()) {
     return {
-      coat: 'custom', customCat: copyCustom(draft), eyeColor: 'auto',
-      eyeHighlight: p.eyeHighlight || 'sparkle', eyeStyle: p.eyeStyle || 'auto',
-      furLength: p.furLength || 'auto', pawGloves: p.pawGloves || 'auto',
-      showWhiskers: p.showWhiskers !== false, accessory: p.accessory || 'none',
-      accessoryColor: p.accessoryColor || 'auto', neckAccessory: p.neckAccessory || 'none',
-      neckColor: p.neckColor || 'auto', showKeyboard: false, showMouse: false, showMug: false
+      ...payload, coat: 'custom', eyeColor: 'auto',
+      showKeyboard: false, showMouse: false, showMug: false
     };
   }
 
@@ -195,7 +196,11 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   }
 
   function openStudioPreviewWindow() {
-    if (typeof api?.openStudioPreview === 'function') return Promise.resolve(api.openStudioPreview(makePayload()));
+    if (typeof api?.openStudioPreview === 'function') {
+      nativePreviewOperation = nativePreviewOperation.catch(() => {})
+        .then(() => api.openStudioPreview(makePayload()));
+      return nativePreviewOperation;
+    }
     if (studioPreviewWindow?.closed) {
       studioPreviewWindow = null;
       browserPreviewReady = false;
@@ -214,7 +219,11 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   }
 
   function closeStudioPreviewWindow() {
-    if (typeof api?.closeStudioPreview === 'function') return Promise.resolve(api.closeStudioPreview());
+    if (typeof api?.closeStudioPreview === 'function') {
+      nativePreviewOperation = nativePreviewOperation.catch(() => {})
+        .then(() => api.closeStudioPreview());
+      return nativePreviewOperation;
+    }
     try { if (studioPreviewWindow && !studioPreviewWindow.closed) studioPreviewWindow.close(); } catch {}
     studioPreviewWindow = null;
     browserPreviewReady = false;
@@ -252,11 +261,10 @@ export function createCatStudio({ api, getPrefs, setPref }) {
 
   function updateStudioPreview(force = false) {
     const payload = makePayload();
-    const payloadKey = stableStringify(payload);
-    if (!force && payloadKey === lastPayloadKey) return;
-    lastPayloadKey = payloadKey;
+    if (!force && sameConfig(payload, lastPayload)) return;
+    lastPayload = payload;
     if (studioActive) ensureStudioCat();
-    studioCatApi?.setOptions?.(makeOptions());
+    studioCatApi?.setOptions?.(makeOptions(payload));
     if (studioCatApi?.setLivePaintCanvas) {
       for (const slot of PAINT_SLOTS) {
         studioCatApi.setLivePaintCanvas(slot, paintLayers[slot].dirty ? paintLayers[slot].canvas : null);
@@ -280,7 +288,6 @@ export function createCatStudio({ api, getPrefs, setPref }) {
 
   function setDraftValue(key, value, save = true) {
     draft[key] = value;
-    lastPayloadKey = '';
     updateStudioPreview(true);
     if (save) scheduleSave();
   }
@@ -409,7 +416,6 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     const dataUrl = draft.paintLayers[slot] || '';
     if (api?.updateStudioPaint) Promise.resolve(api.updateStudioPaint(slot, dataUrl)).catch(() => {});
     else sendBrowserPreviewMessage({ type: 'paint', slot, dataUrl });
-    lastPayloadKey = '';
     updateStudioPreview(true);
     saveCustomNow();
     if (layer) layer.dirty = Boolean(draft.paintLayers[slot]);
@@ -778,12 +784,14 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   function render(state) {
     if (!state?.prefs) return;
     prefs = state.prefs;
-    const incoming = normalizeCustom(prefs.customCat);
-    if (stableStringify(incoming) !== stableStringify(draft)) {
-      draft = incoming;
-      history.undo.length = 0; history.redo.length = 0; syncPaintUndoButtons();
-      syncControls(); hydratePaintFromExternal();
-      lastPayloadKey = '';
+    if (!sameConfig(prefs.customCat, lastIncoming)) {
+      lastIncoming = prefs.customCat;
+      const incoming = normalizeCustom(lastIncoming);
+      if (!sameConfig(incoming, draft)) {
+        draft = incoming;
+        history.undo.length = 0; history.redo.length = 0; syncPaintUndoButtons();
+        syncControls(); hydratePaintFromExternal();
+      }
     }
     updateStudioPreview();
   }
@@ -794,6 +802,7 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     if (studioActive) {
       ensureStudioCat(); studioCatApi?.setPreviewPaused?.(false);
       requestAnimationFrame(() => {
+        if (!studioActive) return;
         renderPaintViewport(); updateStudioPreview(true);
         if (api?.openStudioPreview) openStudioPreviewWindow().catch(() => showToast('独立 3D 观察窗暂时无法打开'));
       });

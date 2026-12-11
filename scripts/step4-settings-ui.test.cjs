@@ -26,7 +26,7 @@ test('Step 4(C): 3-layer UI (menu Quick Card + console Desktop Console + wardrob
     assert.ok(consoleHtml.includes(`data-key-switch="${sw}"`), `Missing switch button ${sw}`);
   }
   assert.ok(consoleHtml.includes('id="key-pitch-slider"'));
-  assert.ok(consoleJs.includes('key-pitch-slider'));
+  assert.match(consoleJs, /bindSlider\('key-pitch', 'keyPitch', pitchLabel\)/);
   for (const ms of ['off', 'crisp', 'silent', 'paw', 'bubble', 'musicbox']) {
     assert.ok(consoleHtml.includes(`data-mouse-sound="${ms}"`), `Missing mouse sound ${ms}`);
   }

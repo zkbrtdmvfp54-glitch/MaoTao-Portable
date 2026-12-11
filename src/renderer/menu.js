@@ -20,11 +20,20 @@ const COATS = [
 ];
 
 let currentState = null;
+let draggingScale = false;
 
 const $ = id => document.getElementById(id);
 
 function setPref(key, value) {
   api?.menuCommand?.({ type: 'set', key, value });
+}
+
+function renderScale(percent) {
+  $('quick-scale').value = percent;
+  $('quick-scale-value').value = `${percent}%`;
+  document.querySelectorAll('#seg-scale button').forEach(btn => {
+    btn.classList.toggle('active', Math.round(Number(btn.dataset.scale) * 100) === percent);
+  });
 }
 
 function fmtTime(sec) {
@@ -87,11 +96,7 @@ function render(state) {
   const pct = Math.min(100, Math.round(((w.keyProgress || 0) % 100)));
   $('fish-progress-bar').style.width = `${Math.max(8, pct)}%`;
 
-  // Scale segment
-  const sc = Number(p.scale || 1);
-  document.querySelectorAll('#seg-scale button').forEach(btn => {
-    btn.classList.toggle('active', Math.abs(Number(btn.dataset.scale) - sc) < 0.06);
-  });
+  if (!draggingScale) renderScale(Math.round((p.scale ?? 1) * 100));
 
   // Peripheral mode segment
   const mode = !p.keyboard ? 'cat' : p.gamepadMode === 'gamepad' ? 'gamepad' : 'kb65';
@@ -167,9 +172,26 @@ function bindEvents() {
   // Companion toggle
   $('chk-companion').addEventListener('change', e => setPref('companionEnabled', e.target.checked));
 
-  // Scale segmented
+  const scaleSlider = $('quick-scale');
+  scaleSlider.addEventListener('input', () => {
+    draggingScale = true;
+    renderScale(scaleSlider.valueAsNumber);
+  });
+  scaleSlider.addEventListener('change', () => {
+    draggingScale = false;
+    setPref('scale', scaleSlider.valueAsNumber / 100);
+  });
+  scaleSlider.addEventListener('blur', () => {
+    if (!draggingScale) return;
+    draggingScale = false;
+    renderScale(Math.round((currentState?.prefs?.scale ?? 1) * 100));
+  });
   document.querySelectorAll('#seg-scale button').forEach(btn => {
-    btn.addEventListener('click', () => setPref('scale', Number(btn.dataset.scale)));
+    btn.addEventListener('click', () => {
+      const scale = Number(btn.dataset.scale);
+      renderScale(Math.round(scale * 100));
+      setPref('scale', scale);
+    });
   });
 
   // Mode segmented

@@ -26,8 +26,8 @@ test('startup and switch sound preferences persist with safe defaults', () => {
 test('all switch and sound profiles have distinct generated sound settings', async () => {
   const { KEY_SWITCH_PROFILES } = await import('../src/renderer/audio/SoundManager.js');
   const profiles = Object.values(KEY_SWITCH_PROFILES);
-  assert.equal(profiles.length, 10);
-  assert.equal(new Set(profiles.map(profile => JSON.stringify(profile))).size, 10);
+  assert.equal(profiles.length, 14);
+  assert.equal(new Set(profiles.map(profile => JSON.stringify(profile))).size, profiles.length);
 });
 
 test('edge tuck geometry supports negative monitor coordinates', () => {

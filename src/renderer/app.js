@@ -20,27 +20,84 @@ const FULL_VIEWPORT = { x: 40, y: 18, width: 340, height: 294 };
 const NUMPAD_VIEWPORT = { x: 20, y: 18, width: 380, height: 294 };
 const CAT_VIEWPORT = { x: 150, y: 20, width: 124, height: 262 };
 const DUAL_CAT_VIEWPORT = { x: 144, y: 20, width: 208, height: 262 };
+const STROKE_PAD = 6;
 let activePreferences = null;
 let renderer = null;
-function viewportFor(prefs) {
+let contentBounds = null;
+let nativeLayout = null;
+function legacyViewportFor(prefs) {
   if (!prefs.keyboard) return prefs.companionEnabled ? DUAL_CAT_VIEWPORT : CAT_VIEWPORT;
   return prefs.numpad ? NUMPAD_VIEWPORT : FULL_VIEWPORT;
 }
+function compositionKey(prefs) {
+  return `${prefs.keyboard ? 'k' : '-'}${prefs.numpad ? 'n' : '-'}${prefs.companionEnabled ? 'c' : '-'}`;
+}
+function unionRect(a, b) {
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom)
+  };
+}
+// 雪花层保持原有面积：尺寸沿用旧视口，只在场景里跟随物体居中。
+function snowRectFor(prefs, content) {
+  const legacy = legacyViewportFor(prefs);
+  const cx = content ? (content.left + content.right) / 2 : legacy.x + legacy.width / 2;
+  const cy = content ? (content.top + content.bottom) / 2 : legacy.y + legacy.height / 2;
+  const x = Math.min(Math.max(0, Math.round(cx - legacy.width / 2)), SCENE_WIDTH - legacy.width);
+  const y = Math.min(Math.max(0, Math.round(cy - legacy.height / 2)), SCENE_HEIGHT - legacy.height);
+  return { left: x, top: y, right: x + legacy.width, bottom: y + legacy.height };
+}
+function layoutSnow(prefs, viewport, scale) {
+  const snowLayer = document.querySelector('#pet-snow-layer');
+  if (!snowLayer) return;
+  const rect = snowRectFor(prefs, contentBounds);
+  snowLayer.style.right = 'auto';
+  snowLayer.style.bottom = 'auto';
+  snowLayer.style.left = `${(rect.left - viewport.x) * scale}px`;
+  snowLayer.style.top = `${(rect.top - viewport.y) * scale}px`;
+  snowLayer.style.width = `${(rect.right - rect.left) * scale}px`;
+  snowLayer.style.height = `${(rect.bottom - rect.top) * scale}px`;
+  snowLayer.style.setProperty('--snow-fall-distance', `${(rect.bottom - rect.top) * scale + 10}px`);
+}
+function desiredViewport(prefs) {
+  if (!contentBounds) return legacyViewportFor(prefs);
+  const padded = {
+    left: Math.max(0, Math.floor(contentBounds.left - STROKE_PAD)),
+    top: Math.max(0, Math.floor(contentBounds.top - STROKE_PAD)),
+    right: Math.min(SCENE_WIDTH, Math.ceil(contentBounds.right + STROKE_PAD)),
+    bottom: Math.min(SCENE_HEIGHT, Math.ceil(contentBounds.bottom + STROKE_PAD))
+  };
+  const merged = prefs.snowEnabled ? unionRect(padded, snowRectFor(prefs, contentBounds)) : padded;
+  return { x: merged.left, y: merged.top, width: merged.right - merged.left, height: merged.bottom - merged.top };
+}
 function applyViewport(prefs) {
-  const viewport = viewportFor(prefs);
+  const viewport = nativeLayout?.viewport || legacyViewportFor(prefs);
   const measuredScale = window.innerWidth / viewport.width;
-  const scale = measuredScale >= 0.5 && measuredScale <= 2.5
-    ? measuredScale
-    : Number.isFinite(prefs.scale) ? prefs.scale : 1;
+  const preferenceScale = Number.isFinite(prefs.scale) ? prefs.scale : 1;
+  const scale = api.getPetLayout
+    ? nativeLayout?.scale ?? preferenceScale * (prefs.keyboard ? 1.28 : 1)
+    : measuredScale >= 0.5 && measuredScale <= 2.5 ? measuredScale : preferenceScale;
   scene.style.width = `${SCENE_WIDTH * scale}px`;
   scene.style.height = `${SCENE_HEIGHT * scale}px`;
   scene.style.left = `${-viewport.x * scale}px`;
   scene.style.top = `${-viewport.y * scale}px`;
+  layoutSnow(prefs, viewport, scale);
 }
-window.addEventListener('resize', () => {
+function redrawLayout() {
   if (!activePreferences) return;
   applyViewport(activePreferences);
   renderer?.scale();
+}
+function setNativeLayout(layout) {
+  if (!layout || !Array.isArray(layout.viewport) || !Number.isFinite(layout.scale)) return;
+  const [x, y, width, height] = layout.viewport;
+  nativeLayout = { viewport: { x, y, width, height }, scale: layout.scale };
+  redrawLayout();
+}
+window.addEventListener('resize', () => {
+  if (!api.getPetLayout) redrawLayout();
 });
 let statusTimeout;
 function notify(message) {
@@ -51,7 +108,12 @@ function notify(message) {
 }
 
 async function start() {
-  const [assets, prefs] = await Promise.all([loadAssets(), api.getPreferences()]);
+  const nativeLayoutReady = api.onPetLayout?.(setNativeLayout).then(async () => {
+    const prior = nativeLayout;
+    const layout = await api.getPetLayout();
+    if (nativeLayout === prior) setNativeLayout(layout);
+  }).catch(() => {});
+  const [assets, prefs] = await Promise.all([loadAssets(), api.getPreferences(), nativeLayoutReady]);
   activePreferences = prefs;
   applyViewport(prefs);
   const canvas = document.querySelector('#pet');
@@ -101,8 +163,12 @@ async function start() {
         for (let i = 0; i < 24; i += 1) {
           const flake = document.createElement('span');
           flake.className = 'pet-snowflake';
-          const sz = 3 + (i % 4);
-          flake.style.cssText = `left:${4 + ((i * 17.3) % 92)}%;width:${sz}px;height:${sz}px;animation-duration:${3.4 + (i % 5) * 0.85}s;animation-delay:${-(i * 0.38)}s;`;
+          const pair = Math.floor(i / 2);
+          const sz = 3 + (pair % 4);
+          const offset = 6 + pair * 3.5;
+          const rightSide = i % 2 === 1;
+          const left = rightSide ? 50 + offset : 50 - offset;
+          flake.style.cssText = `left:${left}%;width:${sz}px;height:${sz}px;animation-duration:${3.4 + (i % 5) * 0.85}s;animation-delay:${-(i * 0.38)}s;--snow-drift:${rightSide ? -12 : 12}px;`;
           snowLayer.appendChild(flake);
         }
       }
@@ -168,11 +234,97 @@ async function start() {
     model?.setPreferences(next);
     state.configure(next);
     renderer.scale();
+    scheduleBounds();
     if (updateMask) {
       if (model) refreshMask();
       else api.setHitMask(renderer.silhouette());
     }
   };
+  const measureCanvasBounds = () => {
+    const source = model?.canvas || canvas;
+    if (!source) return null;
+    try {
+      const sample = new OffscreenCanvas(SCENE_WIDTH, SCENE_HEIGHT);
+      const context = sample.getContext('2d', { willReadFrequently: true });
+      model?.renderNow?.();
+      context.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+      context.drawImage(source, 0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+      const data = context.getImageData(0, 0, SCENE_WIDTH, SCENE_HEIGHT).data;
+      let left = SCENE_WIDTH;
+      let top = SCENE_HEIGHT;
+      let right = -1;
+      let bottom = -1;
+      for (let y = 0; y < SCENE_HEIGHT; y += 1) {
+        const row = y * SCENE_WIDTH * 4 + 3;
+        for (let x = 0; x < SCENE_WIDTH; x += 1) {
+          if (data[row + x * 4] < 12) continue;
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          if (y > bottom) bottom = y;
+        }
+      }
+      return right < 0 ? null : { left, top, right: right + 1, bottom: bottom + 1 };
+    } catch {
+      return null;
+    }
+  };
+  const measureOverlayBounds = () => {
+    const sceneRect = scene.getBoundingClientRect();
+    if (sceneRect.width <= 0 || sceneRect.height <= 0) return null;
+    let rect = null;
+    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible')) {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      const next = {
+        left: ((box.left - sceneRect.left) / sceneRect.width) * SCENE_WIDTH,
+        top: ((box.top - sceneRect.top) / sceneRect.height) * SCENE_HEIGHT,
+        right: ((box.right - sceneRect.left) / sceneRect.width) * SCENE_WIDTH,
+        bottom: ((box.bottom - sceneRect.top) / sceneRect.height) * SCENE_HEIGHT
+      };
+      rect = rect ? unionRect(rect, next) : next;
+    }
+    return rect;
+  };
+  let boundsEpochKey = '';
+  let lastReportAt = 0;
+  let lastReported = '';
+  let reporting = false;
+  const refreshBounds = (force = false) => {
+    if (document.hidden) return;
+    const prefs = activePreferences;
+    if (!prefs || !renderer || !api.reportViewport || reporting) return;
+    if (state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
+    const epochKey = `${compositionKey(prefs)}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
+    if (epochKey !== boundsEpochKey) {
+      boundsEpochKey = epochKey;
+      contentBounds = null;
+    }
+    const parts = [measureCanvasBounds(), measureOverlayBounds()].filter(Boolean);
+    if (!parts.length) return;
+    const measured = parts.reduce(unionRect);
+    contentBounds = contentBounds ? unionRect(contentBounds, measured) : measured;
+    applyViewport(prefs);
+    const next = desiredViewport(prefs);
+    const key = compositionKey(prefs);
+    const snowEnabled = Boolean(prefs.snowEnabled);
+    const signature = `${key}|${snowEnabled}|${next.x},${next.y},${next.width},${next.height}`;
+    if (!force && signature === lastReported) return;
+    const now = performance.now();
+    if (!force && now - lastReportAt < 180) return;
+    lastReportAt = now;
+    lastReported = signature;
+    reporting = true;
+    api.reportViewport(key, snowEnabled, next).then(applied => {
+      if (!applied) lastReported = '';
+    }).finally(() => { reporting = false; });
+  };
+  function scheduleBounds() {
+    for (const delay of [0, 350, 1200, 2600]) {
+      setTimeout(() => refreshBounds(delay === 0), delay);
+    }
+  }
+  setInterval(() => refreshBounds(), 2000);
   configure(prefs);
   api.onPreferences(configure);
   api.onOpacity?.(op => {
