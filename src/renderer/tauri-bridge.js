@@ -10,6 +10,12 @@
 
   window.maotao = Object.freeze({
     getPreferences: () => invoke('pet_get_preferences'),
+    reportViewport: (key, rect) => {
+      if (typeof key !== 'string' || !rect) return Promise.resolve(null);
+      const { x, y, width, height } = rect;
+      if (![x, y, width, height].every(Number.isFinite)) return Promise.resolve(null);
+      return invoke('pet_report_viewport', { key, x, y, width, height }).catch(() => null);
+    },
     setHitMask: bytes => {
       if (bytes instanceof Uint8Array && bytes.length === 8925) {
         invoke('pet_set_mask', { mask: Array.from(bytes) }).catch(() => {});
@@ -57,6 +63,7 @@
     updateStudioPreview: payload => invoke('studio_preview_update', { payload }),
     updateStudioPaint: (slot, dataUrl) => invoke('studio_preview_paint', { slot, dataUrl }),
     setStudioPreviewHideFur: hidden => invoke('studio_preview_hide_fur', { hidden: Boolean(hidden) }),
+    onStudioPreviewVisible: callback => on('studio-preview:visible', callback),
     onStudioPreviewUpdate: callback => on('studio-preview:update', callback),
     onStudioPreviewPaint: callback => on('studio-preview:paint', callback),
     onStudioPreviewHideFur: callback => on('studio-preview:hide-fur', callback),

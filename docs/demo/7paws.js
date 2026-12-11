@@ -13,6 +13,13 @@ let gamepadMode = options.gamepadMode || 'auto';
 let gamepadStyle = options.gamepadStyle || 'cream';
 let gamepadDeadzone = Number.isFinite(options.gamepadDeadzone) ? options.gamepadDeadzone : 0.15;
 let lastGamepadAt = -1e9;
+let previousGamepadButtons = new Set();
+let previousGamepadDirection = '';
+const GAMEPAD_FACE_LABELS = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y' };
+const GAMEPAD_DPAD_LABELS = { 12: '↑', 13: '↓', 14: '←', 15: '→' };
+const emitGamepadInput = (label, code) => {
+  window.dispatchEvent(new CustomEvent('maotao:gamepad-input', { detail: { label, code } }));
+};
 const GAMEPAD_PALETTES = {
   cream:    { body: '#faf5ea', grip: '#ede5d5', accent: '#e8a848', rim: '#262320', stick: '#32302d' },
   obsidian: { body: '#23252a', grip: '#191b1f', accent: '#60a5fa', rim: '#0d0e11', stick: '#464a54' },
@@ -5646,21 +5653,50 @@ function frame() {
       const ax2 = Math.abs(gp.axes[2] || 0) > dz ? gp.axes[2] : 0;
       const ax3 = Math.abs(gp.axes[3] || 0) > dz ? gp.axes[3] : 0;
       let anyBtn = false;
+      const pressedButtons = new Set();
       for (const b of gpAbxy) {
         const pressed = Boolean(gp.buttons?.[b.idx]?.pressed);
-        if (pressed) anyBtn = true;
+        if (pressed) {
+          anyBtn = true;
+          pressedButtons.add(b.idx);
+          if (!previousGamepadButtons.has(b.idx)) emitGamepadInput(GAMEPAD_FACE_LABELS[b.idx], `button-${b.idx}`);
+        }
         b.mesh.position.y = b.baseY - (pressed ? 0.026 : 0);
         b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.55 : 0);
       }
+      for (const [index, label] of Object.entries(GAMEPAD_DPAD_LABELS)) {
+        if (!gp.buttons?.[index]?.pressed) continue;
+        anyBtn = true;
+        const id = Number(index);
+        pressedButtons.add(id);
+        if (!previousGamepadButtons.has(id)) emitGamepadInput(label, `dpad-${label}`);
+      }
+      previousGamepadButtons = pressedButtons;
       gpStickL.rotation.z = -ax0 * 0.42;
       gpStickL.rotation.x = ax1 * 0.42;
       gpStickR.rotation.z = -ax2 * 0.42;
       gpStickR.rotation.x = ax3 * 0.42;
+      const stickX = Math.abs(ax0) >= Math.abs(ax2) ? ax0 : ax2;
+      const stickY = Math.abs(ax1) >= Math.abs(ax3) ? ax1 : ax3;
+      let direction = '';
+      if (stickX || stickY) {
+        if (Math.abs(stickX) > Math.abs(stickY) * 1.35) direction = stickX > 0 ? '→' : '←';
+        else if (Math.abs(stickY) > Math.abs(stickX) * 1.35) direction = stickY > 0 ? '↓' : '↑';
+        else direction = `${stickY > 0 ? '↓' : '↑'}${stickX > 0 ? '→' : '←'}`;
+      }
+      if (direction && direction !== previousGamepadDirection) emitGamepadInput(direction, 'stick');
+      previousGamepadDirection = direction;
       if (anyBtn || ax0 || ax1 || ax2 || ax3) {
         lastGamepadAt = t;
         wake(t);
       }
+    } else {
+      previousGamepadButtons = new Set();
+      previousGamepadDirection = '';
     }
+  } else {
+    previousGamepadButtons = new Set();
+    previousGamepadDirection = '';
   }
   if (!gpLive && gamepadGroup.visible) {
     const simActive = t < gpSimUntil;

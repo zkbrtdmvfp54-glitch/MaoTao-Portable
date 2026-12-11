@@ -14,12 +14,14 @@ test('prepare scripts bundle all required web assets without missing relative im
   for (const rel of [
     'dist-web/src/desktop-wardrobe.js',
     'dist-web/src/ui-tokens.css',
-    'dist-web/src/renderer/startup-guard.js',
+    'dist-web/src/renderer/studio-preview.html',
+    'dist-web/src/renderer/studio-preview.js',
+    'dist-web/src/renderer/tauri-bridge.js',
     'dist-web/src/wok/cat-hoods.js',
     'dist-wok-web/src/shared-wardrobe-trial.mjs',
     'dist-wok-web/src/game-window-viewport.mjs',
-    'dist-pizza-web/src/shared-wardrobe-trial.mjs',
-    'dist-pizza-web/src/game-window-viewport.mjs'
+    'dist-pizza-web/src/pizza/index.html',
+    'dist-pizza-web/src/pizza/menu.html'
   ]) {
     assert.equal(fs.existsSync(path.join(ROOT, rel)), true, `Missing bundled file: ${rel}`);
   }
