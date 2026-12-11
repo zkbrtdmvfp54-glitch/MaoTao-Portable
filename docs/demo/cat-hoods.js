@@ -1582,7 +1582,7 @@
     return g;
   });
 
-  // 圣诞星帽子（Wok / Pizza 端头套注册；露耳 + 更大号绿色圣诞帽底 + 圆润立体 Q 版金色五角星）
+  // 圣诞星帽子：露耳的绿色圣诞帽底，搭配圆润的金色五角星。
   def('xmas_star', '圣诞星帽子', false, function (T) {
     var g = new T.Group();
     g.position.set(0, 0.56, 0.04);
@@ -1944,7 +1944,7 @@
   function sync(api) {
     var st = stateOf(api);
     if (!st) return false;
-    var ctx = api.getWokContext ? api.getWokContext() : null;
+    var ctx = api.getCatContext ? api.getCatContext() : null;
     if (!ctx || !ctx.head || !ctx.THREE) return false;
     syncNeck(ctx, st);
     var want = headEnabled(st.requested) && DEFS[st.requested] ? st.requested : null;
@@ -2013,7 +2013,7 @@
     if (typeof origSwitch === 'function') {
       api.switchCoatWithHandover = function (coat) {
         var res = origSwitch.call(api, coat);
-        var ctx = api.getWokContext ? api.getWokContext() : null;
+        var ctx = api.getCatContext ? api.getCatContext() : null;
         if (st.id && ctx && ctx.head) enforce(ctx, st);
         return res;
       };

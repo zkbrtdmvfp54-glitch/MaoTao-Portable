@@ -7,6 +7,7 @@ const offs = [], on = (type, fn, opt) => { window.addEventListener(type, fn, opt
 let dead = false, raf = 0, followKeys = false, standbyMode = false, showKeyLabels = true, lastStrikeAt = -1e9;
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
+const manualPreviewView = previewOnly && Boolean(options.manualPreviewView);
 let previewPaused = Boolean(options.previewPaused);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
@@ -18,25 +19,39 @@ catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(previewOnly ? 29 : 29, 1, 0.1, 100);
-const CAM = previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2), LOOK = previewOnly ? V(0.10, 1.24, 0.02) : V(0, 1.35, 0.45);
+const fullBleed = Boolean(options.fullBleed);
+const webLights = options.webLights ? window.createMaoStudioLights?.(THREE, renderer, scene, { effects: fullBleed, solo: previewOnly }) : null;
+const stageView = { x: 0, y: 0, tx: 0, ty: 0 };
+let accessorySetAt = -Infinity, neckSetAt = -Infinity, webBlush = null;
+const showDeskInPreview = Boolean(options.showDeskInPreview);
+const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
+const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
+const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.24, 0.02) : V(0, 1.35, 0.45);
+const deskStage = Boolean(options.deskStage || showDeskInPreview);
+if (deskStage) {
+  camera.zoom = showDeskInPreview ? 1.0 : 1.19;
+  if (!showDeskInPreview) LOOK.y = 1.12;
+  camera.updateProjectionMatrix();
+}
 // Balanced warm studio fill lighting for 2.5D jewelry & layered accessories; cat fur keeps its signature vector-flat coat.
-scene.add(new THREE.AmbientLight(0xffffff, 0.56));
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
+if (!webLights) scene.add(new THREE.AmbientLight(0xffffff, 0.56));
+if (!webLights) scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
 const headphoneKeyLight = new THREE.DirectionalLight(0xfffcf4, 0.54);
 headphoneKeyLight.position.set(-3.2, 5.2, 6.8);
-scene.add(headphoneKeyLight);
+if (!webLights) scene.add(headphoneKeyLight);
+const studioMat = (parameters, fallback) => webLights ? new THREE.MeshStandardMaterial(parameters) : fallback();
 const VIEW = previewOnly ? new URLSearchParams('') : new URLSearchParams(location.search);
 const flat = color => new THREE.MeshBasicMaterial({ color });
 const back = color => new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
 const litSoft = (color, doubleSide = false) => new THREE.MeshPhongMaterial({ color, specular: 0x3b3530, shininess: 18, side: doubleSide ? THREE.DoubleSide : THREE.FrontSide });
 const litPearl = color => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 92 });
 const litGold = color => new THREE.MeshPhongMaterial({ color, specular: 0xfffce2, shininess: 108 });
-const litGem = color => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 120 });
+const litGem = color => studioMat({ color, roughness: .27, metalness: .39, envMapIntensity: .66 }, () => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 120 }));
 
 /* ---------- materials that a coat preset recolours ---------- */
 const onFace = (color, k) => new THREE.MeshBasicMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k });
-const M = { lid: onFace('#101010', 3), shut: onFace('#8b8f86', 1), mouth: onFace('#4b4440', 3), fur: flat('#101010'), limb: new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true }), patch: flat('#101010'), glove: flat('#fafbfc'), whisker: flat('#ffffff'), line: back('#8b8f86'), eye: onFace('#b9d36b', 1), eyeAlt: onFace('#b9d36b', 1), pupil: onFace('#0b0b0b', 2), nose: onFace('#fffaf0', 3), stripe: new THREE.MeshBasicMaterial({ color: '#101010', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), angry: new THREE.MeshBasicMaterial({ color: '#303030', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), inner: flat('#101010'), tuft: flat('#3b414b'), ruff: flat('#f8fafc'), eyeliner: onFace('#383d44', 2) };
+const irisMat = v => studioMat({ color: v, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: .37, metalness: .04, envMapIntensity: .32, side: THREE.DoubleSide }, () => onFace(v, 1));
+const M = { lid: onFace('#101010', 3), shut: onFace('#8b8f86', 1), mouth: onFace('#4b4440', 3), fur: flat('#101010'), limb: new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true }), patch: flat('#101010'), glove: flat('#fafbfc'), whisker: flat('#ffffff'), line: back('#8b8f86'), eye: irisMat('#b9d36b'), eyeAlt: irisMat('#b9d36b'), pupil: onFace('#0b0b0b', 2), nose: onFace('#fffaf0', 3), stripe: new THREE.MeshBasicMaterial({ color: '#101010', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), angry: new THREE.MeshBasicMaterial({ color: '#303030', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), inner: flat('#101010'), tuft: flat('#3b414b'), ruff: flat('#f8fafc'), eyeliner: onFace('#383d44', 2) };
 let showWhiskersPref = options.showWhiskers !== false;
 const PAW_GLOVES = { auto: null, white: '#f7f6f0', black: '#202024', pink: '#f7c9d3' };
 let pawGlovesPref = PAW_GLOVES[options.pawGloves] ? options.pawGloves : 'auto';
@@ -168,7 +183,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     const wx = DESK_DX + (7.5 - (spec.uStart + spec.uWidth / 2)) * KB.unit;
     const wz = KB.z0 + (totalRows - (spec.rowY + span / 2)) * KB.unit;
     const baseColor = baseColorFor(spec.code, spec.uWidth, spec.accent);
-    const mesh = new THREE.Mesh(roundedSlab(kw - 0.054, kd - 0.054, 0.028, 0.032), flat('#fbfbf3'));
+    const mesh = new THREE.Mesh(roundedSlab(kw - 0.054, kd - 0.054, 0.028, 0.032), studioMat({ color: '#fbfbf3', roughness: .57, metalness: .08, emissive: '#e5a35c', emissiveIntensity: 0, envMapIntensity: .37 }, () => flat('#fbfbf3')));
     mesh.geometry.translate(0, 0.015, 0);
     const skirt = new THREE.Mesh(roundedSlab(kw - 0.022, kd - 0.022, 0.034, 0.062), flat('#d5d1c2'));
     skirt.geometry.translate(0, -0.045, 0);
@@ -648,7 +663,7 @@ const halfD = y => (frontZ(y) - backZ(y)) / 2, midZ = y => (frontZ(y) + backZ(y)
 const upper = new THREE.Group(); cat.add(upper);            // chest and head lean; the feet and tail stay put
 const torso = new THREE.Group(); upper.add(torso);
 let NECK_W = 1, SHOULDER_W = 1, builtNeck = -1;
-const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide })); torso.add(bodyMesh); M.body = bodyMesh.material;
+const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), studioMat({ color: 0x101010, side: THREE.DoubleSide, roughness: .91, envMapIntensity: .29 }, () => new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide }))); torso.add(bodyMesh); M.body = bodyMesh.material;
 let bodyFurShells = [];
 function buildBody() {
   if (builtNeck === NECK_W + SHOULDER_W * 100) return; builtNeck = NECK_W + SHOULDER_W * 100; bodyMesh.geometry.dispose();
@@ -969,7 +984,8 @@ upper.matrixAutoUpdate = false;                              // the chest leans 
 const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(headFix);   // undoes the shear so the head keeps its shape
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
 const TEX = 512, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; return { c, g: c.getContext('2d'), t: new THREE.CanvasTexture(c) }; };
-const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t }); M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
+const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = studioMat({ map: headTex.t, roughness: .93, envMapIntensity: .27 }, () => new THREE.MeshBasicMaterial({ map: headTex.t }));
+if (webLights) headTex.t.encoding = bodyTex.t.encoding = THREE.sRGBEncoding; M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
 baseTexSnapshots.body.width = baseTexSnapshots.body.height = TEX;
@@ -1588,7 +1604,7 @@ let wizardHaloRing = null;
   accessoriesGroup.add(retro); accessoryMap.retro = retro;
 
   // 3. 招财铃铛项圈 (bell — unsheared planar-cel spherical 3D charm suspended cleanly from collar anchor)
-  const bell = new THREE.Group(); bell.position.set(0, 1.72, 0.04);
+  const bell = new THREE.Group(); bell.position.set(0, 1.58, 0.12);
   const strapMat = flat('#e04a42');
   const bellTexCanvas = document.createElement('canvas');
   bellTexCanvas.width = 128; bellTexCanvas.height = 128;
@@ -1615,12 +1631,12 @@ let wizardHaloRing = null;
   const bellGold = new THREE.MeshBasicMaterial({ map: bellTex });
   const bellBrassMat = flat('#e7a81c'), bellBandMat = flat('#ba760b'), bellDark = flat('#2e1c0e');
   registerTint('bell', strapMat, '#e04a42', 0, 'neck');
-  const collarTorus = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.052, 16, 36), strapMat);
+  const collarTorus = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.052, 16, 36), strapMat);
   collarTorus.rotation.x = Math.PI * 0.52; collarTorus.scale.set(1.06, 0.88, 1);
-  const collarRim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.068, 12, 36), back('#362312'));
+  const collarRim = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.068, 12, 36), back('#362312'));
   collarRim.rotation.x = Math.PI * 0.52; collarRim.scale.set(1.06, 0.88, 1);
   const bellAnchor = new THREE.Object3D();
-  bellAnchor.position.set(0, -0.155, 0.725);
+  bellAnchor.position.set(0, -0.12, 0.82);
   bell.add(collarTorus, collarRim, bellAnchor);
   bell.userData.anchor = bellAnchor;
 
@@ -1681,14 +1697,14 @@ let wizardHaloRing = null;
   accessoriesGroup.add(fish); accessoryMap.fish = fish;
 
   // 5. 暖冬小红围巾 (scarf — attached to torso neck)
-  const scarf = new THREE.Group(); scarf.position.set(0, 1.66, 0.04);
+  const scarf = new THREE.Group(); scarf.position.set(0, 1.50, 0.12);
   const scarfMat = flat('#d6453d'), scarfStripeMat = flat('#f7efe2');
   registerTint('scarf', scarfMat, '#d6453d', 0, 'neck');
-  const scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.165, 16, 36), scarfMat);
+  const scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.145, 16, 36), scarfMat);
   scarfWrap.rotation.x = Math.PI * 0.52; scarfWrap.scale.set(1.08, 0.90, 1.0);
-  const scarfWrapRim = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.185, 14, 36), back('#4a1c1a'));
+  const scarfWrapRim = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.16, 14, 36), back('#4a1c1a'));
   scarfWrapRim.rotation.x = Math.PI * 0.52; scarfWrapRim.scale.set(1.08, 0.90, 1.0);
-  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.34, 0.58); tailPanel.rotation.set(-0.22, 0.18, 0.22);
+  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.30, 0.74); tailPanel.rotation.set(-0.22, 0.18, 0.22);
   const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.09), scarfMat);
   const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.565, 0.115), back('#4a1c1a'));
   const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.14;
@@ -1930,16 +1946,16 @@ let wizardHaloRing = null;
   accessoriesGroup.add(dizzy); accessoryMap.dizzy = dizzy;
 
   // 13. 优雅小领结 (bowtie — attached to torso neck)
-  const bowtie = new THREE.Group(); bowtie.position.set(0, 1.70, 0.04);
+  const bowtie = new THREE.Group(); bowtie.position.set(0, 1.52, 0.12);
   const bowMat = flat('#d9483b'), bowKnotMat = flat('#b53328'), bowRim = back('#331b18');
   registerTint('bowtie', bowMat, '#d9483b', 0, 'neck');
   registerTint('bowtie', bowKnotMat, '#b53328', 0.22, 'neck');
-  const bowBand = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.042, 14, 34), bowKnotMat);
+  const bowBand = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.042, 14, 34), bowKnotMat);
   bowBand.rotation.x = Math.PI * 0.52; bowBand.scale.set(1.06, 0.88, 1);
-  const bowBandRim = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.058, 12, 34), bowRim);
+  const bowBandRim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.058, 12, 34), bowRim);
   bowBandRim.rotation.x = Math.PI * 0.52; bowBandRim.scale.set(1.06, 0.88, 1);
   bowtie.add(bowBand, bowBandRim);
-  const bowFront = new THREE.Group(); bowFront.position.set(0, -0.02, 0.66);
+  const bowFront = new THREE.Group(); bowFront.position.set(0, -0.02, 0.78);
   const wingG = new THREE.SphereGeometry(0.145, 16, 12);
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(wingG, bowMat);
@@ -3243,6 +3259,7 @@ function setAccessory(id) {
     stageEl.dataset.accessory = currentAccessory;
     return;
   }
+  if (manualPreviewView && currentAccessory !== id) accessorySetAt = performance.now();
   currentAccessory = (accessoryMap[id] || id === 'headphones') ? id : 'none';
   syncHeadwear();
   stageEl.dataset.accessory = currentAccessory;
@@ -3252,6 +3269,7 @@ function setAccessoryColor(id) {
   applySlotTint('head', currentAccessoryColor);
 }
 function setNeckAccessory(id) {
+  if (manualPreviewView && currentNeckAccessory !== id) neckSetAt = performance.now();
   currentNeckAccessory = NECK_ACCESSORIES.has(id) ? id : 'none';
   syncHeadwear();
   stageEl.dataset.neckAccessory = currentNeckAccessory;
@@ -3374,6 +3392,7 @@ function fillPatch(mesh, cx, cy, rx, ry, turn, lift, clipTop = Infinity, clipCur
     onHead(cx + ax * lx, cy + by * ly, cz + az * lx + bz * ly, lift, pos, 1 + (r - 1) * PS + k);
   }
   pos.needsUpdate = true;
+  if (mesh.material.isMeshStandardMaterial) mesh.geometry.computeVertexNormals();
 }
 const nose = makePatch(M.nose, 6);
 // Soft radial-feathered KeyCat-style oval cheek blushes positioned snugly below outer eye corners.
@@ -4059,6 +4078,11 @@ function applyEyeColor(c = currentCoat) {
   const preset = EYE_PRESETS[currentEyeColor];
   M.eye.color.set(preset ? preset[0] : (c.eye || '#b9d36b'));
   M.eyeAlt.color.set(preset ? preset[1] : (c.eyeAlt || c.eye || '#b9d36b'));
+  if (webLights && (currentEyeColor === 'gold' || (currentEyeColor === 'auto' && c.id === 'silvertabby'))) {
+    // Keep the iris amber under the softboxes and ACES highlight rolloff.
+    M.eye.color.set('#d79427');
+    M.eyeAlt.color.copy(M.eye.color);
+  }
   stageEl.dataset.eyeColor = currentEyeColor;
 }
 const WALLS = [['浅色桌面', 'transparent', '#e9ebb6'], ['深色桌面', '#1f2226', '#454c57'], ['蓝色桌面', '#2f5d8a', '#454c57'], ['照片桌面', 'linear-gradient(135deg,#3b2f4a,#b8693f 55%,#e9c46a)', '#454c57']];
@@ -4266,6 +4290,7 @@ function keyDown(code, t = performance.now()) {
   const k = keys.get(keyCode); let side, x, z;
   const spaceSide = t - S.lastMouse < 1600 ? (MOUSE_PAW === 'L' ? 'R' : 'L') : 'L';
   side = code === 'Space:second' ? (spaceSide === 'L' ? 'R' : 'L') : code === 'Space' ? spaceSide : pawFor(code);
+  if (deskStage) side = S.lastSide === 'L' ? 'R' : 'L';
   if (k) { x = k.x; z = k.z; if (code === 'Space' || code === 'Space:second') x += (side === 'L' ? -1 : 1) * 0.3; } else { x = (side === 'L' ? -1 : 1) * 0.8; z = KB.z0 + 0.55; }
   S.down.set(code, side); strike(side, x, z, t, k); paws[side].held = 1;
 }
@@ -4298,12 +4323,14 @@ const stopDemo = () => { if (!demo) return; demo = false; $('btnDemo').textConte
 let lastPointer = null;
 on('pointermove', e => {
   if (previewOnly) {
+    if (manualPreviewView) return;
     if (previewDrag) {
       S.spin += (e.clientX - previewDrag.x) * 0.015;
       previewDrag.x = e.clientX;
     }
     return;
   }
+  if (deskStage) return;
   const r = stageEl.getBoundingClientRect(), pointer = { x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 };
   setPointerTarget(pointer.x, pointer.y);
   if (e.pointerType === 'touch') return;
@@ -4330,7 +4357,7 @@ const onHeadAt = e => { if (!stageEl.contains(e.target) || (e.target.closest && 
 on('pointerdown', e => {
   if (e.button !== 0) return;
   if (previewOnly) {
-    if (stageEl.contains(e.target)) previewDrag = { x: e.clientX };
+    if (!manualPreviewView && stageEl.contains(e.target)) previewDrag = { x: e.clientX };
     return;
   }
   const t = performance.now(), side = onHeadAt(e); if (side) { wake(t); S.pet = true; S.petSide = side; S.happyUntil = 1e15; return; }
@@ -5232,6 +5259,7 @@ function frame() {
       if (!S.edgePeek) S.edgePeekSide = null;
     }
   }
+  const warmth = webLights?.update(t, reduceMotion ? 1 : ease(4), focusMode, reduceMotion) || 0;
   const edgePeekBlend = S.edgePeekBlend || 0;
   const peekDirection = S.edgePeekSide === 'left' ? -1 : S.edgePeekSide === 'right' ? 1 : 0;
   runDemo(t);
@@ -5266,10 +5294,37 @@ function frame() {
 
   if (dead || previewPaused) { raf = 0; return; }
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
-  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = previewOnly ? 29 : (w / h < 1 ? 38 : 31); camera.updateProjectionMatrix(); }
+  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
+    if (fullBleed) {
+      const compact = w < 750;
+      camera.zoom = compact ? .86 : 1.13;
+      camera.setViewOffset(w, h, compact ? 0 : -w * .212, compact ? -h * .159 : -h * .015, w, h);
+    }
+    camera.updateProjectionMatrix();
+  }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
   if (S.spinning) { S.spin += dt * 2.4; if (S.spin >= Math.PI * 2) { S.spin = 0; S.spinning = false; } }
-  camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z); camera.lookAt(LOOK);
+  if (manualPreviewView) {
+    studioPitch += (previewView.pitch - studioPitch) * ease(12);
+    studioZoom += (previewView.zoom - studioZoom) * ease(12);
+    const pitch = Math.atan2(CAM.y - LOOK.y, CAM.z) + studioPitch;
+    const distance = Math.hypot(CAM.y - LOOK.y, CAM.z) / studioZoom;
+    camera.position.set(0, LOOK.y + Math.sin(pitch) * distance, Math.cos(pitch) * distance);
+    if (previewView.spin) previewView.yaw += dt * .48;
+    studioOrbitYaw += (previewView.yaw - studioOrbitYaw) * (reduceMotion ? 1 : ease(15));
+  } else {
+    camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z);
+  }
+  if (fullBleed) {
+    stageView.x += (stageView.tx - stageView.x) * ease(7);
+    stageView.y += (stageView.ty - stageView.y) * ease(7);
+    camera.position.x += stageView.x;
+    camera.position.y += stageView.y;
+  }
+  camera.lookAt(LOOK);
 
   // keys
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
@@ -5280,6 +5335,7 @@ function frame() {
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
+    if (webLights) k.mesh.material.emissiveIntensity = warmth * .11 + k.glow * .17;
     if (keyboardNeon) {
       const hue = (((t * 0.00018) + (k.ox || 0) * 0.16 + (k.z || 0) * 0.12) % 1 + 1) % 1;
       neonColor.setHSL(hue, 0.92, 0.62);
@@ -5318,7 +5374,7 @@ function frame() {
   const hl = S.handoverLow || 0;
   const loaf = S.loaf, squat = 1 - 0.52 * loaf - 0.16 * S.low - 0.275 * hl;       // asleep / handover low-settle smooth continuous morph
   const fl = coatFlags(currentCoat);
-  const hideDesk = previewOnly || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
+  const hideDesk = (previewOnly && !showDeskInPreview) || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
   activeLayout.group.visible = showKeyboard && !hideDesk;
   mouseGroup.visible = showMousePref && !hideDesk;
   coffeeMug.visible = showKeyboard && showMugPref && !hideDesk;
@@ -5407,6 +5463,11 @@ function frame() {
       });
     }
   }
+  if (manualPreviewView && !reduceMotion) {
+    const drop = since => since >= .85 ? 0 : .38 * Math.exp(-since * 7) * Math.cos(since * 14);
+    accessoriesGroup.position.y = headphones.position.y = drop((t - accessorySetAt) / 1000);
+    neckAccessoriesGroup.position.y = drop((t - neckSetAt) / 1000);
+  }
   if (previewOnly && typeof studioOrbitYaw === 'number') {
     cat.rotation.y = studioOrbitYaw;
   }
@@ -5479,15 +5540,17 @@ function frame() {
 
   // head
   const happy = t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
+  if (fullBleed) {
+    const petAge = (t - stagePetAt) / 620;
+    const squash = !reduceMotion && petAge < 1 ? Math.sin(petAge * Math.PI * 2.15) * (1 - petAge) * .10 : 0;
+    head.scale.set(P.headSize * P.headW * (1 + squash * .42), P.headSize * P.headH * (1 - squash), P.headSize);
+  }
   const pointerStale = Boolean(S.pointer) && (t - S.lastPointerMove >= POINTER_STARE_TIMEOUT_MS);
   const curiousTarget = (!asleep && S.anger < 0.2 && t < S.curiousUntil) ? 1 : 0;
   S.curious = (S.curious || 0) + (curiousTarget - (S.curious || 0)) * ease(12);
   const startIdleAct = (forced = null) => {
-    const idlePool = wokHook
-      ? ['tilt', 'ear', 'slowBlink', 'look', 'tail']
-      : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'wash', 'yawn'];
+    const idlePool = ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'wash', 'yawn'];
     const pick = forced || idlePool[Math.floor(Math.random() * idlePool.length)];
-    if (wokHook && (pick === 'wash' || pick === 'stretch' || pick === 'loaf')) return;
     const dur = pick === 'tilt' ? 1850
       : pick === 'ear' ? 460
       : pick === 'slowBlink' ? 1450
@@ -5523,9 +5586,9 @@ function frame() {
     startIdleAct();
   }
   if (S.act && (t > S.actUntil || (playingNow ? (typing || asleep || happy) : !calm))) S.act = null;
-  const looking = typing && t - S.lastKey < 1000;
+  const looking = typing && t - S.lastKey < 1000 && (!deskStage || S.down.size > 0);
   const mouseMoving = t - S.lastPointerMove < POINTER_IDLE_MS;
-  const typingDirection = typing && !mouseMoving && S.hasKeyAim;
+  const typingDirection = (deskStage ? looking : typing) && !mouseMoving && S.hasKeyAim;
   // Yarn ball and butterfly always win gaze whenever visible; otherwise moving/recent cursor wins (until 10s idle timeout).
   const watchYarn = yarn.visible && !asleep;
   const watchButterfly = butterfly.visible && !asleep;
@@ -5662,7 +5725,7 @@ function frame() {
     ears[1].rotation.y = S.earYR;
     ears[0].rotation.x = ears[1].rotation.x = -0.28 * fast + 0.15 * drag - 0.36 * airplane + S.nod * 0.12 + idlePitch + curiousPerk - 0.18 * yawn;
   }
-  const restingBlush = fl.blushEnabled ? (currentCoat?.blushStrength ?? 0.42) : 0;
+  const restingBlush = webBlush ?? (fl.blushEnabled ? (currentCoat?.blushStrength ?? 0.42) : 0);
   const blushTarget = asleep ? 0 : (happy || licking) ? Math.max(0.88, restingBlush) : yawning ? Math.max(restingBlush, yawn * 0.72) : restingBlush;
   S.blush = (S.blush === undefined ? restingBlush : S.blush) + (blushTarget - (S.blush === undefined ? restingBlush : S.blush)) * ease(10);
   const showBlush = S.blush > 0.02;
@@ -5865,11 +5928,7 @@ function frame() {
       p.pos.y += Math.sin(progress * Math.PI) * 0.14;
     } else {
       if (!p.landed) land(p, t);
-      if (wokTargets[side]) {
-        p.mode = 'wok';
-        p.pos.lerp(wokTargets[side], ease(26));
-      }
-      else if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
+      if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
       else if (side === MOUSE_PAW && mouseOn && since > STRIKE + 110) {
         p.mode = 'mouse';
         // Aim at the mouse shell's centre, place the paw sole on its top, then convert into the scaled cat space.
@@ -5941,14 +6000,15 @@ function frame() {
     shoulderW.copy(SHOULDER[side]); shoulderW.x += sx * shoulderW.y - 0.14 * loaf; shoulderW.z += fwd * shoulderW.y + 0.12 * loaf; shoulderW.y = shoulderW.y * (1 - fwd * fwd * 0.35) * squat + breath * 0.02 + bounce * 0.06; drawLimb(p, shoulderW, t);
   }
 
-  if (wokHook) wokHook(t, dt);
   updateCompanion(t, asleep, angry, happy, edgePeekBlend);
   renderer.render(scene, camera);
   stageEl.dataset.toyVisible = yarn.visible ? 'true' : 'false';
   stageEl.dataset.idleAct = handover.active ? 'handover' : (S.act || (asleep ? 'sleep' : 'none'));
   stageEl.dataset.handover = handover.active ? handover.stage : 'none';
-  const nosePoint = projectNose();
-  stageEl.dataset.nosePoint = `${nosePoint.x.toFixed(1)},${nosePoint.y.toFixed(1)}`;
+  if (!manualPreviewView) {
+    const nosePoint = projectNose();
+    stageEl.dataset.nosePoint = `${nosePoint.x.toFixed(1)},${nosePoint.y.toFixed(1)}`;
+  }
   // Labels above the keys that were hit.
   zzz.classList.toggle('visible', asleep);
   S.chips = S.chips.filter(c => { const out = c.gone ? (t - c.gone) / 240 : 0; if (out >= 1) { c.el.remove(); return false; }
@@ -5958,8 +6018,10 @@ function frame() {
 const coatIndex = id => Math.max(0, COATS.findIndex(c => c.id === id));
 const bellPosTmp = V(0, 0, 0);
 let studioOrbitYaw = 0;
-let wokHook = null;
-const wokTargets = { L: null, R: null };
+let stagePetAt = -Infinity;
+let studioPitch = 0;
+let studioZoom = 1;
+const previewView = { yaw: 0, pitch: 0, zoom: 1, spin: false };
 const companion = { enabled: Boolean(options.companionEnabled), coatId: options.companionCoat || 'calico', furLength: options.companionFurLength || 'auto', walker: null };
 function rebuildCompanion() {
   if (companion.walker) { companion.walker.dispose(); companion.walker = null; }
@@ -6064,6 +6126,10 @@ return {
   },
   setPointerNdc(x, y) {
     setPointerTarget(x, y);
+  },
+  clearPointer() {
+    S.pointer = null;
+    S.autoIdleTriggered = false;
   },
   setLayout(id) {
     applyLayout(id);
@@ -6214,12 +6280,25 @@ return {
   setOrbitYaw(rad) {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
   },
-  setWokBridge(cb) {
-    wokHook = typeof cb === 'function' ? cb : null;
-    if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
+  setWebLighting(night) { webLights?.setNight(night); },
+  setWebSnow(on) { webLights?.setSnow(on); },
+  setStageParallax(x, y) {
+    stageView.tx = reduceMotion ? 0 : clamp(x, -1.25, 1.25);
+    stageView.ty = reduceMotion ? 0 : clamp(y, -.82, .82);
   },
-  getWokContext() {
-    return { THREE, scene, camera, cat, paws, head, torso, S, wokTargets, wake };
+  setWebBlush(value) { webBlush = Number.isFinite(value) ? clamp(value, 0, 1) : null; },
+  setPreviewView(view) {
+    if (!manualPreviewView) return;
+    if (Number.isFinite(view.yaw)) previewView.yaw = view.yaw;
+    if (Number.isFinite(view.pitch)) previewView.pitch = clamp(view.pitch, -.29, 1.22);
+    if (Number.isFinite(view.zoom)) previewView.zoom = clamp(view.zoom, .65, 1.65);
+    if (typeof view.spin === 'boolean') previewView.spin = view.spin;
+  },
+  getPreviewView() {
+    return { ...previewView };
+  },
+  getCatContext() {
+    return { THREE, scene, camera, cat, paws, head, torso, S, wake };
   },
   slowBlink() {
     const t = performance.now();
@@ -6297,6 +6376,8 @@ return {
     syncHeadwear();
   },
   petHappy(durationMs = 1900) {
+    stagePetAt = performance.now();
+    if (webLights && fullBleed) webLights.spark(head.getWorldPosition(tmpGoal));
     const t = performance.now();
     wake(t);
     S.anger = 0;
@@ -6485,6 +6566,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); renderer.dispose(); },
+  destroy() { cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
 };
 };

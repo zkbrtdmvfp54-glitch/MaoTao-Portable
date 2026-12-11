@@ -3,228 +3,300 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>毛桃桌面宠物 · MaoTao Desk — 屏幕一角，安静陪你</title>
-<meta name="description" content="极简 3D 桌面陪伴小猫，八款花色与双猫接班动画、实时键鼠联动、番茄专注耳机与全身体钟摆物理。开源免费，支持 Windows / macOS / 麒麟 Linux。">
+<title>小猫键盘 · 毛桃桌宠 — 陪你敲下每一次灵感</title>
+<meta name="description" content="小猫键盘（毛桃桌宠）是一只陪你敲下灵感的高清 3D 桌面小猫。纯本地运行，不记录打字内容，轻量陪伴 Windows、macOS 与 Linux。">
+<meta name="theme-color" content="#F7F4EE">
+<link rel="icon" type="image/svg+xml" href="./assets/maotao-mark.svg">
+<meta property="og:title" content="小猫键盘 · 毛桃桌宠">
+<meta property="og:description" content="陪你敲下每一次灵感的高清桌面小猫。纯本地离线，轻量低耗。">
+<meta property="og:type" content="website">
 <style>
   :root {
-    --bg: #faf6ee;
-    --surface: #f3ede1;
-    --surface-2: #ebe3d3;
-    --card: #fffdf9;
-    --dark: #171614;
+    color-scheme: light;
+    --bg: #F7F4EE;
+    --surface: #F3EFE8;
+    --surface-2: #ECE6DC;
+    --card: #FFFFFF;
+    --glass: rgba(255, 255, 255, 0.82);
+    --dark: #161513;
     --dark-soft: #262420;
-    --ink: #191816;
-    --ink-soft: #4e4840;
-    --ink-muted: #7d7367;
-    --line: rgba(25, 24, 22, 0.09);
-    --line-strong: rgba(25, 24, 22, 0.16);
-    --accent: #e07e26;
-    --accent-soft: rgba(224, 126, 38, 0.12);
-    --green: #4c7d60;
-    --radius-xl: 28px;
+    --ink: #181715;
+    --ink-soft: #44413B;
+    --ink-muted: #6E6A63;
+    --line: #EAE3D8;
+    --line-strong: #DFD5C6;
+    --accent: #C9732A;
+    --accent-soft: #FDF3E3;
+    --green: #45765B;
+    --radius-xl: 24px;
     --radius-lg: 20px;
     --radius-md: 14px;
-    --shadow-soft: 0 14px 40px rgba(25, 24, 22, 0.06);
-    --shadow-pop: 0 22px 54px rgba(25, 24, 22, 0.14);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --shadow-soft: 0 18px 48px rgba(73, 57, 36, 0.055), 0 2px 8px rgba(73, 57, 36, 0.025);
+    --shadow-pop: 0 20px 48px rgba(73, 57, 36, 0.12), 0 4px 12px rgba(73, 57, 36, 0.045);
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: 100px; }
   body {
     margin: 0;
-    background: var(--bg);
+    background: radial-gradient(ellipse at 82% 0%, rgba(201, 115, 42, 0.055), transparent 30rem), var(--bg);
     color: var(--ink);
-    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", Inter, -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
     line-height: 1.6;
   }
   a { color: inherit; }
+  button, a, select { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+    outline: 3px solid rgba(201, 115, 42, 0.42);
+    outline-offset: 3px;
+  }
+  button { font: inherit; }
+  .num, [data-version], .version-pill, .release-date, .key-total { font-variant-numeric: tabular-nums; }
 
-  /* Top Nav */
+  /* Floating pill navigation */
   .nav-wrap {
     position: sticky;
-    top: 0;
+    top: 12px;
     z-index: 40;
-    background: rgba(250, 246, 238, 0.86);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(25, 24, 22, 0.05);
+    padding: 12px 0 0;
+    pointer-events: none;
   }
   .nav {
-    max-width: 1120px;
+    width: min(1240px, calc(100% - 48px));
+    min-height: 66px;
     margin: 0 auto;
-    height: 64px;
-    padding: 0 24px;
+    padding: 8px 10px 8px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 18px;
+    border: 1px solid rgba(234, 227, 216, 0.92);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 12px 36px rgba(73, 57, 36, 0.065), 0 1px 2px rgba(73, 57, 36, 0.04);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    pointer-events: auto;
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     text-decoration: none;
     font-weight: 800;
-    font-size: 15px;
+    font-size: 14px;
     letter-spacing: -0.01em;
+    white-space: nowrap;
   }
   .brand-icon {
     width: 30px;
     height: 30px;
-    border-radius: 9px;
+    border-radius: 10px;
     background: var(--ink);
     display: grid;
     place-items: center;
     color: #fff;
     flex-shrink: 0;
   }
-  .brand-sub {
-    font-weight: 600;
-    color: var(--ink-muted);
-    font-size: 13px;
+  .brand-copy { display: grid; line-height: 1.15; gap: 3px; }
+  .brand-sub { font-weight: 600; color: var(--ink-muted); font-size: 11px; }
+  .nav-identity { display: inline-flex; align-items: center; gap: 15px; min-width: 0; }
+  .version-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border: 1px solid #EEDFCB;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: #8D531E;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color 160ms var(--ease), background 160ms var(--ease), transform 160ms var(--ease);
   }
+  .version-pill:hover { border-color: #DDB98E; background: #FFF0D6; transform: translateY(-1px); }
+  .version-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .nav-links {
     display: flex;
     align-items: center;
-    gap: 26px;
-    font-size: 13.5px;
+    gap: clamp(16px, 2.2vw, 30px);
+    font-size: 13px;
     font-weight: 600;
     color: var(--ink-soft);
   }
-  .nav-links a { text-decoration: none; transition: color 120ms; }
+  .nav-links a { text-decoration: none; transition: color 160ms var(--ease); white-space: nowrap; }
   .nav-links a:hover { color: var(--ink); }
   .nav-cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 36px;
-    padding: 0 18px;
+    min-height: 44px;
+    padding: 0 19px;
     border-radius: 999px;
     background: var(--ink);
     color: #fff !important;
     font-size: 13px;
     font-weight: 700;
-    transition: transform 140ms, opacity 140ms;
-  }
-  .nav-cta:hover { opacity: 0.9; transform: translateY(-1px); }
-
-  /* Product Switcher */
-  .product-switcher-wrap {
-    max-width: 1120px;
-    margin: 12px auto 0;
-    padding: 0 24px;
-    display: flex;
-    justify-content: center;
-  }
-  .product-switcher {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-  .product-switcher a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 0 15px;
-    border-radius: 999px;
     text-decoration: none;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--ink-soft);
-    transition: background-color 160ms, color 160ms, transform 140ms;
+    white-space: nowrap;
+    transition: transform 160ms var(--ease), background 160ms var(--ease);
   }
-  .product-switcher a:hover { background: var(--card); color: var(--ink); }
-  .product-switcher a[aria-current="page"] { background: var(--ink); color: #fffdf9; }
-  .product-switcher svg { width: 15px; height: 15px; flex-shrink: 0; }
-  .product-note { opacity: 0.72; font-size: 11px; font-weight: 600; }
-
-  /* Parallel CatsWok Banner */
-  .parallel-card {
-    margin-top: 20px;
-    padding: 24px 28px;
-    border-radius: var(--radius-xl);
-    background: var(--card);
-    border: 1px solid var(--line-strong);
-    box-shadow: var(--shadow-soft);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-  }
-  .parallel-meta { max-width: 600px; }
-  .parallel-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--amber-soft);
-    color: #9e5f14;
-    font-size: 11.5px;
-    font-weight: 800;
-    margin-bottom: 8px;
-  }
-  .parallel-meta h3 { margin: 0 0 6px; font-size: 20px; font-weight: 850; letter-spacing: -0.02em; }
-  .parallel-meta p { margin: 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.65; }
-  .parallel-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .parallel-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 44px;
-    padding: 0 20px;
-    border-radius: 12px;
-    font-size: 13.5px;
-    font-weight: 800;
-    text-decoration: none;
-    transition: transform 140ms, opacity 140ms;
-  }
-  .parallel-btn:hover { transform: translateY(-1px); opacity: 0.92; }
-  .parallel-btn-dark { background: var(--ink); color: #fff; }
-  .parallel-btn-soft { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
+  .nav-cta:hover { background: #302E2A; transform: translateY(-1px); }
+  .nav-cta:active, .cta-primary:active, .keycap:active, .dock-btn:active, .chip-btn:active { transform: scale(0.97); }
 
   /* Hero Interactive 3D Stage */
   .hero {
-    max-width: 1040px;
+    max-width: 1320px;
     margin: 0 auto;
-    padding: 40px 24px 56px;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    padding: 64px 24px 74px;
   }
-  .hero-badge {
+  .hero-layout {
+    display: grid;
+    grid-template-columns: minmax(310px, 0.82fr) minmax(0, 1.18fr);
+    align-items: center;
+    gap: clamp(28px, 4.2vw, 60px);
+  }
+  .hero-copy { max-width: 480px; min-width: 0; padding: 18px 0; }
+  .hero-copy h1 {
+    margin: 0 0 18px;
+    font-size: clamp(40px, 5vw, 66px);
+    font-weight: 850;
+    letter-spacing: -0.055em;
+    line-height: 1.1;
+  }
+  .hero-copy h1 span { color: var(--accent); }
+  .hero-sub {
+    margin: 0;
+    max-width: 420px;
+    font-size: clamp(15px, 1.35vw, 17px);
+    line-height: 1.8;
+    color: var(--ink-muted);
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 27px; scroll-margin-top: 108px; }
+  .cta-primary, .cta-secondary {
+    min-height: 50px;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 5px 13px;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 19px;
     border-radius: 999px;
-    background: var(--surface);
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--ink-soft);
-    margin-bottom: 18px;
+    font-size: 13.5px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: transform 160ms var(--ease), background 160ms var(--ease), border-color 160ms var(--ease);
   }
-  .hero-badge i {
-    width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block;
+  .cta-primary { background: var(--dark); color: white; box-shadow: 0 8px 18px rgba(22, 21, 19, 0.12); }
+  .cta-primary:hover { background: #302E2A; transform: translateY(-2px); }
+  .cta-label { color: white; white-space: nowrap; }
+  .hero-version-badge { padding: 4px 7px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; font-size: 10px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .cta-secondary { border: 1px solid var(--line-strong); background: var(--glass); color: var(--ink); }
+  .cta-secondary:hover { border-color: #C9732A; background: white; transform: translateY(-2px); }
+  .hero-trust { display: flex; flex-wrap: wrap; gap: 9px 18px; margin-top: 18px; color: var(--ink-muted); font-size: 11.5px; font-weight: 650; }
+  .hero-trust span { display: inline-flex; align-items: center; gap: 6px; }
+  .hero-trust span::before { content: "✓"; color: var(--green); font-weight: 900; }
+  .hero-demo { width: 100%; min-width: 0; }
+  .stage-card {
+    width: min(100%, 660px);
+    margin-left: auto;
+    padding: 14px 16px 13px;
+    border: 1px solid var(--line);
+    border-radius: 28px;
+    background: radial-gradient(ellipse at 52% 46%, rgba(255,255,255,.9), rgba(253,250,244,.82) 65%), #F3EEE5;
+    box-shadow: 0 24px 60px rgba(73, 57, 36, 0.075), 0 2px 8px rgba(73, 57, 36, 0.025);
   }
-  .hero h1 {
-    margin: 0 0 12px;
-    font-size: clamp(36px, 6vw, 56px);
-    font-weight: 900;
-    letter-spacing: -0.035em;
-    line-height: 1.12;
+  .stage-topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .stage-topline { padding: 2px 4px 0; color: var(--ink-muted); font-size: 11px; font-weight: 700; }
+  .stage-online { display: inline-flex; align-items: center; gap: 7px; }
+  .stage-online::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .stage-status { padding: 4px 9px; border-radius: 999px; background: var(--accent-soft); color: #8D531E; font-variant-numeric: tabular-nums; }
+  .preview-keyboard { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 3px 1px; }
+  .preview-keys { display: flex; align-items: end; gap: 6px; }
+  .keycap {
+    min-width: 34px; height: 34px; padding: 0 9px;
+    border: 1px solid #D8D0C4; border-bottom-width: 3px; border-radius: 9px;
+    background: linear-gradient(#fff, #F6F2EB); color: var(--ink-soft);
+    font-size: 11px; font-weight: 800; cursor: pointer;
+    transition: transform 120ms var(--ease), border-color 120ms var(--ease), background 120ms var(--ease);
   }
-  .hero-sub {
-    margin: 0 auto 14px;
-    max-width: 520px;
-    font-size: 15px;
-    color: var(--ink-muted);
+  .keycap:hover { border-color: #C9732A; background: #FFF8EE; }
+  .keycap.is-pressed { transform: translateY(2px); border-bottom-width: 1px; background: #FDF3E3; }
+  .keycap.space { min-width: 78px; font-size: 10px; }
+  .preview-count { color: var(--ink); font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .platform-line { margin-top: 20px; color: var(--ink-muted); font-size: 11.5px; }
+  .platform-line a { color: var(--ink-soft); text-decoration-color: #CFC4B4; text-underline-offset: 3px; margin-left: 10px; }
+  .platform-line a:hover { color: var(--accent); }
+  .hero h1, .hero-sub { text-align: left; }
+  .hero-sub { margin: 0; }
+  .hero-demo .stage-shell { margin-top: 4px; margin-bottom: 8px; }
+  .hero-demo .stage-shell { width: min(100%, 560px); max-width: 100%; aspect-ratio: 420 / 340; margin-inline: auto; }
+  .stage-fallback { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: opacity 220ms var(--ease); }
+  .stage-fallback[hidden] { display: none; }
+  #pet-stage { z-index: 1; }
+  .stage-toast { z-index: 3; }
+  .hero-demo .dock-wrap { margin-top: 11px; }
+  .hero-demo .dock { max-width: 100%; }
+  .hero-demo .popover { width: 100%; }
+  .web-customizer-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
+  .web-customizer-tools { min-width: 0; }
+  .web-customizer-tools .web-studio-pane { min-height: 205px; }
+  .web-photo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; }
+  .web-photo-controls select { min-height: 30px; }
+  .web-photo-controls input[type="file"] { min-width: 0; max-width: 100%; color: var(--ink-muted); font-size: 10px; }
+  .studio-label { display: block; color: var(--ink-soft); font-size: 11px; font-weight: 800; }
+  .custom-selects { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .web-studio-tab { min-height: 31px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .web-studio-tab.active { border-color: var(--dark); background: var(--dark); color: white; }
+  .web-pat-item input { accent-color: var(--accent); }
+  .web-photo-controls button, .studio-action { min-height: 31px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: white; color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .studio-action { margin-top: 10px; background: var(--dark); color: white; border-color: var(--dark); }
+  .web-customizer-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .web-customizer-actions button { min-height: 32px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 999px; background: white; color: var(--ink); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .web-customizer-actions .studio-action { margin-top: 0; background: var(--dark); color: white; border-color: var(--dark); }
+  .no-select { user-select: none; }
+  @media (max-width: 980px) {
+    .hero-layout { grid-template-columns: minmax(280px, .82fr) minmax(0, 1.18fr); gap: 28px; }
+  }
+  @media (max-width: 740px) {
+    .nav { width: min(100% - 28px, 620px); }
+    .nav-wrap { top: 8px; padding-top: 8px; }
+    .nav { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 9px; padding: 8px 10px; min-height: 60px; border-radius: 22px; }
+    .nav-identity { grid-column: 1; grid-row: 1; gap: 8px; }
+    .brand { gap: 7px; font-size: 12px; }
+    .brand-icon { width: 28px; height: 28px; }
+    .brand-sub { display: none; }
+    .version-pill { gap: 5px; padding: 6px 8px; font-size: 10px; }
+    .nav-links { grid-column: 1 / -1; grid-row: 2; justify-content: space-around; gap: 10px; padding: 4px 0 2px; font-size: 11.5px; }
+    .nav-cta { grid-column: 2; grid-row: 1; min-height: 36px; padding: 0 12px; font-size: 11px; }
+    .hero { padding: 37px 14px 48px; }
+    .hero-layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .hero-copy { max-width: 560px; padding: 0; }
+    .hero-copy h1 { font-size: clamp(39px, 10vw, 54px); }
+    .hero-sub { max-width: 520px; font-size: 14px; }
+    .hero-actions { margin-top: 20px; }
+    .hero-demo { width: 100%; }
+    .stage-card { width: 100%; max-width: 100%; padding: 11px 10px; border-radius: 22px; }
+    .hero-demo .stage-shell { width: min(100%, 430px); }
+    .preview-keyboard { flex-wrap: wrap; }
+
+    .hero-demo .dock { display: flex; width: 100%; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; border-radius: 17px; }
+    .hero-demo .dock-btn { flex: 0 0 auto; }
+    .web-customizer-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 420px) {
+    .nav { grid-template-columns: minmax(0, 1fr) auto; }
+    .brand-copy strong { max-width: 106px; overflow: hidden; text-overflow: ellipsis; }
+    .nav-identity { min-width: 0; }
+    .version-pill { justify-self: start; }
+    .nav-links { grid-column: 1 / -1; gap: clamp(11px, 4vw, 18px); font-size: 10.5px; }
+    .hero { padding-inline: 12px; }
+    .hero-trust { gap: 7px 11px; font-size: 10.5px; }
+    .cta-primary, .cta-secondary { min-height: 46px; padding-inline: 14px; font-size: 12px; }
+    .platform-line { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
+    .platform-line a { margin-left: 0; }
   }
 
   .stage-shell {
@@ -668,841 +740,462 @@
     background: var(--surface); cursor: crosshair; display: block; margin: 6px 0;
   }
 
-  /* Sections */
-  .section {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: 64px 24px;
-  }
-  .eyebrow-num {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--ink-muted);
-    letter-spacing: 0.06em;
-    margin-bottom: 10px;
-  }
-  .sec-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 18px;
-    margin-bottom: 28px;
-  }
-  .sec-head h2 {
-    margin: 0;
-    font-size: clamp(26px, 4vw, 38px);
-    font-weight: 900;
-    letter-spacing: -0.03em;
-    line-height: 1.18;
-  }
-  .sec-head p {
-    margin: 0;
-    max-width: 420px;
-    font-size: 14.5px;
-    color: var(--ink-soft);
-  }
+  /* Bento product matrix */
+  .section { width: min(1240px, calc(100% - 48px)); margin: 0 auto; padding: 54px 0 72px; scroll-margin-top: 92px; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 25px; }
+  .section-label { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 9px; color: var(--accent); font-size: 11.5px; font-weight: 800; }
+  .section-label::before { content: ""; width: 18px; height: 1px; background: currentColor; }
+  .section-head h2 { max-width: 760px; margin: 0; font-size: clamp(27px, 3.4vw, 42px); line-height: 1.16; letter-spacing: -0.04em; font-weight: 820; }
+  .section-head p { max-width: 350px; margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 1.7; }
+  .bento-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(190px, auto); gap: 14px; }
+  .bento-card { position: relative; overflow: hidden; min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--glass); box-shadow: var(--shadow-soft); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .bento-card:hover { border-color: var(--line-strong); }
+  .bento-card h3 { margin: 4px 0 7px; font-size: 18px; line-height: 1.3; letter-spacing: -0.025em; font-weight: 800; }
+  .bento-card p { margin: 0; color: var(--ink-muted); font-size: 12.5px; line-height: 1.7; }
+  .keyboard-card { grid-column: span 7; grid-row: span 1; min-height: 286px; background: #FBF8F2; }
+  .coat-card { grid-column: span 5; min-height: 286px; }
+  .focus-card, .notes-card, .states-card { grid-column: span 4; min-height: 218px; }
+  .offline-card { grid-column: span 12; min-height: 180px; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 28px; background: #F1ECE3; }
 
-  /* 01 Feature Showcase Card */
-  .feature-box {
-    background: var(--surface);
-    border-radius: var(--radius-xl);
-    padding: 32px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 36px;
-  }
-  .feat-item h3 {
-    margin: 10px 0 6px;
-    font-size: 18px;
-    font-weight: 800;
-    letter-spacing: -0.015em;
-  }
-  .feat-item p {
-    margin: 0;
-    font-size: 14px;
-    color: var(--ink-soft);
-    line-height: 1.7;
-  }
-  .swatch-row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    flex-wrap: wrap;
-  }
-  .swatch-dot {
-    width: 16px; height: 16px; border-radius: 50%;
-    border: 1.5px solid rgba(25, 24, 22, 0.16);
-    cursor: pointer;
-    transition: transform 140ms;
-    padding: 0;
-  }
-  .swatch-dot:hover { transform: scale(1.2); }
-  .accent-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin-top: 10px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--accent);
-    text-decoration: none;
-    cursor: pointer;
-    background: none;
-    border: none;
-    padding: 0;
-    font-family: inherit;
-  }
+
+  .keyboard-card .card-copy { position: relative; z-index: 1; max-width: 320px; }
+  .swatch-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .swatch-dot { width: 25px; height: 25px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(24,23,21,.15); cursor: pointer; transition: transform 150ms var(--ease), box-shadow 150ms var(--ease); padding: 0; }
+  .swatch-dot:hover { transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent); }
+  .accent-link { display: inline-flex; align-items: center; margin-top: 13px; color: #9C5C22; font-size: 11.5px; font-weight: 800; text-decoration: none; cursor: pointer; background: none; border: 0; padding: 0; font-family: inherit; }
   .accent-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .feat-tag {
-    display: inline-block;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--ink-muted);
-    background: rgba(255, 253, 249, 0.8);
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-  }
+  .bento-visual { display: flex; align-items: center; justify-content: center; min-height: 92px; margin-top: 16px; }
+  .focus-strip { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 15px; background: var(--dark); color: #fff; }
+  .focus-strip strong { font-size: 23px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .focus-strip span { color: rgba(255,255,255,.64); font-size: 10px; }
+  .focus-toggle { min-height: 32px; padding: 0 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: #fff; color: var(--ink); font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .focus-toggle:hover { background: var(--accent-soft); }
 
-  /* 02 Download Dual Cards */
-  .dl-grid {
-    display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 22px;
-    align-items: stretch;
-  }
-  .dl-card {
-    border-radius: var(--radius-xl);
-    padding: 30px 30px 28px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .dl-card.light {
-    background: var(--card);
-    border: 1px solid var(--line-strong);
-    box-shadow: var(--shadow-soft);
-  }
-  .dl-card.dark {
-    background: var(--dark);
-    color: #faf6ee;
-    box-shadow: 0 20px 46px rgba(23, 22, 20, 0.18);
-  }
-  .card-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-  .card-title { font-size: 20px; font-weight: 800; margin: 0; }
-  .pill-badge {
-    font-size: 12px;
-    font-weight: 700;
-    padding: 4px 11px;
-    border-radius: 999px;
-  }
-  .light .pill-badge { background: var(--surface); color: var(--ink-soft); }
-  .dark .pill-badge { background: rgba(224, 126, 38, 0.2); color: #f5a65b; }
-  .price-row {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-  .price-num { font-size: 36px; font-weight: 900; letter-spacing: -0.03em; line-height: 1; }
-  .price-sub { font-size: 13px; color: var(--ink-muted); }
-  .dark .price-sub { color: rgba(250, 246, 238, 0.65); }
 
-  .route-switch {
-    display: inline-flex;
-    padding: 3px;
-    gap: 3px;
-    border-radius: 999px;
-    background: var(--surface);
-    margin-bottom: 14px;
-  }
-  .route-btn {
-    border: none;
-    background: transparent;
-    color: var(--ink-soft);
-    font-family: inherit;
-    font-size: 12.5px;
-    font-weight: 700;
-    padding: 6px 14px;
-    border-radius: 999px;
-    cursor: pointer;
-    transition: background 120ms, color 120ms;
-  }
-  .route-btn.active { background: var(--ink); color: #fff; }
 
-  .cta-main {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 50px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: #fff;
-    text-decoration: none;
-    font-size: 15.5px;
-    font-weight: 800;
-    transition: transform 140ms, opacity 140ms;
-  }
-  .cta-main:hover { opacity: 0.92; transform: translateY(-1px); }
-  .cta-amber {
-    background: var(--accent);
-    color: #fff;
-  }
-  .sub-meta {
-    margin: 10px 0 18px;
-    font-size: 12.5px;
-    color: var(--ink-muted);
-    text-align: center;
-  }
-  .alt-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-  }
-  .alt-btn {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 12px;
-    border-radius: 11px;
-    background: var(--surface);
-    text-decoration: none;
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--ink-soft);
-    transition: background 120ms, color 120ms;
-  }
-  .alt-btn:hover { background: var(--surface-2); color: var(--ink); }
-  .alt-btn span { font-size: 11px; color: var(--ink-muted); font-weight: 600; }
+  .state-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .state-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 29px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 999px; background: #fff; color: var(--ink-soft); font-size: 10px; font-weight: 700; cursor: pointer; transition: background 140ms var(--ease), border-color 140ms var(--ease); }
+  .state-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #C8C0B4; }
+  .state-pill[aria-pressed="true"] { background: var(--accent-soft); border-color: #E2C6A6; color: #89521F; }
+  .state-pill[aria-pressed="true"]::before { background: var(--accent); }
+  .offline-layout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .offline-item { display: flex; align-items: start; gap: 10px; padding: 13px; border: 1px solid rgba(223,213,198,.8); border-radius: 15px; background: rgba(255,255,255,.72); }
+  .offline-icon { display: grid; place-items: center; flex: 0 0 29px; width: 29px; height: 29px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 900; }
+  .offline-item strong { display: block; margin-bottom: 3px; font-size: 11.5px; }
+  .offline-item span { display: block; color: var(--ink-muted); font-size: 10.5px; line-height: 1.5; }
 
-  .bullet-list {
-    list-style: none;
-    margin: 8px 0 22px;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
-    font-size: 13.5px;
-    color: rgba(250, 246, 238, 0.88);
-  }
-  .bullet-list li {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .bullet-list li::before {
-    content: "";
-    width: 6px; height: 6px; border-radius: 50%;
-    background: var(--accent);
-    margin-top: 8px;
-    flex-shrink: 0;
-  }
+  /* Version and release timeline */
+  .changelog { padding-top: 28px; }
+  .release-panel { display: grid; grid-template-columns: minmax(230px, .72fr) minmax(0, 1.28fr); gap: 22px; padding: clamp(20px, 3vw, 34px); border: 1px solid var(--line); border-radius: 27px; background: #fff; box-shadow: var(--shadow-soft); }
+  .release-current { padding-right: 20px; border-right: 1px solid var(--line); }
+  .release-tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: var(--accent-soft); color: #8D531E; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .release-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .release-current h3 { margin: 15px 0 6px; font-size: clamp(21px, 2.3vw, 28px); letter-spacing: -.03em; line-height: 1.25; }
+  .release-date { color: var(--ink-muted); font-size: 11px; }
+  .release-list { padding: 2px 0 0; margin: 0; list-style: none; }
+  .release-list li { position: relative; padding: 0 0 13px 19px; color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
+  .release-list li:last-child { padding-bottom: 0; }
+  .release-list li::before { content: ""; position: absolute; left: 0; top: 8px; width: 7px; height: 7px; border: 2px solid #E2B985; border-radius: 50%; background: #FFF9EF; }
+  .history-title { margin: 30px 0 12px; font-size: 14px; font-weight: 800; }
+  .release-history { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .history-item { padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.68); }
+  .history-item header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .history-item strong { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .history-item time { color: var(--ink-muted); font-size: 10px; }
+  .history-item p { margin: 0; color: var(--ink-soft); font-size: 11.5px; }
+  .release-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; color: var(--ink-muted); font-size: 11px; }
+  .release-footer a { display: inline-flex; align-items: center; min-height: 37px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 999px; background: white; color: var(--ink); font-weight: 750; text-decoration: none; }
+  .release-footer a:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .release-status { color: var(--ink-muted); font-size: 10px; }
 
-  /* Coming Soon Banner (Custom Service & Upcoming Characters) */
-  .soon-grid {
-    margin-top: 22px;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
+  /* Quiet footer */
+  footer { width: min(1240px, calc(100% - 48px)); margin: 16px auto 0; padding: 24px 0 36px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; color: var(--ink-muted); font-size: 11px; }
+  .footer-brand strong { display: block; color: var(--ink); font-size: 12px; letter-spacing: .04em; }
+  .footer-brand span { display: block; margin-top: 2px; }
+  .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 17px; }
+  .foot-links a { text-decoration: none; font-weight: 650; }
+  .foot-links a:hover { color: var(--accent); }
+  .footer-meta { text-align: right; font-variant-numeric: tabular-nums; }
+  .reveal { opacity: 0; transform: translateY(12px); transition: opacity 620ms var(--ease), transform 620ms var(--ease); }
+  .reveal.is-visible { opacity: 1; transform: none; }
+  @media (max-width: 900px) {
+    .section { width: min(100% - 36px, 760px); padding: 44px 0 58px; }
+    .section-head { align-items: start; flex-direction: column; gap: 10px; }
+    .section-head p { max-width: 540px; }
+    .keyboard-card { grid-column: span 7; }
+    .coat-card { grid-column: span 5; }
+    .focus-card, .notes-card, .states-card { grid-column: span 4; }
+    .offline-card { grid-template-columns: 1fr; gap: 18px; }
   }
-  .soon-card {
-    background: var(--surface);
-    border: 1px dashed var(--line-strong);
-    border-radius: var(--radius-lg);
-    padding: 22px 24px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .soon-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .soon-card h3 {
-    margin: 0;
-    font-size: 16.5px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-  }
-  .soon-pill {
-    font-size: 11.5px;
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    white-space: nowrap;
-  }
-  .soon-card p {
-    margin: 0;
-    font-size: 13.5px;
-    color: var(--ink-soft);
-    line-height: 1.65;
-  }
+  @media (max-width: 640px) {
+    .section { width: min(100% - 28px, 520px); padding: 36px 0 47px; }
+    .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(190px, auto); gap: 10px; }
+    .bento-card { padding: 16px; border-radius: 19px; }
+    .bento-card h3 { font-size: 15px; }
+    .bento-card p { font-size: 11.5px; }
+    .keyboard-card { grid-column: span 2; min-height: 250px; }
+    .coat-card { grid-column: span 2; min-height: 190px; }
+    .focus-card, .notes-card, .states-card { grid-column: span 1; min-height: 205px; }
+    .offline-card { grid-column: span 2; }
 
-  /* 03 Privacy Asymmetric 2-Column */
-  .split-sec {
-    display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
-    gap: 40px;
-    align-items: start;
+    .offline-layout { grid-template-columns: 1fr; }
+    .release-panel { grid-template-columns: 1fr; gap: 16px; padding: 18px; border-radius: 21px; }
+    .release-current { padding: 0 0 15px; border: 0; border-bottom: 1px solid var(--line); }
+    .release-history { grid-template-columns: 1fr; }
+    .release-footer { align-items: start; flex-direction: column; }
+    footer { width: min(100% - 28px, 520px); grid-template-columns: 1fr auto; gap: 13px; padding-bottom: 28px; }
+    .foot-links { grid-column: 1 / -1; grid-row: 2; justify-content: start; gap: 14px; }
+    .footer-meta { align-self: start; }
   }
-  .split-sec h2 {
-    margin: 0 0 12px;
-    font-size: clamp(26px, 3.8vw, 36px);
-    font-weight: 900;
-    letter-spacing: -0.03em;
-    line-height: 1.2;
+  @media (max-width: 390px) {
+    .focus-card, .notes-card, .states-card { grid-column: span 2; min-height: 170px; }
+    .hero-copy h1 { font-size: 38px; }
+    .hero-actions { gap: 8px; }
+    .hero-demo .dock-btn { padding: 7px 10px; font-size: 11.5px; }
   }
-  .split-sec .intro {
-    margin: 0;
-    font-size: 14.5px;
-    color: var(--ink-soft);
-  }
-  .rule-list { display: flex; flex-direction: column; }
-  .rule-item {
-    display: grid;
-    grid-template-columns: 38px 1fr;
-    gap: 12px;
-    padding: 18px 0;
-    border-top: 1px solid var(--line);
-  }
-  .rule-item:last-child { border-bottom: 1px solid var(--line); }
-  .rule-num {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink-muted);
-    padding-top: 2px;
-  }
-  .rule-item strong { display: block; font-size: 15px; margin-bottom: 4px; }
-  .rule-item p { margin: 0; font-size: 13.5px; color: var(--ink-soft); }
-
-  /* 04 FAQ Accordion */
-  .faq-list { display: flex; flex-direction: column; }
-  .faq-item {
-    border-top: 1px solid var(--line);
-  }
-  .faq-item:last-child { border-bottom: 1px solid var(--line); }
-  .faq-item summary {
-    list-style: none;
-    cursor: pointer;
-    padding: 18px 0;
-    display: grid;
-    grid-template-columns: 36px 1fr 20px;
-    gap: 10px;
-    align-items: center;
-    font-size: 15px;
-    font-weight: 700;
-  }
-  .faq-item summary::-webkit-details-marker { display: none; }
-  .faq-plus {
-    font-size: 18px;
-    font-weight: 400;
-    color: var(--ink-muted);
-    text-align: right;
-    transition: transform 160ms;
-  }
-  .faq-item[open] .faq-plus { transform: rotate(45deg); color: var(--ink); }
-  .faq-body {
-    padding: 0 0 18px 46px;
-    font-size: 13.5px;
-    color: var(--ink-soft);
-    line-height: 1.75;
-  }
-  .code-copy {
-    margin-top: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: var(--surface);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    word-break: break-all;
-  }
-  .copy-btn {
-    border: 1px solid var(--line-strong);
-    background: var(--card);
-    color: var(--ink);
-    border-radius: 7px;
-    padding: 4px 10px;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  kbd {
-    display: inline-block;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  /* Footer */
-  footer {
-    max-width: 1080px;
-    margin: 24px auto 0;
-    padding: 26px 24px 44px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    font-size: 13px;
-    color: var(--ink-muted);
-  }
-  .foot-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 18px;
-  }
-  .foot-links a { text-decoration: none; font-weight: 600; }
-  .foot-links a:hover { color: var(--ink); }
-
-  @media (max-width: 820px) {
-    .nav-links a:not(.nav-cta) { display: none; }
-    .feature-box, .dl-grid, .split-sec, .soon-grid { grid-template-columns: 1fr; }
-    .feature-box { padding: 24px 20px; }
-    .dl-card { padding: 24px 20px; }
-    .alt-grid { grid-template-columns: 1fr; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    .reveal { opacity: 1; transform: none; }
   }
 </style>
+<link rel="stylesheet" href="./flagship.css">
+<link rel="stylesheet" href="./workbench.css">
+<link rel="stylesheet" href="./editorial.css">
 </head>
 <body id="top">
 
 <header class="nav-wrap">
-  <nav class="nav">
-    <a class="brand" href="#top">
+  <nav class="nav" aria-label="主导航">
+    <div class="nav-identity"><a class="brand" href="#top">
       <span class="brand-icon" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
           <path d="M5 10L6.5 4.5L10.5 7.5C11.4 7.2 12.6 7.2 13.5 7.5L17.5 4.5L19 10C19.6 11.1 20 12.5 20 14C20 17.8 16.6 20 12 20C7.4 20 4 17.8 4 14C4 12.5 4.4 11.1 5 10Z" fill="#fff"/>
-          <circle cx="9.2" cy="13.5" r="1.5" fill="#191816"/>
-          <circle cx="14.8" cy="13.5" r="1.5" fill="#191816"/>
+          <circle cx="9.2" cy="13.5" r="1.5" fill="#181715"/><circle cx="14.8" cy="13.5" r="1.5" fill="#181715"/>
         </svg>
       </span>
-      <span>毛桃桌面宠物</span>
-      <span class="brand-sub">MaoTao Desk</span>
+      <span class="brand-copy"><strong>MAOTAO DESK</strong></span>
     </a>
-    <div class="nav-links">
-      <a href="#features">特色与花色</a>
-      <a href="#privacy">隐私承诺</a>
-      <a href="#faq">常见问题</a>
-      <a href="#download" class="nav-cta">免费下载</a>
     </div>
+    <div class="nav-links">
+      <a href="#studio">3D 工坊</a><a href="#sandbox">桌面实测</a><a href="#changelog">更新日志</a>
+    </div>
+    <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a></div>
   </nav>
 </header>
 
-<nav class="product-switcher-wrap" aria-label="毛桃桌面产品">
-  <div class="product-switcher">
-    <a href="index.html" aria-current="page">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 11.2 5.5 5l4 3.2a7.8 7.8 0 0 1 5 0L18.5 5l1.5 6.2c.6 5.1-2.6 8.4-8 8.4s-8.6-3.3-8-8.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9" cy="13" r=".8" fill="currentColor"/><circle cx="15" cy="13" r=".8" fill="currentColor"/></svg>
-      <span>键盘小猫</span><span class="product-note">桌面陪伴</span>
-    </a>
-    <a href="wok.html">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 15c0-4 2.8-7 7-7s7 3 7 7M4 15h16M8 18h8M9 5c1-1 2-1 3 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>猫猫炒菜</span><span class="product-note">独立桌面版</span>
-    </a>
-    <a href="pizza.html">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 21 20H3L12 3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="9" cy="16" r="1" fill="currentColor"/><circle cx="15" cy="16" r="1" fill="currentColor"/></svg>
-      <span>猫猫烤披萨</span><span class="product-note">独立桌面版</span>
-    </a>
-  </div>
-</nav>
-
-<section class="hero">
-  <div class="hero-badge"><i></i><span id="ver">毛桃桌面宠物 · 开源免费 · 离线零联网</span></div>
-  <h1>屏幕一角，安静陪你。</h1>
-  <p class="hero-sub">直接敲键盘打字、摸摸脑袋、按住拎起左右甩动，或切换花色看双猫「老吴」接班。</p>
-
-  <div class="stage-shell" id="stage-shell" title="轻点摸摸头，按住可拎起小猫左右甩动，或直接敲键盘打字">
-    <div id="pet-stage"></div>
-    <div class="stage-toast" id="stage-toast"></div>
-  </div>
-
-  <div class="dock-wrap" id="dock-wrap">
-    <div class="dock" role="toolbar" aria-label="小猫互动控制栏">
-      <button class="dock-btn" type="button" data-pop="pop-coat">
-        <span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span>
-        <span>花色</span>
-      </button>
-      <button class="dock-btn" type="button" data-pop="pop-wardrobe">
-        <span>🎀 衣柜</span>
-      </button>
-      <button class="dock-btn" type="button" data-pop="pop-interact">互动与专注</button>
-      <button class="dock-btn" type="button" data-pop="pop-custom">自定义</button>
-    </div>
-
-    <!-- Popover: Coat Switcher -->
-    <div class="popover" id="pop-coat" role="dialog" aria-label="切换花色">
-      <div class="pop-title">
-        <span>选择小猫花色 (12 款 + 捏猫)</span>
-        <span class="pop-hint">切换触发双猫接班 ✨</span>
-      </div>
-      <div class="web-coat-grid" id="coat-pills"></div>
-    </div>
-
-    <!-- Popover: Interact & Focus -->
-    <div class="popover" id="pop-interact" role="dialog" aria-label="互动与专注">
-      <div class="pop-title">
-        <span>互动动作与专注模式</span>
-        <span class="pop-hint" id="focus-status">待机中</span>
-      </div>
-      <div class="pill-grid">
-        <button class="chip-btn" type="button" data-act="focus" id="btn-focus">🎧 专注耳机 (25:00)</button>
-        <button class="chip-btn" type="button" data-act="pet">💕 摸摸头</button>
-        <button class="chip-btn" type="button" data-act="tilt">🥺 好奇歪头</button>
-        <button class="chip-btn" type="button" data-act="ear">👂 抖动耳朵</button>
-        <button class="chip-btn" type="button" data-act="slowBlink">😽 慢眨眼</button>
-        <button class="chip-btn" type="button" data-act="yawn">🥱 打哈欠</button>
-        <button class="chip-btn" type="button" data-act="anger">💢 惹生气</button>
-        <button class="chip-btn" type="button" data-act="yarn">🧶 玩毛线球</button>
-        <button class="chip-btn" type="button" data-act="butterfly">🦋 捉蝴蝶</button>
-        <button class="chip-btn" type="button" data-act="wash">🐾 舔爪洗脸</button>
-        <button class="chip-btn" type="button" data-act="sleep" id="btn-sleep">🌙 侧躺睡觉</button>
-      </div>
-    </div>
-
-    <!-- Popover: Dried-Fish Wardrobe -->
-    <div class="popover" id="pop-wardrobe" role="dialog" aria-label="试穿衣柜">
-      <div class="pop-title">
-        <span>试穿衣柜（头饰 + 颈饰可叠戴）</span>
-        <span class="pop-hint">官网免费试穿 · 点击即戴</span>
-      </div>
-      <div class="web-w-tabs">
-        <button class="web-w-tab active" type="button" data-web-wtab="head">🎩 头饰</button>
-        <button class="web-w-tab" type="button" data-web-wtab="neck">🎀 颈部</button>
-        <button class="web-w-tab" type="button" data-web-wtab="desk">⌨️ 桌面</button>
-      </div>
-      <div class="web-w-grid" id="web-w-grid"></div>
-    </div>
-
-    <!-- Popover: Customize -->
-    <div class="popover" id="pop-custom" role="dialog" aria-label="自定义外观">
-      <div class="pop-title">
-        <span>外观与键鼠自定义</span>
-        <span class="pop-hint">实时生效（头饰/颈饰/键鼠请点「🎀 衣柜」）</span>
-      </div>
-      <div class="ctrl-row">
-        <span>毛长 &amp; 眼部高光</span>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
-          <select id="sel-furlen">
-            <option value="auto" selected>毛长：跟随</option>
-            <option value="short">短毛</option>
-            <option value="long">长毛</option>
-          </select>
-          <select id="sel-eyehl">
-            <option value="sparkle" selected>高光：闪亮</option>
-            <option value="classic">经典</option>
-            <option value="none">无高光</option>
-          </select>
+<main>
+  <section class="hero" id="preview">
+    <div class="hero-layout">
+      <div class="hero-copy">
+        <p class="technical hero-spec">MAOTAO DESK · EDITION 01</p>
+        <h1>小猫键盘</h1>
+        <p class="hero-line">你敲一下，它抬一爪。</p>
+        <p class="hero-sub">一只会跟着你敲键、能亲手上色的 3D 桌面小猫。</p>
+        <div class="hero-actions" id="download">
+          <a class="cta-primary" id="hero-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest" data-fallback-download>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+            <span class="cta-label">立即下载 Windows 版</span><span class="hero-version-badge" id="hero-version" data-version>v2.1.11</span>
+          </a>
+        </div>
+        <div class="hero-trust" aria-label="产品特性">
+          <span>纯本地离线</span><span>不记录打字内容</span><span>轻量低耗</span>
+        </div>
+        <div class="platform-line"><span>其他版本</span>
+          <a id="download-mac" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest">macOS Apple 芯片</a>
+          <a id="download-mac-intel" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest">macOS Intel</a>
+          <a id="download-linux" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest">Linux AppImage</a>
         </div>
       </div>
-      <div class="ctrl-row">
-        <span>神态 &amp; 鼠标皮肤</span>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;">
-          <select id="sel-eyestyle">
-            <option value="auto" selected>神态：跟随皮肤</option>
-            <option value="cat">灵动猫瞳</option>
-            <option value="ring">极简空心环</option>
-            <option value="round">圆溜大眼</option>
-            <option value="slit">高冷竖瞳</option>
-            <option value="sleepy">慵懒半眯眼</option>
-            <option value="star">星星眼</option>
-          </select>
-          <select id="sel-mousestyle">
-            <option value="classic" selected>鼠标：经典</option>
-            <option value="cheese">奶酪小老鼠</option>
-            <option value="ladybug">荷叶小瓢虫</option>
-            <option value="orange">水润小橘子</option>
-            <option value="bone">奶酥小骨头</option>
-            <option value="seed">香脆大瓜子</option>
-            <option value="gift">圣诞礼盒</option>
-          </select>
-        </div>
-      </div>
-      <div class="toggle-pills">
-        <button class="chip-btn" type="button" id="tog-xmas-bundle">🎄 圣诞限定全套</button>
-        <button class="chip-btn" type="button" id="tog-numpad">98% 数字键盘</button>
-        <button class="chip-btn active" type="button" id="tog-leftmouse">左手鼠标</button>
-        <button class="chip-btn" type="button" id="tog-neon">🌈 键盘霓虹灯</button>
-        <button class="chip-btn active" type="button" id="tog-mug">☕ 咖啡杯</button>
-        <button class="chip-btn" type="button" id="tog-companion">🐱 陪伴二猫</button>
-        <button class="chip-btn" type="button" id="tog-comp-fur">✨ 陪伴毛长：跟随</button>
-        <button class="chip-btn" type="button" id="tog-privacy">隐私模式</button>
-        <button class="chip-btn active" type="button" id="tog-sound">🔊 音效开启</button>
-      </div>
-    </div>
-  </div>
-</section>
 
-<section class="section" id="features">
-  <div class="eyebrow-num">01 · 特色与花色</div>
-  <div class="sec-head">
-    <h2>十二款萌猫 + 捏猫工坊，有脾气也有陪伴</h2>
-    <p>基于本地程序化 3D 模型构建，零贴图依赖、极低内存占用，支持全品种毛色、15 项可组合花纹与照片取色。</p>
-  </div>
-  <div class="feature-box">
-    <div class="feat-item">
-      <div class="swatch-row" id="feature-swatches"></div>
-      <h3>12 款精选品种 + 🧬 捏猫定制 · 银虎斑毛桃领衔</h3>
-      <p>内置银虎斑（毛桃）、黑猫、奶牛猫、橘猫、蓝灰猫、白猫、三花猫、暹罗猫、布偶猫、狸花猫、金渐层、银渐层及全自由捏猫工坊。切换花色还可触发「老吴」双猫吵架交接。</p>
-      <button class="accent-link" type="button" id="try-handover-link">点此回舞台看双猫接班 →</button>
-    </div>
-    <div class="feat-item">
-      <span class="feat-tag">灵动神态</span>
-      <h3>全身体拎起 · 待机雷达耳与打哈欠</h3>
-      <p>待机时耳朵会独立雷达转动、双连轻抖与感知鼠标；触发打哈欠时还会露出可爱粉舌尖与小虎牙，拖动拎起带有真实钟摆惯性。</p>
-    </div>
-    <div class="feat-item">
-      <span class="feat-tag">小鱼干衣柜</span>
-      <h3>1:1 真实键帽联动 · 头饰与颈饰自由叠戴</h3>
-      <p>打字、摸头与番茄专注可积攒小鱼干，在衣柜解锁 11 款头饰、6 款颈部配饰（支持同时叠戴并自定义配色）与 5 套键鼠主题。</p>
-    </div>
-    <div class="feat-item">
-      <span class="feat-tag">专注与治愈</span>
-      <h3>25 分钟番茄专注 · 治愈逗猫日常</h3>
-      <p>一键开启 25 分钟番茄钟，小猫自动佩戴 5 色随机太阳穴贴合耳机；闲暇时可抚摸呼噜、点击毛线球改变轨迹、召唤蝴蝶、舔爪洗脸，或侧躺蜷缩进入休眠。</p>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="download">
-  <div class="eyebrow-num">02 · 桌面端下载</div>
-  <div class="sec-head">
-    <h2>网页随手试玩，桌面端常驻陪伴</h2>
-    <p>全功能永久开源免费，无会员、无激活码、无设备数量限制；支持 Windows、macOS 与国产麒麟 Linux。</p>
-  </div>
-
-  <div class="dl-grid">
-    <div class="dl-card light">
-      <div>
-        <div class="card-top">
-          <h3 class="card-title">桌面端安装包</h3>
-          <span class="pill-badge" id="dl-ver-badge">自动匹配最新版</span>
-        </div>
-        <div style="display:flex;align-items:baseline;gap:18px;margin:10px 0 14px;padding:10px 14px;border-radius:12px;background:var(--surface);font-variant-numeric:tabular-nums;">
-          <div>
-            <div id="dl-count" style="font-size:22px;font-weight:900;line-height:1.1;color:var(--ink);">—</div>
-            <div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">累计下载</div>
+      <div class="hero-demo">
+        <div class="stage-card">
+          <div class="stage-viewport" id="stage-viewport">
+          <div class="stage-topline"><span class="technical stage-online">REALTIME WEBGL</span><div class="stage-readout"><span class="preview-count" id="stage-count"><span class="key-total" data-key-total>0</span> <small>敲键</small></span><span class="stage-status" id="preview-status">待机陪伴</span></div></div>
+          <div class="stage-shell no-select" id="stage-shell" title="轻点摸摸头，按住拎起小猫左右甩动，也可以敲击下方键帽">
+            <img class="stage-fallback" id="pet-fallback" src="./screenshots/coat-tuxedo.png" alt="坐在键盘旁的小猫">
+            <div id="pet-stage"></div>
+            <div class="stage-toast" id="stage-toast" role="status" aria-live="polite"></div>
           </div>
-          <div style="width:1px;height:26px;background:var(--line-strong);"></div>
-          <div>
-            <div id="dl-release-date" style="font-size:13.5px;font-weight:700;color:var(--ink-soft);">同步中…</div>
-            <div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">最近更新</div>
+          <p class="stage-hint">敲键盘试试，也可以摸摸头、拖动小猫</p>
+          </div>
+          <div class="stage-console">
+          <div class="preview-keyboard">
+            <div class="preview-keys" aria-label="互动键帽">
+              <button class="keycap" type="button" data-preview-key="KeyA" aria-label="按下 A 键">A</button>
+              <button class="keycap" type="button" data-preview-key="KeyS" aria-label="按下 S 键">S</button>
+              <button class="keycap" type="button" data-preview-key="KeyD" aria-label="按下 D 键">D</button>
+              <button class="keycap space" type="button" data-preview-key="Space" aria-label="按下空格键">SPACE</button>
+            </div>
+          </div>
+
+        <div class="dock-wrap" id="dock-wrap">
+          <div class="dock" role="group" aria-label="舞台控制台">
+            <button class="dock-btn" type="button" data-pop="pop-coat"><span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span><span>花色</span></button>
+            <button class="dock-btn" type="button" data-pop="pop-wardrobe">配饰</button>
+            <button class="dock-btn" type="button" id="stage-snow-toggle" aria-pressed="false">飘雪</button>
+            <button class="dock-btn" type="button" data-act="focus" id="btn-focus" aria-pressed="false">专注 25:00</button>
+            <button class="dock-btn" type="button" data-pop="pop-interact">动作</button>
+          </div>
+
+          <div class="popover" id="pop-coat" role="dialog" aria-label="切换花色">
+            <div class="pop-title"><span>选择小猫花色（12 款）</span><span class="pop-hint">实时生效</span></div>
+            <div class="web-coat-grid" id="coat-pills"></div>
+            <div class="coat-actions"><a class="accent-link" href="#studio">手绘捏猫工坊 →</a><button class="accent-link" type="button" data-open-studio="pop-custom">外观设置 →</button></div>
+          </div>
+
+          <div class="popover" id="pop-interact" role="dialog" aria-label="互动与专注">
+            <div class="pop-title"><span>小猫动作</span><span class="pop-hint" id="focus-status">待机中</span></div>
+            <div class="pill-grid">
+              <button class="chip-btn" type="button" data-act="pet">💕 摸摸头</button>
+              <button class="chip-btn" type="button" data-act="tilt">🥺 好奇歪头</button>
+              <button class="chip-btn" type="button" data-act="ear">👂 抖动耳朵</button>
+              <button class="chip-btn" type="button" data-act="slowBlink">😽 慢眨眼</button>
+              <button class="chip-btn" type="button" data-act="yawn">🥱 打哈欠</button>
+              <button class="chip-btn" type="button" data-act="anger">💢 惹生气</button>
+              <button class="chip-btn" type="button" data-act="yarn">🧶 玩毛线球</button>
+              <button class="chip-btn" type="button" data-act="butterfly">🦋 捉蝴蝶</button>
+              <button class="chip-btn" type="button" data-act="wash">🐾 舔爪洗脸</button>
+              <button class="chip-btn sleep-toggle" type="button" data-act="sleep" id="btn-sleep" aria-pressed="false">🌙 侧躺睡觉</button>
+            </div>
+            <div class="stage-audio"><label for="stage-voice">按键音色</label><select class="sound-select" id="stage-voice"><option value="blue">青轴</option><option value="red">红轴</option><option value="paw">肉垫</option></select><button class="mute-btn" type="button" id="stage-sound" aria-pressed="false">静音</button></div>
+          </div>
+
+          <div class="popover" id="pop-wardrobe" role="dialog" aria-label="试穿衣柜">
+            <div class="pop-title"><span>试穿衣柜（头饰、颈饰与键盘）</span><span class="pop-hint">选择即刻预览</span></div>
+            <div class="web-w-tabs">
+              <button class="web-w-tab active" type="button" data-web-wtab="head">🎩 头饰</button>
+              <button class="web-w-tab" type="button" data-web-wtab="neck">🎀 颈部</button>
+              <button class="web-w-tab" type="button" data-web-wtab="desk">⌨️ 键盘</button>
+            </div>
+            <div class="web-w-grid" id="web-w-grid"></div>
+          </div>
+
+          <div class="popover" id="pop-custom" role="dialog" aria-label="小猫外观设置">
+            <div class="pop-title"><span>毛发、眼睛与桌面样式</span><span class="pop-hint">即时预览</span></div>
+            <div class="ctrl-row"><span>毛发长度与眼部高光</span><div class="custom-selects">
+              <select id="sel-furlen"><option value="auto" selected>毛长：跟随花色</option><option value="short">短毛</option><option value="long">长毛</option></select>
+              <select id="sel-eyehl"><option value="sparkle" selected>高光：闪亮</option><option value="classic">经典</option><option value="none">无高光</option></select>
+            </div></div>
+            <div class="ctrl-row"><span>眼睛样式与鼠标皮肤</span><div class="custom-selects">
+              <select id="sel-eyestyle"><option value="auto" selected>眼睛：跟随花色</option><option value="cat">灵动猫瞳</option><option value="ring">极简空心环</option><option value="round">圆溜大眼</option><option value="slit">高冷竖瞳</option><option value="sleepy">慵懒半眯眼</option><option value="star">星星眼</option></select>
+              <select id="sel-mousestyle"><option value="classic" selected>鼠标：经典</option><option value="cheese">奶酪小老鼠</option><option value="ladybug">荷叶小瓢虫</option><option value="orange">水润小橘子</option><option value="bone">奶酥小骨头</option><option value="seed">香脆大瓜子</option><option value="gift">圣诞礼盒</option></select>
+            </div></div>
+            <div class="ctrl-row"><span>配饰与键盘样式</span><div class="custom-selects">
+              <select id="sel-accessory"><option value="none">无头饰</option><option value="crown" selected>迷你皇冠</option><option value="shades">酷盖墨镜</option><option value="headphones">经典头戴</option><option value="xmas">圣诞帽</option><option value="flower">小雏菊</option></select>
+              <select id="sel-neck"><option value="none">无颈饰</option><option value="bell">铃铛项圈</option><option value="bowtie">小领结</option><option value="scarf">暖冬围巾</option></select>
+              <select id="sel-kbstyle"><option value="cream">奶油复古</option><option value="matcha">抹茶拿铁</option><option value="paw">萌爪粉白</option><option value="strawberry">草莓甜心</option><option value="sakura">樱花奶白</option><option value="obsidian">极夜暗黑</option><option value="ocean">海盐小鱼</option></select>
+            </div></div>
+            <div class="toggle-pills">
+              <button class="chip-btn" type="button" id="tog-xmas-bundle">🎄 圣诞限定全套</button>
+              <button class="chip-btn" type="button" id="tog-numpad">98% 数字键盘</button>
+              <button class="chip-btn active" type="button" id="tog-leftmouse">左手鼠标</button>
+              <button class="chip-btn" type="button" id="tog-neon">🌈 键盘霓虹灯</button>
+              <button class="chip-btn active" type="button" id="tog-mug">☕ 咖啡杯</button>
+              <button class="chip-btn" type="button" id="tog-companion">🐱 陪伴二猫</button>
+              <button class="chip-btn" type="button" id="tog-comp-fur">✨ 陪伴毛长：跟随</button>
+              <button class="chip-btn" type="button" id="tog-privacy">隐私模式</button>
+            </div>
+          </div>
+
+          <div class="popover" id="pop-studio" role="dialog" aria-label="捏猫工坊">
+            <div class="pop-title"><span>自由捏猫工坊</span><span class="pop-hint">颜色、花纹与体态只保存在本机浏览器</span></div>
+            <div class="web-customizer-grid">
+              <div class="web-customizer-tools">
+                <label class="studio-label" for="web-tpl-sel">从一个花色开始</label>
+                <div class="web-photo-controls">
+                  <select id="web-tpl-sel"></select>
+                  <button type="button" id="web-tpl-apply">应用预设</button>
+                </div>
+                <div class="web-studio-tabs" role="tablist" aria-label="捏猫设置">
+                  <button class="web-studio-tab active" type="button" data-web-stab="colors">手绘颜色</button>
+                  <button class="web-studio-tab" type="button" data-web-stab="patterns">花纹</button>
+                  <button class="web-studio-tab" type="button" data-web-stab="morph">体态</button>
+                </div>
+                <div class="web-studio-pane active" id="web-spane-colors"><div class="web-studio-colors" id="web-studio-colors"></div></div>
+                <div class="web-studio-pane" id="web-spane-patterns"><div id="web-studio-patterns"></div></div>
+                <div class="web-studio-pane" id="web-spane-morph"><div id="web-studio-morph"></div></div>
+                <button class="studio-action" type="button" id="web-use-custom">让这只小猫上岗</button>
+              </div>
+              <div>
+                <label class="studio-label" for="web-photo-in">照片取色（图片仅在本地处理）</label>
+                <div class="web-photo-controls">
+                  <input type="file" id="web-photo-in" accept="image/*">
+                  <select id="web-photo-target"><option value="fur">主毛色</option><option value="patternColor">花纹色</option><option value="chestColor">胸口浅色</option><option value="eyeLeft">眼睛颜色</option></select>
+                  <button type="button" id="web-photo-auto">自动取色</button>
+                </div>
+                <canvas class="web-photo-canvas" id="web-photo-canvas" width="240" height="150" aria-label="点击照片取色"></canvas>
+                <div class="web-customizer-actions">
+                  <button type="button" id="web-custom-export">导出配置</button>
+                  <button type="button" id="web-custom-import">导入配置</button>
+                  <button type="button" id="web-custom-snap">保存小猫 PNG</button>
+                  <input type="file" id="web-import-in" accept="application/json" hidden>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <a id="primary-dl" class="cta-main" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest">立即下载</a>
-        <div id="sub-meta" class="sub-meta">自动适配 Windows · macOS · 麒麟 Linux</div>
       </div>
-      <div class="alt-grid" id="alt-links"></div>
+      </div>
+      </div>
     </div>
+  </section>
 
-    <div class="dl-card dark">
-      <div>
-        <div class="card-top">
-          <h3 class="card-title">全功能开源版</h3>
-          <span class="pill-badge">MIT 开源协议</span>
+  <section class="section reveal" id="features">
+    <div class="section-head">
+      <div><span class="section-label">桌面实验室</span><h2>给桌面加点手感</h2></div>
+      <nav class="lab-links" aria-label="实验室导航"><a href="#studio">手绘工坊 ↓</a><a href="#sandbox">桌面沙盒 ↓</a><a href="#desk-routines">按键与专注 ↓</a></nav>
+    </div>
+    <article class="workbench studio-bench" id="studio">
+      <header class="bench-heading"><div><h3>3D 手绘捏猫工坊</h3><p>选一款底色，再把你的笔触画进小猫的脸和身体。</p></div><a class="bench-link" href="#preview">回到键盘舞台 ↑</a></header>
+      <div class="studio-layout">
+        <div class="studio-left">
+          <div class="studio-view" id="studio-view">
+            <div class="live-label">实时 3D 预览</div>
+            <button class="solid-control" type="button" id="studio-sync">同步到首屏去敲键盘 ↑</button>
+            <div id="studio-model"></div>
+            <p class="scene-fallback" id="studio-fallback" hidden>当前浏览器无法启动 3D 预览，仍可在画板上编辑。</p>
+            <span class="scene-hint">拖动旋转 · 滚轮远近 · 双击复位</span>
+          </div>
+          <div class="studio-view-tools" role="group" aria-label="3D 视角">
+            <button class="view-pill" type="button" data-studio-view="front" aria-pressed="true">正面</button>
+            <button class="view-pill" type="button" data-studio-view="side" aria-pressed="false">侧面</button>
+            <button class="view-pill" type="button" data-studio-view="top" aria-pressed="false">顶视</button>
+            <button class="hardware-switch" type="button" id="studio-spin" role="switch" aria-checked="false">自动旋转<span class="switch-track" aria-hidden="true"></span></button>
+          </div>
+          <p class="studio-sync-row" id="studio-note" role="status">画稿保留在当前页面</p>
         </div>
-        <div class="price-row">
-          <span class="price-num">¥0</span>
-          <span class="price-sub">永久免费 · 不限设备 · 离线可用</span>
-        </div>
-        <ul class="bullet-list">
-          <li>全量解锁 12 款精选花色（银虎斑毛桃领衔）与「老吴」双猫换班</li>
-          <li>全量解锁 29 款头饰/头套、16 款颈饰/动态 3D 翅膀、7 款鼠标皮肤</li>
-          <li>支持捏猫定制（含毛发长短连续调节）与 25 分钟番茄专注模式</li>
-          <li>支持 Windows 便携/安装、macOS (M/Intel) 与麒麟 Linux</li>
-          <li>100% 本地离线运行，绝无广告、弹窗与云端追踪</li>
-        </ul>
-      </div>
-      <a class="cta-main cta-amber" href="#top">回到上方 3D 舞台试玩 ↑</a>
-    </div>
-  </div>
-
-  <div class="parallel-card" id="catswok-entry">
-    <div class="parallel-meta">
-      <span class="parallel-tag">🍳 并列独立桌面宠 · MAOTAO Wok</span>
-      <h3>毛桃猫猫炒菜（独立桌面版）</h3>
-      <p>与键盘小猫并列安装的另一款开源桌宠：用毛桃 3D 猫模型按键开火、连续颠勺炒出五大风味江湖 35 道菜式，支持 12 款花色与 2.03 全套衣柜配饰，便携单文件开箱即用。</p>
-    </div>
-    <div class="parallel-actions">
-      <a class="parallel-btn parallel-btn-dark" href="wok.html">进入猫猫炒菜试玩与下载 →</a>
-      <a class="parallel-btn parallel-btn-soft" href="wok.html#download">查看当前炒菜版安装包 →</a>
-    </div>
-  </div>
-
-  <div class="soon-grid">
-    <div class="soon-card">
-      <div class="soon-top">
-        <h3>桌面摸鱼拓展小游戏</h3>
-        <span class="soon-pill">敬请期待</span>
-      </div>
-      <p>即将推出休闲钓鱼、阳台种菜等轻量桌面拓展小游戏，工作或学习间隙就能陪毛桃一起垂钓收菜、攒小鱼干解锁更多装扮。</p>
-    </div>
-    <div class="soon-card">
-      <div class="soon-top">
-        <h3>后续全新角色陆续上架</h3>
-        <span class="soon-pill">敬请期待</span>
-      </div>
-      <p>除了八款萌猫外，更多不同物种的 3D 桌面新伙伴、专属待机小动画与治愈互动彩蛋正在精心打磨中，敬请期待。</p>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="privacy">
-  <div class="split-sec">
-    <div>
-      <div class="eyebrow-num">03 · 隐私承诺</div>
-      <h2>它听得见键盘，<br>所以先说清楚</h2>
-      <p class="intro">桌面宠物常驻屏幕角落，安全与透明是最基本的底线。毛桃纯本地离线运行，主进程主动拦截一切外网请求。</p>
-    </div>
-    <div class="rule-list">
-      <div class="rule-item">
-        <span class="rule-num">01</span>
-        <div>
-          <strong>纯内存驱动动画，绝不记录输入文本</strong>
-          <p>跨应用键鼠联动默认关闭，需你手动确认开启；开启后仅在内存中识别左右手区域与动作类别，松手即弃，不读取、不保存、不上传任何打字内容。</p>
-        </div>
-      </div>
-      <div class="rule-item">
-        <span class="rule-num">02</span>
-        <div>
-          <strong>100% 本地离线，零统计零遥测</strong>
-          <p>Electron 主进程主动阻断所有外部网络访问，无需登录账号，不包含任何埋点、广告或云端同步；网页试玩版同样完全在你的浏览器本地运行。</p>
-        </div>
-      </div>
-      <div class="rule-item">
-        <span class="rule-num">03</span>
-        <div>
-          <strong>一键切换隐私模式与点击穿透</strong>
-          <p>输入密码或录屏时，随时按 <kbd>Alt+Shift+P</kbd> 进入隐私模式（仅随机抬爪，不点亮具体键位），按 <kbd>Alt+Shift+L</kbd> 锁定点击穿透，完全不挡手。</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="faq">
-  <div class="split-sec">
-    <div>
-      <div class="eyebrow-num">04 · 常见问题</div>
-      <h2>安装、权限与快捷键，<br>一页看清</h2>
-      <p class="intro">个人独立开发项目暂未购买商业代码签名证书，首次运行遇到系统安全提示属于正常现象。</p>
-    </div>
-    <div class="faq-list">
-      <details class="faq-item" open>
-        <summary>
-          <span class="rule-num">01</span>
-          <span>Windows 提示“已保护你的电脑”怎么办？</span>
-          <span class="faq-plus">+</span>
-        </summary>
-        <div class="faq-body">
-          因未购买商业 EV 签名证书，Windows SmartScreen 首次打开会弹出蓝色提示。点击弹窗中的<strong>「更多信息」→「仍要运行」</strong>即可正常启动。推荐优先下载<strong>便携版（Portable）</strong>，免安装双击即用。
-        </div>
-      </details>
-      <details class="faq-item">
-        <summary>
-          <span class="rule-num">02</span>
-          <span>macOS 提示“无法验证开发者 / 已损坏”？</span>
-          <span class="faq-plus">+</span>
-        </summary>
-        <div class="faq-body">
-          将应用拖入「应用程序」文件夹后，打开「终端」执行一次下方命令移除隔离标记，即可正常打开：
-          <div class="code-copy">
-            <code id="mac-cmd">xattr -cr "/Applications/MAOTAO Desktop Pet.app"</code>
-            <button class="copy-btn" type="button" id="copy-mac-cmd">复制</button>
+        <div class="studio-tools">
+          <div class="studio-tablist" role="tablist" aria-label="工坊工具">
+            <button type="button" id="tab-cat-look" role="tab" aria-selected="false" aria-controls="studio-cat-look" data-studio-tab="look" tabindex="-1">毛色与五官</button>
+            <button type="button" id="tab-cat-paint" role="tab" aria-selected="true" aria-controls="studio-cat-paint" data-studio-tab="paint">手绘 DIY</button>
+            <button type="button" id="tab-cat-wear" role="tab" aria-selected="false" aria-controls="studio-cat-wear" data-studio-tab="wear" tabindex="-1">头饰衣柜</button>
+          </div>
+          <div id="studio-cat-look" data-studio-panel="look" role="tabpanel" aria-labelledby="tab-cat-look" hidden>
+          <div class="tool-label">基础花色 <output id="studio-coat-name">银虎斑</output></div>
+          <div class="studio-coats" id="studio-coats" role="group" aria-label="基础花色"></div>
+          <div class="studio-appearance">
+            <label>瞳色<select id="studio-eye"><option value="auto">跟随花色</option><option value="gold">金色</option><option value="emerald">翠绿</option><option value="blue">海蓝</option><option value="amber">琥珀</option><option value="odd">鸳鸯眼</option></select></label>
+            <label>瞳形<select id="studio-eye-shape"><option value="auto">跟随花色</option><option value="round">圆瞳</option><option value="slit">竖瞳</option><option value="ring">环形</option><option value="star">星形</option></select></label>
+          </div>
+          <label class="dial-label" for="studio-blush"><span>腮红</span><span class="dial"><input id="studio-blush" type="range" min="0" max="100" value="35"><span class="dial-ticks" aria-hidden="true"></span></span><output id="studio-blush-value">35%</output></label>
+          <button class="view-pill photo-pick" type="button" data-photo-pick>从本地图片提取调色板</button>
+          </div>
+          <div id="studio-cat-paint" data-studio-panel="paint" role="tabpanel" aria-labelledby="tab-cat-paint">
+          <div class="paint-head"><span>手绘画板</span><div class="paint-tabs" role="group" aria-label="上色部位"><button class="view-pill" type="button" data-paint-slot="head" aria-pressed="true">脸部</button><button class="view-pill" type="button" data-paint-slot="body" aria-pressed="false">身体</button></div></div>
+          <canvas id="studio-paint-board" class="paint-board" width="512" height="320" aria-label="小猫正面毛色手绘画布"></canvas>
+          <div class="brush-colors" id="brush-colors" role="group" aria-label="画笔颜色"><label class="color-picker" title="自定义颜色"><input id="brush-color" type="color" value="#c96674" aria-label="自定义画笔颜色"></label></div>
+          <div class="brush-controls">
+            <label class="dial-label" for="brush-size"><span>画笔</span><span class="dial"><input id="brush-size" type="range" min="3" max="48" step="1" value="22"><span class="dial-ticks" aria-hidden="true"></span></span><output id="brush-size-value" for="brush-size">22</output></label>
+            <button class="hardware-switch" type="button" id="paint-mirror" role="switch" aria-checked="true">对称<span class="switch-track" aria-hidden="true"></span></button>
+          </div>
+          <div class="brush-actions">
+            <button class="view-pill" type="button" id="paint-eraser" aria-pressed="false">橡皮擦</button><button class="view-pill" type="button" id="paint-undo" disabled>撤销</button><button class="view-pill" type="button" id="paint-clear">清空</button>
+            <button class="view-pill" type="button" data-photo-pick>图片取色</button><input id="paint-photo-file" type="file" accept="image/*" hidden>
+          </div>
+          </div>
+          <div id="studio-cat-wear" data-studio-panel="wear" role="tabpanel" aria-labelledby="tab-cat-wear" hidden>
+            <p class="tool-label">头部配饰</p>
+            <div class="wear-grid" role="group" aria-label="头饰">
+              <button class="view-pill" type="button" data-wear="crown" data-slot="accessory" aria-pressed="false"><i aria-hidden="true">♔</i>皇冠</button>
+              <button class="view-pill" type="button" data-wear="shades" data-slot="accessory" aria-pressed="false"><i aria-hidden="true">◉◉</i>墨镜</button>
+              <button class="view-pill" type="button" data-wear="headphones" data-slot="accessory" aria-pressed="false"><i aria-hidden="true">◠</i>耳机</button>
+            </div>
+            <p class="bench-help">选择头部配饰，再点一次即可卸下。</p>
           </div>
         </div>
-      </details>
-      <details class="faq-item">
-        <summary>
-          <span class="rule-num">03</span>
-          <span>macOS 跨应用打字联动需要什么权限？</span>
-          <span class="faq-plus">+</span>
-        </summary>
-        <div class="faq-body">
-          首次开启跨应用键鼠联动时，请前往「系统设置 → 隐私与安全性 → 输入监控」勾选 <strong>MAOTAO Desktop Pet</strong> 并重启应用即可生效。
+      </div>
+    </article>
+    <article class="workbench desktop-bench" id="sandbox">
+      <header class="bench-heading"><div><h3>动态桌面沙盒</h3><p>直接敲键盘、移动鼠标，也可以拖动小猫；靠近左右边缘时，它会收起身体，只探出半个头。</p></div><span class="bench-chip">键鼠实时联动</span></header>
+      <div class="sandbox-layout">
+        <div class="sandbox-screen" id="sandbox-screen" data-top="true">
+          <span class="screen-label">毛桃桌面</span>
+          <span class="sandbox-input-hint" aria-hidden="true">⌨ 敲任意键 · 🖱 点击桌面鼠标</span>
+          <div class="sandbox-field" id="sandbox-field">
+            <div class="sandbox-note" id="sandbox-note">
+              <div class="note-top" id="sandbox-note-title" title="拖动标题栏移动便签"><span class="note-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>毛桃便签</span></div>
+              <div class="note-body"><strong>今天的小事</strong><label class="sandbox-todo"><input type="checkbox" id="sandbox-todo">完成手边的一件事</label><button type="button" id="sandbox-note-button" aria-pressed="false">测试点击</button></div>
+            </div>
+            <div class="sandbox-pet" id="sandbox-pet"><div id="sandbox-model"></div></div>
+            <p class="scene-fallback" id="sandbox-fallback" hidden>当前浏览器无法启动 3D 沙盒。</p>
+          </div>
+          <div class="sandbox-taskbar"><span class="taskbar-brand" aria-hidden="true">✦</span><button type="button" id="sandbox-task" aria-expanded="true" aria-controls="sandbox-note">毛桃便签</button><output id="sandbox-clock"></output></div>
+          <div class="sandbox-toast" id="sandbox-toast" role="status" aria-live="polite"></div>
         </div>
-      </details>
-      <details class="faq-item">
-        <summary>
-          <span class="rule-num">04</span>
-          <span>麒麟 / Linux 支持哪些桌面环境？</span>
-          <span class="faq-plus">+</span>
-        </summary>
-        <div class="faq-body">
-          提供 <code>x64 .AppImage</code> 与 <code>x64 / ARM64 .deb</code> 安装包。在 X11 会话下支持全局键鼠联动与窗口置顶；Wayland 会话下会自动禁用全局钩子，窗口内本地互动与专注模式均可正常使用。
+        <div class="sandbox-controls">
+          <label class="dial-label" for="sandbox-scale"><span>尺寸</span><span class="dial"><input id="sandbox-scale" type="range" min="60" max="160" value="100" step="1"><span class="dial-ticks" aria-hidden="true"></span></span><output for="sandbox-scale" id="sandbox-size">100%</output></label>
+          <p class="sandbox-coverage" id="sandbox-coverage">占屏宽度计算中</p>
+          <div class="sandbox-switches" role="group" aria-label="桌宠状态">
+            <button class="hardware-switch" type="button" data-sandbox-toggle="top" role="switch" aria-checked="true"><span><strong>置顶</strong><small>显示在便签上层</small></span><span class="switch-track" aria-hidden="true"></span></button>
+            <button class="hardware-switch" type="button" data-sandbox-toggle="through" role="switch" aria-checked="false"><span><strong>穿透</strong><small>穿过小猫点击便签</small></span><span class="switch-track" aria-hidden="true"></span></button>
+            <button class="hardware-switch" type="button" data-sandbox-toggle="private" role="switch" aria-checked="false"><span><strong>隐私</strong><small>隐藏桌面上的小猫</small></span><span class="switch-track" aria-hidden="true"></span></button>
+            <button class="hardware-switch" type="button" data-sandbox-toggle="snap" role="switch" aria-checked="false"><span><strong>吸附</strong><small>左右边缘探出半个头</small></span><span class="switch-track" aria-hidden="true"></span></button>
+          </div>
+          <button class="view-pill sandbox-reset" type="button" id="sandbox-reset">复位小猫位置</button>
+          <div id="desk-routines" class="sandbox-routines">
+      <article class="bench-sound">
+        <div class="card-copy"><h3>三种按键手感</h3><p>点一下试听，也会选中舞台使用的音色。</p></div>
+        <div class="sound-wave" id="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="sound-pads" role="group" aria-label="按键音效试听">
+          <button class="keycap" type="button" data-sound-profile="blue" aria-pressed="true"><strong>清脆青轴</strong><small>明亮 · 有段落</small></button>
+          <button class="keycap" type="button" data-sound-profile="red" aria-pressed="false"><strong>沉稳红轴</strong><small>低沉 · 干净</small></button>
+          <button class="keycap" type="button" data-sound-profile="paw" aria-pressed="false"><strong>软萌肉垫</strong><small>圆润 · 轻弹</small></button>
         </div>
-      </details>
-      <details class="faq-item">
-        <summary>
-          <span class="rule-num">05</span>
-          <span>如何防止误点小猫或找回拖出屏幕的小猫？</span>
-          <span class="faq-plus">+</span>
-        </summary>
-        <div class="faq-body">
-          玩游戏或全屏看视频时，按 <kbd>Alt+Shift+L</kbd> 可一键锁定点击穿透；右键系统托盘图标可随时选择「居中」或「复位到主屏」找回小猫，也可随时打开三栏暖纸风控制面板。
+      </article>
+      <article class="bench-timer">
+        <h3>一起专注 25 分钟</h3><p>开启番茄钟，它会戴好耳机，安静待在旁边。</p>
+        <div class="focus-strip"><div><strong id="bento-focus-time">25:00</strong><br><span id="bento-focus-label">等待开始</span></div><div class="focus-actions"><button class="focus-toggle" type="button" data-act="focus" aria-pressed="false">开始专注</button><button class="focus-toggle" type="button" id="focus-reset" disabled>重置</button></div></div>
+        <a href="#preview" class="bench-link">查看首屏状态 ↑</a>
+      </article>
+          </div>
         </div>
-      </details>
-    </div>
-  </div>
-</section>
+      </div>
+    </article>
+      <article class="privacy-strip">
+        <div><h3>打字内容留在你的设备上</h3><p>客户端的键盘反馈在本地处理，不保存、不上传输入的文字。敲键统计只累计次数。</p></div>
+        <div class="offline-layout">
+          <div class="offline-item"><i class="offline-icon">⌂</i><div><strong>本地运行</strong><span>桌面端安装后可离线陪伴</span></div></div>
+          <div class="offline-item"><i class="offline-icon">◌</i><div><strong>多种外设</strong><span>键鼠、手柄和极简猫模式</span></div></div>
+          <div class="offline-item"><i class="offline-icon">◎</i><div><strong>毛桃便签</strong><span>写下待办，顺手记点灵感</span></div></div>
+        </div>
+      </article>
+  </section>
 
-<section class="section" id="donate" style="padding-top:24px;padding-bottom:36px;">
-  <div style="max-width:560px;margin:0 auto;text-align:center;background:rgba(255,252,246,0.92);border:1px solid rgba(130,110,90,0.16);border-radius:24px;padding:32px 24px;box-shadow:0 12px 32px rgba(60,44,28,0.06);">
-    <div class="eyebrow-num" style="justify-content:center;margin-bottom:8px;">05 · 赞赏作者</div>
-    <h2 style="margin:0 0 10px;font-size:26px;">赞赏作者 · 请毛桃吃罐罐</h2>
-    <p style="margin:0 auto 20px;max-width:420px;color:#6e6052;font-size:14.5px;line-height:1.7;">
-      毛桃桌面宠物坚持永久免费、纯本地离线、无广告无打扰。<br>
-      <strong>您的赞赏是我持续创作的动力</strong>，感谢每一份温暖陪伴与支持！
-    </p>
-    <div style="display:inline-block;padding:12px;background:#ffffff;border-radius:20px;border:1px solid rgba(130,110,90,0.14);box-shadow:0 6px 20px rgba(60,44,28,0.06);">
-      <img src="./assets/donate-qr.jpg" alt="微信赞赏码" style="display:block;width:200px;height:200px;object-fit:contain;border-radius:12px;">
+  <section class="section changelog reveal" id="changelog">
+    <div class="section-head">
+      <div><span class="section-label">版本记录</span><h2>更新日志</h2></div>
     </div>
-    <div style="margin-top:12px;font-size:12.5px;color:#8a7b6c;">微信扫一扫 · 随意投喂，心意无价 🐾</div>
-  </div>
-</section>
+    <div class="release-panel">
+      <div class="release-current">
+        <span class="release-tag" id="release-version" data-version>v2.1.11</span>
+        <h3 id="release-title">毛桃桌宠 · 小猫键盘 2.1.11</h3>
+        <time class="release-date" id="release-date">2026-12-11</time>
+        <div class="release-footer"><a id="release-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.11/MAOTAO-Setup-2.1.11-x64.exe">下载 v2.1.11 安装包</a></div>
+      </div>
+      <ul class="release-list" id="release-highlights">
+        <li>稳定飘雪布局与衣柜 3D 预览</li><li>新增衣柜 3D 预览自动旋转</li>
+      </ul>
+    </div>
+    <details id="release-archive" hidden><summary class="history-title">往期更新</summary><div class="release-history" id="release-history"></div></details>
+  </section>
+</main>
 
 <footer>
-  <div><strong>毛桃桌面宠物 · MaoTao Desk</strong> · 极简 3D 桌面陪伴 · 永久免费</div>
-  <div class="foot-links">
-    <a href="#top">回到舞台</a>
-    <a href="#features">特色与花色</a>
-    <a href="#download">三端下载</a>
-    <a href="#privacy">隐私承诺</a>
-    <a href="#faq">常见问题</a>
-    <a href="#donate">赞赏作者</a>
-  </div>
+  <div class="footer-brand"><strong>MAOTAO DESIGN</strong><span>毛桃设计 · 小猫键盘</span></div>
+  <nav class="foot-links" aria-label="页脚导航"><a href="#features">产品特色</a><a href="#preview">实景预览</a><a href="#changelog">更新日志</a><a href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/issues" target="_blank" rel="noopener noreferrer">反馈问题</a></nav>
+  <div class="footer-meta"><span id="footer-version">当前版本 v2.1.11</span><br><span>© 2026 毛桃设计</span></div>
 </footer>
 
 <script src="./demo/three.min.js"></script>
+<script src="./demo/studio-lighting.js"></script>
 <script src="./demo/7paws.js"></script>
 <script src="./demo/cat-hoods.js"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js';
+import { DeskAudio } from './demo/desk-audio.js';
+import { mountStudio } from './demo/studio-workbench.js';
+import { mountSandbox } from './demo/desktop-sandbox.js';
 
 const COATS = [
   { id: 'silvertabby', name: '银虎斑（毛桃）', color: 'repeating-linear-gradient(-45deg,#d2d7dd 0 4px,#464d57 4px 7px)' },
@@ -1539,6 +1232,8 @@ let webCustomCat = (() => {
 function saveWebCustom() { try { localStorage.setItem(WEB_CUSTOM_KEY, JSON.stringify(webCustomCat)); } catch {} }
 
 const sound = new SoundManager();
+const deskAudio = new DeskAudio(sound);
+deskAudio.connectSpectrum(document.getElementById('sound-wave'));
 let soundOn = true;
 let privacyOn = false;
 let focusOn = false;
@@ -1546,6 +1241,23 @@ let sleepingOn = false;
 let currentCoat = 'silvertabby';
 let focusSec = 25 * 60;
 let focusTimer = null;
+let focusLeft = 25 * 60 * 1000;
+let focusDeadline = 0;
+let stagePaintApplied = false;
+let night = false;
+try { night = localStorage.getItem('maotao-web-light') === 'night'; } catch {}
+function applySiteLight() {
+  document.documentElement.dataset.light = night ? 'night' : 'day';
+  document.getElementById('site-light').setAttribute('aria-checked', String(night));
+  document.getElementById('site-light-label').textContent = night ? '深夜台灯' : '日间棚拍';
+  document.dispatchEvent(new CustomEvent('maotao:theme', { detail: night }));
+}
+document.getElementById('site-light').onclick = () => {
+  night = !night;
+  try { localStorage.setItem('maotao-web-light', night ? 'night' : 'day'); } catch {}
+  applySiteLight();
+};
+applySiteLight();
 
 const stageEl = document.getElementById('pet-stage');
 const stageShell = document.getElementById('stage-shell');
@@ -1554,8 +1266,26 @@ const activeCoatDot = document.getElementById('active-coat-dot');
 const focusStatus = document.getElementById('focus-status');
 const btnFocus = document.getElementById('btn-focus');
 const btnSleep = document.getElementById('btn-sleep');
+const stageViewport = document.getElementById('stage-viewport');
+const stageStatus = document.getElementById('preview-status');
+const stageCount = document.getElementById('stage-count');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let stageStatusTimer;
+
+function updateStageStatus(transient) {
+  clearTimeout(stageStatusTimer);
+  stageStatus.textContent = focusOn ? '专注中' : sleepingOn ? '打盹中' : transient || '待机陪伴';
+  if (transient) stageStatusTimer = setTimeout(updateStageStatus, 1250);
+}
 
 let toastTimer = null;
+function syncSleepUI() {
+  const label = sleepingOn ? '☀️ 叫醒小猫' : '🌙 侧躺睡觉';
+  btnSleep.classList.toggle('active', sleepingOn);
+  btnSleep.setAttribute('aria-pressed', String(sleepingOn));
+  btnSleep.textContent = label;
+  updateStageStatus();
+}
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -1564,6 +1294,7 @@ function showToast(msg) {
 }
 
 function spawnKeyEffect(label, code = '') {
+  if (reducedMotion.matches) return;
   const leftKeys = /^(Key[QWERASDFZXCVTGB]|Digit[1-5]|Tab|CapsLock|ShiftLeft)$/;
   const xPct = code === 'Space'
     ? 50
@@ -1597,6 +1328,7 @@ function spawnAngerPop() {
 function triggerAnger() {
   sleepingOn = false;
   btnSleep.classList.remove('active');
+      syncSleepUI();
   catApi?.anger?.();
   spawnAngerPop();
   if (soundOn) sound.playMeow?.('surprised');
@@ -1604,6 +1336,7 @@ function triggerAnger() {
 }
 
 function spawnPetHearts() {
+  if (reducedMotion.matches) return;
   [-16, 0, 16].forEach((dx, idx) => {
     setTimeout(() => {
       const h = document.createElement('div');
@@ -1862,6 +1595,9 @@ document.querySelectorAll('[data-web-wtab]').forEach(btn => {
 let catApi = null;
 try {
   catApi = window.createCat(stageEl, {
+    deskStage: true,
+    fullBleed: true,
+    webLights: true,
     coat: currentCoat,
     eyeColor: 'auto',
     eyeHighlight: 'sparkle',
@@ -1875,6 +1611,8 @@ try {
     showMug: true,
     focusMode: false
   });
+  catApi?.setWebLighting(night);
+  document.addEventListener('maotao:theme', event => catApi?.setWebLighting(event.detail));
   catApi?.setOptions({
     showKeyboard: true,
     showMouse: true,
@@ -1885,34 +1623,36 @@ try {
     neckAccessory: currentNeckAccessory,
     keyboardStyle: currentKbStyle
   });
-  catApi?.setOnHandoverStage?.(stage => {
-    if (stage === 'enter') showToast('新伙伴来接班啦…');
-    if (stage === 'argue-in') {
-      showToast('“老吴老吴老吴！”');
-      if (soundOn) sound.playHandoverArgue('incoming');
-    }
-    if (stage === 'argue-out' && soundOn) sound.playHandoverArgue('outgoing');
-    if (stage === 'done') showToast('接班完成，开始值班！');
-  });
 } catch (err) {
   console.warn('3D 舞台初始化降级', err);
 }
 
 // Coat switcher UI (both in dock popover and in feature card swatches)
 const coatPills = document.getElementById('coat-pills');
-const featureSwatches = document.getElementById('feature-swatches');
 const coatButtons = [];
 
 function switchCoat(id, scrollTop = false) {
-  if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (id === currentCoat) return;
+  if (scrollTop) stageViewport.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  if (id === currentCoat && !stagePaintApplied) return;
+  if (stagePaintApplied) {
+    catApi?.setLivePaintCanvas('head', null);
+    catApi?.setLivePaintCanvas('body', null);
+    stagePaintApplied = false;
+  }
   currentCoat = id;
   const info = COATS.find(c => c.id === id) || COATS[0];
   activeCoatDot.style.background = info.color;
-  coatButtons.forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  coatButtons.forEach(b => {
+    const selected = b.dataset.id === id;
+    b.classList.toggle('active', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  });
   sleepingOn = false;
   btnSleep.classList.remove('active');
-  catApi?.switchCoatWithHandover?.(id);
+      syncSleepUI();
+  catApi?.wakeUp?.();
+  catApi?.setOptions?.({ coat: id });
+  showToast(info.name);
 }
 
 function catAvatarSvg(id) {
@@ -1952,6 +1692,7 @@ COATS.forEach(c => {
   b.type = 'button';
   b.className = 'web-coat-btn' + (c.id === currentCoat ? ' active' : '');
   b.dataset.id = c.id;
+  b.setAttribute('aria-pressed', String(c.id === currentCoat));
   const dotC = document.createElement('span');
   dotC.className = 'web-coat-dot';
   if (c.plus) { dotC.textContent = '+'; dotC.style.borderStyle = 'dashed'; dotC.style.fontWeight = '800'; dotC.style.fontSize = '18px'; }
@@ -1961,7 +1702,7 @@ COATS.forEach(c => {
   b.append(dotC, lbl);
   b.onclick = () => {
     if (c.id === 'custom') {
-      document.querySelector('[data-pop="pop-studio"]')?.click();
+      openPop('pop-studio');
       switchCoat('custom');
       return;
     }
@@ -1970,21 +1711,7 @@ COATS.forEach(c => {
   coatPills.appendChild(b);
   coatButtons.push(b);
 
-  if (!c.plus) {
-    const dot = document.createElement('button');
-    dot.type = 'button';
-    dot.className = 'swatch-dot';
-    dot.style.background = c.color;
-    dot.title = `切换为 ${c.name}`;
-    dot.onclick = () => switchCoat(c.id, true);
-    featureSwatches.appendChild(dot);
-  }
 });
-
-document.getElementById('try-handover-link').onclick = () => {
-  const next = COATS[(COATS.findIndex(c => c.id === currentCoat) + 1) % COATS.length];
-  switchCoat(next.id, true);
-};
 
 // Popover toggle logic
 const dockBtns = [...document.querySelectorAll('.dock-btn[data-pop]')];
@@ -1992,258 +1719,322 @@ const pops = [...document.querySelectorAll('.popover')];
 function closePops() {
   cancelWebTrial();
   pops.forEach(p => p.classList.remove('open'));
-  dockBtns.forEach(b => b.classList.remove('active'));
+  dockBtns.forEach(b => {
+    b.classList.remove('active');
+    b.setAttribute('aria-expanded', 'false');
+  });
+}
+function openPop(id) {
+  closePops();
+  const panel = document.getElementById(id);
+  panel.classList.add('open');
+  const trigger = dockBtns.find(button => button.dataset.pop === id);
+  trigger?.classList.add('active');
+  trigger?.setAttribute('aria-expanded', 'true');
+  return panel;
 }
 dockBtns.forEach(btn => {
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', btn.dataset.pop);
   btn.onclick = e => {
     e.stopPropagation();
     const target = document.getElementById(btn.dataset.pop);
-    const willOpen = !target.classList.contains('open');
-    closePops();
-    if (willOpen) {
-      target.classList.add('open');
-      btn.classList.add('active');
-    }
+    if (target.classList.contains('open')) closePops();
+    else openPop(btn.dataset.pop);
+  };
+});
+document.querySelectorAll('[data-open-studio]').forEach(button => {
+  button.onclick = event => {
+    event.stopPropagation();
+    const panel = openPop(button.dataset.openStudio);
+    panel.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    panel.querySelector('button, select, input')?.focus({ preventScroll: true });
   };
 });
 pops.forEach(p => p.addEventListener('click', e => e.stopPropagation()));
 document.addEventListener('click', closePops);
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  const open = pops.find(panel => panel.classList.contains('open'));
+  if (!open) return;
+  closePops();
+  (dockBtns.find(button => button.dataset.pop === open.id) || dockBtns[0]).focus();
+});
 
-// Interactive stage: mouse gaze, press-and-drag scruff lift with pendulum physics, click to pet, and real keyboard typing!
+// Stage hit tests use the current 3D pose, including changes in aspect ratio.
 const downKeys = new Set();
+const pressedKeycaps = new Map([...document.querySelectorAll('[data-preview-key]')].map(button => [button.dataset.previewKey, button]));
+const keyFeedbackCaps = new Map();
+const letterCaps = ['KeyA', 'KeyS', 'KeyD'];
 let dragState = null;
+let lastPet = -Infinity;
+let lastGazeX = null;
+let keyTotal = 0;
+let keyFeedback = [];
 
-window.addEventListener('pointermove', e => {
-  if (!catApi) return;
-  if (dragState && dragState.pointerId === e.pointerId) {
-    const dx = e.clientX - dragState.lastX;
-    const dy = e.clientY - dragState.lastY;
-    dragState.lastX = e.clientX;
-    dragState.lastY = e.clientY;
-    const totalDist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
-    if (!dragState.active && totalDist > 6) {
-      dragState.active = true;
-      stageShell.classList.add('dragging');
-      sleepingOn = false;
-      btnSleep.classList.remove('active');
-      catApi.setDragging?.(true);
-      showToast('拎起来啦！左右甩一甩试试 ~');
-    }
-    if (dragState.active) {
-      const ox = Math.max(-110, Math.min(110, e.clientX - dragState.startX));
-      const oy = Math.max(-55, Math.min(35, e.clientY - dragState.startY));
-      stageEl.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
-      catApi.dragImpulse?.(dx, dy);
-      return;
-    }
-  }
-  const r = stageEl.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const nx = Math.max(-1.4, Math.min(1.4, ((e.clientX - r.left) / r.width) * 2 - 1));
-  const ny = Math.max(-1.4, Math.min(1.4, 1 - ((e.clientY - r.top) / r.height) * 2));
-  catApi.setPointerNdc?.(nx, ny);
-});
-
-stageShell.addEventListener('pointerdown', e => {
-  if (!catApi || e.button !== 0) return;
-  if (catApi.isHandoverActive?.()) return;
-  const r = stageEl.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * 420;
-  const y = ((e.clientY - r.top) / r.height) * 340;
-  // Don't start lift if user clicked the yarn toy
-  if (catApi.toyVisible?.() && catApi.pickToy?.(x, y)) return;
-
-  dragState = {
-    pointerId: e.pointerId,
-    startX: e.clientX,
-    startY: e.clientY,
-    lastX: e.clientX,
-    lastY: e.clientY,
-    active: false,
-    holdTimer: setTimeout(() => {
-      if (!dragState || dragState.pointerId !== e.pointerId || dragState.active) return;
-      dragState.active = true;
-      stageShell.classList.add('dragging');
-      sleepingOn = false;
-      btnSleep.classList.remove('active');
-      catApi.setDragging?.(true);
-      showToast('拎起来啦！左右甩一甩试试 ~');
-    }, 170)
-  };
-  try { stageShell.setPointerCapture(e.pointerId); } catch {}
-});
-
-function endDrag(e) {
-  if (!dragState || (e && dragState.pointerId !== e.pointerId)) return;
-  clearTimeout(dragState.holdTimer);
-  const wasDragging = dragState.active;
-  dragState = null;
-  if (wasDragging) {
-    stageShell.classList.remove('dragging');
-    stageEl.style.transform = '';
-    catApi?.setDragging?.(false);
-    // Suppress the trailing click event after releasing a drag
-    stageShell.dataset.justDragged = String(performance.now());
-  }
+function pointOnCat(event) {
+  const rect = stageEl.getBoundingClientRect();
+  return [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height];
 }
-window.addEventListener('pointerup', endDrag);
-window.addEventListener('pointercancel', endDrag);
+function insideRegion(region, x, y) {
+  if (!region?.length) return false;
+  const [left, top, width, height] = region;
+  return x >= left && x <= left + width && y >= top && y <= top + height;
+}
+function petCat() {
+  if (!catApi || performance.now() - lastPet < 700) return;
+  lastPet = performance.now();
+  if (sleepingOn) {
+    sleepingOn = false;
+    syncSleepUI();
+    catApi.wakeUp?.();
+  }
+  catApi.petHappy?.(1900);
+  spawnPetHearts();
+  if (!reducedMotion.matches) {
+    stageEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)', offset: .4 }, { transform: 'translateY(0)' }], { duration: 330, easing: 'ease-out' });
+  }
+  earnWeb('pet');
+  if (soundOn && navigator.userActivation?.hasBeenActive) sound.playPurr?.();
+  showToast('呼噜～');
+}
+function startDrag() {
+  dragState.active = true;
+  stageShell.classList.add('dragging');
+  sleepingOn = false;
+  syncSleepUI();
+  catApi.setDragging?.(true);
+  showToast('松手后，小猫会回到键盘前');
+}
 
-stageShell.addEventListener('click', e => {
+stageShell.addEventListener('pointerdown', event => {
+  if (!catApi || dragState || event.button !== 0 || catApi.isHandoverActive?.()) return;
+  const [x, y] = pointOnCat(event);
+  if (catApi.toyVisible?.() && catApi.pickToy?.(x * 420, y * 340)) return;
+  const onHead = Boolean(catApi.headSideAt?.(event.clientX, event.clientY));
+  if (!onHead && !insideRegion(catApi.hitRegions?.()[1], x, y)) return;
+  dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, active: false };
+  stageShell.setPointerCapture(event.pointerId);
+});
+stageShell.addEventListener('pointermove', event => {
   if (!catApi) return;
-  if (performance.now() - Number(stageShell.dataset.justDragged || 0) < 180) return;
-  const r = stageEl.getBoundingClientRect();
-  const x = ((e.clientX - r.left) / r.width) * 420;
-  const y = ((e.clientY - r.top) / r.height) * 340;
-  if (catApi.toyVisible?.() && catApi.pickToy?.(x, y)) {
+  if (dragState?.id === event.pointerId) {
+    const dx = event.clientX - dragState.x;
+    const dy = event.clientY - dragState.y;
+    if (!dragState.active && Math.hypot(dx, dy) > 7) startDrag();
+    if (dragState.active) {
+      catApi.setStageParallax(dx * .006, dy * .004);
+      catApi.dragImpulse?.(event.clientX - dragState.lastX, event.clientY - dragState.lastY);
+    }
+    dragState.lastX = event.clientX;
+    dragState.lastY = event.clientY;
+    return;
+  }
+  if (event.pointerType === 'touch') return;
+  const [x, y] = pointOnCat(event);
+  catApi.setPointerNdc?.(x * 2 - 1, 1 - y * 2);
+  catApi.setStageParallax((x - .5) * .8, (.5 - y) * .45);
+  if (lastGazeX !== null && Math.abs(lastGazeX - event.clientX) >= 3 && catApi.headSideAt?.(event.clientX, event.clientY)) petCat();
+  lastGazeX = event.clientX;
+});
+stageShell.addEventListener('pointerleave', () => {
+  lastGazeX = null;
+  catApi?.clearPointer?.();
+  catApi?.setStageParallax(0, 0);
+});
+function endDrag(event) {
+  if (!dragState || dragState.id !== event.pointerId) return;
+  const dragged = dragState.active;
+  dragState = null;
+  if (!dragged) return;
+  stageShell.classList.remove('dragging');
+  catApi?.setStageParallax(0, 0);
+  catApi?.setDragging?.(false);
+  stageShell.dataset.justDragged = String(performance.now());
+}
+stageShell.addEventListener('pointerup', endDrag);
+stageShell.addEventListener('pointercancel', endDrag);
+stageShell.addEventListener('lostpointercapture', endDrag);
+stageShell.addEventListener('click', event => {
+  if (!catApi || performance.now() - Number(stageShell.dataset.justDragged ?? -1000) < 180) return;
+  const [x, y] = pointOnCat(event);
+  if (catApi.toyVisible?.() && catApi.pickToy?.(x * 420, y * 340)) {
     catApi.playToy?.();
     earnWeb('pet');
     showToast('追毛线球！');
-    return;
-  }
-  if (sleepingOn) {
-    sleepingOn = false;
-    btnSleep.classList.remove('active');
-    catApi.wakeUp?.();
-    showToast('小猫醒来啦');
-    return;
-  }
-  if (catApi.noseAt?.(x, y)) {
+  } else if (catApi.headSideAt?.(event.clientX, event.clientY)) {
+    petCat();
+  } else if (catApi.tailAt?.(x * 420, y * 340)) {
     triggerAnger();
-    return;
-  }
-  const regs = catApi.regions?.() || [];
-  const inBox = b => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
-  const [headBox, , tailBox] = regs;
-  if (inBox(tailBox)) {
-    triggerAnger();
-    return;
-  }
-  if (inBox(headBox)) {
-    catApi.petHappy?.(1900);
-    spawnPetHearts();
-    earnWeb('pet');
-    if (soundOn) sound.playPurr?.();
-    showToast('呼噜呼噜 ~ ♡');
   }
 });
 
-window.addEventListener('keydown', e => {
-  if (!catApi || e.repeat || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-  if (catApi.isHandoverActive?.()) return;
+function strikePreviewKey(code) {
+  if (downKeys.has(code)) return;
+  downKeys.add(code);
+  const cap = pressedKeycaps.get(code) || pressedKeycaps.get(letterCaps[keyTotal % letterCaps.length]);
+  keyFeedbackCaps.set(code, cap);
+  cap.classList.add('is-pressed');
   if (sleepingOn) {
     sleepingOn = false;
-    btnSleep.classList.remove('active');
-    catApi.wakeUp?.();
+    syncSleepUI();
+    catApi?.wakeUp?.();
   }
-  const code = e.code;
-  const label = code === 'Space' ? 'SPACE' : code.replace(/^Key|^Digit/, '');
-  if (privacyOn) {
-    catApi.tap?.(Math.random() < 0.5 ? 'Left' : 'Right');
-    spawnKeyEffect('', code);
-  } else if (/^[A-Za-z0-9]+$/.test(code)) {
-    downKeys.add(code);
-    catApi.setInput?.(new Set(downKeys), new Set());
-    spawnKeyEffect(label, code);
+  if (privacyOn) catApi?.tap?.(keyTotal % 2 ? 'Right' : 'Left');
+  else catApi?.setInput?.(downKeys, new Set());
+
+  keyTotal += 1;
+  document.querySelectorAll('[data-key-total]').forEach(node => { node.textContent = String(keyTotal); });
+  const label = code === 'Space' ? 'SPACE' : code.replace(/^(Key|Digit|Numpad)/, '');
+  spawnKeyEffect(privacyOn ? '' : label, code);
+  if (!reducedMotion.matches) {
+    keyFeedback.forEach(animation => animation.cancel());
+    keyFeedback = [
+      stageCount.animate([{ transform: 'scale(1.09)' }, { transform: 'scale(1)' }], 165),
+      stageShell.animate([{ transform: 'translateY(1px)' }, { transform: 'translateY(0)' }], 145)
+    ];
   }
+  deskAudio.strike({ space: code === 'Space' });
   earnWeb('key');
-  if (soundOn) sound.playKeyClick?.((Math.random() - 0.5) * 1.4, 2, code === 'Space');
+  updateStageStatus('刚刚回应');
+}
+function releasePreviewKey(code) {
+  if (!downKeys.delete(code)) return;
+  const cap = keyFeedbackCaps.get(code);
+  keyFeedbackCaps.delete(code);
+  if (cap && ![...keyFeedbackCaps.values()].includes(cap)) cap.classList.remove('is-pressed');
+  if (!privacyOn) catApi?.setInput?.(downKeys, new Set());
+}
+window.addEventListener('keydown', event => {
+  if (event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
+  if ((event.code === 'Space' || event.code === 'Enter') && event.target instanceof Element && event.target.closest('button, a')) return;
+  if (event.code && !/^(Tab|Escape|Control|Shift|Alt|Meta|CapsLock|OS|Unidentified|F\d)/.test(event.code)) strikePreviewKey(event.code);
 });
-
-window.addEventListener('keyup', e => {
-  if (!catApi || !downKeys.has(e.code)) return;
-  downKeys.delete(e.code);
-  catApi.setInput?.(new Set(downKeys), new Set());
+window.addEventListener('keyup', event => releasePreviewKey(event.code));
+window.addEventListener('blur', () => {
+  downKeys.forEach(releasePreviewKey);
 });
-
-// Subtle idle auto-typing demo with visible typing ripple & floating keycap effect
-let userInteracted = false;
-window.addEventListener('keydown', () => { userInteracted = true; }, { once: true });
-const demoKeys = ['KeyM', 'KeyA', 'KeyO', 'KeyT', 'KeyA', 'KeyO', 'Space'];
-let demoStep = 0;
-setInterval(() => {
-  if (!catApi || userInteracted || document.hidden || catApi.isHandoverActive?.() || sleepingOn || focusOn) return;
-  const code = demoKeys[demoStep++ % demoKeys.length];
-  const label = code === 'Space' ? 'SPACE' : code.replace(/^Key/, '');
-  catApi.setInput?.(new Set([code]), new Set());
-  spawnKeyEffect(label, code);
-  setTimeout(() => { if (!userInteracted) catApi.setInput?.(new Set(), new Set()); }, 115);
-}, 680);
+pressedKeycaps.forEach((button, code) => {
+  button.addEventListener('click', () => {
+    if (downKeys.has(code)) return;
+    strikePreviewKey(code);
+    setTimeout(() => releasePreviewKey(code), 130);
+  });
+});
 
 // Interact popover actions
 function updateFocusUI() {
   const m = String(Math.floor(focusSec / 60)).padStart(2, '0');
   const s = String(focusSec % 60).padStart(2, '0');
   focusStatus.textContent = focusOn ? `专注中 ${m}:${s}` : '待机中';
-  btnFocus.textContent = focusOn ? `⏹ 结束专注 (${m}:${s})` : '🎧 专注耳机 (25:00)';
+  btnFocus.textContent = focusOn ? `暂停 ${m}:${s}` : focusLeft > 0 && focusLeft < 1500000 ? `继续 ${m}:${s}` : '专注 25:00';
   btnFocus.classList.toggle('active', focusOn);
+  btnFocus.setAttribute('aria-pressed', String(focusOn));
+  stageViewport.classList.toggle('is-focus', focusOn);
+  updateStageStatus();
+  const bentoTime = document.getElementById('bento-focus-time');
+  const bentoLabel = document.getElementById('bento-focus-label');
+  if (bentoTime) bentoTime.textContent = `${m}:${s}`;
+  if (bentoLabel) bentoLabel.textContent = focusOn ? '专注中 · 小猫戴上了耳机' : focusLeft === 0 ? '本轮专注完成' : focusLeft < 1500000 ? '已暂停' : '等待开始';
+  document.getElementById('focus-reset').disabled = !focusOn && focusLeft === 1500000;
+  document.querySelectorAll('[data-act="focus"]').forEach(button => {
+    if (button === btnFocus) return;
+    button.textContent = focusOn ? '暂停' : focusLeft > 0 && focusLeft < 1500000 ? '继续' : '开始专注';
+    button.classList.toggle('active', focusOn);
+    button.setAttribute('aria-pressed', String(focusOn));
+  });
 }
 
+function stopFocus() {
+  focusOn = false;
+  clearInterval(focusTimer);
+  catApi?.setFocusMode?.(false);
+}
+function tickFocus() {
+  focusLeft = Math.max(0, focusDeadline - Date.now());
+  focusSec = Math.ceil(focusLeft / 1000);
+  if (focusLeft === 0) {
+    stopFocus();
+    earnWeb('focus');
+  }
+  updateFocusUI();
+}
+document.getElementById('focus-reset').onclick = () => {
+  stopFocus();
+  focusLeft = 25 * 60 * 1000;
+  focusSec = 25 * 60;
+  updateFocusUI();
+};
 document.querySelectorAll('[data-act]').forEach(btn => {
   btn.onclick = () => {
     const act = btn.dataset.act;
     if (act === 'focus') {
-      focusOn = !focusOn;
-      catApi?.setFocusMode?.(focusOn);
-      clearInterval(focusTimer);
       if (focusOn) {
-        sleepingOn = false;
-        btnSleep.classList.remove('active');
-        focusSec = 25 * 60;
-        focusTimer = setInterval(() => {
-          focusSec = Math.max(0, focusSec - 1);
-          updateFocusUI();
-          if (focusSec === 0) { focusOn = false; catApi?.setFocusMode?.(false); clearInterval(focusTimer); earnWeb('focus'); updateFocusUI(); }
-        }, 1000);
-        showToast('已佩戴专注耳机 · 25:00');
+        tickFocus();
+        stopFocus();
+        showToast('专注已暂停');
       } else {
-        showToast('已退出专注模式');
+        if (!focusLeft) focusLeft = 25 * 60 * 1000;
+        focusOn = true;
+        sleepingOn = false;
+        syncSleepUI();
+        catApi?.setFocusMode?.(true);
+        focusDeadline = Date.now() + focusLeft;
+        tickFocus();
+        focusTimer = setInterval(tickFocus, 250);
+        showToast('小猫戴上了专注耳机');
       }
       updateFocusUI();
     } else if (act === 'pet') {
-      catApi?.petHappy?.(1900);
-      spawnPetHearts();
-      earnWeb('pet');
-      if (soundOn) sound.playPurr?.();
-      showToast('呼噜呼噜 ~ ♡');
+      petCat();
     } else if (act === 'tilt') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playTilt?.();
       showToast('小猫歪着头好奇地看着你 ~');
     } else if (act === 'ear') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playEar?.();
       showToast('抖了抖毛茸茸的小耳朵 ~');
     } else if (act === 'slowBlink') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playSlowBlink?.();
       showToast('温柔地慢眨眼示好 ♡');
     } else if (act === 'yawn') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playYawn?.();
       showToast('困呼呼地打了个大哈欠 ~');
     } else if (act === 'anger') {
       triggerAnger();
     } else if (act === 'yarn') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playToy?.();
       showToast('点击毛线球可以改变滚动方向');
     } else if (act === 'butterfly') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playButterfly?.();
       showToast('捉蝴蝶！');
     } else if (act === 'wash') {
       sleepingOn = false; btnSleep.classList.remove('active');
+      syncSleepUI();
       catApi?.playWash?.();
       showToast('认真舔爪洗脸中…');
     } else if (act === 'sleep') {
       sleepingOn = !sleepingOn;
-      btnSleep.classList.toggle('active', sleepingOn);
+      syncSleepUI();
       if (sleepingOn) { catApi?.fastForwardToSleep?.(true); showToast('侧躺蜷缩入睡，呼呼大睡中…'); }
       else { catApi?.wakeUp?.(); showToast('小猫醒来啦'); }
     }
   };
 });
+updateFocusUI();
+syncSleepUI();
 
 // Customize popover controls
 const selAccEl = document.getElementById('sel-accessory');
@@ -2288,12 +2079,13 @@ togPrivacy.onclick = () => {
   catApi?.setOptions?.({ followKeys: !privacyOn });
   showToast(privacyOn ? '已开启隐私模式（随机抬爪）' : '已恢复 1:1 键帽联动');
 };
-const togSound = document.getElementById('tog-sound');
+const togSound = document.getElementById('stage-sound');
 togSound.onclick = () => {
   soundOn = !soundOn;
-  togSound.classList.toggle('active', soundOn);
-  togSound.textContent = soundOn ? '🔊 音效开启' : '🔇 音效静音';
+  togSound.setAttribute('aria-pressed', String(!soundOn));
+  togSound.textContent = soundOn ? '静音' : '已静音';
   sound.configure({ sound: soundOn, keySound: soundOn, volume: 0.72 });
+  if (soundOn) sound.ensure();
 };
 document.getElementById('sel-furlen').onchange = e => {
   catApi?.setOptions?.({ furLength: e.target.value });
@@ -2491,142 +2283,171 @@ if (togCompFur) {
   };
 })();
 
-// Copy macOS command button
-document.getElementById('copy-mac-cmd').onclick = async e => {
-  const btn = e.currentTarget;
-  try {
-    await navigator.clipboard.writeText(document.getElementById('mac-cmd').textContent);
-    btn.textContent = '已复制';
-    setTimeout(() => { btn.textContent = '复制'; }, 1600);
-  } catch {
-    btn.textContent = '请手动复制';
-  }
+// Keep the illustration visible until the live 3D renderer has had a frame to paint.
+const petFallback = document.getElementById('pet-fallback');
+if (catApi && document.querySelector('#pet-stage canvas')) {
+  requestAnimationFrame(() => {
+    if (petFallback && document.querySelector('#pet-stage canvas')) petFallback.hidden = true;
+  });
+}
+
+const REPO_DOWNLOAD = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/';
+const FALLBACK_VERSION = {
+  version: '2.1.11',
+  releaseDate: '2026-12-11',
+  title: '毛桃桌宠 · 小猫键盘 2.1.11',
+  downloadUrl: 'https://maotao-desk.top/#download',
+  highlights: ['稳定飘雪布局与衣柜 3D 预览', '新增衣柜 3D 预览自动旋转'],
+  history: []
 };
-
-// --- Download route & GitHub Release dynamic resolver (preserved & enhanced) ---
-const REPO = 'zkbrtdmvfp54-glitch/MaoTao-Portable';
-const LATEST_TAG = 'v2.1.11';
-const FALLBACK = `https://github.com/${REPO}/releases/latest`;
-const RELEASE_DL = `https://github.com/${REPO}/releases/download/${LATEST_TAG}`;
-function detectOS() {
-  const ua = navigator.userAgent || '';
-  const plat = (navigator.userAgentData?.platform || navigator.platform || '').toLowerCase();
-  if (/windows nt 6\.1/i.test(ua)) return { id: 'win7', name: 'Windows 7 专版' };
-  if (/win/i.test(plat) || /windows/i.test(ua)) return { id: 'winSetup', name: 'Windows 10/11 版' };
-  if (/mac/i.test(plat) || /mac os x/i.test(ua)) return { id: 'macArm', name: 'macOS 版 (M 芯片)' };
-  if (/linux|kylin|uos/i.test(plat) || /linux|kylin|uos/i.test(ua)) {
-    return /aarch64|arm64/i.test(ua)
-      ? { id: 'kylinArm', name: '麒麟 ARM64 版' }
-      : { id: 'kylinX64', name: '麒麟 / Linux 版' };
-  }
-  return { id: 'winSetup', name: '桌面端' };
+const isSemver = value => typeof value === 'string' && /^\d+\.\d+\.\d+$/.test(value);
+function releaseAsset(version, filename) {
+  return REPO_DOWNLOAD + 'v' + version + '/' + filename.replaceAll('{version}', version);
 }
+function renderVersionInfo(data) {
+  const version = data.version;
+  const label = 'v' + version;
+  document.querySelectorAll('[data-version]').forEach(node => { node.textContent = label; });
+  document.getElementById('footer-version').textContent = '当前版本 ' + label;
+  document.getElementById('release-title').textContent = String(data.title || ('毛桃桌宠 · 小猫键盘 ' + label));
+  document.getElementById('release-date').textContent = String(data.releaseDate || FALLBACK_VERSION.releaseDate);
+  document.getElementById('release-date').dateTime = String(data.releaseDate || FALLBACK_VERSION.releaseDate);
+  const highlights = document.getElementById('release-highlights');
+  highlights.replaceChildren();
+  (Array.isArray(data.highlights) ? data.highlights : FALLBACK_VERSION.highlights).forEach(item => {
+    if (typeof item !== 'string' || !item.trim()) return;
+    const li = document.createElement('li');
+    li.textContent = item;
+    highlights.appendChild(li);
+  });
 
-let tag = LATEST_TAG;
-let rawLinks = {
-  winSetup: `${RELEASE_DL}/MAOTAO-Setup-2.1.11-x64.exe`,
-  win7: `${RELEASE_DL}/MAOTAO-Win7-2.1.11-x64.exe`,
-  macArm: `${RELEASE_DL}/MAOTAO-macOS-2.1.11-arm64.dmg`,
-  macX64: `${RELEASE_DL}/MAOTAO-macOS-2.1.11-x64.dmg`,
-  kylinX64: `${RELEASE_DL}/MAOTAO-Kylin-2.1.11-x64.deb`,
-  kylinArm: `${RELEASE_DL}/MAOTAO-Kylin-2.1.11-arm64.deb`
-};
+  const history = document.getElementById('release-history');
+  history.replaceChildren();
+  const entries = Array.isArray(data.history) ? data.history.filter(item => item && isSemver(item.version) && item.version !== version) : [];
+  document.getElementById('release-archive').hidden = !entries.length;
+  entries.slice(0, 6).forEach(item => {
+    if (!item || !isSemver(item.version)) return;
+    const card = document.createElement('article');
+    card.className = 'history-item';
+    const header = document.createElement('header');
+    const heading = document.createElement('strong');
+    heading.textContent = 'v' + item.version;
+    const time = document.createElement('time');
+    time.textContent = String(item.releaseDate || '');
+    if (item.releaseDate) time.dateTime = String(item.releaseDate);
+    header.append(heading, time);
+    const summary = document.createElement('p');
+    const points = Array.isArray(item.highlights) ? item.highlights.filter(x => typeof x === 'string' && x.trim()) : [];
+    summary.textContent = String(item.title || points.join('；') || '版本更新');
+    card.append(header, summary);
+    history.appendChild(card);
+  });
 
-function resolveUrl(key) {
-  return rawLinks[key] || FALLBACK;
-}
-
-const det = detectOS();
-const cta = document.getElementById('primary-dl');
-const meta = document.getElementById('sub-meta');
-const ver = document.getElementById('ver');
-const dlVerBadge = document.getElementById('dl-ver-badge');
-
-function renderDownloads() {
-  cta.textContent = `下载 ${det.name}`;
-  cta.href = resolveUrl(det.id);
-  ver.textContent = tag ? `毛桃桌面宠物 ${tag} · 开源免费 · 离线零联网` : '毛桃桌面宠物 · 开源免费 · 离线零联网';
-  dlVerBadge.textContent = tag ? `最新 ${tag}` : '自动匹配最新版';
-  meta.textContent = `已自动识别为 ${det.name} · GitHub 官方直连（国内网络速度视线路情况）`;
-  document.getElementById('alt-links').innerHTML = [
-    `<a class="alt-btn" href="${resolveUrl('winSetup')}">Windows 10/11<span>2.4MB 安装版</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('win7')}">Windows 7 专版<span>免运行库</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('macArm')}">macOS M 芯片<span>arm64</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('macX64')}">macOS Intel<span>x64</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('kylinX64')}">麒麟 Linux x64<span>.deb</span></a>`,
-    `<a class="alt-btn" href="${resolveUrl('kylinArm')}">麒麟 ARM64<span>.deb</span></a>`,
-  ].join('');
-}
-
-renderDownloads();
-
-function animateCount(el, target) {
-  if (!el || !Number.isFinite(target)) return;
-  const start = performance.now(), dur = 850;
-  const tick = now => {
-    const u = Math.min(1, (now - start) / dur);
-    const eased = 1 - Math.pow(1 - u, 3);
-    el.textContent = Math.round(target * eased).toLocaleString('zh-CN');
-    if (u < 1) requestAnimationFrame(tick);
+  const links = {
+    windows: releaseAsset(version, 'MAOTAO-Setup-{version}-x64.exe'),
+    macArm: releaseAsset(version, 'MAOTAO-macOS-{version}-arm64.dmg'),
+    macX64: releaseAsset(version, 'MAOTAO-macOS-{version}-x64.dmg'),
+    linux: releaseAsset(version, 'MAOTAO-Kylin-{version}-x64.AppImage')
   };
-  requestAnimationFrame(tick);
+  const heroDownload = document.getElementById('hero-download');
+  heroDownload.href = links.windows;
+  document.getElementById('download-mac').href = links.macArm;
+  document.getElementById('download-mac-intel').href = links.macX64;
+  document.getElementById('download-linux').href = links.linux;
+  const releaseDownload = document.getElementById('release-download');
+  releaseDownload.href = links.windows;
+  releaseDownload.textContent = '下载 ' + label + ' 安装包';
+  document.title = '小猫键盘 · 毛桃桌宠 — 陪你敲下每一次灵感';
 }
 
-(async function loadRelease() {
-  const countEl = document.getElementById('dl-count');
-  const dateEl = document.getElementById('dl-release-date');
-  const CACHE_KEY = 'maotao.release.stats.v1';
+async function loadVersionInfo() {
+  renderVersionInfo(FALLBACK_VERSION);
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
-  const applyStats = s => {
-    if (!s) return;
-    if (typeof s.downloads === 'number') animateCount(countEl, s.downloads);
-    if (s.published && dateEl) {
-      dateEl.textContent = new Date(s.published).toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' });
-    }
-  };
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
-    if (cached && Date.now() - cached.at < 10 * 60 * 1000) applyStats(cached);
-  } catch {}
-
-  try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {
-      headers: { Accept: 'application/vnd.github+json' },
-      signal: controller.signal
-    });
-    if (!res.ok) throw 0;
-    const all = (await res.json()).filter(r => !r.draft && !r.prerelease && /^v\d/i.test(r.tag_name || ''));
-    const rel = all.find(r => r.tag_name === LATEST_TAG) || all[0];
-    if (!rel) throw 0;
-    tag = rel.tag_name || LATEST_TAG;
-    let totalDownloads = 0;
-    for (const r of all) {
-      for (const a of (r.assets || [])) {
-        if (/\.(exe|dmg|zip|deb|AppImage)$/i.test(a.name)) totalDownloads += (a.download_count || 0);
-      }
-    }
-    const stats = { at: Date.now(), downloads: totalDownloads, version: tag, published: rel.published_at };
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(stats)); } catch {}
-    applyStats(stats);
-
-    const assets = rel.assets || [];
-    const pick = re => assets.find(a => re.test(a.name))?.browser_download_url || FALLBACK;
-    rawLinks = {
-      winSetup: pick(/Setup.*x64\.exe$/i),
-      win7: pick(/Win7.*x64\.exe$/i),
-      macArm: pick(/macOS.*arm64\.dmg$/i),
-      macX64: pick(/macOS.*x64\.dmg$/i),
-      kylinX64: pick(/Kylin.*x64\.deb$/i),
-      kylinArm: pick(/Kylin.*arm64\.deb$/i)
-    };
-    renderDownloads();
+    const response = await fetch('./version.json?ts=' + Date.now(), { cache: 'no-store', signal: controller.signal });
+    if (!response.ok) throw new Error('version.json unavailable');
+    const data = await response.json();
+    if (!isSemver(data.version)) throw new Error('invalid semantic version');
+    renderVersionInfo({ ...FALLBACK_VERSION, ...data });
   } catch {
-    renderDownloads();
+    // The page already shows the bundled release.
   } finally {
-    clearTimeout(timeoutId);
+    clearTimeout(timeout);
   }
-})();
+}
+loadVersionInfo();
+
+const snowToggle = document.getElementById('stage-snow-toggle');
+snowToggle.onclick = () => {
+  const enabled = snowToggle.getAttribute('aria-pressed') !== 'true';
+  catApi?.setWebSnow(enabled);
+  stageViewport.classList.toggle('is-snow', enabled);
+  snowToggle.setAttribute('aria-pressed', String(enabled));
+};
+
+const soundPads = [...document.querySelectorAll('[data-sound-profile]')];
+const stageVoice = document.getElementById('stage-voice');
+function selectVoice(profile) {
+  deskAudio.profile = profile;
+  stageVoice.value = profile;
+  soundPads.forEach(pad => pad.setAttribute('aria-pressed', String(pad.dataset.soundProfile === profile)));
+}
+stageVoice.onchange = () => {
+  selectVoice(stageVoice.value);
+  deskAudio.strike();
+};
+soundPads.forEach(button => {
+  button.onclick = () => {
+    selectVoice(button.dataset.soundProfile);
+    deskAudio.strike({ sample: true });
+  };
+});
+
+const studio = mountStudio({
+  coats: COATS.filter(coat => !coat.plus),
+  onSync(appearance, layers) {
+    switchCoat(appearance.coat);
+    currentAccessory = appearance.accessory;
+    const accessoryInput = document.getElementById('sel-accessory');
+    accessoryInput.value = currentAccessory;
+    currentNeckAccessory = appearance.neckAccessory;
+    document.getElementById('sel-neck').value = currentNeckAccessory;
+    catApi?.setOptions(appearance);
+    catApi?.setWebBlush(appearance.blush);
+    for (const [slot, canvas] of Object.entries(layers)) catApi?.setLivePaintCanvas(slot, canvas);
+    stagePaintApplied = true;
+    renderWebWardrobe();
+    stageViewport.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    showToast('手绘小猫已同步');
+  }
+});
+const sandbox = mountSandbox();
+const scenes = new Map([
+  [stageViewport, visible => catApi?.setPreviewPaused(!visible)],
+  [document.getElementById('studio-view'), studio.setVisible],
+  [document.getElementById('sandbox-screen'), sandbox.setVisible]
+]);
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => scenes.get(entry.target)(entry.isIntersecting));
+  }, { rootMargin: '80px', threshold: 0 });
+  scenes.forEach((_, element) => observer.observe(element));
+} else {
+  scenes.forEach(setVisible => setVisible(true));
+}
+const revealSections = document.querySelectorAll('.reveal');
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const revealObserver = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('is-visible');
+      revealObserver.unobserve(entry.target);
+    }
+  }), { threshold: 0.12 });
+  revealSections.forEach(section => revealObserver.observe(section));
+} else {
+  revealSections.forEach(section => section.classList.add('is-visible'));
+}
 </script>
 </body>
 </html>
