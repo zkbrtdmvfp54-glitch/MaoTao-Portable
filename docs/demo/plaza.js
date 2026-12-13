@@ -63,7 +63,7 @@
   // Community records contain only the reviewed component, never HTML or image URLs.
   function unpack(record,id){
     if(!record || record.type!==type || !record.data || typeof record.name!=='string' ||
-      !record.name.trim() || record.name.length>24 || record.data.head || record.data.body ||
+      !record.name.trim() || record.name.length>24 || D.hasPaint(record.data) ||
       (!kb && record.data.species!=='cat') || (kb && !record.data.shape))throw Error('无效作品');
     return {name:record.name,id,data:clean(record.data)};
   }
@@ -282,14 +282,14 @@
   $('#share').onclick=async()=>{
     const u=baseURL();
     u.hash=current.bg?current.id:'work='+encodeURIComponent(record(current));
-    if(current.data.head||current.data.body||u.href.length>6000){fail('手绘或较大的作品请下载方案文件分享。');return}
+    if(D.hasPaint(current.data)||u.href.length>6000){fail('手绘或较大的作品请下载方案文件分享。');return}
     try{await navigator.clipboard.writeText(u.href);fail('已复制作品链接。')}
     catch{window.prompt('复制作品链接',u.href)}
   };
   let submission;
   function submit(item){
     submission=item;
-    const ready=item&&!item.data.head&&!item.data.body&&record(item).length<=1200;
+    const ready=item&&!D.hasPaint(item.data)&&record(item).length<=1200;
     $('#rules').textContent=!item?'先在创作台设计作品，返回「我的作品」选择草稿投稿。':ready?'将公开当前'+(kb?'键盘':'小猫')+'的外观参数。':'手绘或较大的方案请先下载文件分享，暂不支持公开投稿。';
     $('#entry form').hidden=!ready;
     $('#work-name').value=item?.name==='当前草稿'?'':item?.name||'';

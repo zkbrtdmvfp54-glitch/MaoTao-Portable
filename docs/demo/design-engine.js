@@ -18,11 +18,15 @@
       shine:['#ad8fff','#ffd375','#ff739a','#8bd8a4','#64f0ff','#ff7d52','#f949b6','#aeacff'][i],
       keys:{},icons:{}};
   };
+  // "tail" already stores plume size in maotao/1. Keep it separate from paint.
+  const paintFields={head:'head',body:'body',tail:'tailPaint',armL:'armL',armR:'armR'};
+  const paintSlots=Object.keys(paintFields);
+  const hasPaint=data=>Object.values(paintFields).some(field=>data[field]);
   function defaults(){
     return {species:'cat',coat:'silvertabby',length:'long',volume:100,ruff:100,tail:100,chest:100,crownFur:100,groom:'soft',furStyle:'fluffy',
       headSize:100,eyeSize:100,earSize:100,bodyW:100,eyeStyle:'auto',eyeColor:'auto',hat:'none',
       fur:'#d2d7dd',bib:'#fffaf0',stripe:'#72798b',pattern:'tabby',eye:'#261e20',
-      head:'',body:'',layout:'65',...theme(0),strength:80};
+      head:'',body:'',tailPaint:'',armL:'',armR:'',layout:'65',...theme(0),strength:80};
   }
   // Decode plain data only. No HTML, remote textures or arbitrary object merges.
   const finishes={
@@ -50,7 +54,7 @@
       if(enumerations[k]){if(enumerations[k].includes(v))d[k]=v}
       else if(k==='coat'){if(coats.includes(v))d[k]=v}
       else if(k==='theme'){if(Number.isInteger(v)&&themes[v])d[k]=v}
-      else if(k==='head'||k==='body'){
+      else if(Object.values(paintFields).includes(k)){
         if(typeof v==='string' && v.length<1600000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(v))d[k]=v;
       }else if(k==='keys'||k==='icons'){
         for(const [code,c] of Object.entries(v||{})){
@@ -87,7 +91,7 @@
     api.design.unbind=()=>window.removeEventListener('storage',change);
     return {preview,get active(){return active},refresh(){if(active)read()},clear(){active=false;api.design.clear(api)}};
   }
-  window.MaoDesign={key,themes,theme,defaults,decode,bind,encode:data=>({format:'maotao/1',data})};
+  window.MaoDesign={paintFields,hasPaint,key,themes,theme,defaults,decode,bind,encode:data=>({format:'maotao/1',data})};
 
   window.makeMaoDesign=ctx=>{
     const {T,cat,headMesh,bodyMesh,camera,renderer,layout,P,applyShape,unit,roundedSlab}=ctx;
@@ -405,8 +409,8 @@
     }
     function paint(api,d){
       const token=++slotToken;
-      for(const slot of ['head','body']){
-        const src=d[slot];
+      for(const slot of paintSlots){
+        const src=d[paintFields[slot]];
         if(!src){api.setLivePaintCanvas(slot,null);continue}
         const img=new Image();
         img.onload=()=>{
@@ -418,7 +422,7 @@
         img.src=src;
       }
     }
-    function apply(api,d,force=false){
+    function apply(api,d,force=false,live=false){
       if(force)for(const k of Object.keys(cache))delete cache[k];
       const customCat={fur:d.fur,patternColor:d.stripe,chestColor:d.bib,tabby:false,longHair:d.length==='long'};
       if(Object.hasOwn(finishes,d.pattern)){
@@ -433,8 +437,11 @@
       if(newSkin){
         api.setOptions(skin);baseShape={...P};
       }
-      const painted=changed('paint',[d.head,d.body]);
-      if(newSkin||painted)paint(api,d);
+      // The editor owns live canvases. Only external previews decode saved PNGs.
+      if(!live){
+        const painted=changed('paint',paintSlots.map(slot=>d[paintFields[slot]]));
+        if(newSkin||painted)paint(api,d);
+      }
       const shaped=changed('shape',[d.headSize,d.eyeSize,d.earSize,d.bodyW,d.volume,d.ruff,d.tail,d.chest,d.crownFur,d.groom]);
       if(newSkin||shaped){
         for(const k of ['headSize','earSize','eyeSize','bodyW'])P[k]=baseShape[k]*d[k]/100;
@@ -459,9 +466,11 @@
       if(!view.mode)return;
       const kb=view.mode==='keyboard',l=layout();
       oldCat=cat.visible;cat.visible=!kb;
+      // Move the keyboard out of the way for a clear view under the paws.
+      if(!kb&&view.pitch<-.15)l.group.visible=false;
       if(view.spin)view.yaw+=Math.min(60,t-prevTime)*.00044;
       prevTime=t;
-      const x=kb?l.base.position.x:l.base.position.x*.62,y=kb?.12:1.08,z=kb?l.base.position.z:.56;
+      const x=kb?l.base.position.x:l.base.position.x*.62,y=kb?.12:view.soles?.18:1.08,z=kb?l.base.position.z:view.soles?.32:.56;
       const width=l.totalUnits*unit, compact=renderer.domElement.clientHeight<400;
       const fit=kb?Math.max(2.85+Math.abs(Math.sin(view.yaw))*(width-1.8),(width+1.08)/camera.aspect)
         :Math.max(compact?5.55:4.85,(width+1.72)/camera.aspect);
@@ -474,13 +483,29 @@
       if(view.mode)cat.visible=oldCat;
 
     }
+    const surfaces={head:headMesh,body:bodyMesh,tail:ctx.tail,armL:ctx.paws.L.core,armR:ctx.paws.R.core};
     const ray=new T.Raycaster();
     function pick(e,keys){
       const b=renderer.domElement.getBoundingClientRect();
       ray.setFromCamera({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);
-      const hit=ray.intersectObjects(keys?[...layout().keys.values()].map(k=>k.mesh):[headMesh,bodyMesh],false)[0];
+      const hit=ray.intersectObjects(keys?[...layout().keys.values()].map(k=>k.mesh):Object.values(surfaces),false)[0];
       if(!hit)return;
-      return keys?layout().keys.get(hit.object.userData.code):{slot:hit.object===headMesh?'head':'body',u:hit.uv.x,v:1-hit.uv.y};
+      if(keys)return layout().keys.get(hit.object.userData.code);
+      const slot=paintSlots.find(id=>surfaces[id]===hit.object);
+      let u=hit.uv.x;
+      // A tube's last triangle shares vertices with the first ring column.
+      // Interpolate around the seam instead of passing through the whole map.
+      if(slot!=='head'&&slot!=='body'){
+        const {geometry}=hit.object, face=hit.face;
+        const coords=[face.a,face.b,face.c].map(i=>geometry.attributes.uv.getX(i));
+        if(Math.max(...coords)-Math.min(...coords)>.5){
+          const point=hit.object.worldToLocal(hit.point.clone());
+          const weights=T.Triangle.getBarycoord(point,...[face.a,face.b,face.c].map(i=>
+            new T.Vector3().fromBufferAttribute(geometry.attributes.position,i)),new T.Vector3());
+          u=coords.reduce((sum,x,i)=>sum+(x||1)*weights.getComponent(i),0)%1;
+        }
+      }
+      return {slot,u,v:1-hit.uv.y};
     }
     function clear(api){
       style=null;slotToken++;release();motions.length=0;
@@ -494,7 +519,7 @@
         k.mesh.geometry=mesh;k.skirt.geometry=skirt;k.base=base;if(k.legend)k.legend.visible=true;
       }
       keep.clear();rims.clear();
-      if(api)for(const slot of ['head','body'])api.setLivePaintCanvas(slot,null);
+      if(api)for(const slot of paintSlots)api.setLivePaintCanvas(slot,null);
       ctx.plume.volume=1;
       ctx.headGroom.fringe=ctx.headGroom.chest=ctx.headGroom.crown=1;
       for(const k of Object.keys(cache))delete cache[k];

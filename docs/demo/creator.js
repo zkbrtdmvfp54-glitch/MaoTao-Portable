@@ -5,8 +5,37 @@
   api.setOptions({sleepMinutes:0,showKeyboard:true,showMouse:false,showMug:false,followKeys:true,showKeyLabels:false});
   const engine=api.design,view=engine.view;
   const library='maotao.library.v1',draft='maotao.draft.v1',desktop=window.parent!==window;
-  const history=[],future=[],brush={color:'#d47872',width:13,mirror:true,eraser:false,icon:'heart',tool:'one'};
-  const canvases={};
+  const history=[],future=[],brush={color:'#d47872',width:28,hardness:22,opacity:86,mirror:true,eraser:false,icon:'heart',tool:'one'};
+  const canvases={}, fields=D.paintFields, loading=new Set();
+  const uv=MaoUV.create({
+    api,brush,canvas:slot=>canvases[slot],download,
+    begin(e,p){
+      if(pointer||loading.size)return false;
+      pointer={id:e.pointerId,slots:new Set()};remember();draw(p);return true;
+    },
+    move(p){if(!pointer)return;if(p)draw(p);else pointer.last=null},
+    end:finishPaint,
+    clear(slot){
+      if(loading.size||pointer)return;
+      remember();d[fields[slot]]='';
+      canvases[slot].getContext('2d').clearRect(0,0,512,512);
+      api.setLivePaintCanvas(slot,null);update();uv.render();
+    },
+    async importPNG(slot,file){
+      const stamp=version;
+      try{
+        if(file.type!=='image/png'||file.size>8000000)throw Error();
+        const img=await createImageBitmap(file,{resizeWidth:512,resizeHeight:512});
+        try{
+          if(stamp!==version||pointer||loading.size)return;
+          remember();
+          const c=canvases[slot],g=c.getContext('2d');
+          g.globalCompositeOperation='source-over';g.clearRect(0,0,512,512);g.drawImage(img,0,0);
+          d[fields[slot]]=c.toDataURL();api.setLivePaintCanvas(slot,c);update();uv.render();
+        }finally{img.close()}
+      }catch{notify('请选择 8 MB 以内的 PNG 图片')}
+    }
+  });
   let d=D.defaults(),mode,tab=0,timer,auto,pointer,version=0,saveTimer;
   const apiCoats=engine.coats.filter(c=>c.id!=='custom');
   const notify=msg=>{clearTimeout(timer);$('output').textContent=msg;timer=setTimeout(()=>$('output').textContent='',2200)};
@@ -40,12 +69,20 @@
   function remember(){history.push(JSON.stringify(d));if(history.length>36)history.shift();future.length=0;undoState()}
   function loadCanvases(){
     const stamp=++version;
-    for(const slot of ['head','body']){
+    loading.clear();
+    for(const [slot,field] of Object.entries(fields)){
       const c=canvases[slot]=document.createElement('canvas');c.width=c.height=512;
-      if(!d[slot])continue;
+      api.setLivePaintCanvas(slot,null);
+      if(!d[field])continue;
+      loading.add(slot);
       const img=new Image();
-      img.onload=()=>{if(stamp===version)c.getContext('2d').drawImage(img,0,0,512,512)};
-      img.src=d[slot];
+      img.onload=()=>{
+        if(stamp!==version)return;
+        c.getContext('2d').drawImage(img,0,0,512,512);loading.delete(slot);
+        api.setLivePaintCanvas(slot,c);uv.render();
+      };
+      img.onerror=()=>{if(stamp===version){loading.delete(slot);notify('手绘图层读取失败')}};
+      img.src=d[field];
     }
   }
   function restore(next){
@@ -68,7 +105,7 @@
     'M3 10Q2-1 12 6q10-7 9 4v6q-9 10-18 0zM8 12v2m8-2v2M11 16h2'
   ];
   const tabs=()=>kbd()?[['模板','精选配色',0],['底座','外壳与配列',1],['按键','键帽与逐键上色',2],['个性键','个性键图案',3],['配饰','桌边点缀',4],['光效','按键灯光',5]]:
-    [['品种','选择小猫花色',9],['体型','轮廓与比例',6],['长毛','长毛护理',1],['花色','花纹与五官',7],['手绘','直接在模型上绘制',8],['配饰','头饰试戴',3]];
+    [['品种','选择小猫花色',9],['体型','轮廓与比例',6],['长毛','长毛护理',1],['花色','花纹与五官',7],['手绘','手绘 · UV 画板',8],['配饰','头饰试戴',3]];
   const heading=(s,a='')=>'<h3>'+s+a+'</h3>';
   const button=(key,v,label,on,cls='')=>'<button data-key="'+key+'" data-v="'+v+'" class="'+cls+(on?' on':'')+'" aria-pressed="'+!!on+'">'+label+'</button>';
   const furStyles={velvet:'丝绒雕塑风',fluffy:'蓬松长毛风',cards:'绒毛插片风'};
@@ -103,31 +140,40 @@
           (d.length==='long'?'<p>'+notes[d.furStyle]+'</p>'+heading('毛束质感')+choices('groom',{smooth:'柔顺',soft:'轻绒',plush:'蓬松'})+heading('分区毛量')+slider('volume','脸颊',50,150)+slider('chest','胸前围脖',50,150)+slider('ruff','侧腹与背部',50,150)+slider('tail','尾巴',50,150)+slider('crownFur','头顶绒毛',50,150)+action('groom','还原毛量'):'<p>选择任一风格开启长毛，保留上次的分区毛量。</p>');
       }
       case '花色':return heading('瞳孔形状')+choices('eyeStyle',{auto:'默认',round:'圆瞳',slit:'竖瞳',ring:'圆环',star:'星星',sleepy:'慵懒'})+heading('眼睛颜色')+choices('eyeColor',{auto:'随花色',gold:'金色',emerald:'翠绿',blue:'海蓝',odd:'异瞳',violet:'紫罗兰'})+heading('自定义毛色')+choices('pattern',{cranberry:'莓果',ribbon:'草莓',taro:'香芋',floss:'棉花糖',frost:'初雪',plain:'纯色',tabby:'虎斑',spots:'斑点',points:'重点色',tuxedo:'奶牛',shaded:'渐层',calicoPatches:'三花',vanCap:'梵花'},d.coat==='custom'?d.pattern:'')+color('fur','底毛')+color('bib','胸口')+color('stripe','花纹')+(['cranberry','ribbon','taro','floss','frost'].includes(d.pattern)?color('eye','瞳孔'):'')+action('photo','上传图片吸色');
-      case '手绘':return heading('在猫脸或身体上拖动绘制')+pickColor()+slider('width','笔宽',2,54,brush.width,'px')+choices('mirror',{yes:'左右对称',no:'单侧绘制'},brush.mirror?'yes':'no')+heading('工具')+choices('eraser',{no:'画笔',yes:'橡皮擦'},brush.eraser?'yes':'no')+action('clean','清空手绘')+'<p>拖动空白区域旋转视角。撤销和重做支持逐笔修改。</p>';
+      case '手绘':return uv.markup()+pickColor()+slider('width','笔宽',2,100,brush.width,'px')+
+        slider('hardness','硬度',0,100,brush.hardness)+slider('opacity','不透明度',1,100,brush.opacity)+
+        uv.files()+action('clean','清空全部手绘')+
+        '<p>在贴图或左侧小猫身上落笔。拖动空白处转动小猫，抓手可平移画板。对称时两条前腿联动，尾巴单独绘制。导出只包含当前部位的透明笔迹。</p>';
       case '配饰':return kbd()?heading('底座挂件')+choices('charm',{none:'无',prism:'浮光水晶',coffee:'咖啡甜点',dessert:'樱花甜点',bow:'蝴蝶结',paw:'肉垫',matcha:'茶叶',strawberry:'草莓',fish:'小鱼'},d.charm,''):heading('选择头部配饰')+choices('hat',{none:'无',crown:'小皇冠',headphones:'耳机',...d.species==='cat'?{glasses:'金边圆镜',ribbon:'缎带发结',shades:'墨镜',beret:'贝雷帽',wizard:'魔法帽',sprout:'小芽',halo:'光环',star:'星星',fish:'小鱼'}:{}},d.hat,'');
     }
   }
   function update(redraw=false){
-    engine.apply(api,d);
+    engine.apply(api,d,false,true);
     $('#name').textContent=title();
-    $('#detail').textContent=kbd()?(d.layout==='65'?'紧凑配列':'全尺寸配列')+'  ·  '+Object.keys(d.keys).length+' 枚自定义键':(d.species==='cat'?{auto:'自然毛长',short:'短毛',long:furStyles[d.furStyle]}[d.length]+'  ·  ':'')+'拖动旋转，滚轮缩放';
+    $('#detail').textContent=!kbd()&&tabs()[tab]?.[0]==='手绘'?'在小猫或 UV 图上绘制 · 拖动空白处旋转':kbd()?(d.layout==='65'?'紧凑配列':'全尺寸配列')+'  ·  '+Object.keys(d.keys).length+' 枚自定义键':(d.species==='cat'?{auto:'自然毛长',short:'短毛',long:furStyles[d.furStyle]}[d.length]+'  ·  ':'')+'拖动旋转，滚轮缩放';
     clearTimeout(saveTimer);saveTimer=setTimeout(()=>store(draft,D.encode(d)),320);
     undoState();
     if(!redraw)return;
     const list=tabs();if(tab>=list.length)tab=0;
     $('#rail').innerHTML=list.map(([name,,i],j)=>button('tab',j,'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>'+name,tab===j)).join('');
     $('#title').textContent=list[tab][1];$('#tools').innerHTML=tools();
-    stage.classList.toggle('paint',list[tab][0]==='手绘');
+    const painting=list[tab][0]==='手绘';
+    stage.classList.toggle('paint',painting);
+    document.querySelector('main').classList.toggle('painting',painting);
+    uv.mount();
   }
   function angle(i){
     view.spin=false;$('#rotate').classList.remove('on');
-    view.yaw=[0,-.785,0,Math.PI/2,Math.PI][i];
-    view.pitch=i===2?1.56:kbd()?.58:.28;
+    view.yaw=[0,-.785,0,Math.PI/2,Math.PI,0][i];
+    view.pitch=i===5?-1.33:i===2?1.56:kbd()?.58:.28;
+    if(i===5)scale(1.55);
+    else if(view.soles)scale(1);
+    view.soles=i===5;
     document.querySelectorAll('[data-angle]').forEach(b=>b.classList.toggle('on',+b.dataset.angle===i));
   }
   function scale(z){view.zoom=Math.min(2.5,Math.max(.55,z));$('#percent').textContent=Math.round(view.zoom*100)+'%'}
   function select(m){
-    stopPreview();mode=view.mode=m;tab=0;api.wakeUp();angle(0);scale(1);
+    stopPreview();mode=view.mode=m;tab=0;$('[data-angle="5"]').hidden=kbd();api.wakeUp();angle(0);scale(1);
     document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
     update(true);$('#tools').scrollTop=0;
     if(kbd()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)previewKeys();
@@ -143,7 +189,7 @@
     if(v==='sleep'){if(api.isSleeping())api.wakeUp();else api.fastForwardToSleep(true);return}
     remember();
     switch(v){
-      case 'clean':d.head=d.body='';loadCanvases();break;
+      case 'clean':for(const field of Object.values(fields))d[field]='';loadCanvases();break;
       case 'groom':d.groom='soft';d.volume=d.ruff=d.tail=d.chest=d.crownFur=100;break;
       case 'proportion':d.headSize=d.eyeSize=d.earSize=d.bodyW=100;break;
       case 'clearKeys':d.keys={};break;
@@ -168,7 +214,7 @@
     if(!k)return;
     if(k==='tab'){stopPreview();tab=+v;$('#tools').scrollTop=0}
     else if(k==='action')command(v);
-    else if(k==='ink'){brush.color=v;brush.eraser=false}
+    else if(k==='ink'){brush.color=v;brush.eraser=false;uv.tool('pen')}
     else if(k in brush)brush[k]=typeof brush[k]==='boolean'?v==='yes':v;
     else{
       remember();
@@ -186,7 +232,7 @@
     const el=e.target,k=el.dataset.field;if(!k)return;
     const val=el.type==='range'?+el.value:el.value;
     if(el.type==='range')el.nextElementSibling.textContent=val+(k==='width'?'px':'%');
-    if(k in brush){brush[k]=val;return}
+    if(k in brush){brush[k]=val;if(k==='color')uv.tool('pen');return}
     if(!el.dataset.edit){remember();el.dataset.edit='1'}
     d[k]=val;if(k==='shine')d.multi=false;if(['stripe','bib','fur'].includes(k)&&d.species==='cat')d.coat='custom';
     update();
@@ -231,23 +277,36 @@
     e.target.classList.toggle('on',!!auto);e.target.textContent=auto?'停止打字':'模拟打字';
   };
   window.addEventListener('keydown',e=>{
-    if(e.repeat||e.target.matches?.('input')||$('dialog').open)return;
+    if(pointer||e.repeat||e.target.matches?.('input')||$('dialog').open)return;
+    if(uv.shortcut(e)){e.preventDefault();return}
     if(e.ctrlKey||e.metaKey){if(e.code==='KeyZ'){e.preventDefault();$(e.shiftKey?'#redo':'#undo').click()}return}
     if(!e.altKey){stopPreview();pressed.add(e.code);sync()}
   });
   window.addEventListener('keyup',e=>{pressed.delete(e.code);sync()});
   window.addEventListener('blur',()=>{pressed.clear();sync()});
   function draw(p){
-    const last=pointer.last,c=canvases[p.slot],g=c.getContext('2d');
-    g.lineJoin=g.lineCap='round';g.lineWidth=brush.width;g.strokeStyle=brush.color;
-    g.globalCompositeOperation=brush.eraser?'destination-out':'source-over';
-    for(const flip of brush.mirror?[false,true]:[false]){
-      const x=q=>(flip?(1.5-q.u)%1:q.u)*512;
-      const link=last?.slot===p.slot&&Math.abs(x(p)-x(last))<256;
-      g.beginPath();g.moveTo(link?x(last):x(p)+.01,link?last.v*512:p.v*512);
-      g.lineTo(x(p),p.v*512);g.stroke();
+    const {last,slots}=pointer;
+    function stroke(slot,mirror){
+      const strokes=pointer.strokes??={};
+      const line=strokes[slot]??=createMaoStroke(canvases[slot],brush);
+      const x=q=>(mirror?(1.5-q.u)%1:q.u)*512;
+      const from=last?.slot===p.slot?last:p;
+      line(x(from),from.v*512,x(p),p.v*512);
+      slots.add(slot);
     }
-    pointer.last=p;pointer.slots.add(p.slot);api.setLivePaintCanvas(p.slot,c);
+    stroke(p.slot,false);
+    if(brush.mirror&&p.slot!=='tail'){
+      const other={armL:'armR',armR:'armL'}[p.slot];
+      stroke(other||p.slot,true);
+      if(other)api.setLivePaintCanvas(other,canvases[other]);
+    }
+    pointer.last=p;api.setLivePaintCanvas(p.slot,canvases[p.slot]);
+    uv.render();
+  }
+  function finishPaint(e){
+    if(!pointer||pointer.id!==e.pointerId)return;
+    for(const slot of pointer.slots)d[fields[slot]]=canvases[slot].toDataURL();
+    pointer=null;update();uv.render();
   }
   function keyPaint(k){
     if(tab!==2&&tab!==3)return;
@@ -265,23 +324,27 @@
     stopPreview();e.stopPropagation();
     stage.setPointerCapture(e.pointerId);view.spin=false;$('#rotate').classList.remove('on');
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,slots:new Set()};
-    if(stage.classList.contains('paint')){
-      const p=engine.pick(e,false);if(p){remember();draw(p)}
+    if(stage.classList.contains('paint')&&uv.canPaint()&&!loading.size){
+      const p=engine.pick(e,false);if(p){remember();uv.hover(p,true);draw(p)}
     }
   };
   stage.onpointermove=e=>{
+    if(stage.classList.contains('paint')&&uv.canPaint()&&(!pointer||pointer.slots.size)){
+      const p=engine.pick(e,false);uv.hover(p,!!pointer);
+      if(pointer?.id===e.pointerId){if(p)draw(p);else pointer.last=null}
+      return;
+    }
     if(pointer?.id!==e.pointerId)return;
-    if(pointer.slots.size){const p=engine.pick(e,false);if(p)draw(p);else pointer.last=null;return}
     const x=e.clientX-pointer.x,y=e.clientY-pointer.y;
     if(Math.hypot(x,y)<4&&!pointer.drag)return;
-    pointer.drag=true;view.yaw=pointer.yaw-x*.009;view.pitch=Math.min(1.56,Math.max(-.28,pointer.pitch+y*.007));
+    pointer.drag=true;view.yaw=pointer.yaw-x*.009;view.pitch=Math.min(1.56,Math.max(kbd()?-.28:-1.55,pointer.pitch+y*.007));
     document.querySelectorAll('[data-angle]').forEach(b=>b.classList.remove('on'));
   };
+  stage.onpointerleave=()=>uv.hover();
   stage.onlostpointercapture=stage.onpointercancel=stage.onpointerup=e=>{
     if(pointer?.id!==e.pointerId)return;
     if(pointer.slots.size){
-      for(const slot of pointer.slots)d[slot]=canvases[slot].toDataURL();
-      update();
+      finishPaint(e);
     }else if(!pointer.drag&&e.type==='pointerup'){
       const k=engine.pick(e,true);
       if(k){if(kbd())keyPaint(k);hit(k.code)}
@@ -338,7 +401,7 @@
   };
   $('#file').onchange=async e=>{
     try{
-      const file=e.target.files[0];if(file.size>4000000)throw Error();
+      const file=e.target.files[0];if(file.size>8500000)throw Error();
       const next=D.decode(JSON.parse(await file.text()),api.coats);
       remember();restore(next);$('dialog').close();notify('已载入方案');
     }catch{$('dialog').close();notify('未能读取毛桃方案，请检查文件')}
@@ -346,5 +409,7 @@
   };
   window.addEventListener('pagehide',()=>store(draft,D.encode(d)));
   loadCanvases();select(location.hash==='#keyboard'?'keyboard':'pet');
+  if(location.hash==='#pads')angle(5);
+  if(location.hash==='#paint'){tab=tabs().findIndex(([name])=>name==='手绘');update(true)}
   $('[data-bg=linen]').click();
 })();

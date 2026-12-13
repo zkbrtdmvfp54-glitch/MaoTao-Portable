@@ -992,7 +992,43 @@ const bodyFurStack = createFurShellStack(bodyMesh.geometry, {
 });
 bodyFurShells = bodyFurStack.meshes;
 maineRuffGroup.add(bodyFurStack.group);
-const hindFeet = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.6, 0.1, 0.25); cat.add(g); const rim = add(g, ball(1, M.line, 0.216, 0.118, 0.325), 0, -0.012, 0.022); const foot = add(g, ball(1, M.patch, 0.2, 0.11, 0.31), 0, 0, 0); foot.renderOrder = 1; rim.renderOrder = 0; return g; });
+// One shared curved sole, attached in unit sphere space, follows paw squash and roll.
+function makePawPads(){
+  const vertices=[],colors=[],indices=[];
+  const pink=new THREE.Color('#f79db0'),edge=new THREE.Color('#df788f');
+  function bean(cx,cz,rx,rz,tilt,large=false){
+    const start=vertices.length/3,segments=32;
+    for(let ring=0;ring<=5;ring++){
+      const r=ring/5;
+      for(let i=0;i<segments;i++){
+        const a=i*Math.PI*2/segments,shape=large?1-.14*Math.sin(3*a):1;
+        const dx=rx*r*Math.cos(a)*shape,dz=rz*r*Math.sin(a)*shape;
+        const x=cx+dx*Math.cos(tilt)-dz*Math.sin(tilt),z=cz+dx*Math.sin(tilt)+dz*Math.cos(tilt);
+        vertices.push(x,-Math.sqrt(1-x*x-z*z)-.008-(1-r*r)*(large?.105:.075),z);
+        const color=pink.clone().lerp(edge,r**5*.65);
+        colors.push(color.r,color.g,color.b);
+        if(!ring)continue;
+        const j=start+ring*segments+i,k=start+ring*segments+(i+1)%segments;
+        indices.push(j-segments,j,k,k,k-segments,j-segments);
+      }
+    }
+  }
+  bean(0,-.205,.478,.316,0,true);
+  bean(0,.515,.183,.166,0);
+  for(const sign of [-1,1])bean(sign*.468,.345,.174,.155,sign*.48);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  const mat=new THREE.MeshBasicMaterial({vertexColors:true});
+  preserveCatPalette(mat);
+  return {attach(foot){
+    const pads=new THREE.Mesh(geo,mat);
+    pads.name='paw-pads';pads.renderOrder=4;foot.add(pads);
+  },dispose(){geo.dispose();mat.dispose()}};
+}
+const pawPads=makePawPads();
+const hindFeet = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.6, 0.1, 0.25); cat.add(g); const rim = add(g, ball(1, M.line, 0.216, 0.118, 0.325), 0, -0.012, 0.022); const foot = add(g, ball(1, M.patch, 0.2, 0.11, 0.31), 0, 0, 0); pawPads.attach(foot); foot.renderOrder = 1; rim.renderOrder = 0; return g; });
 
 const HEAD_R = [0.9, 0.7, 0.72];
 upper.matrixAutoUpdate = false;                              // the chest leans by shearing, so its base never leaves the desk
@@ -1022,7 +1058,7 @@ function getDecodedPaintLayer(dataUrl, onReady) {
   return null;
 }
 function getActivePaintCanvas(c, slot, onReady) {
-  if (livePaintCanvases[slot]) return livePaintCanvases[slot];
+  if (livePaintCanvases[slot]) return slot==='head'||slot==='body' ? livePaintCanvases[slot] : null;
   const url = c?.paintLayers?.[slot];
   return url ? getDecodedPaintLayer(url, onReady) : null;
 }
@@ -3840,6 +3876,7 @@ const tailFurStack = createFurShellStack(tail.geometry, {
 tail.add(tailFurStack.group);
 // Short brush marks rooted in the live meshes. Their centre and colour follow
 // the same vertices as the pet, including a bending tail and hand-painted fur.
+const tailInk={value:null}, hasTailInk={value:false};
 function makeBrushCoat() {
   const parts = [];
   const height = { value: 1 }, groom={value:new THREE.Vector3(1,1,1)};
@@ -3849,7 +3886,7 @@ function makeBrushCoat() {
     let bound;
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: true,
-      uniforms: { coat: { value: map }, brush: { value: furCardTex },
+      uniforms: { tailInk, hasTailInk, coat: { value: map }, brush: { value: furCardTex },
         tint: { value: tint }, groom, lengthScale: length, pixels: height },
       defines: { ZONE: zone },
       vertexShader: `
@@ -3946,6 +3983,10 @@ function makeBrushCoat() {
         varying vec3 pigment;
         varying float opacity;
         uniform sampler2D coat, brush;
+        #if ZONE == 2
+          uniform sampler2D tailInk;
+          uniform bool hasTailInk;
+        #endif
         #ifdef CARDS
           varying vec2 cardUV;
         #endif
@@ -3964,6 +4005,11 @@ function makeBrushCoat() {
           vec3 col=pigment;
           #if ZONE < 2
             col*=texture2D(coat,rootUV).rgb;
+          #elif ZONE == 2
+            if(hasTailInk){
+              vec4 ink=texture2D(tailInk,rootUV);
+              col=mix(col,ink.rgb,ink.a);
+            }
           #endif
           gl_FragColor = vec4(col*(1.+.044*q.y),a);
         }`
@@ -4105,6 +4151,45 @@ const brushCoat=makeBrushCoat();
 const TAIL_UP = tailCurve.points.map(q => q.clone());
 // In the solo turntable the plume comes around the paws. The keyboard
 // pose keeps the tip up and clear of the keys, even while typing.
+// Fine strokes must survive between the 14 vertices around each tube.
+const tubeInk = new Map();
+function updateTubeInk(slot, canvas) {
+  const mesh = slot==='tail' ? tail : paws[slot.slice(-1)].core;
+  let layer = tubeInk.get(slot);
+  if (!layer && !canvas) return;
+  if (!layer) {
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { ink: { value: texture } }, transparent:true, depthWrite:false,
+      polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1,
+      vertexShader: `varying vec3 tube;
+        void main(){
+          float a=uv.x*6.283185307;
+          tube=vec3(cos(a),sin(a),uv.y);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `varying vec3 tube; uniform sampler2D ink;
+        void main(){
+          gl_FragColor=texture2D(ink,vec2(atan(tube.y,tube.x)/6.283185307,tube.z));
+        }`
+    });
+    layer=new THREE.Mesh(mesh.geometry,mat);
+    layer.frustumCulled=false;
+    layer.renderOrder=mesh.renderOrder+.05;
+    mesh.add(layer);
+    tubeInk.set(slot,layer);
+  }
+  layer.visible=!!canvas;
+  const tex=layer.material.uniforms.ink.value;
+  if(canvas){tex.image=canvas;tex.needsUpdate=true;}
+  if(slot==='tail'){
+    tailInk.value=canvas?tex:null;
+    hasTailInk.value=!!canvas;
+  }
+}
 const TAIL_REST = [
   V(.28,.36,-.72), V(.94,.36,-.41), V(1.35,.43,.35),
   V(1.27,.37,1.01), V(.88,.33,1.36), V(.22,.31,1.44)
@@ -4142,6 +4227,7 @@ for (const side of ['L', 'R']) {
   const foot = new THREE.Group(); cat.add(foot);
   const fr = add(foot, ball(1, M.line, 0.188, 0.112, 0.258), 0, -0.010, 0.014);
   const ff = add(foot, ball(1, M.glove, 0.174, 0.104, 0.244), 0, 0, 0);
+  pawPads.attach(ff);
   fr.renderOrder = 2; ff.renderOrder = 3;
   // Subtle rounded paw toe-divider ticks like illustrated mitts
   const toeGeo = new THREE.BoxGeometry(0.012, 0.018, 0.058);
@@ -6495,7 +6581,7 @@ const syncDeskVisibility = () => {
   coffeeMug.visible = showKeyboard && showMugPref && !S.dragging;
 };
 const design = window.makeMaoDesign?.({
-  T: THREE, cat, head, S, paws, headMesh, bodyMesh, camera, renderer, P, applyShape,
+  T: THREE, cat, head, S, paws, tail, headMesh, bodyMesh, camera, renderer, P, applyShape,
   headGroom, bodyFurStack, earFluffDecks, plume, roundedSlab,
   layout: () => activeLayout, unit: KB.unit, coats: COATS
 });
@@ -6664,14 +6750,42 @@ return {
       if (currentCoat?.id === 'custom') setCoat(customCoatIdx());
     }
   },
+  // Project actual resting eye/nose contours back onto the head sphere's UVs.
+  getPaintLandmarks() {
+    const patch=makePatch(M.eye,0);
+    const contour=(...args)=>{
+      fillPatch(patch,...args,0);
+      const pos=patch.geometry.attributes.position;
+      return Array.from({length:PS},(_,k)=>{
+        const i=1+(PR-1)*PS+k;
+        return [Math.atan2(pos.getZ(i)/HEAD_R[2],-pos.getX(i)/HEAD_R[0])/(2*Math.PI),
+          Math.acos(clamp(pos.getY(i)/HEAD_R[1],-1,1))/Math.PI];
+      });
+    };
+    const er=.205*P.eyeSize;
+    const shapes=[-1,1].map(s=>contour(s*.37*P.eyeSpread,P.eyeY,.94*er,1.15*er,s*P.eyeTilt));
+    shapes.push(contour(0,-.05,.044,.036,0));
+    patch.geometry.dispose();
+    return shapes;
+  },
   getBaseTextureCanvas(slot) {
     if (slot === 'head') return baseTexSnapshots.head;
     if (slot === 'body') return baseTexSnapshots.body;
     const cv = document.createElement('canvas'); cv.width = cv.height = TEX;
     const g = cv.getContext('2d');
-    const c = currentCoat || COATS[0];
-    g.fillStyle = (slot === 'tail' ? (c.tail || c.fur) : c.fur) || '#ebb064';
-    g.fillRect(0, 0, TEX, TEX);
+    const mesh=slot==='tail'?tail:paws[slot.slice(-1)]?.core;
+    if(!mesh)return cv;
+    const colors=mesh.geometry.attributes.color;
+    const strip=document.createElement('canvas');
+    strip.width=SIDES+1;strip.height=SEG+1;
+    const ctx=strip.getContext('2d'), pixels=ctx.createImageData(strip.width,strip.height);
+    for(let y=0;y<=SEG;y++)for(let x=0;x<=SIDES;x++){
+      const i=((SEG-y)*SIDES+x%SIDES)*3,j=(y*strip.width+x)*4;
+      for(let c=0;c<3;c++)pixels.data[j+c]=colors.array[i+c]*255;
+      pixels.data[j+3]=255;
+    }
+    ctx.putImageData(pixels,0,0);
+    g.drawImage(strip,.5,.5,SIDES,SEG,0,0,TEX,TEX);
     return cv;
   },
   setLivePaintCanvas(slot, canvas) {
@@ -6685,11 +6799,7 @@ return {
       target.g.drawImage(snap, 0, 0, TEX, TEX);
       if (canvas) target.g.drawImage(canvas, 0, 0, TEX, TEX);
       target.t.needsUpdate = true;
-    } else if (slot === 'tail') {
-      paintTail(c);
-    } else if (slot === 'armL' || slot === 'armR') {
-      paintLimb(c);
-    }
+    } else updateTubeInk(slot,canvas);
   },
   setStudioFurHidden(hidden) {
     studioFurHidden = Boolean(hidden);
@@ -6992,6 +7102,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
+  destroy() { pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
 };
 };

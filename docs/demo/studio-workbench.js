@@ -13,42 +13,7 @@ function canvasLayer() {
   return { canvas, ctx: canvas.getContext('2d', { willReadFrequently: true }) };
 }
 
-// Use the existing studio UV center and mirrored torso orientation.
-function paintGuide(ctx, slot, width, height) {
-  const point = (x, y) => [x * width, y * height];
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 252, 242, .9)';
-  ctx.lineWidth = 2;
-  ctx.shadowColor = '#3a342d';
-  ctx.shadowBlur = 2;
-  ctx.setLineDash([5, 5]);
-  ctx.beginPath();
-  ctx.moveTo(...point(.5, .05));
-  ctx.lineTo(...point(.5, .95));
-  ctx.stroke();
-  ctx.beginPath();
-  if (slot === 'head') {
-    ctx.moveTo(...point(.21, .40));
-    ctx.lineTo(...point(.20, .12));
-    ctx.quadraticCurveTo(...point(.21, .10), ...point(.36, .27));
-    ctx.quadraticCurveTo(...point(.5, .21), ...point(.64, .27));
-    ctx.quadraticCurveTo(...point(.78, .10), ...point(.80, .12));
-    ctx.lineTo(...point(.80, .40));
-    ctx.bezierCurveTo(...point(.96, .81), ...point(.72, .89), ...point(.50, .89));
-    ctx.bezierCurveTo(...point(.28, .89), ...point(.04, .81), ...point(.21, .40));
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (const x of [.38, .62]) {
-      ctx.beginPath();
-      ctx.ellipse(...point(x, .45), width * .067, height * .088, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  } else {
-    ctx.ellipse(...point(.5, .52), width * .32, height * .41, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
+
 
 function photoPalette(bitmap) {
   const canvas = document.createElement('canvas');
@@ -96,6 +61,7 @@ export function mountStudio({ coats, onSync }) {
   let stroke = null;
   let orbit = null;
 
+  let faceGuide;
   function drawBoard() {
     const { width, height } = board;
     const map = SURFACES[slot];
@@ -108,7 +74,8 @@ export function mountStudio({ coats, onSync }) {
       pen.drawImage(source, map.left * SIZE, map.top * SIZE, map.width * SIZE, map.height * SIZE, 0, 0, width, height);
     }
     pen.restore();
-    paintGuide(pen, slot, width, height);
+    if(slot==='head'&&cat&&!faceGuide)faceGuide=cat.getPaintLandmarks();
+    window.MaoUV.guide(pen,slot,map,slot==='head'?faceGuide:[]);
   }
 
   function setVisible(visible) {
@@ -158,6 +125,7 @@ export function mountStudio({ coats, onSync }) {
     button.setAttribute('aria-pressed', String(coat.id === appearance.coat));
     button.onclick = () => {
       appearance.coat = coat.id;
+      faceGuide = null;
       $('studio-coat-name').value = coat.name;
       for (const entry of coatBox.children) entry.setAttribute('aria-pressed', String(entry === button));
       cat?.setOptions({ coat: coat.id });
@@ -271,24 +239,8 @@ export function mountStudio({ coats, onSync }) {
     return [(map.left + (map.flip ? 1 - x : x) * map.width) * SIZE, (map.top + y * map.height) * SIZE];
   }
   function mark(from, to) {
-    const { ctx } = paint[slot];
-    ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
-    ctx.lineWidth = size;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = ctx.fillStyle = color;
-    function line(x, y, nx, ny) {
-      ctx.beginPath();
-      if (x === nx && y === ny) {
-        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.moveTo(x, y);
-        ctx.lineTo(nx, ny);
-        ctx.stroke();
-      }
-    }
-    line(...from, ...to);
-    if (mirror) line(SIZE * .5 - from[0], from[1], SIZE * .5 - to[0], to[1]);
+    stroke.line(...from,...to);
+    if (mirror) stroke.line(SIZE*.5-from[0],from[1],SIZE*.5-to[0],to[1]);
   }
   function finishStroke() {
     stroke = null;
@@ -297,7 +249,9 @@ export function mountStudio({ coats, onSync }) {
     if (stroke || event.button !== 0) return;
     saveUndo(slot);
     const point = position(event);
-    stroke = { id: event.pointerId, point };
+    stroke = { id: event.pointerId, point, line: window.createMaoStroke(paint[slot].canvas,{
+      color,width:size,eraser,hardness:$('brush-hardness').valueAsNumber,opacity:$('brush-opacity').valueAsNumber
+    }) };
     board.setPointerCapture(event.pointerId);
     mark(point, point);
     applySlot(slot);
@@ -319,6 +273,9 @@ export function mountStudio({ coats, onSync }) {
   $('paint-mirror').onclick = event => event.currentTarget.setAttribute('aria-checked', String(mirror = !mirror));
   $('paint-eraser').onclick = event => event.currentTarget.setAttribute('aria-pressed', String(eraser = !eraser));
   $('brush-size').oninput = event => { $('brush-size-value').value = size = event.target.valueAsNumber; };
+  for(const name of ['hardness','opacity']){
+    $('brush-'+name).oninput=e=>{$('brush-'+name+'-value').value=e.target.value+'%'};
+  }
   $('brush-color').oninput = event => chooseColor(event.target.value);
   function chooseColor(value) {
     color = value;
