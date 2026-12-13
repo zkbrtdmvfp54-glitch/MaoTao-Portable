@@ -60,6 +60,15 @@
     <span class="qc-focus-pill" id="focus-timer">25:00</span>
   </button>
 
+  <!-- Row 2b: Clock-Out & Daily Recap Strip -->
+  <div class="qc-note-row qc-clockout-row" id="btn-open-clockout" title="查看今日复盘小票并打卡下班">
+    <div class="qc-note-left">
+      <span class="qc-note-ico">🧾</span>
+      <strong>打卡下班 · 今日复盘</strong>
+    </div>
+    <span class="qc-clockout-meta"><span id="clockout-keys">今日 0 敲键</span> <span class="qc-arrow">›</span></span>
+  </div>
+
   <!-- Row 3: 5-Icon Quick Action Grid -->
   <div class="qc-grid5">
     <button type="button" class="qc-tile" id="tile-rest" title="待机休息">
@@ -177,6 +186,53 @@
     <button type="button" class="qc-donate-btn" id="btn-donate" title="查看赞赏码" aria-label="查看赞赏码">♡</button>
     <button type="button" class="qc-quit-btn" id="btn-quit">退出</button>
   </footer>
+</div>
+<div class="qc-donate-backdrop" id="clockout-modal" hidden>
+  <div class="qc-clockout-dialog" role="dialog" aria-modal="true" aria-labelledby="clockout-title">
+    <button type="button" class="qc-donate-close" id="btn-close-clockout" aria-label="关闭">×</button>
+    <div class="co-theme-bar" id="co-themes">
+      <button type="button" class="co-theme active" data-ctheme="cream">🍑 暖白潮玩</button>
+      <button type="button" class="co-theme" data-ctheme="ink">🖤 热敏炭黑</button>
+      <button type="button" class="co-theme" data-ctheme="matcha">🍵 抹茶手账</button>
+    </div>
+    <!-- Mini Designer-Toy Printer Slot -->
+    <div class="co-printer-slot">
+      <span class="co-led"></span>
+      <span class="co-slot-label">MAOTAO PRINT LAB</span>
+      <span class="co-slot-mouth"></span>
+    </div>
+    <!-- Animated Extruding Thermal Receipt -->
+    <div class="co-paper-clip">
+      <div class="co-receipt theme-cream" id="co-receipt">
+        <div class="co-top-brand">
+          <div class="co-cat-sticker">🐱</div>
+          <div class="co-brand-txt">
+            <strong id="clockout-title">MAOTAO · 陪工小票</strong>
+            <span id="clockout-date">2026.12.14 · NO.20261214</span>
+          </div>
+          <span class="co-mood-pill" id="co-mood-pill">摸鱼冠军</span>
+        </div>
+        <div class="co-divider"></div>
+        <div class="co-grid">
+          <div class="co-row"><span>⌨️ 真实敲键</span><strong id="co-keys">0 次</strong></div>
+          <div class="co-row"><span>🖱️ 鼠标点击</span><strong id="co-clicks">0 次</strong></div>
+          <div class="co-row"><span>🍅 番茄专注</span><strong id="co-focus">0 轮</strong></div>
+          <div class="co-row"><span>🎣 摸鱼上钩</span><strong id="co-caught">0 尾</strong></div>
+          <div class="co-row"><span>🐟 小鱼干余额</span><strong id="co-fish">0 🐟</strong></div>
+        </div>
+        <div class="co-divider"></div>
+        <div class="co-stamp" id="co-stamp" hidden>OFF DUTY · 已打卡 ✓</div>
+        <p class="co-quote" id="co-msg">“今天也很努力，收工早点钻被窝～”</p>
+        <div class="co-barcode" aria-hidden="true"></div>
+        <div class="co-foot-tag">MAOTAO LAB · 桌上有伴，久坐不孤单</div>
+      </div>
+    </div>
+    <input type="text" class="co-note-input" id="co-note-input" maxlength="40" placeholder="写一句今日小结印在小票上（可选）…">
+    <div class="co-actions">
+      <button type="button" class="co-btn-primary" id="btn-do-clockout">🎉 打卡下班 (+10🐟)</button>
+      <button type="button" class="co-btn-sub" id="btn-save-receipt">📥 存PNG</button>
+    </div>
+  </div>
 </div>
 <div class="qc-donate-backdrop" id="donate-modal" hidden>
   <div class="qc-donate-dialog" role="dialog" aria-modal="true" aria-labelledby="donate-title">

@@ -107,8 +107,17 @@ function render(state) {
 
   // Cards
   $('chk-companion').checked = Boolean(p.companionEnabled);
-  $('today-keys').textContent = `${Number(stats.keys || 0).toLocaleString()} 键`;
+  const kCount = Number(stats.keys || 0);
+  $('today-keys').textContent = `${kCount.toLocaleString()} 键`;
   $('today-clicks').textContent = `${Number(stats.clicks || 0).toLocaleString()} 点`;
+  const clockKeys = $('clockout-keys');
+  if (clockKeys) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    let doneToday = false;
+    try { doneToday = localStorage.getItem('maotao.clockOutDate') === todayStr; } catch {}
+    clockKeys.textContent = doneToday ? `✓ 已打卡 · ${kCount.toLocaleString()} 敲键` : `今日 ${kCount.toLocaleString()} 敲键`;
+    $('btn-open-clockout')?.classList.toggle('done', doneToday);
+  }
   const pct = Math.min(100, Math.round(((w.keyProgress || 0) % 100)));
   $('fish-progress-bar').style.width = `${Math.max(8, pct)}%`;
 
@@ -271,6 +280,128 @@ function bindEvents() {
   $('btn-open-console').addEventListener('click', () => api?.openConsole?.('appearance'));
   $('btn-open-studio').addEventListener('click', () => api?.openConsole?.('studio'));
   $('btn-open-notes').addEventListener('click', () => api?.openNotes?.());
+
+  // Clock-out designer-toy thermal receipt modal + printer extrusion animation + PNG export
+  const clockModal = $('clockout-modal');
+  const receiptEl = $('co-receipt');
+  const noteInput = $('co-note-input');
+  let receiptTheme = 'cream';
+  const getTodayKey = () => new Date().toISOString().slice(0, 10);
+  const getFishingCaught = () => {
+    try {
+      const raw = localStorage.getItem('maotao.fishing.v2');
+      if (raw) return Number(JSON.parse(raw).totalCaught || 0);
+    } catch {}
+    return 0;
+  };
+  const playPrintAnim = () => {
+    if (!receiptEl) return;
+    receiptEl.classList.remove('printing');
+    void receiptEl.offsetWidth;
+    receiptEl.classList.add('printing');
+  };
+  const renderClockoutModal = (animate = false) => {
+    const s = currentState || {};
+    const now = new Date();
+    const todayStr = getTodayKey();
+    const keys = Number(s.stats?.keys || 0);
+    const clicks = Number(s.stats?.clicks || 0);
+    const focus = Number(s.stats?.focusSessions || 0);
+    const caught = getFishingCaught();
+    const fish = Number(s.wardrobe?.fish || 0);
+    let done = false;
+    try { done = localStorage.getItem('maotao.clockOutDate') === todayStr; } catch {}
+    const h = now.getHours();
+    const mood = h >= 22 || h < 5 ? '深夜守望' : h < 10 ? '早鸟达人' : keys >= 2000 ? '键盘战神' : '摸鱼冠军';
+    $('co-mood-pill').textContent = mood;
+    $('clockout-date').textContent = `${todayStr.replace(/-/g, '.')} · NO.${todayStr.replace(/-/g, '')}`;
+    $('co-keys').textContent = `${keys.toLocaleString()} 次`;
+    $('co-clicks').textContent = `${clicks.toLocaleString()} 次`;
+    $('co-focus').textContent = `${focus} 轮`;
+    $('co-caught').textContent = `${caught} 尾`;
+    $('co-fish').textContent = `${fish} 🐟`;
+    $('co-stamp').hidden = !done;
+    const btnDo = $('btn-do-clockout');
+    btnDo.disabled = done;
+    btnDo.textContent = done ? '✓ 今日已打卡下班' : '🎉 打卡下班 (+10🐟)';
+    const customNote = (noteInput?.value || '').trim();
+    $('co-msg').textContent = customNote
+      ? `“${customNote}”`
+      : (done ? `“今天敲了 ${keys.toLocaleString()} 次键盘，收工早点钻被窝～”` : '“月亮都打哈欠了，盖个章准备下班吧～”');
+    if (animate) playPrintAnim();
+  };
+  document.querySelectorAll('#co-themes .co-theme').forEach(btn => {
+    btn.addEventListener('click', () => {
+      receiptTheme = btn.dataset.ctheme || 'cream';
+      document.querySelectorAll('#co-themes .co-theme').forEach(b => b.classList.toggle('active', b === btn));
+      if (receiptEl) receiptEl.className = `co-receipt theme-${receiptTheme}`;
+      playPrintAnim();
+    });
+  });
+  noteInput?.addEventListener('input', () => renderClockoutModal(false));
+  $('btn-open-clockout')?.addEventListener('click', () => {
+    if (clockModal) clockModal.hidden = false;
+    renderClockoutModal(true);
+  });
+  $('btn-close-clockout')?.addEventListener('click', () => { if (clockModal) clockModal.hidden = true; });
+  clockModal?.addEventListener('click', e => { if (e.target === clockModal) clockModal.hidden = true; });
+  $('btn-do-clockout')?.addEventListener('click', () => {
+    const todayStr = getTodayKey();
+    try { localStorage.setItem('maotao.clockOutDate', todayStr); } catch {}
+    api?.menuCommand?.({ type: 'fishingAdjustFish', value: 10 });
+    api?.menuCommand?.({ type: 'perform', value: 'happy' });
+    renderClockoutModal(false);
+    if (currentState) render(currentState);
+  });
+  $('btn-save-receipt')?.addEventListener('click', () => {
+    const s = currentState || {};
+    const todayStr = getTodayKey();
+    const cv = document.createElement('canvas');
+    cv.width = 560; cv.height = 700;
+    const g = cv.getContext('2d');
+    const bgMap = { cream: '#fffdf7', ink: '#1e1f24', matcha: '#eef6ec' };
+    const fgMap = { cream: '#25201b', ink: '#f4f1ea', matcha: '#203828' };
+    const subMap = { cream: '#766d62', ink: '#aba8b4', matcha: '#4f6c58' };
+    g.fillStyle = '#ede8dc'; g.fillRect(0, 0, 560, 700);
+    g.fillStyle = bgMap[receiptTheme] || '#fffdf7';
+    g.fillRect(36, 28, 488, 634);
+    // Sawtooth bottom edge
+    g.fillStyle = '#ede8dc';
+    for (let x = 36; x < 524; x += 24) {
+      g.beginPath(); g.moveTo(x, 662); g.lineTo(x + 12, 648); g.lineTo(x + 24, 662); g.fill();
+    }
+    g.fillStyle = fgMap[receiptTheme];
+    g.font = 'bold 26px "Segoe UI","Microsoft YaHei",sans-serif';
+    g.fillText('🐱 MAOTAO · 陪工小票', 64, 88);
+    g.fillStyle = subMap[receiptTheme];
+    g.font = '18px monospace';
+    g.fillText(`${todayStr.replace(/-/g, '.')}   NO.${todayStr.replace(/-/g, '')}`, 64, 122);
+    const rows = [
+      ['⌨️ 真实敲键', `${Number(s.stats?.keys || 0).toLocaleString()} 次`],
+      ['🖱️ 鼠标点击', `${Number(s.stats?.clicks || 0).toLocaleString()} 次`],
+      ['🍅 番茄专注', `${Number(s.stats?.focusSessions || 0)} 轮`],
+      ['🎣 摸鱼上钩', `${getFishingCaught()} 尾`],
+      ['🐟 小鱼干余额', `${Number(s.wardrobe?.fish || 0)} 🐟`]
+    ];
+    let y = 195;
+    for (const [lbl, val] of rows) {
+      g.fillStyle = subMap[receiptTheme]; g.font = '22px "Segoe UI","Microsoft YaHei",sans-serif';
+      g.fillText(lbl, 64, y);
+      g.fillStyle = fgMap[receiptTheme]; g.font = 'bold 22px monospace';
+      g.textAlign = 'right'; g.fillText(val, 496, y); g.textAlign = 'left';
+      y += 54;
+    }
+    g.fillStyle = subMap[receiptTheme]; g.font = 'italic 20px "Segoe UI","Microsoft YaHei",sans-serif';
+    g.textAlign = 'center'; g.fillText($('co-msg').textContent, 280, 505);
+    g.fillStyle = fgMap[receiptTheme];
+    for (let x = 110; x < 450; x += 9) g.fillRect(x, 540, (x % 4 === 0 ? 5 : 2), 54);
+    g.fillStyle = subMap[receiptTheme]; g.font = '15px monospace';
+    g.fillText('MAOTAO LAB · 桌上有伴，久坐不孤单', 280, 622);
+    const a = document.createElement('a');
+    a.href = cv.toDataURL('image/png');
+    a.download = `maotao-receipt-${todayStr}.png`;
+    a.click();
+  });
   $('btn-open-fishing')?.addEventListener('click', e => {
     if (e.target.closest('#lbl-fishing-auto')) return;
     api?.openFishing?.();
