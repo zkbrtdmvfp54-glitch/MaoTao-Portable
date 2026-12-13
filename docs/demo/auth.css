@@ -61,28 +61,48 @@ dialog.mt-auth-dialog::backdrop {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
+dialog.mt-auth-dialog * {
+  box-sizing: border-box;
+}
+dialog.mt-auth-dialog [hidden] {
+  display: none !important;
+}
+dialog.mt-auth-dialog button {
+  margin: 0;
+  font-family: inherit;
+  line-height: 1;
+}
+dialog.mt-auth-dialog label {
+  margin: 0;
+  padding: 0;
+}
+dialog.mt-auth-dialog svg {
+  display: block;
+  flex-shrink: 0;
+}
 .mt-auth-sheet {
   position: relative;
   padding: 26px 26px 22px;
 }
-.mt-auth-close {
+dialog.mt-auth-dialog .mt-auth-close {
   position: absolute;
   top: 16px;
   right: 16px;
   width: 32px;
   height: 32px;
+  padding: 0;
+  margin: 0;
   border: 0;
   border-radius: 50%;
   background: #F3EEE5;
   color: #5E584E;
-  font-size: 20px;
-  line-height: 1;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: background .15s, color .15s;
 }
-.mt-auth-close:hover {
+dialog.mt-auth-dialog .mt-auth-close:hover {
   background: #E8DFD1;
   color: #181715;
 }
@@ -155,80 +175,104 @@ dialog.mt-auth-dialog::backdrop {
 }
 
 /* 表单控件 */
-.mt-auth-form {
+dialog.mt-auth-dialog .mt-auth-form {
   display: grid;
   gap: 12px;
+  margin: 0;
+  padding: 0;
 }
-.mt-auth-form[hidden] { display: none; }
-.mt-field {
+dialog.mt-auth-dialog .mt-field {
   position: relative;
   display: flex;
   align-items: center;
+  margin: 0;
+  padding: 0;
+  width: 100%;
 }
-.mt-field input {
+dialog.mt-auth-dialog .mt-field input {
   width: 100%;
   height: 44px;
+  margin: 0;
   padding: 0 14px;
   border: 1px solid #E3DACB;
   border-radius: 12px;
   background: #FFFFFF;
   color: #181715;
-  font: 500 14px/1 inherit;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 44px;
   transition: border-color .16s, box-shadow .16s;
 }
-.mt-field input:focus {
+dialog.mt-auth-dialog .mt-field input::placeholder {
+  color: #9A9388;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+dialog.mt-auth-dialog .mt-field input:focus {
   outline: none;
   border-color: #C9732A;
   box-shadow: 0 0 0 3px rgba(201, 115, 42, 0.16);
 }
-.mt-field input.has-right-btn {
+dialog.mt-auth-dialog .mt-field input.has-right-btn {
   padding-right: 44px;
 }
-.mt-eye-btn {
+dialog.mt-auth-dialog .mt-eye-btn {
   position: absolute;
-  right: 8px;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
   width: 32px;
   height: 32px;
+  padding: 0;
+  margin: 0;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: #7A7368;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
-.mt-eye-btn:hover { background: #F4EFE6; color: #181715; }
+dialog.mt-auth-dialog .mt-eye-btn:hover { background: #F4EFE6; color: #181715; }
 
-.mt-otp-row {
+dialog.mt-auth-dialog .mt-otp-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
 }
-.mt-otp-send {
+dialog.mt-auth-dialog .mt-otp-send {
   height: 44px;
-  padding: 0 14px;
+  margin: 0;
+  padding: 0 16px;
   border: 1px solid #E3DACB;
   border-radius: 12px;
   background: #FAF6EE;
   color: #8D531E;
   font-size: 13px;
   font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: background .15s, border-color .15s;
 }
-.mt-otp-send:hover:not(:disabled) {
+dialog.mt-auth-dialog .mt-otp-send:hover:not(:disabled) {
   background: #FDF0DA;
   border-color: #D8B07B;
 }
-.mt-otp-send:disabled {
+dialog.mt-auth-dialog .mt-otp-send:disabled {
   opacity: 0.58;
   cursor: not-allowed;
 }
-.mt-otp-input {
+dialog.mt-auth-dialog .mt-otp-input:not(:placeholder-shown) {
   letter-spacing: 0.28em;
   font-variant-numeric: tabular-nums;
-  font-weight: 700 !important;
+  font-weight: 700;
 }
 
 .mt-auth-submit {

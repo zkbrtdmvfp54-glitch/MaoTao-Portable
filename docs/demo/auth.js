@@ -150,7 +150,7 @@
     dlg.id = 'maotao-auth-dialog';
     dlg.innerHTML = `
       <div class="mt-auth-sheet">
-        <button type="button" class="mt-auth-close" data-close aria-label="关闭">×</button>
+        <button type="button" class="mt-auth-close" data-close aria-label="关闭"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button>
         <div class="mt-auth-head">
           <span class="mt-auth-logo" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 32 32"><path fill="#FFFDF9" d="M3 21 5 5Q6 2 13 9Q16 8 19 9Q27 2 27 6L29 20C29 32 3 32 3 21Z"/><g fill="#FFCD84"><ellipse cx="11" cy="18" rx="2" ry="3"/><ellipse cx="21" cy="18" rx="2" ry="3"/></g></svg>
@@ -438,7 +438,7 @@
     dlg.id = 'maotao-account-dialog';
     dlg.innerHTML = `
       <div class="mt-auth-sheet">
-        <button type="button" class="mt-auth-close" data-close aria-label="关闭">×</button>
+        <button type="button" class="mt-auth-close" data-close aria-label="关闭"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button>
         <div class="mt-acct-profile">
           <div class="mt-acct-avatar-lg" id="mt-acct-avatar"></div>
           <div class="mt-acct-meta">
