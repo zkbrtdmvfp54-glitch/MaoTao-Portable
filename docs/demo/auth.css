@@ -1,0 +1,511 @@
+/* 毛桃官网账号登录与验证样式 · 对标暖白亚麻体系，兼容日夜双模式 */
+.mt-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong, #DFD5C6);
+  border-radius: 999px;
+  background: var(--card, #FFFFFF);
+  color: var(--ink, #181715);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.mt-auth-btn:hover {
+  border-color: var(--accent, #C9732A);
+  background: var(--accent-soft, #FDF3E3);
+  transform: translateY(-1px);
+}
+.mt-auth-btn.is-signed-in {
+  padding: 0 12px 0 6px;
+}
+.mt-auth-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.mt-auth-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 居中模态弹窗 */
+dialog.mt-auth-dialog {
+  width: min(416px, calc(100vw - 28px));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #E8DFD1;
+  border-radius: 24px;
+  background: #FFFDF9;
+  color: #181715;
+  box-shadow: 0 28px 80px rgba(32, 24, 14, 0.22), 0 4px 16px rgba(32, 24, 14, 0.08);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", Inter, system-ui, sans-serif;
+  overflow: visible;
+}
+dialog.mt-auth-dialog::backdrop {
+  background: rgba(24, 21, 17, 0.44);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.mt-auth-sheet {
+  position: relative;
+  padding: 26px 26px 22px;
+}
+.mt-auth-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: #F3EEE5;
+  color: #5E584E;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.mt-auth-close:hover {
+  background: #E8DFD1;
+  color: #181715;
+}
+.mt-auth-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-right: 32px;
+}
+.mt-auth-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: #181715;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.mt-auth-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.mt-auth-head p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #6E6A63;
+  line-height: 1.4;
+}
+.mt-auth-reason {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px solid #F0DFC7;
+  border-radius: 12px;
+  background: #FDF6EB;
+  color: #8D531E;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.mt-auth-reason[hidden] { display: none; }
+
+/* 模式切换 Tabs */
+.mt-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 13px;
+  background: #F1ECE3;
+}
+.mt-auth-tabs button {
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #676157;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s, color .16s, box-shadow .16s;
+}
+.mt-auth-tabs button[aria-selected="true"] {
+  background: #FFFFFF;
+  color: #181715;
+  box-shadow: 0 2px 6px rgba(32, 24, 14, 0.08);
+}
+
+/* 表单控件 */
+.mt-auth-form {
+  display: grid;
+  gap: 12px;
+}
+.mt-auth-form[hidden] { display: none; }
+.mt-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.mt-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #E3DACB;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #181715;
+  font: 500 14px/1 inherit;
+  transition: border-color .16s, box-shadow .16s;
+}
+.mt-field input:focus {
+  outline: none;
+  border-color: #C9732A;
+  box-shadow: 0 0 0 3px rgba(201, 115, 42, 0.16);
+}
+.mt-field input.has-right-btn {
+  padding-right: 44px;
+}
+.mt-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #7A7368;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.mt-eye-btn:hover { background: #F4EFE6; color: #181715; }
+
+.mt-otp-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.mt-otp-send {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #E3DACB;
+  border-radius: 12px;
+  background: #FAF6EE;
+  color: #8D531E;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.mt-otp-send:hover:not(:disabled) {
+  background: #FDF0DA;
+  border-color: #D8B07B;
+}
+.mt-otp-send:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+.mt-otp-input {
+  letter-spacing: 0.28em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700 !important;
+}
+
+.mt-auth-submit {
+  height: 44px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: 12px;
+  background: #181715;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s, transform .12s;
+}
+.mt-auth-submit:hover:not(:disabled) { background: #2D2A26; }
+.mt-auth-submit:active:not(:disabled) { transform: scale(0.99); }
+.mt-auth-submit:disabled { opacity: 0.6; cursor: wait; }
+
+.mt-auth-error {
+  margin: -2px 0 0;
+  min-height: 18px;
+  color: #C43D2F;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.mt-auth-error:empty { display: none; }
+
+.mt-auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+.mt-link-btn {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: #6E6A63;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mt-link-btn:hover { color: #C9732A; }
+
+.mt-auth-foot {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #EFE8DC;
+  color: #847E74;
+  font-size: 11.5px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* 验证码提示条（本地验证模式模拟邮件下发） */
+.mt-otp-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #DCEAD9;
+  border-radius: 12px;
+  background: #F4FAF2;
+  color: #2E5B3E;
+  font-size: 12.5px;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mt-otp-banner[hidden] { display: none; }
+.mt-otp-banner strong {
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+.mt-otp-fill {
+  padding: 5px 10px;
+  border: 1px solid #B7D8B1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #2E5B3E;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mt-otp-fill:hover { background: #E9F5E6; }
+
+/* 已登录账号卡片 */
+.mt-acct-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border: 1px solid #EDE5D8;
+  border-radius: 16px;
+  background: #FAF7F1;
+}
+.mt-acct-avatar-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.mt-acct-meta { min-width: 0; flex: 1; }
+.mt-acct-meta strong { display: block; font-size: 16px; font-weight: 800; }
+.mt-acct-meta small { display: block; color: #787268; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.mt-acct-swatches {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.mt-acct-swatches button {
+  width: 26px;
+  height: 26px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  padding: 0;
+}
+.mt-acct-swatches button[aria-pressed="true"] {
+  border-color: #181715;
+  box-shadow: 0 0 0 2px #fff inset;
+}
+.mt-acct-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.mt-acct-stat {
+  padding: 10px 12px;
+  border: 1px solid #EFE7DA;
+  border-radius: 12px;
+  background: #FFFFFF;
+}
+.mt-acct-stat span { display: block; font-size: 11.5px; color: #7B746A; }
+.mt-acct-stat b { display: block; margin-top: 2px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.mt-acct-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.mt-acct-actions button {
+  flex: 1;
+  height: 40px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mt-btn-secondary {
+  border: 1px solid #E3DACB;
+  background: #FFFFFF;
+  color: #4A453D;
+}
+.mt-btn-secondary:hover { background: #F7F3EC; }
+.mt-btn-danger {
+  border: 1px solid #F1D3CE;
+  background: #FFF6F5;
+  color: #B93A2E;
+}
+.mt-btn-danger:hover { background: #FDEAE7; }
+
+/* 顶部轻提示 Toast */
+.mt-auth-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-12px);
+  z-index: 9999;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #181715;
+  color: #FFFDF9;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+}
+.mt-auth-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 深夜台灯模式适配 */
+[data-light="night"] .mt-auth-btn {
+  background: #23211E;
+  border-color: #3D3832;
+  color: #F4EFE6;
+}
+[data-light="night"] .mt-auth-btn:hover {
+  border-color: #E08D42;
+  background: #2F2821;
+}
+[data-light="night"] dialog.mt-auth-dialog {
+  background: #1F1D1A;
+  border-color: #38332D;
+  color: #F4EFE6;
+}
+[data-light="night"] .mt-auth-close {
+  background: #2E2B26;
+  color: #C7BFB3;
+}
+[data-light="night"] .mt-auth-tabs {
+  background: #2A2723;
+}
+[data-light="night"] .mt-auth-tabs button {
+  color: #ABA296;
+}
+[data-light="night"] .mt-auth-tabs button[aria-selected="true"] {
+  background: #3B3630;
+  color: #FFFDF9;
+}
+[data-light="night"] .mt-field input {
+  background: #282521;
+  border-color: #3E3932;
+  color: #F4EFE6;
+}
+[data-light="night"] .mt-otp-send {
+  background: #2E2821;
+  border-color: #4A3E30;
+  color: #F0B475;
+}
+[data-light="night"] .mt-auth-submit {
+  background: #E08D42;
+  color: #181512;
+}
+[data-light="night"] .mt-acct-profile,
+[data-light="night"] .mt-acct-stat {
+  background: #272420;
+  border-color: #3A352F;
+}
+[data-light="night"] .mt-btn-secondary {
+  background: #2A2723;
+  border-color: #3F3A33;
+  color: #E8E0D4;
+}
+
+/* 移动端窄屏紧凑适配（防止 375px 视口顶栏横向溢出） */
+@media (max-width: 760px) {
+  .mt-auth-btn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .mt-auth-btn.is-signed-in {
+    padding: 0 8px 0 4px;
+  }
+  .mt-auth-avatar {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+  .mt-auth-name {
+    max-width: 56px;
+  }
+  header [data-auth-slot] {
+    display: inline-flex;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
+@media (max-width: 480px) {
+  header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+}

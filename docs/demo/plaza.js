@@ -298,16 +298,24 @@
     entry.showModal();
   }
   $('#send').onclick=()=>submit(current);
-  $('#submit').onclick=()=>{change('mine');if(!mine().length)submit(null);else fail('选择一件自己的作品，点开预览后选择「投稿」。')};
+  $('#submit').onclick=()=>{
+    const proceed=()=>{change('mine');if(!mine().length)submit(null);else fail('选择一件自己的作品，点开预览后选择「投稿」。')};
+    if(window.MaoAuth)window.MaoAuth.requireAuth('请先登录毛桃账号后再投稿作品',proceed);
+    else proceed();
+  };
   $('#entry form').onsubmit=e=>{
     e.preventDefault();
     const name=$('#work-name').value.trim();
     if(!name)return;
-    const u=new URL('https://github.com/'+repo+'/issues/new');
-    u.searchParams.set('title','['+title+'投稿] '+name);
-    u.searchParams.set('body','MAOTAO-1\n'+record(submission,name));
-    window.open(u.href,'_blank','noopener,noreferrer');
-    entry.close();
+    const goIssue=()=>{
+      const u=new URL('https://github.com/'+repo+'/issues/new');
+      u.searchParams.set('title','['+title+'投稿] '+name);
+      u.searchParams.set('body','MAOTAO-1\n'+record(submission,name));
+      window.open(u.href,'_blank','noopener,noreferrer');
+      entry.close();
+    };
+    if(window.MaoAuth)window.MaoAuth.requireAuth('请先登录毛桃账号后再投稿作品',goIssue);
+    else goIssue();
   };
   render();
   if(location.hash){

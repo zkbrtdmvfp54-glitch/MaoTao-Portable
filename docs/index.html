@@ -863,6 +863,7 @@
 <link rel="stylesheet" href="./workbench.css?v=gallery1">
 <link rel="stylesheet" href="./editorial.css?v=gallery1">
 <link rel="stylesheet" href="./collection.css">
+<link rel="stylesheet" href="./demo/auth.css">
 </head>
 <body id="top">
 
@@ -881,7 +882,7 @@
     <div class="nav-links">
       <a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="./demo/creator.html">小猫 DIY</a><a href="./demo/creator.html#keyboard">键盘 DIY</a><a href="#features">桌面实测</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a>
     </div>
-    <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a></div>
+    <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a><span data-auth-slot></span></div>
   </nav>
 </header>
 
@@ -2517,5 +2518,6 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
   revealSections.forEach(section => section.classList.add('is-visible'));
 }
 </script>
+<script src="./demo/auth.js"></script>
 </body>
 </html>

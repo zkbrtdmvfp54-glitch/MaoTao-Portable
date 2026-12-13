@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>小猫广场与键盘广场 · 毛桃桌宠</title>
 <link rel="stylesheet" href="plaza.css">
+<link rel="stylesheet" href="./demo/auth.css">
 <script>try{document.documentElement.dataset.light=localStorage.getItem('maotao-web-light')}catch{}</script>
 </head>
 <body>
@@ -22,7 +23,7 @@
     <nav><a data-type="pet" href="./plaza.html"><svg><use href="#cat"/></svg>小猫广场</a>
     <a data-type="keyboard" href="./plaza.html?type=keyboard"><svg><use href="#board"/></svg>键盘广场</a></nav>
     <div class="actions"><button id="light" aria-label="切换日夜"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button>
-    <a class="primary" id="new" href="./demo/creator.html"><svg><use href="#plus"/></svg>去创作</a></div>
+    <a class="primary" id="new" href="./demo/creator.html"><svg><use href="#plus"/></svg>去创作</a><span data-auth-slot></span></div>
   </div>
 </header>
 <main class="wrap">
@@ -63,6 +64,7 @@
   </form>
   <button class="close" aria-label="关闭投稿"><svg><use href="#x"/></svg></button>
 </dialog>
+<script src="./demo/auth.js"></script>
 <script src="./demo/design-engine.js?v=uv1"></script>
 <script src="./demo/plaza-data.js"></script><script src="./demo/plaza.js?v=uv1"></script>
 </body></html>
