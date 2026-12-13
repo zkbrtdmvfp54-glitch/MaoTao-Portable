@@ -20,7 +20,7 @@ window.createMaoStudioLights = function (T, renderer, scene, { effects = false, 
   softbox('#d3e5ff', 1.6, 2.2, 3.2, 3.3, 2.2, -2.4);
   softbox('#fff1d8', 1.3, 3.4, 1.25, .5, 3.8, -2.8);
   const pmrem = new T.PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(box, .08, .1, 24);
+  const environment = pmrem.fromScene(box, .038, .1, 24);
   scene.environment = environment.texture;
   pmrem.dispose();
   emitters.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });

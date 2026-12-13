@@ -860,8 +860,9 @@
   }
 </style>
 <link rel="stylesheet" href="./flagship.css">
-<link rel="stylesheet" href="./workbench.css">
-<link rel="stylesheet" href="./editorial.css">
+<link rel="stylesheet" href="./workbench.css?v=gallery1">
+<link rel="stylesheet" href="./editorial.css?v=gallery1">
+<link rel="stylesheet" href="./collection.css">
 </head>
 <body id="top">
 
@@ -878,7 +879,7 @@
     </a>
     </div>
     <div class="nav-links">
-      <a href="#studio">3D 工坊</a><a href="#sandbox">桌面实测</a><a href="#changelog">更新日志</a>
+      <a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="./demo/creator.html">小猫 DIY</a><a href="./demo/creator.html#keyboard">键盘 DIY</a><a href="#features">桌面实测</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a>
     </div>
     <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a></div>
   </nav>
@@ -888,10 +889,16 @@
   <section class="hero" id="preview">
     <div class="hero-layout">
       <div class="hero-copy">
-        <p class="technical hero-spec">MAOTAO DESK · EDITION 01</p>
+        <p class="technical hero-spec">MAOTAO DESK · 3D</p>
         <h1>小猫键盘</h1>
         <p class="hero-line">你敲一下，它抬一爪。</p>
-        <p class="hero-sub">一只会跟着你敲键、能亲手上色的 3D 桌面小猫。</p>
+        <p class="hero-sub">挑一只小猫，敲敲键盘，看看它怎么回应。</p>
+        <div class="coat-picker" aria-label="选择小猫花色" role="group">
+          <button type="button" data-shift="-1" aria-label="上一组花色">‹</button>
+          <div id="quick-coats"></div>
+          <button type="button" data-shift="1" aria-label="下一组花色">›</button>
+        </div>
+        <div class="try-state" hidden><span id="try-name" role="status"></span><button id="try-edit">继续 DIY</button><button id="try-clear">还原</button></div>
         <div class="hero-actions" id="download">
           <a class="cta-primary" id="hero-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest" data-fallback-download>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
@@ -1041,6 +1048,14 @@
     </div>
   </section>
 
+  <section class="section reveal" id="collection" aria-labelledby="collection-title">
+    <div class="section-head">
+      <div><span class="section-label">广场精选</span><h2 id="collection-title">给小猫配一把键盘</h2></div>
+      <nav class="lab-links" aria-label="浏览全部作品"><a href="./plaza.html">逛小猫广场 ↗</a><a href="./plaza.html?type=keyboard">逛键盘广场 ↗</a></nav>
+    </div>
+    <div class="pair-grid"></div>
+  </section>
+
   <section class="section reveal" id="features">
     <div class="section-head">
       <div><span class="section-label">桌面实验室</span><h2>给桌面加点手感</h2></div>
@@ -1074,6 +1089,13 @@
           <div id="studio-cat-look" data-studio-panel="look" role="tabpanel" aria-labelledby="tab-cat-look" hidden>
           <div class="tool-label">基础花色 <output id="studio-coat-name">银虎斑</output></div>
           <div class="studio-coats" id="studio-coats" role="group" aria-label="基础花色"></div>
+          <div class="studio-fur" role="group" aria-label="毛发风格">
+            <button type="button" class="view-pill" data-studio-fur-style="auto" aria-pressed="true">随花色</button>
+            <button type="button" class="view-pill" data-studio-fur-style="short" aria-pressed="false">短毛</button>
+            <button class="view-pill" type="button" data-studio-fur-style="velvet" aria-pressed="false">丝绒雕塑风</button>
+              <button class="view-pill" type="button" data-studio-fur-style="fluffy" aria-pressed="false">蓬松长毛风</button>
+              <button class="view-pill" type="button" data-studio-fur-style="cards" aria-pressed="false">绒毛插片风</button>
+          </div>
           <div class="studio-appearance">
             <label>瞳色<select id="studio-eye"><option value="auto">跟随花色</option><option value="gold">金色</option><option value="emerald">翠绿</option><option value="blue">海蓝</option><option value="amber">琥珀</option><option value="odd">鸳鸯眼</option></select></label>
             <label>瞳形<select id="studio-eye-shape"><option value="auto">跟随花色</option><option value="round">圆瞳</option><option value="slit">竖瞳</option><option value="ring">环形</option><option value="star">星形</option></select></label>
@@ -1162,6 +1184,19 @@
       </article>
   </section>
 
+  <section class="section reveal" id="guide" aria-labelledby="guide-title">
+    <div><span class="section-label">使用指南</span><h2 id="guide-title">从第一次敲键开始</h2>
+      <a class="bench-link" href="#download">选择下载版本 ↑</a></div>
+    <div class="questions">
+      <details open><summary>如何试用小猫和键盘？</summary><p>在<a href="#preview">首页舞台</a>选择花色，敲键盘或点屏幕上的键帽。想一起换键盘，可以在<a href="#collection">广场精选</a>点「试用搭配」。点「还原」回到银虎斑。</p></details>
+      <details><summary>怎么给猫画花纹、给键帽上色？</summary><p>进入<a href="./demo/creator.html">小猫 DIY</a>，在「手绘」里画猫脸和身体。切到<a href="./demo/creator.html#keyboard">键盘 DIY</a>，可以改配列、键帽和灯效。点「应用到首屏」试敲，或在「文件」里导出方案。</p></details>
+      <details><summary>作品保存在哪里？怎样分享？</summary><p>网页草稿和收藏留在当前浏览器里。换设备或清理浏览器前，请先导出 JSON 文件。广场作品可复制链接，手绘作品可分享方案文件。公开投稿需要在 GitHub 确认，审核后才会展示。</p></details>
+      <details><summary>该下载哪个安装包？</summary><p>Windows 选 x64 安装包。Mac 可在「关于本机」里查看芯片，M 系列选 Apple 芯片，Intel 处理器选 Intel 版。Linux 提供 x64 AppImage 和麒麟系统安装包。网页试玩和桌面版的功能以各自版本为准。</p>
+      <div class="other-builds"><a data-build="win7">Windows 7 x64</a><a data-build="deb">麒麟 x64 · DEB</a><a data-build="armDeb">麒麟 ARM64 · DEB</a></div></details>
+      <details><summary>会保存我打的字吗？</summary><p>小猫在本地响应敲键，敲键统计只累计次数。网页只在页面获得焦点时接收按键。需要在其他应用里同步敲键，请下载桌面版。</p></details>
+    </div>
+  </section>
+
   <section class="section changelog reveal" id="changelog">
     <div class="section-head">
       <div><span class="section-label">版本记录</span><h2>更新日志</h2></div>
@@ -1183,18 +1218,22 @@
 
 <footer>
   <div class="footer-brand"><strong>MAOTAO DESIGN</strong><span>毛桃设计 · 小猫键盘</span></div>
-  <nav class="foot-links" aria-label="页脚导航"><a href="#features">产品特色</a><a href="#preview">实景预览</a><a href="#changelog">更新日志</a><a href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/issues" target="_blank" rel="noopener noreferrer">反馈问题</a></nav>
+  <nav class="foot-links" aria-label="页脚导航"><a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="#collection">精选搭配</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/issues" target="_blank" rel="noopener noreferrer">反馈问题</a></nav>
   <div class="footer-meta"><span id="footer-version">当前版本 v2.1.11</span><br><span>© 2026 毛桃设计</span></div>
 </footer>
 
 <script src="./demo/three.min.js"></script>
-<script src="./demo/studio-lighting.js"></script>
-<script src="./demo/7paws.js"></script>
+<script src="./demo/studio-lighting.js?v=gallery1"></script>
+<script src="./demo/design-engine.js"></script>
+<script src="./demo/plaza-data.js"></script>
+<script src="./demo/collection.js"></script>
+<script src="./demo/7paws.js?v=gallery1"></script>
 <script src="./demo/cat-hoods.js"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js';
 import { DeskAudio } from './demo/desk-audio.js';
-import { mountStudio } from './demo/studio-workbench.js';
+import { mountStudio } from './demo/studio-workbench.js?v=gallery1';
+import { mountCollection } from './demo/collection-ui.js';
 import { mountSandbox } from './demo/desktop-sandbox.js';
 
 const COATS = [
@@ -1238,6 +1277,7 @@ let soundOn = true;
 let privacyOn = false;
 let focusOn = false;
 let sleepingOn = false;
+let createdLook = null;
 let currentCoat = 'silvertabby';
 let focusSec = 25 * 60;
 let focusTimer = null;
@@ -1633,7 +1673,12 @@ const coatButtons = [];
 
 function switchCoat(id, scrollTop = false) {
   if (scrollTop) stageViewport.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  if (createdLook?.active) {
+    createdLook.clear();
+    resetStageDesign();
+  }
   if (id === currentCoat && !stagePaintApplied) return;
+  markPortrait(id);
   if (stagePaintApplied) {
     catApi?.setLivePaintCanvas('head', null);
     catApi?.setLivePaintCanvas('body', null);
@@ -2347,10 +2392,14 @@ function renderVersionInfo(data) {
     windows: releaseAsset(version, 'MAOTAO-Setup-{version}-x64.exe'),
     macArm: releaseAsset(version, 'MAOTAO-macOS-{version}-arm64.dmg'),
     macX64: releaseAsset(version, 'MAOTAO-macOS-{version}-x64.dmg'),
+    win7: releaseAsset(version, 'MAOTAO-Win7-{version}-x64.exe'),
+    deb: releaseAsset(version, 'MAOTAO-Kylin-{version}-x64.deb'),
+    armDeb: releaseAsset(version, 'MAOTAO-Kylin-{version}-arm64.deb'),
     linux: releaseAsset(version, 'MAOTAO-Kylin-{version}-x64.AppImage')
   };
   const heroDownload = document.getElementById('hero-download');
   heroDownload.href = links.windows;
+  for(const a of document.querySelectorAll('[data-build]'))a.href=links[a.dataset.build];
   document.getElementById('download-mac').href = links.macArm;
   document.getElementById('download-mac-intel').href = links.macX64;
   document.getElementById('download-linux').href = links.linux;
@@ -2422,6 +2471,19 @@ const studio = mountStudio({
     showToast('手绘小猫已同步');
   }
 });
+const gallery=mountCollection({COATS,switchCoat,stageViewport,catApi,showToast,reducedMotion});
+function markPortrait(id){gallery.select(id)}
+function resetStageDesign(){
+  currentCoat='';
+  catApi.setLayout(numpadOn?'104':'65');
+  catApi.setOptions({eyeColor:'auto',eyeStyle:'auto',furLength:'auto',furStyle:'fluffy',accessory:currentAccessory,keyboardStyle:currentKbStyle,keyboardNeon:currentKbNeon,customCat:webCustomCat});
+  gallery.select(null);
+}
+createdLook=window.MaoDesign.bind(catApi,()=>{resetStageDesign();switchCoat('silvertabby')},d=>{
+  gallery.applied(d);
+  for(const b of coatButtons){b.classList.remove('active');b.setAttribute('aria-pressed','false')}
+});
+gallery.ready(createdLook);
 const sandbox = mountSandbox();
 const scenes = new Map([
   [stageViewport, visible => catApi?.setPreviewPaused(!visible)],

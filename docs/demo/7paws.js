@@ -26,7 +26,7 @@ let accessorySetAt = -Infinity, neckSetAt = -Infinity, webBlush = null;
 const showDeskInPreview = Boolean(options.showDeskInPreview);
 const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
 const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
-const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.24, 0.02) : V(0, 1.35, 0.45);
+const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.35, 0.45);
 const deskStage = Boolean(options.deskStage || showDeskInPreview);
 if (deskStage) {
   camera.zoom = showDeskInPreview ? 1.0 : 1.19;
@@ -50,7 +50,7 @@ const litGem = color => studioMat({ color, roughness: .27, metalness: .39, envMa
 
 /* ---------- materials that a coat preset recolours ---------- */
 const onFace = (color, k) => new THREE.MeshBasicMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k });
-const irisMat = v => studioMat({ color: v, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, roughness: .37, metalness: .04, envMapIntensity: .32, side: THREE.DoubleSide }, () => onFace(v, 1));
+const irisMat = v => { const m = onFace(v, 1); m.toneMapped = false; return m; };
 const M = { lid: onFace('#101010', 3), shut: onFace('#8b8f86', 1), mouth: onFace('#4b4440', 3), fur: flat('#101010'), limb: new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true }), patch: flat('#101010'), glove: flat('#fafbfc'), whisker: flat('#ffffff'), line: back('#8b8f86'), eye: irisMat('#b9d36b'), eyeAlt: irisMat('#b9d36b'), pupil: onFace('#0b0b0b', 2), nose: onFace('#fffaf0', 3), stripe: new THREE.MeshBasicMaterial({ color: '#101010', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), angry: new THREE.MeshBasicMaterial({ color: '#303030', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), inner: flat('#101010'), tuft: flat('#3b414b'), ruff: flat('#f8fafc'), eyeliner: onFace('#383d44', 2) };
 let showWhiskersPref = options.showWhiskers !== false;
 const PAW_GLOVES = { auto: null, white: '#f7f6f0', black: '#202024', pink: '#f7c9d3' };
@@ -196,7 +196,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
       mesh.add(legend);
     }
     mesh.position.set(wx, 0.145, wz); group.add(mesh);
-    const kEntry = { code: spec.code, label: spec.label, mesh, skirt, legend, base: baseColor, ox: wx - baseCenterX, x: wx, z: wz, down: false, glow: 0 };
+    const kEntry = { kw, kd, row: spec.rowY, code: spec.code, label: spec.label, mesh, skirt, legend, base: baseColor, ox: wx - baseCenterX, x: wx, z: wz, down: false, glow: 0 };
     syncKeyCap(kEntry);
     keyMap.set(spec.code, kEntry);
   }
@@ -275,6 +275,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
 buildLayout('65', 15, 5, specsFromRows(ROWS));
 buildLayout('104', 22.7, 6.25, KEYS_104);
 let activeLayout = LAYOUTS['65'];
+let framedLayout;
 let board = activeLayout.group;
 let keys = activeLayout.keys;
 let MOUSE_AT = activeLayout.mouseAt.clone();
@@ -336,6 +337,7 @@ coffeeMug.position.set(-1.02, 0, 0.42);
 scene.add(coffeeMug);
 
 function setHanded(leftMouse) {
+  if ((DESK_DIR < 0) !== leftMouse) framedLayout = null;
   DESK_DIR = leftMouse ? -1 : 1; MOUSE_PAW = leftMouse ? 'R' : 'L';
   for (const layout of Object.values(LAYOUTS)) {
     layout.base.position.x = layout.baseCenterX * DESK_DIR;
@@ -676,55 +678,37 @@ function buildBody() {
     out.set(Math.cos(a) * halfW(y) * f * close * top, y, midZ(y) + 0.08 * (1 - top) + Math.sin(a) * halfD(y) * g * close * top);
   }, 56, 44);
   bodyMesh.geometry.computeVertexNormals();
+  bodyMesh.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(bodyMesh.geometry.attributes.position.count*3).fill(1),3));
   bodyFurShells.forEach(m => { m.geometry = bodyMesh.geometry; });
 }
 const chest = add(torso, ball(1, M.patch, 0.3, 0.5, 0.16), 0, 1.22, 0.4);
-// Silky, cloud-soft painterly fur-puff system for longHair coats (samples exact headTex/bodyTex pixel colors at every tuft root; zero grey scales or earmuff blobs)
+// Each stamp has a broad undercoat, a curved lock and a split, feathered tip.
+// Seeded strands stay attached to the model when the camera moves.
+function coatRandom(seed) {
+  return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+}
 const furCardTex = (() => {
-  const S = 160, cv = document.createElement('canvas');
-  cv.width = cv.height = S;
-  const g = cv.getContext('2d');
-  g.clearRect(0, 0, S, S);
-  const cx = S * 0.5;
-  // Pure white soft cloudy puff core (softly feathered all around so overlapping puffs merge seamlessly like plush fur)
-  const coreGrad = g.createRadialGradient(cx, 74, 10, cx, 78, 62);
-  coreGrad.addColorStop(0.0, 'rgba(255,255,255,0.98)');
-  coreGrad.addColorStop(0.58, 'rgba(255,255,255,0.90)');
-  coreGrad.addColorStop(0.84, 'rgba(255,255,255,0.42)');
-  coreGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
-  g.fillStyle = coreGrad;
-  g.beginPath();
-  g.ellipse(cx, 76, 56, 56, 0, 0, Math.PI * 2);
-  g.fill();
-  // Fine, delicate wispy hair-strand fringe around the lower/side rim
-  for (let i = -10; i <= 10; i++) {
-    const u = i / 10;
-    const arch = Math.sqrt(Math.max(0.08, 1 - u * u * 0.82));
-    const x0 = u * 38;
-    const y0 = 42 + Math.abs(u) * 18;
-    const x1 = u * 62 + Math.sin(i * 2.3) * 3;
-    const y1 = 104 + arch * 48 + Math.cos(i * 3.1) * 4;
-    const w = 8.5 * (0.55 + 0.45 * arch);
-    const alpha = 0.46 + 0.42 * arch;
-    const gr = g.createLinearGradient(cx + x0, y0, cx + x1, y1);
-    gr.addColorStop(0.0, 'rgba(255,255,255,0)');
-    gr.addColorStop(0.32, `rgba(255,255,255,${(alpha * 0.85).toFixed(3)})`);
-    gr.addColorStop(0.75, `rgba(255,255,255,${alpha.toFixed(3)})`);
-    gr.addColorStop(1.0, 'rgba(255,255,255,0)');
-    g.fillStyle = gr;
-    const mx = cx + (x0 + x1) * 0.5 + u * 3;
-    const my = (y0 + y1) * 0.54;
-    g.beginPath();
-    g.moveTo(cx + x0 - w * 0.5, y0);
-    g.quadraticCurveTo(mx - w * 0.35, my, cx + x1, y1);
-    g.quadraticCurveTo(mx + w * 0.35, my, cx + x0 + w * 0.5, y0);
-    g.closePath();
-    g.fill();
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'), random = coatRandom(49817);
+  g.lineCap = 'round';
+  for (let i = 0; i < 112; i++) {
+    const t = random() * 2 - 1, x = 60 + t * 44;
+    const len = 111 - t*t*36 + random()*12;
+    const tip = 77 + t*30 + 5 * Math.sin(t*10);
+    const paint = g.createLinearGradient(0, 4, 0, len);
+    paint.addColorStop(0, 'rgba(255,255,255,0)');
+    paint.addColorStop(.28, 'rgba(255,255,255,.36)');
+    paint.addColorStop(.72, 'rgba(255,255,255,.56)');
+    paint.addColorStop(1, 'rgba(255,255,255,0)');
+    g.strokeStyle = paint;
+    g.lineWidth = 1.3 + random()*2.9;
+    g.beginPath(); g.moveTo(x,4);
+    g.bezierCurveTo(x-7,38,x+5,78,tip,len);
+    g.stroke();
   }
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = new THREE.CanvasTexture(c);
   tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
   return tex;
 })();
 const furCardMat = new THREE.MeshBasicMaterial({
@@ -803,164 +787,196 @@ function buildFurDeck(cards, renderOrder = 1) {
   return { mesh, geo, cards, setColors };
 }
 
-// Seamless 128×128 toroidal fur-tuft pattern texture (R: tapered tuft profile, G: per-tuft random height, B: inter-tuft crease AO)
+// The same UVs drive the painted coat and the undercoat. A tile of swept
+// locks breaks up only the tips, so that markings stay continuous in motion.
 const furShellPatternTex = (() => {
-  const S = 128, cols = 15, rows = 11;
-  const cv = document.createElement('canvas'); cv.width = cv.height = S;
-  const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(S, S), d = img.data;
-  // Deterministic jittered cell centers on a 15×11 toroidal grid
-  const cells = [];
-  let seed = 4219;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  for (let gy = 0; gy < rows; gy++) {
-    for (let gx = 0; gx < cols; gx++) {
-      cells.push({
-        x: (gx + 0.18 + rnd() * 0.64) / cols,
-        y: (gy + 0.18 + rnd() * 0.64) / rows,
-        r: (0.62 + rnd() * 0.34) / cols,
-        maxH: 0.54 + rnd() * 0.46
-      });
-    }
-  }
-  for (let py = 0; py < S; py++) {
-    const v = (py + 0.5) / S;
-    for (let px = 0; px < S; px++) {
-      const u = (px + 0.5) / S;
-      let bestP = 0, bestH = 0, secondP = 0;
-      for (let i = 0; i < cells.length; i++) {
-        const c = cells[i];
-        let dx = u - c.x; if (dx > 0.5) dx -= 1; else if (dx < -0.5) dx += 1;
-        let dy = v - c.y; if (dy > 0.5) dy -= 1; else if (dy < -0.5) dy += 1;
-        // Vertically elongated, upward-tapered silky fur tuft cell
-        const ry = c.r * 1.32;
-        const rx = c.r * (0.94 - clamp(dy / ry, -1, 1) * 0.24);
-        const distSq = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry);
-        if (distSq < 1) {
-          const p = Math.pow(1 - distSq, 1.32);
-          if (p > bestP) { secondP = bestP; bestP = p; bestH = c.maxH; }
-          else if (p > secondP) { secondP = p; }
-        }
+  // Tile a small number of broad, overlapping tufts under fine split strokes.
+  const S = 512, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), random = coatRandom(72812);
+  const stamps = ['#111', '#eee'].map(ink => {
+    const stamp = document.createElement('canvas');
+    stamp.width = stamp.height = 128;
+    const brush = stamp.getContext('2d');
+    brush.drawImage(furCardTex.image, 0, 0);
+    brush.globalCompositeOperation = 'source-in';
+    brush.fillStyle = ink;
+    brush.fillRect(0, 0, 128, 128);
+    return stamp;
+  });
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, S, S);
+  for (const [cols, rows, contrast] of [[7, 6, .53], [17, 12, .33], [33, 26, .21]]) {
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const x = (i + random()*.85) * S/cols, y = (j + random()*.7) * S/rows;
+      const w = (1.15 + random()*.92) * S/cols, h = (1.34 + random()*.79) * S/rows;
+      const turn = (random()-.5)*.68;
+      const stamp = stamps[random() < .5 ? 0 : 1];
+      const alpha = contrast * (.46 + random()*.54);
+      for (const ox of [-S,0,S]) for (const oy of [-S,0,S]) {
+        if (x+ox < -h || x+ox > S+h || y+oy < -h || y+oy > S+h) continue;
+        g.save();
+        g.translate(x+ox, y+oy); g.rotate(turn);
+        g.globalAlpha = alpha;
+        g.drawImage(stamp, -w*.5, -h*.5, w,h);
+        g.restore();
       }
-      const crease = clamp(secondP * 1.4, 0, 1);
-      const idx = (py * S + px) * 4;
-      d[idx] = Math.round(clamp(bestP, 0, 1) * 255);
-      d[idx + 1] = Math.round(clamp(bestH, 0, 1) * 255);
-      d[idx + 2] = Math.round(crease * 255);
-      d[idx + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
+  const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   return tex;
 })();
-
+// The render style is independent of coat length and regional grooming.
+const FUR_STYLES = ['velvet', 'fluffy', 'cards'];
+let preferredFurStyle = FUR_STYLES.includes(options.furStyle) ? options.furStyle : 'fluffy';
+const furMode = { value: 1 };
 const FUR_SHELL_VERT = `
-  uniform float uShellH;
-  uniform float uMaxLen;
-  uniform float uGravity;
-  uniform float uZone;
-  varying vec2 vUv;
-  varying float vMask;
+  attribute vec3 color;
+  uniform float uShellH, uMaxLen, uGravity, uZone, uBib, uStyle;
+  varying vec2 vUv, vCylinder;
+  varying vec3 vVertexColor;
+  varying float vMask, vShade, vFacing;
   void main() {
     vUv = uv;
-    vec3 nDir = normalize(normal);
-    float mask = 1.0;
-    if (uZone < 0.5) {
-      // Head (unit sphere scaled by HEAD_R): strictly clear front face (eyes/nose/mouth), ramp smoothly into plush cheeks, crown & back
-      vec3 p = normalize(position);
-      float frontEye = smoothstep(0.54, 0.90, p.z) * (1.0 - smoothstep(0.36, 0.68, abs(p.x))) * (1.0 - smoothstep(0.46, 0.72, abs(p.y + 0.04)));
-      float muzzleGuard = smoothstep(0.68, 0.94, p.z) * (1.0 - smoothstep(0.24, 0.48, abs(p.x))) * (1.0 - smoothstep(0.22, 0.46, abs(p.y + 0.22)));
-      float cheekBoost = 1.0 + 0.48 * smoothstep(0.42, 0.88, abs(p.x)) * (1.0 - smoothstep(0.05, 0.56, abs(p.y + 0.16)));
-      float wave = 0.92 + 0.10 * sin(p.x * 7.0 + p.y * 5.0);
-      mask = clamp((1.0 - max(frontEye, muzzleGuard)) * cheekBoost * wave, 0.0, 1.38);
-    } else if (uZone < 1.5) {
-      // Torso: ParametricGeometry normals point inward, so flip nDir outward from torso center axis!
-      vec3 rad = vec3(position.x, 0.0, position.z + 0.36);
-      if (dot(nDir, rad) < 0.0) nDir = -nDir;
-      float bottomFade = smoothstep(0.06, 0.24, position.y);
-      float topFade = 1.0 - smoothstep(2.02, 2.34, position.y);
-      float flankBoost = 1.0 + 0.36 * smoothstep(0.30, 0.92, abs(nDir.x));
-      mask = clamp(bottomFade * topFade * flankBoost, 0.0, 1.35);
+    vVertexColor = color;
+    vCylinder = vec2(cos(6.2831853*uv.x),sin(6.2831853*uv.x));
+    vec3 n = normalize(normal);
+    vec3 p = position;
+    float h = uShellH;
+    float mask = 1.;
+    float fall = uGravity;
+    if (uZone < 1.5) {
+      vec3 rad = vec3(p.x,0.,p.z+.36);
+      if(dot(n,rad)<0.) n=-n;
+      float chest = smoothstep(.24,.51,p.z);
+      float bib = smoothstep(.53,1.40,p.y) * (1.-smoothstep(1.6,2.12,p.y));
+      float flank = smoothstep(.38,.97,abs(n.x));
+      mask = (.58+.38*flank+.38*bib) * smoothstep(.04,.41,p.y) * (1.-smoothstep(1.78,2.32,p.y));
+      mask *= 1.-chest*(.82-.46*bib);
+      mask *= mix(1.,uBib,chest*bib);
+      // Tapered layers lean down from the shoulders and break up the rump.
+      float row = p.y - .26*p.z + .045*cos(6.*p.z);
+      float lock = pow(max(0.,1.-abs(fract(3.28*row)-.5)*2.),1.55);
+      float mane = smoothstep(.84,1.42,p.y)*(1.-smoothstep(1.62,1.92,p.y));
+      mask *= .70 + .24*mane + step(.5,uStyle)*(.09 + .075*mane)*lock*flank*flank;
+      mask += .25*mane*flank;
+      fall = .20+.29*flank+.26*bib;
     } else {
-      // Ears: outer/back fuzzy edge, keeping front inner pink ear crisp
-      float backOuter = 1.0 - smoothstep(0.22, 0.62, nDir.z);
-      float baseFade = smoothstep(-0.02, 0.10, position.y);
-      mask = clamp(backOuter * baseFade, 0.0, 1.0);
+      if (uZone > 2.5) {
+        // A bare inner pinna with a thin fringe along the outer edge.
+        mask = smoothstep(-.02,.12,p.y)*(1.-smoothstep(.29,.585,p.y));
+        // Grow only the sides and the back. Along the front, displace the
+        // actual ear profile laterally so there is no air gap at a grazing angle.
+        n = vec3(p.x*1.75, 0., min(0., p.z)*1.45);
+        fall = 0.;
+      } else {
+        mask = .86*smoothstep(0.,.19,vUv.y);
+        fall = 0.;
+      }
+    }
+    if (uStyle < .5) {
+      mask *= .82;
+      fall *= .5;
     }
     vMask = mask;
-    float len = uMaxLen * mask * pow(uShellH, 0.88);
-    vec3 displaced = position + nDir * len + vec3(0.0, -1.0, 0.0) * (len * uGravity * uShellH);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+    vec3 normalV = normalize(normalMatrix*(uZone>2.5 ? normal : n));
+    vFacing = abs(normalV.z);
+    vShade = dot(normalV,normalize(vec3(-.34,.78,.52)));
+    if (uZone>.5 && uZone<1.5) vShade -= .6*smoothstep(1.30,1.69,p.y);
+    vec3 offset = (n-vec3(0.,fall*h,0.))*uMaxLen*mask*h;
+    gl_Position = projectionMatrix*modelViewMatrix*vec4(p+offset,1.);
   }
 `;
-
 const FUR_SHELL_FRAG = `
-  uniform sampler2D uFurPattern;
-  uniform sampler2D uColorMap;
+  uniform sampler2D uFurPattern, uColorMap;
   uniform vec3 uSolidColor;
-  uniform float uUseMap;
-  uniform float uShellH;
+  uniform float uShellH, uUseMap, uCombShift, uZone, uStyle;
   uniform vec2 uUvScale;
-  uniform float uCombShift;
-  varying vec2 vUv;
-  varying float vMask;
-  void main() {
-    if (vMask < 0.015) discard;
-    vec2 pUv = vUv * uUvScale + vec2(0.0, uShellH * uCombShift);
-    vec3 pat = texture2D(uFurPattern, pUv).rgb;
-    float tuftH = pat.r * pat.g;
-    float cutoff = uShellH * 0.90;
-    float feather = mix(0.14, 0.24, uShellH);
-    float tuftAlpha = smoothstep(cutoff - feather, cutoff + 0.06, tuftH);
-    float tipFade = 1.0 - smoothstep(0.72, 1.0, uShellH) * 0.72;
-    float maskAlpha = smoothstep(0.015, 0.22, vMask);
-    float alpha = tuftAlpha * tipFade * maskAlpha;
-    if (alpha < 0.04) discard;
-    vec3 baseCol = uUseMap > 0.5 ? texture2D(uColorMap, vUv).rgb : uSolidColor;
-    // Luminance-aware gentle root/crease shading: white/silver fur stays silky pure (zero dirty grey spots!), dark fur gets soft plush depth
-    float lum = dot(baseCol, vec3(0.299, 0.587, 0.114));
-    float lightMix = clamp((lum - 0.55) / 0.35, 0.0, 1.0);
-    float rootAo = mix(mix(0.86, 1.02, uShellH), 1.0, lightMix * 0.86);
-    float creaseAo = 1.0 - pat.b * mix(0.14, 0.025, lightMix);
-    vec3 col = min(vec3(1.0), baseCol * rootAo * creaseAo);
-    gl_FragColor = vec4(col, alpha);
+  varying vec2 vUv, vCylinder;
+  varying vec3 vVertexColor;
+  varying float vMask, vShade, vFacing;
+  void main(){
+    if(vMask<.016) discard;
+    float h = uShellH;
+    bool tail = uZone>1.5 && uZone<2.5;
+    vec2 st = vUv * uUvScale;
+    if (tail) {
+      // Interpolate around the circumference without stretching the last seam.
+      st = vec2(atan(vCylinder.y,vCylinder.x)/6.2831853,-vUv.y)*uUvScale;
+    }
+    st.x += .036*sin(st.y*7.) + (h-.74)*uCombShift;
+    float locks = texture2D(uFurPattern,st).r;
+    float edge = 1.-smoothstep(.13,.78,vFacing);
+    float alpha = h < .8 ? 1. : (.14+.68*edge)*smoothstep(h-.20,h+.09,.71+locks*.43);
+    alpha *= smoothstep(.016,.18,vMask);
+    if (alpha < .015) discard;
+    vec3 base = uUseMap>.5 ? texture2D(uColorMap,vUv).rgb : uSolidColor;
+    if (tail) base *= vVertexColor;
+    if (uStyle < .5) {
+      float sheen = pow(1. - vFacing, 2.);
+      float satin = .968 + .038*vShade + .05*sheen;
+      gl_FragColor = vec4(base*satin + .013*sheen, alpha);
+      return;
+    }
+    float tone=smoothstep(-.18,.5,vShade);
+    vec3 col=mix(base*vec3(.984,.973,.978),base,tone);
+    float detail = texture2D(uFurPattern,st*vec2(2.,2.1)+.17).r;
+    float lightness = dot(base,vec3(.299,.587,.114));
+    float soft = smoothstep(.55,.98,lightness);
+    float relief = ((locks-.5)*.27 + (detail-.5)*.13) * (1.-.64*soft);
+    if (uZone>2.5) relief *= .55;
+    // Keep the pigment hue through the shadows on pale, high-key coats.
+    vec3 shade = mix(vec3(1.),vec3(.35,1.,.84),smoothstep(.035,.13,base.r-base.g)*soft);
+    col += (col*.68+.19)*relief*shade;
+    if(uZone>.5 && uZone<1.5){
+      // The scalloped shadow under the ruff follows body UVs and any painted coat.
+      float x=abs(vUv.x-.25);
+      float scallop=.028*(locks-.52)+.009*sin(114.*x);
+      float border=.43+scallop+1.21*x;
+      float front=1.-smoothstep(.104,.156,x);
+      float seam=smoothstep(border-.043,border,vUv.y)
+        *(1.-smoothstep(border,border+.103,vUv.y));
+      float bibShade=1.-smoothstep(border-.026,border,vUv.y);
+      col*=1.-front*(.034*seam+.009*bibShade)+.014*(locks-.5);
+    }
+    col+=vec3(.012,.012,.018)*edge;
+    gl_FragColor = vec4(col,alpha);
   }
 `;
 
-function createFurShellStack(geometry, { count = 14, zone = 0, maxLen = 0.20, gravity = 0.38, uvScale = [4, 3], combShift = 0.14, colorMap = null, solidColor = '#cfd5dd', baseOrder = 1 }) {
+
+function createFurShellStack(geometry, { count = 3, zone = 0, maxLen = 0.20, gravity = 0.38, uvScale = [4, 3], combShift = 0.14, colorMap = null, solidColor = '#cfd5dd', baseOrder = 1 }) {
   const group = new THREE.Group();
   const meshes = [];
   const mats = [];
   for (let i = 1; i <= count; i++) {
-    const h = i / count;
+    const h = .74 + (i-1)*.091;
     const mat = new THREE.ShaderMaterial({
       vertexShader: FUR_SHELL_VERT,
       fragmentShader: FUR_SHELL_FRAG,
       uniforms: {
-        uFurPattern: { value: furShellPatternTex },
+        uStyle: furMode, uFurPattern: { value: furShellPatternTex },
         uColorMap: { value: colorMap },
         uSolidColor: { value: new THREE.Color(solidColor) },
         uUseMap: { value: colorMap ? 1.0 : 0.0 },
         uShellH: { value: h },
         uMaxLen: { value: maxLen },
         uGravity: { value: gravity },
+        uBib: { value: 1 },
         uZone: { value: zone },
         uUvScale: { value: new THREE.Vector2(uvScale[0], uvScale[1]) },
         uCombShift: { value: combShift }
       },
       transparent: true,
-      depthWrite: false,
+      depthWrite: i === 1,
       depthTest: true,
       side: zone === 1 ? THREE.DoubleSide : THREE.FrontSide
     });
     const m = new THREE.Mesh(geometry, mat);
     m.renderOrder = baseOrder + (i / count) * 0.55;
+    m.raycast = () => {};
     m.frustumCulled = false;
     group.add(m);
     meshes.push(m);
@@ -973,7 +989,7 @@ const maineRuffGroup = new THREE.Group();
 maineRuffGroup.visible = false;
 torso.add(maineRuffGroup);
 const bodyFurStack = createFurShellStack(bodyMesh.geometry, {
-  count: 14, zone: 1, maxLen: 0.175, gravity: 0.42, uvScale: [4.2, 3.2], combShift: 0.16, colorMap: null, baseOrder: 1
+  count: 4, zone: 1, maxLen: 0.22, gravity: 0.46, uvScale: [3, 1.35], combShift: 0.16, colorMap: null, baseOrder: 1
 });
 bodyFurShells = bodyFurStack.meshes;
 maineRuffGroup.add(bodyFurStack.group);
@@ -985,7 +1001,8 @@ const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(h
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
 const TEX = 512, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; return { c, g: c.getContext('2d'), t: new THREE.CanvasTexture(c) }; };
 const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = studioMat({ map: headTex.t, roughness: .93, envMapIntensity: .27 }, () => new THREE.MeshBasicMaterial({ map: headTex.t }));
-if (webLights) headTex.t.encoding = bodyTex.t.encoding = THREE.sRGBEncoding; M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
+if (webLights) headTex.t.encoding = bodyTex.t.encoding = THREE.sRGBEncoding;
+M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
 baseTexSnapshots.body.width = baseTexSnapshots.body.height = TEX;
@@ -1125,6 +1142,89 @@ function coatFlags(c = {}) {
     earTufts,
   };
 }
+function addCoatGrain(g, head) {
+  // Face UVs wrap horizontally. Fade texture around the eyes and muzzle.
+  const tile = furShellPatternTex.image;
+  const cols = head ? 4 : 3, rows = head ? 2 : 1.5;
+  const w = TEX / cols, h = TEX / rows;
+  g.save();
+  g.globalCompositeOperation = 'soft-light';
+  for (let i = 0; i < cols*8; i++) {
+    // Blend gradually through the forehead and the wrapped side seam.
+    const u = (i+.5)/(cols*8);
+    g.globalAlpha = head ? .37 - .16*Math.sin(u*2*Math.PI) : .40;
+    for (let y=0; y<rows; y++) {
+      g.drawImage(tile, (i%8)*tile.width/8, 0, tile.width/8, tile.height, i*w/8, y*h, w/8, h);
+    }
+  }
+  g.restore();
+}
+// Keep the textile details in the body UVs. They follow the silhouette
+// and the painted layers without a rigid neck ring intersecting the coat.
+function paintFinish(c, h, b) {
+  const red=c.finish==='cranberry', pink=c.finish==='ribbon', purple=c.finish==='taro';
+  const gradient=(ctx,stops)=>{
+    const g=ctx.createLinearGradient(0,0,0,TEX);
+    for(const [t,col] of stops)g.addColorStop(t,col);
+    ctx.fillStyle=g;ctx.fillRect(0,0,TEX,TEX);
+  };
+  const accent=c.stripe, pale=c.chest || c.patch;
+  const rose=c.finish==='floss';
+  const band=red?accent:mixHex(c.fur,accent,purple?.92:pink?.73:rose?.24:.63);
+  gradient(h,[[0,c.fur],[.24,red?accent:c.fur],[.36,band],[red?.58:.53,pale],[.85,c.fur],[1,c.fur]]);
+  if(red){
+    h.save();
+    gradient(h,[[0,c.fur],[.29,accent],[.43,accent],[.62,pale],[1,c.fur]]);
+    h.scale(TEX,TEX);
+    h.fillStyle=pale;h.filter='blur(3px)';
+    h.beginPath();h.moveTo(.25,.267);h.bezierCurveTo(.277,.393,.31,.47,.47,.63);
+    h.lineTo(.03,.63);h.bezierCurveTo(.19,.47,.223,.393,.25,.267);h.fill();h.restore();
+  }else{
+    for(const x of [.06,.44])softCloud(h,x,.52,.13,.18,rose?'#ff9ba5':purple?'#dba8ea':'#ffaab0',0,rose?.84:.49);
+    softCloud(h,.25,.48,.125,.15,pale,0,purple?.75:.57);
+  }
+  gradient(b,[[0,c.fur],[.34,mixHex(c.fur,accent,red?.42:.12)],[.73,c.fur],[1,mixHex(c.fur,accent,.12)]]);
+  if(!red){
+    for(const x of [0,.5,1])softCloud(b,x,.56,.14,.43,accent,0,pink?.44:.23);
+    softCloud(b,.25,.55,.116,.29,pale,0,.89);
+  }
+  b.save();b.scale(TEX/512,TEX/512);
+  const oval=(x,y,w,r,fill,edge)=>{
+    b.beginPath();b.ellipse(x,y,w,r,0,0,Math.PI*2);b.fillStyle=fill;b.fill();
+    if(edge){b.strokeStyle=edge;b.lineWidth=1.5;b.stroke()}
+  };
+  b.translate(0,-19);
+  if(red){
+    b.fillStyle='#8d1f24';b.fillRect(0,159,512,54);
+    b.fillStyle='#da4842';b.fillRect(0,162,512,40);
+    b.fillStyle='#ea6250';b.fillRect(0,169,512,6);
+    for(const [x,y,tilt] of [[124,268,.16],[137,291,-.14]]){
+      b.save();b.translate(x,203);b.rotate(tilt);
+      b.fillStyle='#94272b';b.fillRect(-9,0,18,y-200);
+      b.fillStyle='#dc4840';b.fillRect(-8,0,16,y-204);
+      b.fillStyle='#ffdfac';
+      for(const dy of [215,222])b.fillRect(-8,y-dy,16,3);
+      for(const dx of [-6,0,6])b.fillRect(dx-1,y-204,2,9);
+      b.restore();
+    }
+    oval(128,203,12,14,'#ea6250','#a3322c');
+    oval(125,200,4,5,'#ff9982');
+  }else if(pink||purple){
+    b.fillStyle='#e8cfbe';b.fillRect(0,166,512,32);
+    for(let i=0;i<=32;i++){
+      const x=16*i;
+      oval(x,199,10,14,'#fffaf0','#bc9685');
+      oval(x-2,195,4,6,'#fff');
+    }
+    b.fillStyle='#fffdf5';b.fillRect(0,166,512,27);
+    for(const x of [119,137])oval(x,201,9,7,'#ec95a8','#c4738e');
+    oval(128,201,5,6,'#ffb0bb');
+  }else{
+    b.translate(0,19);
+    for(let i=-3;i<=3;i++)oval(128+i*7,215-6*Math.abs(i),10,18,pale);
+  }
+  b.restore();
+}
 function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
   const b = bTarget.g, h = hTarget.g, pat = c.pattern || '';
   const fl = coatFlags(c);
@@ -1260,13 +1360,14 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
     ], cA);
   }
   if (pat === 'ragdoll' && !c.flags) {
-    // Seal bicolor ragdoll: soft seal-brown side masks leaving a clean inverted-V white blaze on the face.
-    blob(h, 0.10, 0.60, 0.135, 0.23, c.point, 0.28, 0.90);
-    blob(h, 0.04, 0.44, 0.09, 0.16, c.point, 0.20, 0.78);
-    blob(h, 0.40, 0.60, 0.135, 0.23, c.point, -0.28, 0.90);
-    blob(h, 0.46, 0.44, 0.09, 0.16, c.point, -0.20, 0.78);
-    blob(h, 0.75, 0.64, 0.22, 0.24, c.point, 0, 0.85);
-    faceTriangle(h, 0.25, 0.62, 0.20, 0.175, c.chest || c.fur);
+    // A continuous seal cap with a tapered blaze and cream cheeks.
+    softCloud(h,.25,.72,.275,.28,c.point,0,.84);
+    for (const side of [-1,1]) {
+      softCloud(h,.25+side*.081,.57,.107,.169,c.point,side*.26,.9);
+      softCloud(h,.25+side*.119,.665,.112,.198,c.point,side*.25,.69);
+    }
+    softCloud(h,.75,.72,.33,.34,c.saddle||c.point,0,.54);
+    faceTriangle(h,.25,.633,.18,.237,c.chest||c.fur);
     blob(b, 0.75, 0.54, 0.22, 0.26, c.saddle || c.point, 0, 0.58);
     blob(b, 0.62, 0.44, 0.13, 0.20, c.saddle || c.point, -0.15, 0.42);
     blob(b, 0.88, 0.44, 0.13, 0.20, c.saddle || c.point, 0.15, 0.42);
@@ -1404,6 +1505,11 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
       }
     }
   }
+  if (c.finish) paintFinish(c,h,b);
+  if (fl.longHair && furMode.value !== 0) {
+    addCoatGrain(h, true);
+    addCoatGrain(b, false);
+  }
   // Snapshot procedural base textures for Studio 2D canvas before user paint overlay
   if (bTarget === bodyTex && hTarget === headTex) {
     baseTexSnapshots.head.getContext('2d').drawImage(headTex.c, 0, 0, TEX, TEX);
@@ -1419,27 +1525,78 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
 const headMesh = add(head, ball(1, M.head, HEAD_R[0], HEAD_R[1], HEAD_R[2]), 0, 0, 0);
 for (const k of ['eye', 'eyeAlt', 'pupil', 'nose', 'stripe', 'inner', 'eyeliner']) M[k].side = THREE.DoubleSide;
 
-// 14-layer concentric GLSL shell-fur stack on head (seamless plush cheeks, jawline, crown & back; zero circular blobs!)
-const maineHeadFluff = new THREE.Group();
-maineHeadFluff.visible = false;
-head.add(maineHeadFluff);
-const headFurStack = createFurShellStack(headMesh.geometry, {
-  count: 14, zone: 0, maxLen: 0.24, gravity: 0.34, uvScale: [3.6, 2.8], combShift: 0.14, colorMap: headTex.t, baseOrder: 1
-});
-headFurStack.group.scale.set(HEAD_R[0], HEAD_R[1], HEAD_R[2]);
-maineHeadFluff.add(headFurStack.group);
+// One continuous surface for the forehead, cheeks and muzzle.  A second shell
+// meeting the face at the whiskers used to leave a vertical color boundary.
+const headGroom = (() => {
+  const plain = headMesh.geometry;
+  const full = new THREE.SphereGeometry(1, 96, 88);
+  const pos = full.attributes.position;
+  const base = pos.array.slice();
+  let previous = -1, previousCrown, previousFringe;
+  const profile = { volume: 1, fringe: 1, chest: 1, crown: 1, update, dispose: () => { full.dispose(); plain.dispose(); } };
+  function update(enabled) {
+    const amount = enabled ? clamp(profile.volume, 0, 1.5) : 0;
+    const revision = amount + furMode.value * 2;
+    if (revision === previous && previousCrown === profile.crown && previousFringe === profile.fringe) return;
+    previous = revision;
+    previousCrown = profile.crown;
+    previousFringe = profile.fringe;
+    headMesh.geometry = amount > 0 ? full : plain;
+    if (!amount) return;
+    // Rebuild only on a length, coat or hood change. Preserve UVs for painting.
+    for (let i = 0; i < pos.count; i++) {
+      const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
+      const cheek = smooth(.54, .98, Math.abs(x)) * (1 - smooth(.07, .65, Math.abs(y + .22)));
+      const front = smooth(.17, .63, z) * (1 - smooth(.57, .90, Math.abs(y)));
+      // Three swept cheek locks; fade through the nape, leave the face UVs alone.
+      const side = smooth(.60, .94, Math.abs(x)) * smooth(-.63, -.12, z);
+      const arc = y - .20 * z + .16 * z * z;
+      const lock = (center, width) => Math.pow(Math.max(0, 1 - Math.abs(arc - center) / width), 1.4);
+      const locks = .091*lock(.045,.212) + .067*lock(-.18,.184) + .052*lock(-.39,.19);
+      const sweep = (.064 + .05*profile.fringe) * Math.exp(-10*(arc+.10)*(arc+.10));
+      const tips = amount * (1-front) * side * (furMode.value === 0 ? sweep : locks);
+      const crest = smooth(.55, .98, y) * (profile.crown - 1);
+      const fluff = amount * (1 - front) * (.042 + .02 * (1 - z) + cheek * .035 + .068 * crest);
+      pos.setXYZ(i, x * (1 + fluff + tips), y * (1 + fluff) - fluff * (.08 + .4 * cheek) - tips * .79,
+        z * (1 + fluff) - fluff * .09 * cheek - tips * .29);
+    }
+    pos.needsUpdate = true;
+    full.computeVertexNormals();
+    full.computeBoundingSphere();
+  }
+  return profile;
+})();
 
 // Ears: soft rounded-tip cat ears with a tapered hidden root skirt (-0.14..0.65) so enlarged ears never show floating flat corners outside the skull.
 const earR = spline([[-0.14, 0.17], [-0.04, 0.285], [0.06, 0.315], [0.18, 0.295], [0.34, 0.248], [0.49, 0.175], [0.58, 0.11], [0.63, 0.052], [0.65, 0]]), EAR_H = 0.65, EAR_T = 0.52;
-const earGeo = new THREE.LatheGeometry(Array.from({ length: 33 }, (_, i) => {
-  const y = mix(-0.14, EAR_H, i / 32);
-  return new THREE.Vector2(Math.max(0, earR(y)), y);
-}), 32);
+// Close the ear with a smooth pole. Sample the rounded cap more densely
+// so the last ring doesn't read as a ledge in side view.
+const earGeo = new THREE.LatheGeometry(Array.from({ length: 41 }, (_, i) => {
+  if (i < 32) {
+    const y = mix(-.14, .58, i/32);
+    return new THREE.Vector2(earR(y), y);
+  }
+  const t = (40-i)/8;
+  return new THREE.Vector2(earR(.58)*t, EAR_H - (EAR_H-.58)*t*t);
+}), 48);
 // The inner marking is a strip of the ear's own front surface, lifted a hair so it never floats.
 const earInnerGeo = new THREE.ParametricGeometry((u, v, out) => { const y = mix(0.06, 0.47, v), r = earR(y), a = (u - 0.5) * 2 * 0.72 * Math.sqrt(Math.max(0, 1 - v ** 5)) * (0.72 + 0.28 * Math.min(1, v * 6)); out.set(r * Math.sin(a), y, r * Math.cos(a) * EAR_T + 0.007); }, 20, 28);
 const earLynxTuftGeo = new THREE.ConeGeometry(0.026, 0.165, 7);
 const earLynxWispGeo = new THREE.ConeGeometry(0.018, 0.19, 6);
 const earWispWhiteMat = flat('#fffaf2');
+// Rest pose relative to the head, independent of ear animation and the DIY size slider.
+const portraitEars = {
+  cranberry: { root:.43, height:1.565, width:1.28, lean:-.12, tip:.074 },
+  ribbon:    { root:.415, height:1.365, width:1.23, lean:-.051, tip:.082 },
+  taro:      { root:.395, height:1.414, width:1.31, lean:-.107, tip:.077 },
+  floss:     { root:.427, height:1.385, width:1.24, lean:-.008, tip:.113 },
+  frost:     { root:.37, height:1.19, width:1.33, lean:-.083, tip:.074 }
+};
+const portraitInner = new THREE.ParametricGeometry((u,v,out)=>{
+  const y=mix(.055,.506,v), radius=earR(y);
+  const a=(u-.5)*1.64*Math.sqrt(1-v**4);
+  out.set(radius*Math.sin(a),y,radius*Math.cos(a)*EAR_T+.006);
+},28,36);
 const earFluffDecks = [];
 const ears = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.44, 0.28, -0.03); g.rotation.z = -s * 0.17; head.add(g);
   M.ear = M.ear || new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide });
@@ -1448,9 +1605,28 @@ const ears = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 
   const ear = new THREE.Mesh(earGeo, M[earKey]); ear.scale.z = EAR_T; g.add(ear);
   const inner = new THREE.Mesh(earInnerGeo, M.inner); inner.renderOrder = 3; g.add(inner);
   g.userData.inner = inner;
-  // 8-layer concentric GLSL shell-fur on outer/back of ear
+  // Tapered ivory guard hairs overlap the rounded cap to avoid a detached spike.
+  const tip = new THREE.Mesh(new THREE.LatheGeometry([
+    new THREE.Vector2(.050,.0),new THREE.Vector2(.035,.23),
+    new THREE.Vector2(.015,.60),new THREE.Vector2(0,1)
+  ],16),earWispWhiteMat);
+  tip.position.y=.625;
+  tip.visible=false;
+  g.add(tip);
+  g.userData.tip=tip;
+  const glimmer=new THREE.Group();
+  for(const side of [-1,1]){
+    const lobe=add(glimmer,ball(1,earWispWhiteMat,.021,.037,.01),side*.014,.0,0);
+    lobe.rotation.z=-side*.61;
+  }
+  glimmer.position.set(-s*.048,.34,earR(.34)*EAR_T+.009);
+  glimmer.rotation.set(.17,-s*.09,s*.41);
+  glimmer.visible=false;
+  g.add(glimmer);
+  g.userData.glimmer=glimmer;
+  // Keep the inner ear bare.
   const earFluff = createFurShellStack(earGeo, {
-    count: 8, zone: 2, maxLen: 0.095, gravity: 0.24, uvScale: [2.4, 2.2], combShift: 0.10, solidColor: '#bbc2cc', baseOrder: 1
+    count: 1, zone: 3, maxLen: 0.095, gravity: 0.24, uvScale: [2, .85], combShift: 0.10, solidColor: '#bbc2cc', baseOrder: 1
   });
   earFluff.group.scale.z = EAR_T;
   earFluff.group.visible = false;
@@ -2166,7 +2342,7 @@ let wizardHaloRing = null;
 
   // 19. 金丝圆眼镜 (glasses — light metallic round rims showing full iris & catchlights)
   const glasses = new THREE.Group(); glasses.position.set(0, 0.12, 0.73);
-  const glFrame = flat('#d9a441'), glGlass = new THREE.MeshBasicMaterial({ color: '#eef7ff', transparent: true, opacity: 0.14, side: THREE.DoubleSide });
+  const glFrame = flat('#d9a441'), glGlass = new THREE.MeshBasicMaterial({ color: '#eef7ff', transparent: true, depthWrite: false, opacity: 0.14, side: THREE.DoubleSide });
   registerTint('glasses', glFrame, '#d9a441');
   for (const s of [-1, 1]) {
     const lensG = new THREE.Group(); lensG.position.set(s * 0.32, 0, -0.02); lensG.rotation.y = s * 0.16;
@@ -2178,6 +2354,26 @@ let wizardHaloRing = null;
   gBridge.position.set(0, 0.01, 0);
   glasses.add(gBridge);
   accessoriesGroup.add(glasses); accessoryMap.glasses = glasses;
+  // Two satin loops, folded tails and a raised knot at the ear base.
+  const ribbon = new THREE.Group();
+  ribbon.position.set(.475,.525,.444);
+  ribbon.rotation.set(-.46,.44,-.14);
+  const satin=flat('#d94a66'), gloss=flat('#ff8591'), seam=back('#852d48');
+  const bead=(x,y,z,sx,sy,sz,rot)=>{
+    const part = add(ribbon,ball(1,satin,sx,sy,sz),x,y,z);
+    part.rotation.z=rot;
+    add(part,ball(1,seam,1.09,1.1,1.11),0,0,0);
+    add(part,ball(1,gloss,.48,.32,.12),0,.31,.93);
+  };
+  for(const s of [-1,1]){
+    bead(.147*s,.018,0,.156,.106,.062,.19*s);
+    const curve=new THREE.CatmullRomCurve3([V(0,0,0),V(.075*s,-.108,.022),V(.116*s,-.24,.048)]);
+    ribbon.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.034,8,false),satin));
+    ribbon.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.045,8,false),seam));
+  }
+  bead(0,0,.055,.075,.077,.054,0);
+  accessoriesGroup.add(ribbon);accessoryMap.ribbon=ribbon;
+
 
   // 20. 小雏菊发卡 (flower — 6-petal daisy blossom on left crown)
   const flower = new THREE.Group(); flower.position.set(-0.38, 0.56, 0.48); flower.rotation.set(-0.18, -0.28, 0.20);
@@ -3249,7 +3445,6 @@ function syncHeadwear() {
   const wearingHood = !showPhones && HOOD_ACCESSORIES.has(currentAccessory);
   const wearingFullHood = !showPhones && FULL_HOOD_ACCESSORIES.has(currentAccessory);
   ears.forEach(g => { g.visible = !wearingFullHood; });
-  maineHeadFluff.visible = coatFlags(currentCoat || {}).longHair && !wearingHood;
 }
 function setAccessory(id) {
   if (NECK_ACCESSORIES.has(id)) {
@@ -3488,22 +3683,38 @@ const cheekStripes = [
 const SEG = 48, SIDES = 14, CAP = 5, RINGS = SEG + 1 + CAP;
 function makeSausage(mat, order) {
   const geo = new THREE.BufferGeometry(), index = [];
+  const uv = new Float32Array(RINGS * SIDES * 2);
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3));
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3));
+  geo.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(RINGS * SIDES * 3),3));
+  for(let r=0;r<RINGS;r++)for(let k=0;k<SIDES;k++)uv.set([k/SIDES,Math.min(1,r/SEG)],(r*SIDES+k)*2);
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   for (let r = 0; r < RINGS - 1; r++) for (let k = 0; k < SIDES; k++) { const a = r * SIDES + k, b = r * SIDES + (k + 1) % SIDES, c = a + SIDES, d = b + SIDES; index.push(a, b, c, b, d, c); }
   geo.setIndex(index); const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = order; return mesh;
 }
 const sP = V(0, 0, 0), sT = V(0, 0, 0), sN = V(0, 0, 0), sB = V(0, 0, 0);
 function shapeSausage(mesh, path, radius, ref) {
-  const pos = mesh.geometry.attributes.position; let n = 0, endR = 0;
+  const {position: pos, normal, fibreDirection} = mesh.geometry.attributes;
+  let n = 0, endR = 0;
   for (let r = 0; r < RINGS; r++) {
     let rad;
     if (r <= SEG) { const t = r / SEG; path.getPoint(t, sP); path.getTangent(t, sT); rad = radius(t); if (r === SEG) endR = rad; }
     else { const a = (r - SEG) / CAP * Math.PI / 2; path.getPoint(1, sP); path.getTangent(1, sT); sP.addScaledVector(sT, endR * Math.sin(a)); rad = endR * Math.cos(a); }
     sN.copy(ref).addScaledVector(sT, -ref.dot(sT)).normalize(); sB.crossVectors(sT, sN);
-    for (let k = 0; k < SIDES; k++) { const a = k / SIDES * Math.PI * 2, c = Math.cos(a) * rad, d = Math.sin(a) * rad; pos.setXYZ(n++, sP.x + sN.x * c + sB.x * d, sP.y + sN.y * c + sB.y * d, sP.z + sN.z * c + sB.z * d); }
+    const cap = Math.max(0, r-SEG)/CAP*Math.PI*.5;
+    const cosCap = Math.cos(cap), sinCap = Math.sin(cap);
+    for (let k = 0; k < SIDES; k++) {
+      const a = k / SIDES * Math.PI * 2, c = Math.cos(a), d = Math.sin(a);
+      const x = sN.x*c + sB.x*d, y = sN.y*c + sB.y*d, z = sN.z*c + sB.z*d;
+      const idx=n++;
+      pos.setXYZ(idx, sP.x+x*rad, sP.y+y*rad, sP.z+z*rad);
+      normal.setXYZ(idx,x*cosCap+sT.x*sinCap,y*cosCap+sT.y*sinCap,z*cosCap+sT.z*sinCap);
+      if (fibreDirection) fibreDirection.setXYZ(idx,sT.x,sT.y,sT.z);
+    }
   }
   pos.needsUpdate = true;
+  normal.needsUpdate = true;
+  if (fibreDirection) fibreDirection.needsUpdate = true;
 }
 function paintTail(c) {
   const fl = coatFlags(c);
@@ -3515,7 +3726,7 @@ function paintTail(c) {
   const black = new THREE.Color(c.patchB || c.tail || c.fur);
   const softPoint = new THREE.Color(c.point || c.stripe || c.tail || c.fur);
   const color = new THREE.Color();
-  const tailPaintCanvas = getActivePaintCanvas(c, 'tail', () => { if (currentCoat === c) { paintTail(c); if (coatFlags(c).longHair) colorTailFluff(c); } });
+  const tailPaintCanvas = getActivePaintCanvas(c, 'tail', () => { if (currentCoat === c) { paintTail(c); } });
   const tailSampler = getPaintPixelSampler(tailPaintCanvas);
   const mkTail = c.markings?.tailPattern || 'auto';
   const mkTailCol = new THREE.Color(c.markings?.color1 || c.stripe || c.point || c.fur);
@@ -3523,7 +3734,11 @@ function paintTail(c) {
   for (let r = 0; r < RINGS; r++) {
     const t = Math.min(1, r / SEG);
     for (let k = 0; k < SIDES; k++) {
-      if (mkTail === 'tip') {
+      if (c.finish) {
+        const tint = c.finish==='cranberry' ? .46 : c.finish==='floss' ? .18 :
+          c.finish==='frost' ? .12 : smooth(.2,.91,t);
+        color.copy(white).lerp(mark,tint);
+      } else if (mkTail === 'tip') {
         color.copy(white).lerp(mkTailCol, smooth(0.28, 0.92, t) * mkTailInten);
       } else if (mkTail === 'rings') {
         const wave = 0.5 + 0.5 * Math.cos((t * 5 + 0.12) * Math.PI * 2);
@@ -3583,167 +3798,339 @@ const tailCurve = new THREE.CatmullRomCurve3([
   V(1.04, 1.66, -0.24)
 ], false, 'catmullrom', 0.5);
 const tail = makeSausage(M.tail, 1); cat.add(tail);
-// Ultra-dense, cloud-soft plush bottle-brush tail plume for longHair coats (24 rings × 8 compact puffs = 192 puffs, 1 draw call)
-const TAIL_FLUFF_RINGS = 24, TAIL_FLUFF_AROUND = 8;
-const TAIL_FLUFF_COUNT = TAIL_FLUFF_RINGS * TAIL_FLUFF_AROUND;
-const maineTailFluff = (() => {
-  const V_PER = 9, I_PER = 24;
-  const pos = new Float32Array(TAIL_FLUFF_COUNT * V_PER * 3);
-  const uv = new Float32Array(TAIL_FLUFF_COUNT * V_PER * 2);
-  const col = new Float32Array(TAIL_FLUFF_COUNT * V_PER * 3);
-  const idx = new Uint16Array(TAIL_FLUFF_COUNT * I_PER);
-  const baseIdx = [0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5, 3, 6, 4, 4, 6, 7, 4, 7, 5, 5, 7, 8];
-  const us = [-0.5, 0, 0.5], vs = [0, 0.5, 1];
-  for (let c = 0; c < TAIL_FLUFF_COUNT; c++) {
-    for (let r = 0; r < 3; r++) {
-      for (let j = 0; j < 3; j++) {
-        const vi = c * V_PER + r * 3 + j;
-        uv[vi * 2] = us[j] + 0.5;
-        uv[vi * 2 + 1] = 1 - vs[r];
-        col[vi * 3] = col[vi * 3 + 1] = col[vi * 3 + 2] = 1;
-      }
-    }
-    for (let ii = 0; ii < I_PER; ii++) idx[c * I_PER + ii] = c * V_PER + baseIdx[ii];
+tail.geometry.setAttribute('fibreDirection', new THREE.BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3));
+// Use one continuous silhouette through the bend and the rounded tip.
+const plume = {volume:1};
+const paintedTail = M.tail.clone();
+paintedTail.toneMapped = false;
+const coatLighting = { value: 1 };
+if (webLights) {
+  // Match the display-space pigments used by the fur while retaining a small
+  // amount of the studio lighting on the painted surface under the strands.
+  for (const material of [M.head, M.body]) {
+    material.onBeforeCompile = shader => {
+      shader.uniforms.coatLighting = coatLighting;
+      shader.fragmentShader = 'uniform float coatLighting;\n' + shader.fragmentShader.replace(
+        '#include <encodings_fragment>',
+        '#include <encodings_fragment>\n gl_FragColor.rgb = mix(texture2D(map,vUv).rgb, gl_FragColor.rgb, coatLighting);'
+      );
+    };
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  const mesh = new THREE.Mesh(geo, furCardMat);
-  mesh.renderOrder = 1;
-  mesh.frustumCulled = false;
-  mesh.visible = false;
-  cat.add(mesh);
-  return mesh;
-})();
-const _tfP = V(), _tfT = V(), _tfN = V(), _tfB = V(), _tfRad = V(), _tfDir = V(), _tfRight = V(), _tfUp = V(), _tfV = V();
-function updateTailFluff() {
-  const posAttr = maineTailFluff.geometry.attributes.position;
-  const pos = posAttr.array;
-  const us = [-0.5, 0, 0.5], vs = [0, 0.5, 1];
-  let ci = 0;
-  for (let ri = 0; ri < TAIL_FLUFF_RINGS; ri++) {
-    const t = mix(0.10, 0.96, ri / (TAIL_FLUFF_RINGS - 1));
-    tailCurve.getPoint(t, _tfP);
-    tailCurve.getTangent(t, _tfT).normalize();
-    _tfN.crossVectors(_tfT, AZ);
-    if (_tfN.lengthSq() < 1e-4) _tfN.crossVectors(_tfT, AX);
-    _tfN.normalize();
-    _tfB.crossVectors(_tfT, _tfN).normalize();
-    const coreR = 0.145 * TAIL_K * 1.34 * (1 + 0.22 * Math.sin(t * Math.PI)) * 0.62;
-    const plumeScale = (0.84 + 0.36 * Math.sin(t * Math.PI * 0.92)) * Math.sqrt(Math.max(0.5, TAIL_K));
-    const cardW = 0.44 * plumeScale;
-    const cardH = 0.36 * plumeScale;
-    const ringSpin = (ri % 2) * (Math.PI / TAIL_FLUFF_AROUND);
-    for (let k = 0; k < TAIL_FLUFF_AROUND; k++) {
-      const a = ringSpin + (k / TAIL_FLUFF_AROUND) * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      _tfRad.set(0, 0, 0).addScaledVector(_tfN, ca).addScaledVector(_tfB, sa).normalize();
-      // Tight, velvety cloud-plume wrapping along tail tangent (zero spiky/pinecone edges!)
-      _tfDir.copy(_tfRad).multiplyScalar(0.32).addScaledVector(_tfT, 0.95).normalize();
-      _tfRight.crossVectors(_tfRad, _tfDir);
-      if (_tfRight.lengthSq() < 1e-6) _tfRight.copy(_tfB);
-      else _tfRight.normalize();
-      _tfUp.crossVectors(_tfDir, _tfRight).normalize();
-      for (let r = 0; r < 3; r++) {
-        const v = vs[r];
-        for (let j = 0; j < 3; j++) {
-          const u = us[j];
-          const vi = ci * 9 + r * 3 + j;
-          const lift = (1 - (2 * u) * (2 * u)) * cardW * 0.05 + 0.06 * v * v * cardH;
-          _tfV.copy(_tfP)
-            .addScaledVector(_tfRad, coreR)
-            .addScaledVector(_tfDir, v * cardH)
-            .addScaledVector(_tfRight, u * cardW)
-            .addScaledVector(_tfUp, lift);
-          pos[vi * 3] = _tfV.x; pos[vi * 3 + 1] = _tfV.y; pos[vi * 3 + 2] = _tfV.z;
-        }
-      }
-      ci++;
-    }
+  for (const material of [M.tail, paintedTail, M.earL, M.earR,
+    M.inner, M.tuft, M.patch, M.fur, M.glove, M.limb, M.line, M.stripe, M.nose]) {
+    material.toneMapped = false;
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>', '');
+    };
   }
-  posAttr.needsUpdate = true;
-}
-function colorTailFluff(c) {
-  const fl = coatFlags(c);
-  const colAttr = maineTailFluff.geometry.attributes.color;
-  const base = new THREE.Color(fl.vanCap ? (c.point || c.stripe || c.tail || c.fur) : (c.tail || c.fur));
-  const white = new THREE.Color(c.fur);
-  const mark = new THREE.Color(c.stripe || c.point || c.fur);
-  const orange = new THREE.Color(c.patchA || c.fur);
-  const black = new THREE.Color(c.patchB || c.tail || c.fur);
-  const softPoint = new THREE.Color(c.point || c.stripe || c.tail || c.fur);
-  const color = new THREE.Color();
-  let ci = 0;
-  for (let ri = 0; ri < TAIL_FLUFF_RINGS; ri++) {
-    const t = mix(0.10, 0.96, ri / (TAIL_FLUFF_RINGS - 1));
-    for (let k = 0; k < TAIL_FLUFF_AROUND; k++) {
-      if (fl.tabby) {
-        const wave = 0.5 + 0.5 * Math.cos((t * 5 + 0.12) * Math.PI * 2);
-        const ringBlend = smooth(0.42, 0.80, wave) * (c.tailStripeStrength || 0.84);
-        const tipBlend = smooth(0.80, 0.94, t) * 0.88;
-        color.copy(base).lerp(mark, Math.max(ringBlend, tipBlend));
-      } else if (fl.spots) {
-        const ring = 0.5 + 0.5 * Math.cos((t * 4.5 + k * 0.45) * Math.PI * 2);
-        color.copy(base).lerp(mark, smooth(0.55, 0.92, ring) * 0.72);
-      } else if (fl.calicoPatches) {
-        const lowerBlack = smooth(0.11, 0.21, t) * (1 - smooth(0.41, 0.50, t));
-        const midOrange = smooth(0.46, 0.55, t) * (1 - smooth(0.73, 0.81, t));
-        const tipBlack = smooth(0.76, 0.85, t);
-        color.copy(white);
-        if (lowerBlack > 0.001) color.lerp(black, lowerBlack * 0.96);
-        if (midOrange > 0.001) color.lerp(orange, midOrange * 0.95);
-        if (tipBlack > 0.001) color.lerp(black, tipBlack * 0.97);
-      } else if (fl.shaded) {
-        color.copy(white).lerp(softPoint, smooth(0.22, 0.92, t) * 0.88);
-      } else if (c.pattern === 'redpanda') {
-        const ring = 0.5 + 0.5 * Math.cos((t * 5.2 + 0.1) * Math.PI * 2);
-        color.copy(new THREE.Color(c.fur)).lerp(new THREE.Color(c.point || '#36241d'), smooth(0.35, 0.75, ring) * 0.78);
-      } else if (fl.points || c.pattern === 'ragdoll') {
-        const toast = new THREE.Color('#9e7c62');
-        color.copy(white).lerp(toast, smooth(0.02, 0.45, t) * 0.65).lerp(softPoint, smooth(0.32, 0.88, t) * 0.92);
-      } else {
-        color.copy(base);
-      }
-      const lum = 0.299 * color.r + 0.587 * color.g + 0.114 * color.b;
-      const lightMix = clamp((lum - 0.55) / 0.35, 0, 1);
-      const sh = mix(0.93 + (Math.sin(ci * 5.3 + ri * 2.1) * 0.5 + 0.5) * 0.10, 1.0, lightMix * 0.8);
-      for (let r = 0; r < 3; r++) {
-        const grad = (r === 0 ? mix(0.90, 0.99, lightMix) : r === 1 ? mix(0.97, 1.0, lightMix) : mix(1.03, 1.01, lightMix)) * sh;
-        const cr = Math.min(1, color.r * grad), cg = Math.min(1, color.g * grad), cb = Math.min(1, color.b * grad);
-        for (let j = 0; j < 3; j++) colAttr.setXYZ(ci * 9 + r * 3 + j, cr, cg, cb);
-      }
-      ci++;
-    }
-  }
-  colAttr.needsUpdate = true;
 }
 let TAIL_K = 1;
 const buildTail = k => {
   TAIL_K = k;
   const fl = coatFlags(currentCoat || {});
-  const plumeBoost = fl.longHair ? 1.36 : 0.96;
-  shapeSausage(tail, tailCurve, t => 0.145 * TAIL_K * plumeBoost * (fl.longHair ? 1 + 0.22 * Math.sin(t * Math.PI) : 1) * (1 + 0.52 * (1 - smooth(0, 0.18, t)) ** 2), AZ);
-  if (fl.longHair || maineTailFluff.visible) updateTailFluff();
+  const full = fl.longHair && !studioFurHidden;
+  tail.material = full ? paintedTail : M.tail;
+  const plumeBoost = 1.36 + .63 * plume.volume;
+  shapeSausage(tail, tailCurve, t => {
+    if (!full) return .145 * TAIL_K * .96 * (1 + .52 * (1-smooth(0,.18,t))**2);
+    const lift = smooth(.02,.48,t), tip = smooth(.72,1,t);
+    return .153 * TAIL_K * plumeBoost * (.49 + .65*lift - .24*tip);
+  }, AZ);
 };
 buildTail(1);
+const tailFurStack = createFurShellStack(tail.geometry, {
+  count: 4, zone: 2, maxLen: 0.134, gravity: 0, uvScale: [2, 1.72], combShift: 0.1,
+  colorMap: null, solidColor: '#ffffff', baseOrder: 1.2
+});
+tail.add(tailFurStack.group);
+// Short brush marks rooted in the live meshes. Their centre and colour follow
+// the same vertices as the pet, including a bending tail and hand-painted fur.
+function makeBrushCoat() {
+  const parts = [];
+  const height = { value: 1 }, groom={value:new THREE.Vector3(1,1,1)};
+  function attach(parent, source, zone, map, tint, order) {
+    const geo = new THREE.BufferGeometry();
+    const length = { value: 1 };
+    let bound;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true,
+      uniforms: { coat: { value: map }, brush: { value: furCardTex },
+        tint: { value: tint }, groom, lengthScale: length, pixels: height },
+      defines: { ZONE: zone },
+      vertexShader: `
+        attribute vec4 tuft;
+        #ifdef CARDS
+          attribute vec3 root, rootN;
+          attribute vec2 coatUV;
+          varying vec2 cardUV;
+        #endif
+        #if ZONE == 2
+          attribute vec3 fibreColor;
+          attribute vec3 fibreDirection;
+        #endif
+        uniform float pixels, lengthScale;
+        uniform vec3 groom;
+        varying vec2 rootUV, axis;
+        varying vec3 pigment;
+        varying float opacity;
+        uniform vec3 tint;
+        void main(){
+          #ifdef CARDS
+            if (tuft.w < .01) { gl_Position=vec4(2.,2.,2.,1.); return; }
+            rootUV = coatUV;
+            vec3 p = root, hairNormal = rootN;
+          #else
+            rootUV = uv;
+            vec3 p = position, hairNormal = normal;
+          #endif
+          float size = tuft.x * lengthScale * groom.x;
+          vec3 radial=p;
+          float weight = 1.;
+          float angle = tuft.y;
+          vec3 dir = vec3(0.,-1.,0.);
+          pigment = tint;
+          #if ZONE == 0
+            size *= mix(1.,groom.z,smoothstep(.6,.95,p.y));
+            dir = vec3(p.x*.86, -.75, p.z*.36-.24);
+            p += (dir*.18 + normalize(radial)*.07)*size;
+          #elif ZONE == 1
+            vec3 n = normalize(vec3(p.x,0.,p.z+.36));
+            float bib = smoothstep(.48,.86,n.z)*smoothstep(.82,1.34,p.y);
+            dir = n*(.50 + .21*bib) + vec3(0.,-1.,0.);
+            radial=n;
+            float front = smoothstep(.41,.84,n.z);
+            size *= mix(1.,groom.y,bib);
+            float reach = mix(.133,.012+.112*bib*groom.y,front);
+            reach *= smoothstep(.06,.4,p.y)*(1.-smoothstep(1.8,2.25,p.y));
+            p += n*(reach*lengthScale+.028)+dir*size*.19;
+            weight=mix(.87,.62,front);
+          #elif ZONE == 2
+            pigment = fibreColor;
+            vec3 n = normalize(hairNormal);
+            dir = normalize(fibreDirection + n*(.46+tuft.y*.45));
+            p += n*(.084+tuft.y*.044)*smoothstep(0.,.18,rootUV.y) + dir*size*.15;
+            weight = .29+.71*(1.-smoothstep(.21,.72,abs(normalize(normalMatrix*n).z)));
+          #else
+            dir = vec3(p.x*2.7,-.58,p.z);
+            p += dir*size*.19;
+          #endif
+          vec4 view = modelViewMatrix*vec4(p,1.);
+          #ifdef CARDS
+            // Anchor each tapered lock in model space. Only its width faces the viewer.
+            cardUV = position.xy;
+            float t = cardUV.y;
+            vec3 flow = normalize(mat3(modelViewMatrix)*normalize(dir));
+            vec3 across = normalize(vec3(-flow.y,flow.x,.001));
+            float span = size*length(modelViewMatrix[0].xyz);
+            view.xyz += span*(flow*(t-.34)*1.08 + across*(
+              (cardUV.x-.5)*(.64-.40*t) + angle*t*(.45+.36*t)));
+            gl_Position = projectionMatrix*view;
+            pigment *= 1.+(tuft.z-1.)*2.7;
+            opacity = tuft.w*mix(.65,1.,weight)*min(1.,groom.x);
+          #else
+          vec2 down = (modelViewMatrix*vec4(dir,0.)).xy;
+          down = normalize(vec2(down.x,-down.y)+vec2(0.,.001));
+          axis = mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*down;
+          float scale = length(modelViewMatrix[0].xyz);
+          gl_PointSize = max(1.,size*scale*pixels*projectionMatrix[1][1]/(-2.*view.z));
+          gl_Position = projectionMatrix*view;
+          pigment *= tuft.z;
+          #if ZONE != 2
+            float facing=abs(normalize(normalMatrix*radial).z);
+            #if ZONE == 0
+              weight*=mix(.94,.25,smoothstep(.115,.64,facing));
+            #else
+              weight*=1.-.79*smoothstep(.14,.67,facing);
+            #endif
+          #endif
+          opacity = tuft.w*weight*min(1.,groom.x);
+          #endif
+        }`,
+      fragmentShader: `
+        varying vec2 rootUV, axis;
+        varying vec3 pigment;
+        varying float opacity;
+        uniform sampler2D coat, brush;
+        #ifdef CARDS
+          varying vec2 cardUV;
+        #endif
+        void main(){
+          #ifdef CARDS
+          vec2 q=cardUV-.5;
+          float a=texture2D(brush,vec2(cardUV.x,1.-cardUV.y)).a*opacity;
+          #else
+          vec2 c=gl_PointCoord-.5;
+          vec2 q=vec2(dot(c,vec2(axis.y,-axis.x)),dot(c,axis));
+          vec2 st = vec2(.5+q.x*1.16,.49-q.y);
+          float a = texture2D(brush,clamp(st,0.,1.)).a*opacity;
+          a *= 1.-smoothstep(.39,.50,length(c));
+          #endif
+          if (a < .012) discard;
+          vec3 col=pigment;
+          #if ZONE < 2
+            col*=texture2D(coat,rootUV).rgb;
+          #endif
+          gl_FragColor = vec4(col*(1.+.044*q.y),a);
+        }`
+    });
+    const dots = new THREE.Points(geo, mat);
+    dots.frustumCulled = false;
+    dots.renderOrder = order;
+    dots.raycast = () => {};
+    parent.add(dots);
+    let cards;
+    function dropCards() {
+      if (!cards) return;
+      parent.remove(cards);
+      cards.geometry.dispose();
+      cards.material.dispose();
+      cards = null;
+    }
+    function syncCards() {
+      if (furMode.value !== 2) return;
+      if (!cards) {
+        const g = new THREE.InstancedBufferGeometry();
+        g.setAttribute('position',new THREE.Float32BufferAttribute([
+          0,0,0, 1,0,0, 0,.52,0, 1,.52,0, 0,1,0, 1,1,0
+        ],3));
+        g.setIndex([0,1,2, 2,1,3, 2,3,4, 4,3,5]);
+        g.instanceCount = geo.attributes.position.count;
+        const bindings = [];
+        for (const [src,key] of Object.entries({position:'root',normal:'rootN',uv:'coatUV',
+          tuft:'tuft',fibreColor:'fibreColor',fibreDirection:'fibreDirection'})) {
+          const a = geo.attributes[src];
+          if (!a) continue;
+          const instance = new THREE.InstancedBufferAttribute(a.array,a.itemSize);
+          g.setAttribute(key,instance);
+          bindings.push({a,instance,version:a.version});
+        }
+        const m = new THREE.ShaderMaterial({
+          uniforms:mat.uniforms, defines:{ZONE:zone,CARDS:1},
+          vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader,
+          transparent:true, depthWrite:false, side:THREE.DoubleSide
+        });
+        m.forceSinglePass = true;
+        cards = new THREE.Mesh(g,m);
+        cards.userData.bindings = bindings;
+        cards.frustumCulled = false;
+        cards.renderOrder = order;
+        cards.raycast = dots.raycast;
+        parent.add(cards);
+      }
+      // Reuse vertex arrays, including the animated tail and the sculpted head.
+      for (const b of cards.userData.bindings) if (b.version !== b.a.version) {
+        b.instance.needsUpdate = true;
+        b.version = b.a.version;
+      }
+    }
+    function update(enabled, amount) {
+      dots.visible = enabled && furMode.value === 1;
+      if (cards) cards.visible = enabled && furMode.value === 2;
+      if (!enabled || furMode.value === 0) return;
+      length.value = Math.min(1.38, .35+.65*amount);
+      const mesh = source();
+      if (mesh === bound) return syncCards();
+      dropCards();
+      bound = mesh;
+      const a = mesh.attributes, count = a.position.count;
+      geo.setAttribute('position',a.position);
+      if(a.normal)geo.setAttribute('normal',a.normal);
+      if (a.uv) geo.setAttribute('uv',a.uv);
+      if (zone===2) {
+        geo.setAttribute('fibreColor',a.color);
+        geo.setAttribute('fibreDirection',a.fibreDirection);
+      }
+      const roots=[], tuft=new Float32Array(count*4);
+      let seed=8107 + zone;
+      const next=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+      for(let i=0;i<count;i++){
+        const x=a.position.getX(i), y=a.position.getY(i), z=a.position.getZ(i);
+        let size, density, alpha=.70;
+        if(zone===0){
+          // Clean face, swept outer cheeks, fine crown, longer nape.
+          if(z>.42 && y<.81 || y<-.84) continue;
+          const side=smooth(.45,.98,Math.abs(x));
+          const crest=smooth(.54,.96,y);
+          size=.20+.065*side-.046*crest;
+          density=(.29+.18*side)*(1-smooth(.86,1,y));
+          alpha*=mix(.28,1.,1.-smooth(.06,.41,z)*(1.-crest));
+        } else if(zone===1){
+          if(y<.17 || y>2.08)continue;
+          const chest=smooth(.18,.44,z);
+          size=(.305-.066*chest)*(.66+.34*smooth(.19,.54,y));
+          density=.90+.08*chest;
+          if(y<.91 && chest>.5)size*=.88;
+        } else if(zone===2){
+          if(i<SIDES*5)continue;
+          if (i >= SIDES*(RINGS-1)) continue;
+          size=.31+.066*Math.sin(Math.PI*i/count);
+          alpha=.85;
+          density=.94;
+        } else {
+          // Taper the ear fringe into the cap. Only the explicit lynx tuft
+          // should project past the tip, even at maximum groom length.
+          if (y < .075 || z > .125 || y >= .54) continue;
+          const taper = 1-smooth(.30,.54,y);
+          size = .112*taper;
+          alpha = .52*taper;
+          density = .32;
+        }
+        if(next()>density || alpha<.04)continue;
+        roots.push(i);
+        tuft.set([size*(.72+.51*next()),(next()-.5)*.93,.959+.083*next(),alpha],i*4);
+      }
+      geo.setIndex(roots);
+      geo.setAttribute('tuft',new THREE.BufferAttribute(tuft,4));
+      syncCards();
+    }
+    parts.push({geo,mat,dropCards});
+    return update;
+  }
+  const white=new THREE.Color(0xffffff);
+  const face=attach(headMesh,()=>headMesh.geometry,0,headTex.t,white,2);
+  const coat=attach(maineRuffGroup,()=>bodyMesh.geometry,1,bodyTex.t,white,1.8);
+  const brush=attach(tail,()=>tail.geometry,2,null,white,1.9);
+  const earBrush=ears.map((ear,i)=>attach(ear.userData.earFluff,()=>earGeo,3,null,i?M.earR.color:M.earL.color,2));
+  return {
+    update(open, exposed) {
+      height.value=renderer.domElement.height;
+      groom.value.set(headGroom.fringe,headGroom.chest,headGroom.crown);
+      if(open)for(const m of bodyFurStack.mats)m.uniforms.uBib.value=headGroom.chest;
+      face(open && exposed,headGroom.volume);
+      coat(open,bodyFurStack.mats[0].uniforms.uMaxLen.value/.238);
+      brush(open,plume.volume);
+      for(const update of earBrush)update(open && exposed,headGroom.volume);
+    },
+    dispose(){for(const {geo,mat,dropCards} of parts){dropCards();geo.dispose();mat.dispose();}}
+  };
+}
+const brushCoat=makeBrushCoat();
+
 // Asleep, the tail wraps tightly around the front of the curled-up body; when scruff-lifted, it hangs down like a soft pendulum.
 const TAIL_UP = tailCurve.points.map(q => q.clone());
+// In the solo turntable the plume comes around the paws. The keyboard
+// pose keeps the tip up and clear of the keys, even while typing.
+const TAIL_REST = [
+  V(.28,.36,-.72), V(.94,.36,-.41), V(1.35,.43,.35),
+  V(1.27,.37,1.01), V(.88,.33,1.36), V(.22,.31,1.44)
+];
 const TAIL_DOWN = [V(0.3, 0.32, -0.72), V(0.95, 0.16, -0.48), V(1.24, 0.14, 0.02), V(1.02, 0.14, 0.58), V(0.55, 0.15, 0.86), V(0.05, 0.16, 0.88)];
 const TAIL_HANG = [V(0.24, 0.34, -0.58), V(0.42, 0.04, -0.46), V(0.46, -0.34, -0.34), V(0.38, -0.66, -0.22), V(0.20, -0.88, -0.14), V(-0.02, -0.96, -0.08)];
-let tailDown = 0;
+let tailDown = 0, tailResting = false;
 let tailWag = 0;
 let tailHang = 0;
 const poseTail = (k, wag = 0, hang = 0) => {
-  if (Math.abs(k - tailDown) < 0.002 && Math.abs(wag - tailWag) < 0.002 && Math.abs(hang - tailHang) < 0.002) return;
+  const wrapped = ['ribbon','floss','frost'].includes(currentCoat.finish);
+  const resting = (previewOnly && !options.showDeskInPreview || wrapped && !showKeyboard) && coatFlags(currentCoat).longHair;
+  if (resting === tailResting && Math.abs(k - tailDown) < 0.002 && Math.abs(wag - tailWag) < 0.002 && Math.abs(hang - tailHang) < 0.002) return;
+  tailResting = resting;
   tailDown = k; tailWag = wag; tailHang = hang;
   const e = k * k * (3 - 2 * k), h = hang * hang * (3 - 2 * hang), n = tailCurve.points.length;
   tailCurve.points.forEach((q, i) => {
-    q.lerpVectors(TAIL_UP[i], TAIL_DOWN[i], e);
+    q.lerpVectors(resting ? TAIL_REST[i] : TAIL_UP[i], TAIL_DOWN[i], e);
     if (h > 0.001) q.lerp(TAIL_HANG[i], h);
     const tip = Math.max(0, (i - (n - 4)) / 3);
-    q.x += wag * 0.24 * tip * tip;
+    q.x += wag * (resting ? .08 : .24) * tip * tip;
     q.y += Math.sin(wag * 1.4) * 0.08 * tip * (1 - h * 0.7);
   });
   buildTail(TAIL_K);
@@ -3861,6 +4248,10 @@ function paintLimb(c) {
           }
         }
         if (armSampler) armSampler(k / SIDES, t, color);
+        if (fl.longHair) {
+          const side = Math.cos(k * Math.PI * 2 / SIDES);
+          color.multiplyScalar((side > .58 ? .94 : 1) * (t < .2 ? .95 : 1));
+        }
         colors.setXYZ(r * SIDES + k, color.r, color.g, color.b);
       }
     }
@@ -3977,6 +4368,9 @@ function customCoatToPreset(raw = {}) {
     flags: f,
     longHair: f.longHair,
     furScale,
+    furStyle: cfg.furStyle,
+    finish: cfg.finish,
+    pupil: /^#[0-9a-f]{6}$/i.test(cfg.pupil) ? cfg.pupil : '#0b0b0b',
     earTufts: f.earTufts,
     hideInnerEar: !f.showInnerEar,
     hideMouth: !f.showNoseMouth,
@@ -3995,7 +4389,7 @@ function customCoatToPreset(raw = {}) {
     point: patCol,
     saddle: mixHex(patCol, fur, 0.35),
     leg: f.points ? patCol : undefined,
-    ear: (f.points || f.vanCap || f.tuxedo) ? patCol : f.shaded ? mixHex(fur, patCol, 0.65) : mixHex(fur, patCol, f.tabby ? 0.15 : 0),
+    ear: /^#[0-9a-f]{6}$/i.test(cfg.ear) ? cfg.ear : (f.points || f.vanCap || f.tuxedo) ? patCol : f.shaded ? mixHex(fur, patCol, 0.65) : mixHex(fur, patCol, f.tabby ? 0.15 : 0),
     earL: f.calicoPatches ? patCol : undefined,
     earR: f.calicoPatches ? calCol : undefined,
     tail: (f.points || f.vanCap || f.tuxedo) ? patCol : f.shaded ? mixHex(fur, patCol, 0.48) : mixHex(fur, patCol, 0.08),
@@ -4078,7 +4472,7 @@ function applyEyeColor(c = currentCoat) {
   const preset = EYE_PRESETS[currentEyeColor];
   M.eye.color.set(preset ? preset[0] : (c.eye || '#b9d36b'));
   M.eyeAlt.color.set(preset ? preset[1] : (c.eyeAlt || c.eye || '#b9d36b'));
-  if (webLights && (currentEyeColor === 'gold' || (currentEyeColor === 'auto' && c.id === 'silvertabby'))) {
+  if (webLights && M.eye.toneMapped && (currentEyeColor === 'gold' || (currentEyeColor === 'auto' && c.id === 'silvertabby'))) {
     // Keep the iris amber under the softboxes and ACES highlight rolloff.
     M.eye.color.set('#d79427');
     M.eyeAlt.color.copy(M.eye.color);
@@ -4090,6 +4484,7 @@ function syncEarShape() {
   const fl = coatFlags(currentCoat);
   const wideFlare = clamp((P.earSize - 1.14) * 0.55, 0, 0.22);
   const sx = clamp(P.earSpread, 0.65, 1.16);
+  const profile = portraitEars[currentCoat?.finish];
   ears.forEach((g, i) => {
     const s = i ? 1 : -1;
     g.position.x = s * (fl.longHair ? 0.44 : 0.42) * sx;
@@ -4098,30 +4493,48 @@ function syncEarShape() {
     g.rotation.z = -s * (0.17 + wideFlare * 0.72);
     if (fl.longHair) g.scale.set(P.earSize * 1.12, P.earSize * 1.18, P.earSize * 1.02);
     else g.scale.set(P.earSize * (1 + wideFlare * 0.14), P.earSize * (1 - wideFlare * 0.06), P.earSize * 0.96);
+    g.userData.leanOffset=profile ? profile.lean-.14 : 0;
+    g.userData.inner.geometry=profile ? portraitInner : earInnerGeo;
+    g.userData.glimmer.visible=profile===portraitEars.cranberry && fl.showInnerEar;
+    g.userData.tip.visible=!!profile && fl.longHair && !studioFurHidden;
+    if(profile){
+      const size=P.earSize;
+      g.position.set(s*profile.root*sx,.286,-.018);
+      g.rotation.z=-s*profile.lean;
+      g.scale.set(size*profile.width,size*profile.height,size*1.08);
+      g.userData.tip.scale.set(1,profile.tip+.025,EAR_T);
+    }
     if (g.userData.inner) g.userData.inner.visible = fl.showInnerEar;
-    if (g.userData.earFluff) g.userData.earFluff.visible = fl.longHair;
-    if (g.userData.wispGroup) g.userData.wispGroup.visible = fl.longHair;
-    if (g.userData.tuftGroup) g.userData.tuftGroup.visible = fl.earTufts;
+    if (g.userData.earFluff) g.userData.earFluff.visible = fl.longHair && !studioFurHidden;
+    if (g.userData.wispGroup) g.userData.wispGroup.visible = fl.longHair && !profile;
+    if (g.userData.tuftGroup) g.userData.tuftGroup.visible = fl.earTufts && !!(currentCoat.earTufts || currentCoat.flags?.earTufts);
   });
 }
 function colorLongHairFur(c) {
+  coatLighting.value = coatFlags(c).longHair ? .10 : 1;
   const earLC = new THREE.Color(c.earL || c.ear || c.fur);
   const earRC = new THREE.Color(c.earR || c.ear || c.fur);
-  const fs = clamp(Number(c.furScale ?? 1.0), 0.25, 1.4);
-  if (headFurStack?.mats) headFurStack.mats.forEach(m => { m.uniforms.uMaxLen.value = 0.24 * fs; });
-  if (bodyFurStack?.mats) bodyFurStack.mats.forEach(m => { m.uniforms.uMaxLen.value = 0.26 * fs; });
+  const fs = clamp(Number(c.furScale) || 1, 0.18, 1.4);
+  headGroom.volume = fs;
+  headGroom.fringe=headGroom.chest=headGroom.crown=1;
+  if (bodyFurStack?.mats) bodyFurStack.mats.forEach(m => { m.uniforms.uMaxLen.value = 0.238 * fs; });
   earFluffDecks.forEach((stack, ei) => {
     const ec = ei === 0 ? earLC : earRC;
     if (stack.mats) stack.mats.forEach(m => {
       m.uniforms.uSolidColor.value.copy(ec);
-      m.uniforms.uMaxLen.value = 0.14 * fs;
+      m.uniforms.uMaxLen.value = 0.116 * fs;
     });
   });
-  colorTailFluff(c);
 }
 function setCoat(i) {
   const c = COATS[i] || COATS[0];
   currentCoat = c;
+  const style = FUR_STYLES.includes(c.furStyle) ? c.furStyle : preferredFurStyle;
+  furMode.value = FUR_STYLES.indexOf(style);
+  stageEl.dataset.furStyle = style;
+  for (const stack of [bodyFurStack, tailFurStack]) {
+    stack.meshes.forEach((layer, i) => { layer.visible = i === 0 || style === 'fluffy'; });
+  }
   const fl = coatFlags(c);
   for (const [k, , , , d] of SHAPE) P[k] = d;
   if (c.morph) {
@@ -4139,6 +4552,7 @@ function setCoat(i) {
   applyEyeColor(c);
   M.stripe.color.set(c.faceStripe || c.stripe || c.fur);
   M.fur.color.set(c.fur);
+  if (fl.longHair) M.line.color.lerp(M.fur.color,.57);
   M.tuft.color.set(c.tuft || c.stripe || c.line || '#3b414b');
   M.ruff.color.set(c.ruff || c.chest || c.patch || '#f8fafc');
   M.eyeliner.color.set(c.eyeliner || c.line || '#363b42');
@@ -4150,6 +4564,7 @@ function setCoat(i) {
   M.shut.color.set(c.shut || c.line);
   M.mouth.color.set(c.mouth || (c.id === 'calico' ? '#584e45' : c.line));
   M.nose.color.set(c.nose);
+  M.pupil.color.set(c.pupil || '#0b0b0b');
   M.angry.color.set(c.line);
   M.whisker.color.set(c.whisker || '#ffffff');
   M.glove.color.set(PAW_GLOVES[pawGlovesPref] || c.patch || c.chest || c.fur);
@@ -4159,10 +4574,7 @@ function setCoat(i) {
   colorLongHairFur(c);
   const showTabbyMarks = fl.tabby;
   maineRuffGroup.visible = fl.longHair;
-  maineHeadFluff.visible = fl.longHair;
-  maineTailFluff.visible = fl.longHair;
   applyShape();
-  if (fl.longHair) updateTailFluff();
   stripes.forEach(st => { st.mesh.visible = showTabbyMarks; });
   browMarks.forEach(st => { st.mesh.visible = false; });
   angryBrows.forEach(st => { st.mesh.visible = false; });
@@ -4275,7 +4687,7 @@ const wake = t => { if (S.sleepAt) { S.sleepAt = 0; S.manualSleep = false; S.bli
 function land(p, t) {
   p.landed = true; p.landedAt = t; S.thump = 1; S.thumpSide = p.side === 'L' ? -1 : 1; S.jolt = t;
   const k = p.pending; p.pending = null; if (!k) return;
-  k.glow = 1; k.down = S.down.has(k.code); if (showKeyLabels) addChip(k); if (!k.down) { const c = S.chips[S.chips.length - 1]; if (c) setTimeout(() => c.gone = performance.now(), 160); }
+  k.struckAt = t; k.glow = 1; k.down = S.down.has(k.code); if (showKeyLabels) addChip(k); if (!k.down) { const c = S.chips[S.chips.length - 1]; if (c) setTimeout(() => c.gone = performance.now(), 160); }
 }
 function strike(side, x, z, t, key) {
   if (!showKeyboard) return;
@@ -5294,14 +5706,19 @@ function frame() {
 
   if (dead || previewPaused) { raf = 0; return; }
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
-  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) {
+  if ((fullBleed && framedLayout !== activeLayout) || renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
     if (fullBleed) {
       const compact = w < 750;
-      camera.zoom = compact ? .86 : 1.13;
-      camera.setViewOffset(w, h, compact ? 0 : -w * .212, compact ? -h * .159 : -h * .015, w, h);
+      framedLayout = activeLayout;
+      const fit = compact ? Math.min(.755, 1.72*w/h) : Math.min(1.13, .76*w/h);
+      // The numpad and mouse extend the desk on the selected hand's side.
+      const wide = activeLayout === LAYOUTS['104'];
+      const shift = wide ? -DESK_DIR * (compact ? .117 : .046) * w : 0;
+      camera.zoom = fit * (wide ? .72 : 1);
+      camera.setViewOffset(w, h, (compact ? 0 : -w * .212) + shift, compact ? -h * .159 : -h * .015, w, h);
     }
     camera.updateProjectionMatrix();
   }
@@ -5311,7 +5728,8 @@ function frame() {
     studioPitch += (previewView.pitch - studioPitch) * ease(12);
     studioZoom += (previewView.zoom - studioZoom) * ease(12);
     const pitch = Math.atan2(CAM.y - LOOK.y, CAM.z) + studioPitch;
-    const distance = Math.hypot(CAM.y - LOOK.y, CAM.z) / studioZoom;
+    const fit = showDeskInPreview ? 1 : Math.min(.69, camera.aspect*.75);
+    const distance = Math.hypot(CAM.y - LOOK.y, CAM.z) / (studioZoom * fit);
     camera.position.set(0, LOOK.y + Math.sin(pitch) * distance, Math.cos(pitch) * distance);
     if (previewView.spin) previewView.yaw += dt * .48;
     studioOrbitYaw += (previewView.yaw - studioOrbitYaw) * (reduceMotion ? 1 : ease(15));
@@ -5393,10 +5811,11 @@ function frame() {
   sleepCushion.visible = !S.dragging && edgePeekBlend < 0.01 && loaf > 0.05;
   torso.visible = edgePeekBlend < 0.995;
   maineRuffGroup.visible = fl.longHair && !studioFurHidden && edgePeekBlend < 0.995;
+  tailFurStack.group.visible = fl.longHair && !studioFurHidden && edgePeekBlend < 0.995;
   const wearingHoodNow = !(focusMode || currentAccessory === 'headphones') && HOOD_ACCESSORIES.has(currentAccessory);
-  maineHeadFluff.visible = fl.longHair && !studioFurHidden && !wearingHoodNow;
+  headGroom.update(fl.longHair && !studioFurHidden && !wearingHoodNow);
+  brushCoat.update(fl.longHair && !studioFurHidden, !wearingHoodNow);
   tail.visible = edgePeekBlend < 0.995;
-  maineTailFluff.visible = fl.longHair && !studioFurHidden && edgePeekBlend < 0.995;
   hindFeet.forEach(foot => { foot.visible = edgePeekBlend < 0.995; });
   if (sleepCushion.visible) {
     const cs = smooth(0.05, 0.72, loaf);
@@ -5719,8 +6138,8 @@ function frame() {
     S.earZR = (S.earZR ?? targetZR) + (targetZR - (S.earZR ?? targetZR)) * earEase;
     S.earYL = (S.earYL ?? targetYL) + (targetYL - (S.earYL ?? targetYL)) * ease(16);
     S.earYR = (S.earYR ?? targetYR) + (targetYR - (S.earYR ?? targetYR)) * ease(16);
-    ears[0].rotation.z = S.earZL;
-    ears[1].rotation.z = S.earZR;
+    ears[0].rotation.z = S.earZL + ears[0].userData.leanOffset;
+    ears[1].rotation.z = S.earZR - ears[1].userData.leanOffset;
     ears[0].rotation.y = S.earYL;
     ears[1].rotation.y = S.earYR;
     ears[0].rotation.x = ears[1].rotation.x = -0.28 * fast + 0.15 * drag - 0.36 * airplane + S.nod * 0.12 + idlePitch + curiousPerk - 0.18 * yawn;
@@ -5857,7 +6276,7 @@ function frame() {
     e.iris.material = shut ? M.shut : (e.s < 0 ? M.eye : M.eyeAlt);
     fillPatch(e.iris, e.s * ex, eyc, irx * irisScaleX * (shut ? 0.96 : 0.98), h * irisScaleY * 0.98, styleTurn, 0.008, clipTop, clipCurve);
     // Pupil shaping by eyeStyle (auto | cat | ring | round | slit | sleepy | star)
-    const baseRatio = es === 'ring' ? 0.74 : es === 'round' ? 0.62 : es === 'star' ? 0.60 : (isLiquidBlack ? 0.62 : 0.56);
+    const baseRatio = es === 'ring' ? 0.74 : es === 'round' ? 0.62 : es === 'star' ? (currentCoat.finish ? .775 : .60) : (isLiquidBlack ? 0.62 : 0.56);
     const pupilRy = es === 'slit'
       ? Math.min(h * 0.82, iry * 0.72)
       : Math.min(h * irisScaleY * 0.86, iry * irisScaleY * baseRatio * pDyn);
@@ -6001,7 +6420,9 @@ function frame() {
   }
 
   updateCompanion(t, asleep, angry, happy, edgePeekBlend);
+  design?.before(t);
   renderer.render(scene, camera);
+  design?.after();
   stageEl.dataset.toyVisible = yarn.visible ? 'true' : 'false';
   stageEl.dataset.idleAct = handover.active ? 'handover' : (S.act || (asleep ? 'sleep' : 'none'));
   stageEl.dataset.handover = handover.active ? handover.stage : 'none';
@@ -6084,7 +6505,13 @@ const syncDeskVisibility = () => {
   mouseGroup.visible = showMousePref && !S.dragging;
   coffeeMug.visible = showKeyboard && showMugPref && !S.dragging;
 };
+const design = window.makeMaoDesign?.({
+  T: THREE, cat, head, S, paws, headMesh, bodyMesh, camera, renderer, P, applyShape,
+  headGroom, bodyFurStack, earFluffDecks, plume, roundedSlab,
+  layout: () => activeLayout, unit: KB.unit, coats: COATS
+});
 return {
+  design,
   coats: COATS.map(c => c.id),
   headSideAt(clientX, clientY) {
     return onHeadAt({ target: stageEl, clientX, clientY });
@@ -6182,6 +6609,10 @@ return {
       const nextGlove = PAW_GLOVES[o.pawGloves] ? o.pawGloves : 'auto';
       if (pawGlovesPref !== nextGlove) { pawGlovesPref = nextGlove; repaintNeeded = true; }
     }
+    if (FUR_STYLES.includes(o.furStyle) && o.furStyle !== preferredFurStyle) {
+      preferredFurStyle = o.furStyle;
+      repaintNeeded = true;
+    }
     if ('furLength' in o) {
       const nextLen = o.furLength === 'short' || o.furLength === 'long' ? o.furLength : 'auto';
       if (coatLengthOverride !== nextLen) { coatLengthOverride = nextLen; repaintNeeded = true; }
@@ -6267,15 +6698,19 @@ return {
       target.t.needsUpdate = true;
     } else if (slot === 'tail') {
       paintTail(c);
-      if (coatFlags(c).longHair) colorTailFluff(c);
     } else if (slot === 'armL' || slot === 'armR') {
       paintLimb(c);
     }
   },
   setStudioFurHidden(hidden) {
     studioFurHidden = Boolean(hidden);
+    buildTail(TAIL_K);
     const fl = coatFlags(currentCoat || {});
-    ears.forEach(g => { if (g.userData.earFluff) g.userData.earFluff.visible = fl.longHair && !studioFurHidden; });
+    ears.forEach(g => {
+      const exposed=fl.longHair && !studioFurHidden;
+      g.userData.earFluff.visible=exposed;
+      g.userData.tip.visible=exposed && !!portraitEars[currentCoat?.finish];
+    });
   },
   setOrbitYaw(rad) {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
@@ -6309,7 +6744,9 @@ return {
     S.blinkAt = t + 3200;
   },
   captureSnapshot() {
+    design?.before(performance.now());
     renderer.render(scene, camera);
+    design?.after();
     return renderer.domElement.toDataURL('image/png');
   },
   setDragging(enabled) {
@@ -6566,6 +7003,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
+  destroy() { design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
 };
 };

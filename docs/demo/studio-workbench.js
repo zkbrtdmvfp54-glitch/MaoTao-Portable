@@ -85,7 +85,7 @@ export function mountStudio({ coats, onSync }) {
   const note = $('studio-note');
   const paint = { head: canvasLayer(), body: canvasLayer() };
   const undo = [];
-  const appearance = { coat: coats[0].id, accessory: 'none', neckAccessory: 'none', eyeColor: 'auto', eyeStyle: 'auto', blush: .35 };
+  const appearance = { furLength:'auto', furStyle:'fluffy', coat: coats[0].id, accessory: 'none', neckAccessory: 'none', eyeColor: 'auto', eyeStyle: 'auto', blush: .35 };
   let cat = null;
   let initialized = false;
   let slot = 'head';
@@ -139,6 +139,14 @@ export function mountStudio({ coats, onSync }) {
     drawBoard();
   }
 
+  const furButtons = document.querySelectorAll('[data-studio-fur-style]');
+  for (const button of furButtons) button.onclick = () => {
+    const mode = button.dataset.studioFurStyle;
+    appearance.furLength = ['auto','short'].includes(mode) ? mode : 'long';
+    if (appearance.furLength === 'long') appearance.furStyle = mode;
+    for (const item of furButtons) item.setAttribute('aria-pressed', String(item === button));
+    cat?.setOptions({furLength:appearance.furLength, furStyle:appearance.furStyle});
+  };
   const coatBox = $('studio-coats');
   for (const coat of coats) {
     const button = document.createElement('button');

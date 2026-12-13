@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小猫广场与键盘广场 · 毛桃桌宠</title>
+<link rel="stylesheet" href="plaza.css">
+<script>try{document.documentElement.dataset.light=localStorage.getItem('maotao-web-light')}catch{}</script>
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="cat" viewBox="0 0 24 24"><path d="M3 12V4l6 3q3-1 6 0l6-3v8c3 12-21 12-18 0Z"/><path d="M8 13v1m8-1v1m-5 2h2"/></symbol>
+  <symbol id="board" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5 9h.1M9 9h.1M13 9h.1M17 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C8 17 2 14 2 8a5.4 5.4 0 0 1 10-2 5.4 5.4 0 0 1 10 2c0 6-6 9-10 13Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="star" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M16 0Q17 15 32 16Q17 17 16 32Q15 17 0 16Q15 15 16 0"/></symbol>
+</svg>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./index.html" aria-label="毛桃桌宠首页"><svg viewBox="0 0 32 32"><path fill="#231f1b" stroke="none" d="M3 21 5 5Q6 2 13 9Q16 8 19 9Q27 2 27 6L29 20C29 32 3 32 3 21Z"/><g fill="#ffcd84" stroke="none"><ellipse cx="11" cy="18" rx="2" ry="3"/><ellipse cx="21" cy="18" rx="2" ry="3"/></g></svg><span>MAOTAO DESK</span></a>
+    <nav><a data-type="pet" href="./plaza.html"><svg><use href="#cat"/></svg>小猫广场</a>
+    <a data-type="keyboard" href="./plaza.html?type=keyboard"><svg><use href="#board"/></svg>键盘广场</a></nav>
+    <div class="actions"><button id="light" aria-label="切换日夜"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button>
+    <a class="primary" id="new" href="./demo/creator.html"><svg><use href="#plus"/></svg>去创作</a></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="title"><h1></h1>
+    <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" type="search" placeholder="搜索作品" aria-label="搜索作品" maxlength="60"></label>
+  </div>
+  <div class="bar">
+    <div id="scope" class="row"><button data-scope="curated" aria-pressed="true">毛桃精选</button><button data-scope="community">社区作品</button><button data-scope="saved">我的收藏</button><button data-scope="mine">我的作品</button></div>
+    <div class="row filters"><select id="filter" aria-label="筛选风格"></select><select id="layout" aria-label="筛选配列"><option value="">全部配列</option><option value="65">65% 紧凑</option><option value="104">104 键</option></select><button id="submit">我要投稿</button></div>
+  </div>
+  <p id="note" role="status"></p>
+  <section id="grid" aria-label="作品列表"></section>
+  <div id="empty" hidden><p></p><button class="primary"></button></div>
+</main>
+<footer class="wrap"><a href="./index.html">返回毛桃桌宠</a><a href="./index.html#download">下载桌宠</a></footer>
+<template id="tile">
+  <article>
+    <button class="open"><span class="art"><img alt="" width="720" height="540" loading="lazy">
+      <span class="feature"><span class="stamp"><svg><use href="#star"/></svg>本期推荐</span><strong></strong><span class="try">查看作品 ↗</span></span>
+    </span><span class="meta"><b></b><small></small></span></button>
+    <button class="favorite"><svg><use href="#heart"/></svg></button>
+  </article>
+</template>
+<dialog id="detail">
+  <div class="scene"><img alt="" id="poster"><div id="model"></div><button id="spin">自动旋转</button><button id="strike">试敲</button></div>
+  <div class="info"><h2></h2><p id="description"></p>
+    <div class="row"><button class="primary" id="remix">用它 DIY</button><button id="apply">试用到首屏</button></div>
+    <div class="row"><button id="share">复制链接</button><button id="export">下载方案</button><button id="send">投稿</button></div>
+    <p id="hint" role="status"></p>
+  </div>
+  <button class="close" aria-label="关闭预览"><svg><use href="#x"/></svg></button>
+</dialog>
+<dialog id="entry">
+  <h2>投稿到广场</h2><p id="rules"></p><a class="primary" hidden id="start-work">去创作</a>
+  <form><label>作品名称<input id="work-name" required maxlength="24"></label>
+    <p>投稿将在 GitHub 上公开，提交后由毛桃审核。请只提交有权分享的原创作品。</p>
+    <button class="primary" type="submit">去 GitHub 确认投稿 ↗</button>
+  </form>
+  <button class="close" aria-label="关闭投稿"><svg><use href="#x"/></svg></button>
+</dialog>
+<script src="./demo/design-engine.js"></script>
+<script src="./demo/plaza-data.js"></script><script src="./demo/plaza.js"></script>
+</body></html>
