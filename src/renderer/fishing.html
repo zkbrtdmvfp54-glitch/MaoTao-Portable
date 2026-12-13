@@ -64,11 +64,16 @@
     </div>
 
     <div class="bite-card" id="biteCard" hidden>
-      <div class="bite-title">🐟 鱼儿咬钩啦！点击水面或按空格提竿</div>
-      <div class="bite-track">
-        <div class="bite-zone"></div>
-        <div class="bite-cursor" id="biteCursor">🐟</div>
+      <div class="bite-title" id="biteTitle">🐟 鱼儿上钩啦！按住鼠标 / 空格向右控竿，松手向左</div>
+      <div class="bite-row">
+        <span class="bite-arrow">◀</span>
+        <div class="bite-track">
+          <div class="bite-zone" id="biteZone"></div>
+          <div class="bite-cursor" id="biteCursor">🐟</div>
+        </div>
+        <span class="bite-arrow">▶</span>
       </div>
+      <div class="bite-prog-track"><div class="bite-prog-fill" id="biteProgFill"></div></div>
     </div>
   </section>
 

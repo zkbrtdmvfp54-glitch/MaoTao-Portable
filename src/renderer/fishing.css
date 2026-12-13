@@ -24,7 +24,9 @@ html, body {
 
 .fi-app {
   width: 100%;
+  max-width: 820px;
   height: 100%;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   padding: 10px 10px 8px;
@@ -183,28 +185,29 @@ canvas#pixelCanvas {
   z-index: 5;
 }
 
-/* Bottom Catch Card */
+/* Bottom Catch Card — centered & proportional on any window width */
 .catch-card {
   position: absolute;
-  left: 12px;
-  right: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
   bottom: 12px;
-  background: rgba(252, 251, 247, 0.95);
+  background: rgba(252, 251, 247, 0.96);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
   border-radius: 16px;
   padding: 10px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  box-shadow: 0 10px 26px rgba(16, 18, 36, 0.24);
+  gap: 12px;
+  box-shadow: 0 10px 28px rgba(16, 18, 36, 0.26);
   z-index: 5;
   animation: popUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes popUp {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 .catch-title-row {
   display: flex;
@@ -256,30 +259,47 @@ canvas#pixelCanvas {
 .catch-cta:hover { background: #33312E; }
 .catch-sub { font-size: 10px; color: #8A8277; }
 
-/* Bite Minigame Card */
+/* Bite Minigame Card — sleek centered floating pill matching competitor UX */
 .bite-card {
   position: absolute;
-  left: 36px;
-  right: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(368px, calc(100% - 28px));
   bottom: 12px;
-  background: rgba(252, 250, 245, 0.94);
-  border: 1.5px solid #F2C97D;
-  border-radius: 14px;
-  padding: 8px 14px 10px;
+  background: rgba(253, 251, 245, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid #F0C474;
+  border-radius: 16px;
+  padding: 9px 14px 10px;
   text-align: center;
-  box-shadow: 0 8px 22px rgba(18, 16, 30, 0.22);
+  box-shadow: 0 10px 26px rgba(18, 16, 30, 0.24);
   z-index: 5;
 }
 .bite-title {
   font-size: 12px;
   font-weight: 700;
   color: #9A4E10;
-  margin-bottom: 6px;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.bite-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bite-arrow {
+  font-size: 11px;
+  color: #D49A4A;
+  flex-shrink: 0;
 }
 .bite-track {
   position: relative;
-  height: 16px;
-  background: #F1E8D8;
+  flex: 1;
+  height: 18px;
+  background: #F4ECE0;
   border-radius: 999px;
   overflow: hidden;
   border: 1px solid #E5D6BC;
@@ -288,19 +308,46 @@ canvas#pixelCanvas {
   position: absolute;
   left: 34%;
   width: 32%;
-  top: 0;
-  bottom: 0;
-  background: rgba(245, 158, 11, 0.34);
-  border-left: 1.5px solid #E08A2E;
-  border-right: 1.5px solid #E08A2E;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(245, 178, 66, 0.28), rgba(245, 158, 11, 0.44), rgba(245, 178, 66, 0.28));
+  border: 1.5px solid #E08A2E;
+  transition: box-shadow 0.12s ease, background 0.12s ease;
+}
+.bite-zone.hit {
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.45), rgba(245, 158, 11, 0.65), rgba(251, 191, 36, 0.45));
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
 }
 .bite-cursor {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 12px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #F59E0B;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 2px 6px rgba(180, 90, 10, 0.45);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
   line-height: 1;
+}
+.bite-prog-track {
+  margin-top: 6px;
+  height: 4px;
+  background: #EFE7D8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bite-prog-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #F59E0B, #FBBF24);
+  border-radius: 999px;
+  transition: width 0.08s linear;
 }
 
 /* Bottom Footer Strip */

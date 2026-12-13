@@ -71,6 +71,18 @@ class FishingEngine {
     this.waitMax = 11.0;
     this.waitRemaining = 8.0;
     this.biteTimer = 0;
+    // Stardew-style horizontal reeling minigame state (0..100 coordinates)
+    this.reel = {
+      fishPos: 50,
+      fishTarget: 65,
+      fishRetargetIn: 0.7,
+      barPos: 34,     // left edge of golden catch bar
+      barWidth: 32,
+      barVel: 0,
+      progress: 0.32, // 0..1 catch meter
+      holding: false,
+      inZone: true
+    };
     this.caughtShowTimer = 0;
     this.lastCaught = null;
     this.keyBoostWindow = 0;
@@ -188,18 +200,55 @@ class FishingEngine {
       this.waitRemaining -= dt;
       if (this.waitRemaining <= 0) {
         this.state = 'BITE';
-        this.biteTimer = this.autoMode ? 2.2 : 4.2;
+        this.reel = {
+          fishPos: 48 + (Math.random() - 0.5) * 20,
+          fishTarget: 20 + Math.random() * 60,
+          fishRetargetIn: 0.65,
+          barPos: 34,
+          barWidth: Math.min(44, 30 + (this.rodLevel - 1) * 2.5),
+          barVel: 0,
+          progress: 0.34,
+          holding: false,
+          inZone: true
+        };
         this.onUpdate({ type: 'BITE_START' });
       }
     } else if (this.state === 'BITE') {
-      this.biteTimer -= dt;
-      if (this.biteTimer <= 0) {
-        if (this.autoMode) this.resolveCatch(false);
-        else {
-          this.state = 'WAITING';
-          this.waitRemaining = this.waitMax * 0.7;
-          this.onUpdate({ type: 'BITE_MISSED' });
-        }
+      const r = this.reel;
+      // 1. Fish darts smoothly between random targets along the horizontal bar
+      r.fishRetargetIn -= dt;
+      if (r.fishRetargetIn <= 0) {
+        r.fishTarget = 10 + Math.random() * 80;
+        r.fishRetargetIn = 0.55 + Math.random() * 0.9;
+      }
+      const fDiff = r.fishTarget - r.fishPos;
+      r.fishPos += Math.sign(fDiff) * Math.min(Math.abs(fDiff), (34 + Math.abs(fDiff) * 0.85) * dt);
+      r.fishPos = Math.max(6, Math.min(94, r.fishPos));
+
+      // 2. Player controls golden catch-zone bar (hold = accelerate right, release = glide left; autoMode gently tracks)
+      const maxLeft = 100 - r.barWidth;
+      if (this.autoMode && !r.holding) {
+        const desired = Math.max(0, Math.min(maxLeft, r.fishPos - r.barWidth * 0.5));
+        r.barPos += (desired - r.barPos) * Math.min(1, dt * 4.8);
+        r.barVel = 0;
+      } else {
+        const accel = r.holding ? 185 : -165;
+        r.barVel = Math.max(-92, Math.min(92, r.barVel + accel * dt));
+        r.barPos += r.barVel * dt;
+        if (r.barPos <= 0) { r.barPos = 0; r.barVel = Math.max(0, -r.barVel * 0.25); }
+        if (r.barPos >= maxLeft) { r.barPos = maxLeft; r.barVel = Math.min(0, -r.barVel * 0.25); }
+      }
+
+      // 3. Fill progress while fish is inside golden bar, drain slowly when outside
+      r.inZone = r.fishPos >= r.barPos - 2 && r.fishPos <= r.barPos + r.barWidth + 2;
+      r.progress += (r.inZone ? 0.38 : -0.15) * dt;
+      if (r.progress >= 1) {
+        r.progress = 1;
+        this.resolveCatch(!this.autoMode || r.holding);
+      } else if (r.progress <= 0) {
+        this.state = 'WAITING';
+        this.waitRemaining = this.waitMax * 0.7;
+        this.onUpdate({ type: 'BITE_MISSED' });
       }
     } else if (this.state === 'CAUGHT_SHOW') {
       this.caughtShowTimer -= dt;
@@ -548,17 +597,26 @@ class StudioPixelRenderer {
       ctx.drawImage(SpriteAtlas.catImg, cx, cy, 78, 78);
     }
 
-    // 5. Diagonal bamboo fishing rod
+    // 5. Sleek tapered bamboo fishing rod with outline & subtle nodes
     const rodStartX = cx + 56, rodStartY = cy + 52;
     const rodTipX = cx + 174;
     const rodTipY = cy - 18 + (this.engine.state === 'BITE' ? Math.round(Math.sin(this.time * 26) * 5) : 0);
-    for (let i = 0; i < 36; i++) {
-      const f = i / 35;
-      const rx = Math.round(rodStartX + f * (rodTipX - rodStartX));
-      const ry = Math.round(rodStartY + f * (rodTipY - rodStartY));
-      ctx.fillStyle = i % 5 === 0 ? '#5C3B22' : '#E8BA5E';
-      ctx.fillRect(rx, ry, 4, 4);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#4A2F1B';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(rodStartX, rodStartY); ctx.lineTo(rodTipX, rodTipY); ctx.stroke();
+    ctx.strokeStyle = '#E6B95E';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(rodStartX, rodStartY); ctx.lineTo(rodTipX, rodTipY); ctx.stroke();
+    // Bamboo joint rings
+    ctx.fillStyle = '#6E4726';
+    for (const f of [0.22, 0.46, 0.70, 0.90]) {
+      const jx = rodStartX + f * (rodTipX - rodStartX);
+      const jy = rodStartY + f * (rodTipY - rodStartY);
+      ctx.fillRect(Math.round(jx) - 1, Math.round(jy) - 1, 3, 3);
     }
+    ctx.restore();
 
     const bobX = rodTipX + 36;
     const bobY = this.engine.state === 'BITE'
@@ -833,13 +891,19 @@ $('upgradeRodBtn').addEventListener('click', () => {
   }
 });
 
+canvas.addEventListener('pointerdown', e => {
+  if (renderer.viewMode === 'fishing' && engine.state === 'BITE') {
+    engine.reel.holding = true;
+  }
+});
+window.addEventListener('pointerup', () => {
+  if (engine.reel) engine.reel.holding = false;
+});
 canvas.addEventListener('click', e => {
   const rect = canvas.getBoundingClientRect();
   const px = ((e.clientX - rect.left) / rect.width) * canvas.width;
   const py = ((e.clientY - rect.top) / rect.height) * canvas.height;
-  if (renderer.viewMode === 'fishing') {
-    engine.manualHook();
-  } else {
+  if (renderer.viewMode === 'aquarium') {
     const hit = renderer.pickAquariumFish(px, py);
     if (hit) showFishTooltip(hit, e.clientX, e.clientY);
     else renderer.spawnFood(px, py);
@@ -847,11 +911,16 @@ canvas.addEventListener('click', e => {
 });
 
 window.addEventListener('keydown', e => {
-  if (e.code === 'Space' && engine.state === 'BITE') {
+  if ((e.code === 'Space' || e.code === 'ArrowRight') && engine.state === 'BITE') {
     e.preventDefault();
-    engine.manualHook();
-  } else {
+    engine.reel.holding = true;
+  } else if (!e.repeat) {
     engine.onKeyPress(false);
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space' || e.code === 'ArrowRight') {
+    engine.reel.holding = false;
   }
 });
 
@@ -893,8 +962,22 @@ function loop(now) {
         ? `佛系挂机垂钓中... (${Math.ceil(engine.waitRemaining)}s)`
         : `静候鱼儿上钩... (${Math.ceil(engine.waitRemaining)}s)`;
     } else if (engine.state === 'BITE') {
-      const pos = 50 + Math.sin(now * 0.008) * 34;
-      $('biteCursor').style.left = `${pos.toFixed(1)}%`;
+      const r = engine.reel;
+      $('biteCursor').style.left = `${r.fishPos.toFixed(1)}%`;
+      const zone = $('biteZone');
+      if (zone) {
+        zone.style.left = `${r.barPos.toFixed(1)}%`;
+        zone.style.width = `${r.barWidth.toFixed(1)}%`;
+        zone.classList.toggle('hit', r.inZone);
+      }
+      const fill = $('biteProgFill');
+      if (fill) fill.style.width = `${Math.max(0, Math.min(100, r.progress * 100)).toFixed(1)}%`;
+      const title = $('biteTitle');
+      if (title) {
+        title.textContent = r.inZone
+          ? '✨ 咬合中！保持鱼儿在金色区间内…'
+          : (r.fishPos > r.barPos + r.barWidth ? '🐟 鱼儿向右游了！按住鼠标/空格向右追' : '🐟 鱼儿向左游了！松手向左追');
+      }
     }
   }
   renderer.update(dt);
