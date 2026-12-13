@@ -193,12 +193,50 @@ struct LocalInputPayload {
     key: String,
 }
 
-fn fit_position(x: i32, y: i32, w: i32, h: i32, wx: i32, wy: i32, ww: i32, wh: i32) -> (i32, i32) {
-    // Keep the middle of the pet reachable. Transparent margins may cross
-    // the work area, including shared monitor edges and the taskbar.
-    let nx = x.clamp(wx - w / 2, wx + ww - w / 2);
-    let ny = y.clamp(wy - h / 2, wy + wh - h / 2);
+fn fit_position(x: i32, y: i32, w: i32, h: i32, bx: i32, by: i32, bw: i32, bh: i32) -> (i32, i32) {
+    // Allow dragging the pet to any position on the desktop (including taskbar,
+    // top/bottom edges, corners and cross-monitor seams), keeping at least a
+    // small grab margin inside the display bounds so it can never be lost offscreen.
+    let keep_x = (w / 4).clamp(24, 48).min(w.max(1));
+    let keep_y = (h / 4).clamp(24, 48).min(h.max(1));
+    let nx = x.clamp(bx - w + keep_x, bx + bw - keep_x);
+    let ny = y.clamp(by - h + keep_y, by + bh - keep_y);
     (nx, ny)
+}
+
+fn monitor_full_bounds_at(win: &WebviewWindow, cursor_x: f64, cursor_y: f64) -> (i32, i32, i32, i32, f64) {
+    let monitors = win.available_monitors().unwrap_or_default();
+    let cx = cursor_x.round() as i64;
+    let cy = cursor_y.round() as i64;
+    let monitor = monitors.into_iter().min_by_key(|m| {
+        let p = m.position();
+        let s = m.size();
+        work_area_distance_squared(cx, cy, p.x, p.y, s.width, s.height)
+    });
+    if let Some(m) = monitor {
+        let p = m.position();
+        let s = m.size();
+        (p.x, p.y, s.width as i32, s.height as i32, m.scale_factor())
+    } else {
+        (0, 0, 1920, 1080, 1.0)
+    }
+}
+
+fn monitor_full_bounds_for_rect(win: &WebviewWindow, x: i32, y: i32, width: u32, height: u32) -> (i32, i32, i32, i32, f64) {
+    let monitors = win.available_monitors().unwrap_or_default();
+    let monitor = monitors.iter().max_by_key(|m| {
+        let p = m.position();
+        let s = m.size();
+        rect_overlap_area(x, y, width, height, p.x, p.y, s.width, s.height)
+    });
+    if let Some(m) = monitor {
+        let p = m.position();
+        let s = m.size();
+        if rect_overlap_area(x, y, width, height, p.x, p.y, s.width, s.height) > 0 {
+            return (p.x, p.y, s.width as i32, s.height as i32, m.scale_factor());
+        }
+    }
+    monitor_full_bounds_at(win, (x as f64) + width as f64 * 0.5, (y as f64) + height as f64 * 0.5)
 }
 
 fn monitor_work_area(win: &WebviewWindow, mode: &str, saved: Option<&Position>) -> (i32, i32, i32, i32, f64) {
@@ -495,7 +533,12 @@ fn place_pet(app: &AppHandle, mode: &str) {
         (x, y)
     };
 
-    let (fx, fy) = fit_position(x, y, phys_w as i32, phys_h as i32, wx, wy, ww, wh);
+    let (fx, fy) = if mode == "restore" && saved.is_some() {
+        let (bx, by, bw, bh, _) = monitor_full_bounds_for_rect(&win, x, y, phys_w, phys_h);
+        fit_position(x, y, phys_w as i32, phys_h as i32, bx, by, bw, bh)
+    } else {
+        fit_position(x, y, phys_w as i32, phys_h as i32, wx, wy, ww, wh)
+    };
     if win.set_size(TauriSize::Physical(PhysicalSize::new(phys_w, phys_h))).is_err() {
         return;
     }
@@ -530,8 +573,8 @@ fn apply_reported_viewport(
     let new_h = (next.3 * unit).round().max(1.0) as u32;
     let new_x = (origin_x + next.0 * unit).round() as i32;
     let new_y = (origin_y + next.1 * unit).round() as i32;
-    let (wx, wy, ww, wh, _) = monitor_work_area_for_rect(win, new_x, new_y, new_w, new_h);
-    let (fx, fy) = fit_position(new_x, new_y, new_w as i32, new_h as i32, wx, wy, ww, wh);
+    let (bx, by, bw, bh, _) = monitor_full_bounds_for_rect(win, new_x, new_y, new_w, new_h);
+    let (fx, fy) = fit_position(new_x, new_y, new_w as i32, new_h as i32, bx, by, bw, bh);
     win.set_size(TauriSize::Physical(PhysicalSize::new(new_w, new_h))).ok()?;
     let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(fx, fy)));
     Some(())
@@ -2121,12 +2164,12 @@ fn start_poll_thread(app: AppHandle) {
 
         let pet_drag = app.state::<AppState>().0.lock().ok().and_then(|g| g.drag.clone());
         if let Some(d) = pet_drag {
-            // Pick the display under the global cursor on every drag tick. Keeping
-            // the window's original display here traps it at that display's edge.
-            let (wx, wy, ww, wh, _) = monitor_work_area_at(&pet_win, cursor.x, cursor.y);
+            // Use the full display bounds (including taskbar & edges) under the
+            // global cursor so the pet can be dragged freely to any desktop spot.
+            let (bx, by, bw, bh, _) = monitor_full_bounds_at(&pet_win, cursor.x, cursor.y);
             let target_x = (d.win_x as f64 + cursor.x - d.cursor_x).round() as i32;
             let target_y = (d.win_y as f64 + cursor.y - d.cursor_y).round() as i32;
-            let (nx, ny) = fit_position(target_x, target_y, d.win_w as i32, d.win_h as i32, wx, wy, ww, wh);
+            let (nx, ny) = fit_position(target_x, target_y, d.win_w as i32, d.win_h as i32, bx, by, bw, bh);
             if let Ok(cur) = pet_win.outer_position() {
                 if cur.x != nx || cur.y != ny {
                     let _ = pet_win.set_position(TauriPos::Physical(PhysicalPosition::new(nx, ny)));

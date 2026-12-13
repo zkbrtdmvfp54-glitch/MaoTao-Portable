@@ -9,12 +9,12 @@ const MASK_WIDTH = 105;
 const MASK_HEIGHT = 85;
 const sizes = { small: 0.76, medium: 1, large: 1.26 };
 
-function fitPosition(bounds, work) {
-  const left = work.x - Math.floor(bounds.width / 2);
-  const top = work.y - Math.floor(bounds.height / 2);
+function fitPosition(bounds, area) {
+  const keepX = Math.min(bounds.width, Math.max(24, Math.min(48, Math.floor(bounds.width / 4))));
+  const keepY = Math.min(bounds.height, Math.max(24, Math.min(48, Math.floor(bounds.height / 4))));
   return {
-    x: Math.round(Math.max(left, Math.min(bounds.x, left + work.width))),
-    y: Math.round(Math.max(top, Math.min(bounds.y, top + work.height))),
+    x: Math.round(Math.max(area.x - bounds.width + keepX, Math.min(bounds.x, area.x + area.width - keepX))),
+    y: Math.round(Math.max(area.y - bounds.height + keepY, Math.min(bounds.y, area.y + area.height - keepY))),
     width: bounds.width,
     height: bounds.height
   };
@@ -82,9 +82,9 @@ class PetWindow {
       height: viewport.height * requestedScale
     };
     const matched = preferred && screens.some(display => {
-      const work = display.workArea;
-      return preferred.x < work.x + work.width && preferred.x + preferred.width > work.x
-        && preferred.y < work.y + work.height && preferred.y + preferred.height > work.y;
+      const area = display.bounds;
+      return preferred.x < area.x + area.width && preferred.x + preferred.width > area.x
+        && preferred.y < area.y + area.height && preferred.y + preferred.height > area.y;
     });
     const display = matched ? screen.getDisplayMatching(preferred)
       : mode === 'primary' || mode === 'restore' ? screen.getPrimaryDisplay()
@@ -258,7 +258,7 @@ class PetWindow {
       const display = screen.getDisplayNearestPoint(point);
       const next = fitPosition({
         ...bounds, x: Math.round(bounds.x + point.x - cursor.x), y: Math.round(bounds.y + point.y - cursor.y)
-      }, display.workArea);
+      }, display.bounds);
       const current = this.win.getBounds();
       if (current.x !== next.x || current.y !== next.y) {
         this.win.setBounds(next);
