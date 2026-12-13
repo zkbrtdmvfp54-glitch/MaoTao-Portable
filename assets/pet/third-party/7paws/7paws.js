@@ -216,7 +216,52 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     keyMap.set(spec.code, kEntry);
   }
   const mouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
-  const layout = { id, totalUnits, totalRows, group, base, plate, neonStrip, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
+  // Aurora neon 3D surface ripple rings (hovering just above keycaps) + floating 3D starlights
+  const neonRings = [];
+  for (let ri = 0; ri < 4; ri++) {
+    const ringGrp = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#c7a6ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.31, 36), ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    const discMat = new THREE.MeshBasicMaterial({
+      color: '#d9ecff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const discMesh = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), discMat);
+    discMesh.rotation.x = -Math.PI / 2;
+    ringGrp.add(ringMesh, discMesh);
+    ringGrp.position.set(baseCenterX, 0.215, baseZ);
+    ringGrp.visible = false;
+    group.add(ringGrp);
+    neonRings.push({ grp: ringGrp, ringMat, discMat });
+  }
+  const neonStars = [];
+  const neonStarShape = new THREE.Shape();
+  neonStarShape.moveTo(0, 0.055);
+  neonStarShape.quadraticCurveTo(0.011, 0.011, 0.055, 0);
+  neonStarShape.quadraticCurveTo(0.011, -0.011, 0, -0.055);
+  neonStarShape.quadraticCurveTo(-0.011, -0.011, -0.055, 0);
+  neonStarShape.quadraticCurveTo(-0.011, 0.011, 0, 0.055);
+  const neonStarGeo = new THREE.ShapeGeometry(neonStarShape);
+  const neonStarAnchors = [
+    { fx: -0.44, fz: -0.36, y: 0.36, phase: 0.2, hue: 0.13 },
+    { fx: -0.18, fz:  0.34, y: 0.30, phase: 1.5, hue: 0.52 },
+    { fx:  0.14, fz: -0.32, y: 0.40, phase: 2.7, hue: 0.78 },
+    { fx:  0.42, fz:  0.18, y: 0.33, phase: 4.1, hue: 0.90 },
+    { fx:  0.02, fz:  0.42, y: 0.35, phase: 5.2, hue: 0.14 },
+  ];
+  for (const sa of neonStarAnchors) {
+    const sMat = new THREE.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide });
+    const sMesh = new THREE.Mesh(neonStarGeo, sMat);
+    const sx = baseCenterX + sa.fx * (totalUnits * KB.unit);
+    const sz = baseZ + sa.fz * (totalRows * KB.unit);
+    sMesh.position.set(sx, sa.y, sz);
+    sMesh.visible = false;
+    group.add(sMesh);
+    neonStars.push({ mesh: sMesh, mat: sMat, bx: sx, by: sa.y, bz: sz, phase: sa.phase, hue: sa.hue });
+  }
+  const layout = { id, totalUnits, totalRows, group, base, plate, neonStrip, neonRings, neonStars, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
   const frontZ = totalRows * KB.unit * 0.5 + 0.106;
   const frontW = totalUnits * KB.unit + 0.04;
   // White wavy sea stripe along the keyboard front bezel for `ocean` theme
@@ -2590,6 +2635,76 @@ let wizardHaloRing = null;
   flower.add(flCenter);
   accessoriesGroup.add(flower); accessoryMap.flower = flower;
 
+  // 20b. 驼鹿角头饰 (antler — cozy red knit headband + broad palmate moose/reindeer antlers + holly & bell)
+  const antler = new THREE.Group(); antler.position.set(0, 0.24, 0.03);
+  const antMain = flat('#8b5a36'), antTip = flat('#b58054'), antRim = back('#3d2415');
+  const antBand = flat('#c83238'), antBandRim = back('#5c1619');
+  const antLeaf = flat('#246e42'), antBerry = flat('#e23b42'), antGold = flat('#f6cb56');
+  registerTint('antler', antMain, '#8b5a36');
+  // Festive red knit headband arching snugly across the crown
+  const aBand = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.044, 10, 32, Math.PI * 0.84), antBand);
+  aBand.rotation.z = Math.PI * 0.08; aBand.position.set(0, -0.02, 0.02); aBand.scale.set(1.06, 0.94, 1.0);
+  const aBandOut = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.056, 10, 32, Math.PI * 0.84), antBandRim);
+  aBandOut.rotation.copy(aBand.rotation); aBandOut.position.copy(aBand.position); aBandOut.scale.copy(aBand.scale);
+  antler.add(aBand, aBandOut);
+  // Sculpted broad moose/reindeer antlers on both sides
+  for (const s of [-1, 1]) {
+    const sideG = new THREE.Group();
+    sideG.position.set(s * 0.30, 0.52, -0.01);
+    const beamCurve = new THREE.CatmullRomCurve3([
+      V(0, -0.02, 0),
+      V(s * 0.14, 0.14, 0.02),
+      V(s * 0.30, 0.34, 0.01),
+      V(s * 0.42, 0.56, -0.03),
+    ]);
+    const beam = new THREE.Mesh(new THREE.TubeGeometry(beamCurve, 14, 0.056, 10, false), antMain);
+    const beamOut = new THREE.Mesh(new THREE.TubeGeometry(beamCurve, 14, 0.070, 10, false), antRim);
+    // Palmate moose brow paddle + 3 cute rounded tines
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), antMain);
+    palm.position.set(s * 0.34, 0.43, -0.01); palm.scale.set(1.25, 0.92, 0.52); palm.rotation.z = -s * 0.42;
+    const palmOut = new THREE.Mesh(new THREE.SphereGeometry(0.126, 12, 10), antRim);
+    palmOut.position.copy(palm.position); palmOut.scale.copy(palm.scale); palmOut.rotation.copy(palm.rotation);
+    sideG.add(beam, beamOut, palm, palmOut);
+    const tines = [
+      [V(s * 0.14, 0.14, 0.02), V(s * 0.06, 0.32, 0.10), V(s * 0.04, 0.43, 0.12), 0.040],
+      [V(s * 0.28, 0.34, 0.01), V(s * 0.24, 0.52, 0.03), V(s * 0.22, 0.65, 0.02), 0.044],
+      [V(s * 0.38, 0.46, -0.02), V(s * 0.52, 0.54, -0.03), V(s * 0.58, 0.63, -0.04), 0.042],
+    ];
+    for (const [p0, p1, p2, rad] of tines) {
+      const tc = new THREE.CatmullRomCurve3([p0, p1, p2]);
+      sideG.add(
+        new THREE.Mesh(new THREE.TubeGeometry(tc, 10, rad, 8, false), antMain),
+        new THREE.Mesh(new THREE.TubeGeometry(tc, 10, rad + 0.013, 8, false), antRim)
+      );
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.04, 10, 8), antTip);
+      cap.position.copy(p2);
+      sideG.add(cap);
+    }
+    const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), antTip);
+    topCap.position.set(s * 0.42, 0.56, -0.03);
+    sideG.add(topCap);
+    antler.add(sideG);
+  }
+  // Festive holly leaves + 3 red berries + mini gold bell at center-front of headband
+  const hollyG = new THREE.Group(); hollyG.position.set(0, 0.57, 0.14);
+  for (const s of [-1, 1]) {
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), antLeaf);
+    lf.position.set(s * 0.095, 0.01, -0.01); lf.scale.set(1.25, 0.56, 0.34); lf.rotation.z = -s * 0.32;
+    const lfO = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), antRim);
+    lfO.position.copy(lf.position); lfO.scale.copy(lf.scale); lfO.rotation.copy(lf.rotation);
+    hollyG.add(lf, lfO);
+  }
+  for (const [bx, by, bz] of [[0, 0.03, 0.04], [-0.042, -0.015, 0.035], [0.042, -0.015, 0.035]]) {
+    const br = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), antBerry);
+    br.position.set(bx, by, bz);
+    hollyG.add(br);
+  }
+  const aBell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), antGold);
+  aBell.position.set(0, -0.06, 0.04);
+  hollyG.add(aBell);
+  antler.add(hollyG);
+  accessoriesGroup.add(antler); accessoryMap.antler = antler;
+
   // 21. 珍珠项链 (pearl — 30 closely strung 2.5D specular pearls on gold chain + sculpted beveled 2.5D heart locket)
   const pearlAcc = new THREE.Group(); pearlAcc.position.set(0, 1.69, 0.04);
   const pearlMat = litPearl('#fff9ef'), pearlRim = back('#665c54'), pearlGoldMat = litGold('#f3c44b'), pearlSpecMat = flat('#ffffff'), pearlHeartGem = litGem('#ee748d');
@@ -3649,20 +3764,120 @@ let wizardHaloRing = null;
   const apronStrap = flat('#e06d44'), apronOut = back('#332b26');
   registerTint('apron', apronStrap, '#e06d44', 0, 'neck');
   const aCollar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.036, 12, 34), apronStrap);
-  aCollar.rotation.x = Math.PI * 0.52; aCollar.position.y = 0.22; aCollar.scale.set(1.06, 0.88, 1);
+  aCollar.rotation.x = Math.PI * 0.52; aCollar.position.set(0, 0.22, midZ(1.70) - midZ(1.48)); aCollar.scale.set(1.22, 1.03, 1);
   // Curved flared apron shell hugging the front chest & belly
   const aShellGeo = new THREE.CylinderGeometry(0.56, 0.72, 0.78, 28, 1, true, -Math.PI * 0.30, Math.PI * 0.60);
   const aShell = new THREE.Mesh(aShellGeo, apronCloth);
-  aShell.position.set(0, -0.22, 0.14); aShell.rotation.x = -0.10;
+  aShell.position.set(0, -0.22, 0.36); aShell.rotation.x = -0.10;
   const aShellOut = new THREE.Mesh(aShellGeo, apronOut);
   aShellOut.position.copy(aShell.position); aShellOut.rotation.copy(aShell.rotation); aShellOut.scale.set(1.03, 1.03, 1.03);
-  // Waist tie band wrapping the sides
+  // Waist tie band wrapping the sides and back cleanly
   const aWaist = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.026, 10, 32), apronStrap);
-  aWaist.rotation.x = Math.PI * 0.5; aWaist.position.set(0, -0.14, 0.08); aWaist.scale.set(1.02, 0.92, 1);
+  aWaist.rotation.x = Math.PI * 0.5; aWaist.position.set(0, -0.14, midZ(1.34) - midZ(1.48)); aWaist.scale.set(1.44, 1.24, 1);
+  apron.position.z = midZ(1.48);
   apron.add(aCollar, aShell, aShellOut, aWaist);
   neckAccessoriesGroup.add(apron); accessoryMap.apron = apron;
+
+  // 43b. 动态飘动圣诞围巾 (xmasscarf — festive red/green/snow-white knitted collar + articulated fluttering tails)
+  const xmasscarf = new THREE.Group(); xmasscarf.position.set(0, 1.69, 0.04);
+  const xsRed = flat('#cf2d35'), xsGreen = flat('#226b42'), xsSnow = flat('#fff8ef'), xsGold = flat('#f5c954'), xsRim = back('#4e1518');
+  registerTint('xmasscarf', xsRed, '#cf2d35', 0, 'neck');
+  // Thick cozy knitted neck wrap with white/green trim rings
+  const xsCollar = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.135, 14, 38), xsRed);
+  xsCollar.rotation.x = Math.PI * 0.5; xsCollar.scale.set(1.06, 0.90, 1.14);
+  const xsCollarOut = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.152, 14, 38), xsRim);
+  xsCollarOut.rotation.copy(xsCollar.rotation); xsCollarOut.scale.copy(xsCollar.scale);
+  const xsStripeHi = new THREE.Mesh(new THREE.TorusGeometry(0.705, 0.032, 10, 36), xsSnow);
+  xsStripeHi.rotation.x = Math.PI * 0.5; xsStripeHi.position.y = 0.088; xsStripeHi.scale.set(1.07, 0.91, 1.0);
+  const xsStripeLo = new THREE.Mesh(new THREE.TorusGeometry(0.705, 0.032, 10, 36), xsGreen);
+  xsStripeLo.rotation.x = Math.PI * 0.5; xsStripeLo.position.y = -0.072; xsStripeLo.scale.set(1.07, 0.91, 1.0);
+  // Side knot at front-right neck
+  const xsKnot = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), xsRed);
+  xsKnot.position.set(0.38, -0.04, 0.59); xsKnot.scale.set(1.15, 0.92, 0.88);
+  const xsKnotOut = new THREE.Mesh(new THREE.SphereGeometry(0.162, 12, 10), xsRim);
+  xsKnotOut.position.copy(xsKnot.position); xsKnotOut.scale.copy(xsKnot.scale);
+  const xsKnotBell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), xsGold);
+  xsKnotBell.position.set(0.39, -0.08, 0.72);
+  xmasscarf.add(xsCollar, xsCollarOut, xsStripeHi, xsStripeLo, xsKnot, xsKnotOut, xsKnotBell);
+  // Two articulated fluttering scarf tails (chain of hinged segments for smooth wind-wave motion)
+  const xsFlutterSegs = [];
+  const buildFlutterTail = (origin, segCount, baseWidth, segLen, baseRotX, baseRotY, baseRotZ, phaseOffset, ampMul) => {
+    let parent = new THREE.Group();
+    parent.position.copy(origin);
+    parent.rotation.set(baseRotX, baseRotY, baseRotZ);
+    xmasscarf.add(parent);
+    for (let si = 0; si < segCount; si++) {
+      const piv = new THREE.Group();
+      if (si > 0) piv.position.set(0, -segLen * 0.92, 0);
+      const w = baseWidth * (1 + si * 0.06);
+      const segMesh = new THREE.Mesh(new THREE.BoxGeometry(w, segLen, 0.062), xsRed);
+      segMesh.position.set(0, -segLen * 0.5, 0);
+      const segOut = new THREE.Mesh(new THREE.BoxGeometry(w + 0.026, segLen + 0.02, 0.082), xsRim);
+      segOut.position.copy(segMesh.position);
+      piv.add(segMesh, segOut);
+      // Festive green & snow-white horizontal knit stripes on alternating segments
+      if (si === segCount - 2 || si === segCount - 1) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(w + 0.008, segLen * 0.24, 0.070),
+          si === segCount - 1 ? xsSnow : xsGreen
+        );
+        stripe.position.set(0, -segLen * 0.62, 0);
+        piv.add(stripe);
+      }
+      if (si === segCount - 1) {
+        // 4 snow-white yarn fringe tassels along the bottom edge
+        for (let fi = 0; fi < 4; fi++) {
+          const fx = ((fi / 3) - 0.5) * (w * 0.78);
+          const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.11, 6), xsSnow);
+          tassel.position.set(fx, -segLen - 0.048, 0);
+          piv.add(tassel);
+        }
+      }
+      parent.add(piv);
+      xsFlutterSegs.push({
+        piv,
+        idx: si,
+        phase: phaseOffset,
+        amp: ampMul * (0.09 + si * 0.055),
+        baseZ: si === 0 ? 0.18 * ampMul : 0.08 * ampMul,
+        baseX: si === 0 ? -0.10 : -0.05,
+      });
+      parent = piv;
+    }
+  };
+  // Longer fluttering outer tail + shorter inner tail
+  buildFlutterTail(V(0.42, -0.08, 0.58), 4, 0.23, 0.195, -0.16, 0.28, 0.34, 0.0, 1.0);
+  buildFlutterTail(V(0.32, -0.10, 0.62), 3, 0.19, 0.175, -0.22, -0.12, 0.10, 1.35, 0.78);
+  xmasscarf.userData.flutterSegs = xsFlutterSegs;
+  neckAccessoriesGroup.add(xmasscarf); accessoryMap.xmasscarf = xmasscarf;
+
+  // Align all wrap-around neck accessories to the true torso neck cross-section
+  // (midZ(y) ≈ -0.18, halfW ≈ 0.79, halfD ≈ 0.65) so back & sides sit flush without clipping.
+  for (const [key, sx, sz] of [
+    ['bell', 1.11, 1.11],
+    ['scarf', 1.10, 1.08],
+    ['xmasscarf', 1.11, 1.09],
+    ['bowtie', 1.11, 1.11],
+    ['bib', 1.14, 1.13],
+    ['lace', 1.14, 1.13],
+    ['tie', 1.11, 1.11],
+    ['pearl', 1.13, 1.12],
+    ['omamori', 1.12, 1.12],
+    ['workbadge', 1.12, 1.12],
+    ['camera', 1.12, 1.12],
+    ['magiccape', 1.11, 1.11],
+    ['xmascape', 1.11, 1.11],
+  ]) {
+    const grp = accessoryMap[key];
+    if (!grp) continue;
+    grp.position.z = midZ(grp.position.y);
+    grp.scale.set(sx, 1, sz);
+  }
+  if (accessoryMap.scarf?.userData?.tailPanel) {
+    accessoryMap.scarf.userData.tailPanel.position.z = 0.68;
+  }
 }
-const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron']);
+const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'xmasscarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron']);
 const FULL_HOOD_ACCESSORIES = new Set(['bunny', 'bear', 'panda', 'chick', 'frog', 'puppy']);
 const HOOD_ACCESSORIES = new Set(['shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish']);
 let currentAccessory = 'crown';
@@ -5981,7 +6196,7 @@ function frame() {
     || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
     || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
-    || S.spinning;
+    || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf' || keyboardNeon;
   const minIntervalMs = previewOnly ? 0 : powerSaveMode
     ? (isBusy ? 33 : isAsleep ? 160 : 85)
     : idleFpsThrottle ? (isBusy ? 0 : isAsleep ? 50 : 1000 / 30) : 0;
@@ -6065,74 +6280,129 @@ function frame() {
   }
   camera.lookAt(LOOK);
 
-  // keys & high-contrast 4-mode RGB underglow (wave / ripple / breathe / cyber)
+  // keys & aurora pearlescent 4-mode RGB (wave / ripple / breathe / cyber) + 3D surface rings & starlights
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
   if (activeLayout?.neonStrip) activeLayout.neonStrip.visible = Boolean(keyboardNeon);
   if (keyboardNeon && activeLayout?.plate) {
+    const auroraHue = ((t * 0.00014) % 1 + 1) % 1;
+    // Pearlescent aurora case tint (soft lavender-white pearl sheen)
+    if (activeLayout.base) {
+      activeLayout.base.material.color.setHSL((auroraHue + 0.68) % 1, 0.36, 0.92);
+    }
     if (keyboardRgbMode === 'cyber') {
       const cy = 0.5 + 0.5 * Math.sin(t * 0.0028);
-      activeLayout.plate.material.color.setHSL(0.52 + cy * 0.36, 1.0, 0.42);
-      activeLayout.neonStrip?.material.color.setHSL(0.88 - cy * 0.36, 1.0, 0.58);
+      activeLayout.plate.material.color.setHSL(0.54 + cy * 0.32, 0.85, 0.62);
+      activeLayout.neonStrip?.material.color.setHSL(0.86 - cy * 0.32, 0.92, 0.72);
     } else if (keyboardRgbMode === 'breathe') {
-      const br = 0.18 + 0.34 * (0.5 + 0.5 * Math.sin(t * 0.0032));
+      const br = 0.58 + 0.24 * (0.5 + 0.5 * Math.sin(t * 0.0032));
       const pHue = ((t * 0.00012) % 1 + 1) % 1;
-      activeLayout.plate.material.color.setHSL(pHue, 0.96, br);
-      activeLayout.neonStrip?.material.color.setHSL(pHue, 1.0, 0.35 + br * 0.65);
+      activeLayout.plate.material.color.setHSL(pHue, 0.72, br);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.12) % 1, 0.88, 0.74);
     } else if (keyboardRgbMode === 'ripple') {
       // Gentle ambient demo ripple when idle so ripple ring is immediately visible
-      if (!rgbRipples.length && (Math.floor(t / 1900) !== Math.floor((t - dt * 1000) / 1900))) {
-        rgbRipples.push({ x: DESK_DX + Math.sin(t * 0.001) * 0.55, z: KB.z0 + 0.45, t });
+      if (!rgbRipples.length && (Math.floor(t / 1700) !== Math.floor((t - dt * 1000) / 1700))) {
+        rgbRipples.push({ x: activeLayout.baseCenterX + Math.sin(t * 0.001) * 0.52, z: KB.z0 + 0.52, t });
       }
       const pHue = ((t * 0.0002) % 1 + 1) % 1;
-      activeLayout.plate.material.color.setHSL(pHue, 0.72, 0.16);
-      activeLayout.neonStrip?.material.color.setHSL(pHue, 1.0, 0.52);
+      activeLayout.plate.material.color.setHSL((pHue + 0.65) % 1, 0.45, 0.78);
+      activeLayout.neonStrip?.material.color.setHSL(pHue, 0.88, 0.74);
     } else {
-      const pHue = ((t * 0.00028) % 1 + 1) % 1;
-      activeLayout.plate.material.color.setHSL(pHue, 0.98, 0.44);
-      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.15) % 1, 1.0, 0.58);
+      if (!rgbRipples.length && (Math.floor(t / 2100) !== Math.floor((t - dt * 1000) / 2100))) {
+        rgbRipples.push({ x: activeLayout.baseCenterX + Math.cos(t * 0.0009) * 0.48, z: KB.z0 + 0.48, t });
+      }
+      const pHue = ((t * 0.00022) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL((pHue + 0.58) % 1, 0.52, 0.78);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.16) % 1, 0.88, 0.76);
     }
+    S._wasKeyboardNeon = true;
+  } else if (S._wasKeyboardNeon) {
+    S._wasKeyboardNeon = false;
+    applyKeyboardStyle(currentKeyboardStyle);
   }
   while (rgbRipples.length && t - rgbRipples[0].t > 1050) rgbRipples.shift();
+  // Update 3D surface light rings & floating starlights above the aurora keyboard
+  if (activeLayout?.neonRings) {
+    for (let ri = 0; ri < activeLayout.neonRings.length; ri++) {
+      const slot = activeLayout.neonRings[ri];
+      const rp = keyboardNeon ? rgbRipples[rgbRipples.length - 1 - ri] : null;
+      if (!rp) {
+        slot.grp.visible = false;
+        continue;
+      }
+      const age = clamp((t - rp.t) / 980, 0, 1);
+      if (age >= 1) {
+        slot.grp.visible = false;
+        continue;
+      }
+      slot.grp.visible = true;
+      slot.grp.position.set(rp.x, 0.214 + ri * 0.002, rp.z);
+      const easeOutAge = 1 - Math.pow(1 - age, 3);
+      const sc = 0.42 + easeOutAge * 2.55;
+      slot.grp.scale.set(sc, 1, sc * 0.78);
+      const fade = Math.sin(age * Math.PI) * (1 - age * 0.35);
+      const rHue = ((rp.t * 0.00035 + age * 0.25 + 0.68) % 1 + 1) % 1;
+      slot.ringMat.color.setHSL(rHue, 0.82, 0.76);
+      slot.ringMat.opacity = fade * 0.56;
+      slot.discMat.color.setHSL((rHue + 0.86) % 1, 0.74, 0.86);
+      slot.discMat.opacity = fade * 0.24;
+    }
+  }
+  if (activeLayout?.neonStars) {
+    for (const st of activeLayout.neonStars) {
+      st.mesh.visible = Boolean(keyboardNeon);
+      if (!keyboardNeon) continue;
+      const bob = Math.sin(t * 0.0032 + st.phase);
+      const tw = 0.68 + 0.38 * Math.sin(t * 0.0064 + st.phase * 1.7);
+      st.mesh.position.set(st.bx + Math.cos(t * 0.0018 + st.phase) * 0.03, st.by + bob * 0.045, st.bz);
+      st.mesh.scale.setScalar(tw);
+      st.mesh.lookAt(camera.position);
+      st.mat.color.setHSL((st.hue + t * 0.00008) % 1, 0.85, 0.84);
+      st.mat.opacity = 0.55 + 0.42 * (0.5 + 0.5 * Math.sin(t * 0.0055 + st.phase));
+    }
+  }
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
     if (keyboardNeon) {
-      let topBlend = k.down ? 0.76 : 0.12 + k.glow * 0.45;
-      let skirtL = 0.58;
+      let topBlend = k.down ? 0.94 : 0.76 + k.glow * 0.18;
+      let skirtL = 0.74;
       if (keyboardRgbMode === 'ripple') {
-        let waveStrength = 0, waveHue = ((t * 0.00035) % 1 + 1) % 1;
+        const baseHue = (((t * 0.00018) + (k.ox || 0) * 0.18 + (k.z || 0) * 0.14) % 1 + 1) % 1;
+        let waveStrength = 0, waveHue = baseHue;
         for (let r = 0; r < rgbRipples.length; r++) {
           const rp = rgbRipples[r];
           const age = (t - rp.t) / 1000;
           const dist = Math.hypot((k.x || 0) - rp.x, (k.z || 0) - rp.z);
-          const ring = Math.exp(-Math.pow((dist - age * 2.5) * 3.6, 2)) * Math.max(0, 1 - age * 0.95);
-          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.00045 + dist * 0.22) % 1; }
+          const ring = Math.exp(-Math.pow((dist - age * 2.2) * 3.2, 2)) * Math.max(0, 1 - age * 0.92);
+          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.00042 + dist * 0.22 + 0.55) % 1; }
         }
-        neonColor.setHSL(waveHue, 1.0, 0.56);
-        topBlend = k.down ? 0.85 : Math.min(0.88, 0.04 + waveStrength * 0.82 + k.glow * 0.42);
-        skirtL = 0.18 + waveStrength * 0.52;
+        neonColor.setHSL(waveStrength > 0.15 ? waveHue : baseHue, 0.78 + waveStrength * 0.18, 0.80 - waveStrength * 0.06);
+        topBlend = k.down ? 0.95 : Math.min(0.94, 0.64 + waveStrength * 0.30 + k.glow * 0.22);
+        skirtL = 0.68 + waveStrength * 0.14;
       } else if (keyboardRgbMode === 'breathe') {
         const pulse = 0.5 + 0.5 * Math.sin(t * 0.0032);
-        neonColor.setHSL(((t * 0.00012) % 1 + 1) % 1, 0.96, 0.48 + pulse * 0.18);
-        topBlend = k.down ? 0.80 : 0.08 + pulse * 0.22 + k.glow * 0.40;
-        skirtL = 0.28 + pulse * 0.34;
+        const hue = (((t * 0.00014) + (k.ox || 0) * 0.12) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.76 + pulse * 0.16, 0.76 + pulse * 0.10);
+        topBlend = k.down ? 0.92 : 0.58 + pulse * 0.24 + k.glow * 0.16;
+        skirtL = 0.66 + pulse * 0.14;
       } else if (keyboardRgbMode === 'cyber') {
         const ratio = clamp(((k.ox || 0) + 1.6) / 3.2, 0, 1);
         const shift = 0.5 + 0.5 * Math.sin(t * 0.0028 + ratio * 3.14);
-        neonColor.setHSL(mix(0.51, 0.91, shift), 1.0, 0.58);
-        topBlend = k.down ? 0.84 : 0.16 + k.glow * 0.42;
+        neonColor.setHSL(mix(0.48, 0.92, shift), 0.86, 0.75);
+        topBlend = k.down ? 0.94 : 0.72 + k.glow * 0.20;
       } else {
-        const hue = (((t * 0.00028) + (k.ox || 0) * 0.22 + (k.z || 0) * 0.16) % 1 + 1) % 1;
-        neonColor.setHSL(hue, 1.0, 0.58);
+        // Pastel aurora rainbow wave (mint → sky → lavender → pink → peach → butter)
+        const hue = (((t * 0.00022) + (k.ox || 0) * 0.19 + (k.z || 0) * 0.14) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.82, 0.79);
       }
-      const hitBoost = k.down ? 0.65 : k.glow * 0.48;
+      const hitBoost = k.down ? 0.52 : k.glow * 0.36;
       if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
       k.mesh.material.color.copy(k.base).lerp(neonColor, topBlend);
       if (k.skirt) {
         const hsl = {}; neonColor.getHSL(hsl);
-        k.skirt.material.color.setHSL(hsl.h, 1.0, clamp(skirtL + (k.down ? 0.25 : 0), 0.15, 0.85));
+        k.skirt.material.color.setHSL(hsl.h, 0.74, clamp(skirtL - 0.10 + (k.down ? 0.14 : 0), 0.52, 0.88));
       }
-      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.45);
+      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.58);
     } else if (k.down || k.glow > 0.01) {
       keyShadeColor.copy(k.base).lerp(KEYCAP.accent, k.down ? 0.82 : k.glow * 0.65);
       k.mesh.material.color.copy(keyShadeColor);
@@ -6387,7 +6657,7 @@ function frame() {
   // Continuous integrated phase for silky, jitter-free tail motion across all typing/idle speeds.
   const tailFreq = angry ? 10.5 : crouch ? 9.0 : typing ? (2.2 + fast * 3.0) : 1.45;
   S.tailPhase = (S.tailPhase || 0) + dt * tailFreq;
-  const tailAmpTarget = drag > 0.05 ? 0 : flicking ? 1.0 : angry ? 0.25 : crouch ? 0.5 : typing ? (0.28 + fast * 0.34) : idleTail ? 0.52 : 0.14;
+  const tailAmpTarget = drag > 0.05 ? 0 : flicking ? 1.0 : angry ? 0.25 : crouch ? 0.5 : (t < S.happyUntil) ? 0.58 : typing ? (0.28 + fast * 0.34) : idleTail ? 0.52 : 0.14;
   S.tailAmp = (S.tailAmp || 0.4) + (tailAmpTarget - (S.tailAmp || 0.4)) * ease(5);
   const tailWag = drag > 0.05
     ? clamp(-dragSwing * 3.4 - S.dragVel * 0.28, -2.1, 2.1) * drag
@@ -6404,6 +6674,16 @@ function frame() {
 
   // head
   const happy = t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
+  // Soft Q-bounce squash & stretch when petted on the head
+  const petAge = S.petAt ? (t - S.petAt) / 680 : 2;
+  const petSquash = !reduceMotion && petAge >= 0 && petAge < 1
+    ? Math.sin(petAge * Math.PI * 2.2) * Math.exp(-petAge * 2.5) * 0.115
+    : 0;
+  head.scale.set(
+    P.headSize * P.headW * (1 + petSquash * 0.46),
+    P.headSize * P.headH * (1 - petSquash),
+    P.headSize * (1 + petSquash * 0.32)
+  );
   const pointerStale = Boolean(S.pointer) && (t - S.lastPointerMove >= POINTER_STARE_TIMEOUT_MS);
   const curiousTarget = (!asleep && S.anger < 0.2 && t < S.curiousUntil) ? 1 : 0;
   S.curious = (S.curious || 0) + (curiousTarget - (S.curious || 0)) * ease(12);
@@ -6656,6 +6936,19 @@ function frame() {
       w.pivot.rotation.z = w.s * flap * 0.35;
     }
   }
+  if (accessoryMap.xmasscarf?.visible) {
+    // Dynamic breeze-wave flutter along the articulated Christmas scarf tails
+    const gust = 1 + (typing ? 0.55 + fast * 0.45 : 0) + (happy ? 0.40 : 0) + (S.dragging ? 0.65 : 0);
+    const breeze = 0.65 + 0.35 * Math.sin(t * 0.0014);
+    for (const seg of accessoryMap.xmasscarf.userData.flutterSegs || []) {
+      const wave1 = Math.sin(t * 0.0046 - seg.idx * 0.78 + seg.phase);
+      const wave2 = Math.sin(t * 0.0084 - seg.idx * 1.15 + seg.phase * 1.4);
+      const flutter = (wave1 * 0.72 + wave2 * 0.28) * seg.amp * gust * breeze;
+      seg.piv.rotation.z = seg.baseZ + flutter;
+      seg.piv.rotation.x = seg.baseX + Math.cos(t * 0.0038 - seg.idx * 0.65 + seg.phase) * seg.amp * 0.58 * gust;
+      seg.piv.rotation.y = Math.sin(t * 0.0031 - seg.idx * 0.5 + seg.phase) * seg.amp * 0.42 * gust;
+    }
+  }
 
   // eyes
   if (t > S.blinkAt) {
@@ -6747,21 +7040,27 @@ function frame() {
     e.glintStarV.visible = isStarEye;
     e.glintMain.visible = allowGlint && !isStarEye;
     e.glintSub.visible = allowGlint && (isStarEye || (sparkleMode && es !== 'ring' && es !== 'slit')) && h > iry * 0.44;
-    e.glintStar.visible = allowGlint && !isStarEye && sparkleMode && es !== 'ring' && es !== 'slit' && h > iry * 0.44;
+    e.glintStar.visible = allowGlint && (isStarEye || (sparkleMode && es !== 'ring' && es !== 'slit')) && h > iry * 0.44;
     if (isStarEye) {
       const sr = Math.min(pupilRx, pupilRy);
-      fillPatch(e.glintStarH, px - sr * 0.06, py + sr * 0.08, sr * 0.54, sr * 0.14, 0, 0.017);
-      fillPatch(e.glintStarV, px - sr * 0.06, py + sr * 0.08, sr * 0.14, sr * 0.56, 0, 0.017);
+      const starPulse = reduceMotion ? 1 : 0.86 + 0.20 * Math.sin(t * 0.0054 + e.s * 0.65);
+      const starTilt = reduceMotion ? 0 : Math.sin(t * 0.0029 + e.s * 0.45) * 0.26;
+      const sx = px - sr * 0.05;
+      const sy = py + sr * 0.07;
+      fillPatch(e.glintStarH, sx, sy, sr * 0.56 * starPulse, sr * 0.145 * starPulse, starTilt, 0.017);
+      fillPatch(e.glintStarV, sx, sy, sr * 0.145 * starPulse, sr * 0.58 * starPulse, starTilt, 0.017);
     }
     if (e.glintMain.visible) {
       const gScale = es === 'ring' ? 0.18 : es === 'slit' ? 0.22 : 0.26;
       fillPatch(e.glintMain, px - pupilRx * 0.32, py + pupilRy * 0.34, Math.max(0.022, pupilRx * gScale), Math.max(0.022, pupilRy * (gScale * 0.92)), 0.22, 0.016);
     }
     if (e.glintSub.visible) {
-      fillPatch(e.glintSub, px + pupilRx * 0.34, py - pupilRy * 0.32, Math.max(0.016, pupilRx * 0.13), Math.max(0.016, pupilRy * 0.13), 0, 0.016);
+      const subPulse = isStarEye && !reduceMotion ? (0.62 + 0.48 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.0068 + e.s * 1.1 + 1.1), 2)) : 1;
+      fillPatch(e.glintSub, px + pupilRx * 0.34, py - pupilRy * 0.32, Math.max(0.014, pupilRx * 0.14 * subPulse), Math.max(0.014, pupilRy * 0.14 * subPulse), 0, 0.016);
     }
     if (e.glintStar.visible) {
-      fillPatch(e.glintStar, px + pupilRx * 0.34, py + pupilRy * 0.28, pupilRx * 0.085, pupilRy * 0.085, 0.4, 0.016);
+      const miniPulse = isStarEye && !reduceMotion ? (0.55 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.0076 + e.s * 1.4 + 2.6), 2)) : 1;
+      fillPatch(e.glintStar, px + pupilRx * 0.34, py + pupilRy * 0.28, pupilRx * (isStarEye ? 0.105 : 0.085) * miniPulse, pupilRy * (isStarEye ? 0.105 : 0.085) * miniPulse, 0.4 + (isStarEye && !reduceMotion ? Math.sin(t * 0.004 + e.s) * 0.3 : 0), 0.016);
     }
   }
 
@@ -7434,7 +7733,11 @@ return {
     wake(t);
     S.anger = 0;
     S.angerUntil = 0;
+    S.petAt = t;
     S.petSide = Math.random() < 0.5 ? -1 : 1;
+    S.earSide = Math.random() < 0.5 ? 0 : 1;
+    S.earAct = 'double';
+    S.earStart = t;
     S.happyUntil = Math.max(S.happyUntil, t + durationMs);
   },
   setStandbyMode(enabled) {

@@ -257,6 +257,9 @@ export class PetStateMachine {
     this.petEnergy = clamp(this.petEnergy + (kind === 'long_press' ? 0.65 : 0.95), 1.15, 2.5);
     this.clearPaws();
     const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
+    this.petComboCount = (this.petComboCount || 0) + 1;
+    const isStarBonus = this.petComboCount % 5 === 0;
+    this.effects.spawnStarlightReward?.(headX, headY - 4, { bonus: isStarBonus });
     this.effects.spawnHeartBubbles(headX, headY - 3);
     if (withMeow) {
       this.effects.spawnKaomojiBubble('face', headX + 2, headY - 3, {
@@ -268,8 +271,8 @@ export class PetStateMachine {
       this.sound.playMeow();
     }
     this.sound.playPurr();
-    this.emitEvent('pet:petted', { kind, energy: Number(this.petEnergy.toFixed(2)) });
-    this.status(kind === 'long_press' ? `${this.petName()}舒服地呼噜噜` : `${this.petName()}眯起眼睛`);
+    this.emitEvent('pet:petted', { kind, energy: Number(this.petEnergy.toFixed(2)), starBonus: isStarBonus });
+    this.status(isStarBonus ? `${this.petName()}超开心，掉落星光小鱼干 ✦` : kind === 'long_press' ? `${this.petName()}舒服地呼噜噜` : `${this.petName()}眯起眼睛蹭了蹭你`);
   }
   poked(part) {
     const mood = this.prefs.personality || 'balanced';

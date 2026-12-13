@@ -168,9 +168,9 @@ const choices = {
   eyeColor: ['auto', 'gold', 'emerald', 'blue', 'amber', 'odd', 'violet', 'rose'],
   eyeHighlight: ['none', 'classic', 'sparkle'],
   eyeStyle: ['auto', 'cat', 'ring', 'round', 'slit', 'sleepy', 'star'],
-  accessory: ['none', 'crown', 'headphones', 'retro', 'fish', 'wizard', 'star', 'shades', 'glasses', 'beret', 'sprout', 'flower', 'xmas', 'birthday', 'halo', 'dizzy', 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish', 'crystalcrown', 'hollybow', 'heartarrow', 'rose', 'xmas_star', 'toastring', 'chickenring', 'applegreen', 'applered', 'chestnutring', 'toasthood', 'dragonyellow', 'dragonpink', 'pighood', 'orangehood', 'persimmonhood', 'trashbaghood', 'carrothood'],
+  accessory: ['none', 'crown', 'headphones', 'retro', 'fish', 'wizard', 'star', 'shades', 'glasses', 'beret', 'sprout', 'flower', 'xmas', 'antler', 'birthday', 'halo', 'dizzy', 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish', 'crystalcrown', 'hollybow', 'heartarrow', 'rose', 'xmas_star', 'toastring', 'chickenring', 'applegreen', 'applered', 'chestnutring', 'toasthood', 'dragonyellow', 'dragonpink', 'pighood', 'orangehood', 'persimmonhood', 'trashbaghood', 'carrothood'],
   accessoryColor: ['auto', 'crimson', 'sage', 'obsidian', 'cream', 'caramel', 'mist', 'sakura'],
-  neckAccessory: ['none', 'bell', 'bowtie', 'bib', 'lace', 'pearl', 'scarf', 'tie', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'cone', 'donut', 'xmas_tree'],
+  neckAccessory: ['none', 'bell', 'bowtie', 'bib', 'lace', 'pearl', 'scarf', 'xmasscarf', 'tie', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'cone', 'donut', 'xmas_tree'],
   neckColor: ['auto', 'crimson', 'mist', 'sakura', 'sage', 'obsidian', 'cream', 'caramel'],
   personality: ['balanced', 'aloof', 'clingy', 'feisty', 'timid'],
   theme: ['cream', 'mint', 'night', 'green'],
@@ -186,12 +186,12 @@ const choices = {
   sleepMinutes: [0, 1, 2, 3, 5, 10]
 };
 const STARTER_UNLOCKED = [
-  'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:birthday',
-  'neck:none', 'neck:bell',
+  'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:antler', 'head:birthday',
+  'neck:none', 'neck:bell', 'neck:xmascape', 'neck:xmasscarf',
   'desk:cream', 'desk:matcha', 'desk:custom'
 ];
 const WARDROBE_PRICES = Object.freeze({
-  'head:none': 0, 'head:crown': 0, 'head:headphones': 0, 'head:xmas': 0, 'head:birthday': 0,
+  'head:none': 0, 'head:crown': 0, 'head:headphones': 0, 'head:xmas': 0, 'head:antler': 0, 'head:birthday': 0,
   'head:sprout': 10, 'head:flower': 10, 'head:beret': 15, 'head:star': 15, 'head:fish': 15,
   'head:retro': 15, 'head:glasses': 15, 'head:shades': 20, 'head:wizard': 20, 'head:dizzy': 20, 'head:halo': 25,
   'head:shark': 20, 'head:bunny': 20, 'head:bear': 20, 'head:egg': 20,
@@ -202,7 +202,7 @@ const WARDROBE_PRICES = Object.freeze({
   'head:persimmonhood': 20, 'head:trashbaghood': 20, 'head:carrothood': 20,
   'neck:none': 0, 'neck:bell': 0,
   'neck:bowtie': 15, 'neck:bib': 15, 'neck:lace': 15, 'neck:pearl': 15, 'neck:scarf': 20, 'neck:tie': 25,
-  'neck:omamori': 15, 'neck:workbadge': 15, 'neck:camera': 20, 'neck:magiccape': 25, 'neck:xmascape': 0,
+  'neck:omamori': 15, 'neck:workbadge': 15, 'neck:camera': 20, 'neck:magiccape': 25, 'neck:xmascape': 0, 'neck:xmasscarf': 0,
   'neck:butterflywings': 25, 'neck:snowwings': 25, 'neck:angelwings': 25,
   'neck:cone': 20, 'neck:donut': 25, 'neck:xmas_tree': 40,
   'desk:cream': 0, 'desk:matcha': 0, 'desk:xmas': 0, 'desk:custom': 0,

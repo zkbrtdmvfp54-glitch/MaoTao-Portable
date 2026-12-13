@@ -368,9 +368,12 @@ const STARTER_UNLOCKED: &[&str] = &[
     "head:crown",
     "head:headphones",
     "head:xmas",
+    "head:antler",
     "head:birthday",
     "neck:none",
     "neck:bell",
+    "neck:xmascape",
+    "neck:xmasscarf",
     "desk:cream",
     "desk:matcha",
     "desk:custom",
@@ -378,7 +381,7 @@ const STARTER_UNLOCKED: &[&str] = &[
 
 pub fn wardrobe_price(item_key: &str) -> Option<u64> {
     match item_key {
-        "head:none" | "head:crown" | "head:headphones" | "head:xmas" | "head:birthday" => Some(0),
+        "head:none" | "head:crown" | "head:headphones" | "head:xmas" | "head:antler" | "head:birthday" => Some(0),
         "head:sprout" | "head:flower" => Some(10),
         "head:beret" | "head:star" | "head:fish" | "head:retro" | "head:glasses"
         | "head:hollybow" | "head:rose" => Some(15),
@@ -392,7 +395,7 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
         | "head:chestnutring" | "head:toasthood" | "head:pighood" | "head:orangehood"
         | "head:persimmonhood" | "head:trashbaghood" | "head:carrothood" => Some(20),
         "head:dragonyellow" | "head:dragonpink" => Some(25),
-        "neck:none" | "neck:bell" | "neck:xmascape" => Some(0),
+        "neck:none" | "neck:bell" | "neck:xmascape" | "neck:xmasscarf" => Some(0),
         "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl"
         | "neck:omamori" | "neck:workbadge" => Some(15),
         "neck:scarf" | "neck:camera" | "neck:cone" => Some(20),
@@ -1049,6 +1052,7 @@ impl SettingsStore {
                             | "persimmonhood"
                             | "trashbaghood"
                             | "carrothood"
+                            | "antler"
                     )
                 })
                 .map(|v| self.prefs.accessory = v.into())
@@ -1075,6 +1079,7 @@ impl SettingsStore {
                             | "lace"
                             | "pearl"
                             | "scarf"
+                            | "xmasscarf"
                             | "tie"
                             | "omamori"
                             | "workbadge"
@@ -1232,7 +1237,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(
         p.accessory.as_str(),
         "none" | "crown" | "headphones" | "retro" | "fish" | "wizard" | "star" | "flower"
-            | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "birthday" | "halo" | "dizzy"
+            | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "antler" | "birthday" | "halo" | "dizzy"
             | "shark" | "bunny" | "bear" | "egg" | "panda" | "chick" | "frog" | "puppy"
             | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose" | "xmas_star"
             | "toastring" | "chickenring" | "applegreen" | "applered" | "chestnutring"
@@ -1243,7 +1248,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     }
     if !matches!(
         p.neck_accessory.as_str(),
-        "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "tie"
+        "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "xmasscarf" | "tie"
             | "omamori" | "workbadge" | "camera" | "magiccape" | "xmascape"
             | "butterflywings" | "snowwings" | "angelwings" | "cone" | "donut" | "xmas_tree"
     ) {
