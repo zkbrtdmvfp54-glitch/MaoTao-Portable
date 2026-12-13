@@ -45,15 +45,25 @@ const MAX_ANISO = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+const fullBleed = Boolean(options.fullBleed);
+const webLights = options.webLights ? window.createMaoStudioLights?.(THREE, renderer, scene, { effects: fullBleed, solo: previewOnly }) : null;
+const stageView = { x: 0, y: 0, tx: 0, ty: 0 };
+let stagePetAt = -Infinity, webBlush = null;
 const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
 const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
 const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.35, 0.45);
+const deskStage = Boolean(options.deskStage || showDeskInPreview);
+if (deskStage) {
+  camera.zoom = showDeskInPreview ? 1.0 : 1.19;
+  if (!showDeskInPreview) LOOK.y = 1.12;
+  camera.updateProjectionMatrix();
+}
 // Balanced warm studio fill lighting for 2.5D jewelry & layered accessories; cat fur keeps its signature vector-flat coat.
-scene.add(new THREE.AmbientLight(0xffffff, 0.56));
-scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
+if (!webLights) scene.add(new THREE.AmbientLight(0xffffff, 0.56));
+if (!webLights) scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
 const headphoneKeyLight = new THREE.DirectionalLight(0xfffcf4, 0.54);
 headphoneKeyLight.position.set(-3.2, 5.2, 6.8);
-scene.add(headphoneKeyLight);
+if (!webLights) scene.add(headphoneKeyLight);
 const VIEW = previewOnly ? new URLSearchParams('') : new URLSearchParams(location.search);
 const flat = color => new THREE.MeshBasicMaterial({ color });
 const back = color => new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
@@ -364,6 +374,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
 buildLayout('65', 15, 5, specsFromRows(ROWS));
 buildLayout('104', 22.7, 6.25, KEYS_104);
 let activeLayout = LAYOUTS['65'];
+let framedLayout;
 let board = activeLayout.group;
 let keys = activeLayout.keys;
 let MOUSE_AT = activeLayout.mouseAt.clone();
@@ -551,6 +562,7 @@ coffeeMug.position.set(-1.02, 0, 0.42);
 scene.add(coffeeMug);
 
 function setHanded(leftMouse) {
+  if ((DESK_DIR < 0) !== leftMouse) framedLayout = null;
   DESK_DIR = leftMouse ? -1 : 1; MOUSE_PAW = leftMouse ? 'R' : 'L';
   for (const layout of Object.values(LAYOUTS)) {
     layout.base.position.x = layout.baseCenterX * DESK_DIR;
@@ -4353,6 +4365,21 @@ tail.geometry.setAttribute('fibreDirection', new THREE.BufferAttribute(new Float
 const plume = {volume:1};
 const paintedTail = M.tail.clone();
 paintedTail.toneMapped = false;
+function preserveCatPalette(material) {
+  if (!webLights || !material?.isMeshBasicMaterial) return;
+  material.toneMapped = false;
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>', '');
+  };
+}
+if (webLights) {
+  const pigments = new Set([...Object.values(M), paintedTail, furCardMat]);
+  cat.traverse(node => {
+    if (Array.isArray(node.material)) node.material.forEach(m => pigments.add(m));
+    else if (node.material) pigments.add(node.material);
+  });
+  pigments.forEach(preserveCatPalette);
+}
 let TAIL_K = 1;
 const buildTail = k => {
   TAIL_K = k;
@@ -5473,7 +5500,7 @@ function createWalkerCat(coatPreset, eyeColorPref = 'auto') {
   const isLiquidBlack = c.id === 'solidblack' && eyeColorPref === 'auto';
   const geos = [], mats = [], texs = [];
   const trackG = g => { geos.push(g); return g; };
-  const trackM = m => { mats.push(m); return m; };
+  const trackM = m => { preserveCatPalette(m); mats.push(m); return m; };
   const mFlat = color => trackM(new THREE.MeshBasicMaterial({ color }));
   const mFace = (color, k = 1) => trackM(new THREE.MeshBasicMaterial({
     color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k
@@ -6332,8 +6359,21 @@ function frame() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
   const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
   if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
-  if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
-    if (previewOnly && !showDeskInPreview && !manualPreviewView) camera.zoom = Math.min(.71, camera.aspect*.75);
+  if ((fullBleed && framedLayout !== activeLayout) || renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
+    if (fullBleed) {
+      const compact = w < 750;
+      framedLayout = activeLayout;
+      const fit = compact ? Math.min(.755, 1.72 * w / h) : Math.min(1.13, .76 * w / h);
+      const wide = activeLayout === LAYOUTS['104'];
+      const shift = wide ? -DESK_DIR * (compact ? .117 : .046) * w : 0;
+      camera.zoom = fit * (wide ? .72 : 1);
+      camera.setViewOffset(w, h, (compact ? 0 : -w * .212) + shift, compact ? -h * .159 : -h * .015, w, h);
+    } else if (previewOnly && !showDeskInPreview && !manualPreviewView) {
+      camera.zoom = Math.min(.71, camera.aspect * .75);
+    }
     camera.updateProjectionMatrix();
   }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
@@ -6349,6 +6389,12 @@ function frame() {
     studioOrbitYaw += (previewView.yaw - studioOrbitYaw) * (reduceMotion ? 1 : ease(15));
   } else {
     camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z);
+  }
+  if (fullBleed) {
+    stageView.x += (stageView.tx - stageView.x) * ease(7);
+    stageView.y += (stageView.ty - stageView.y) * ease(7);
+    camera.position.x += stageView.x;
+    camera.position.y += stageView.y;
   }
   camera.lookAt(LOOK);
 
@@ -7670,6 +7716,13 @@ return {
   setOrbitYaw(rad) {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
   },
+  setWebLighting(night) { webLights?.setNight(night); },
+  setWebSnow(on) { webLights?.setSnow(on); },
+  setStageParallax(x, y) {
+    stageView.tx = reduceMotion ? 0 : clamp(x, -1.25, 1.25);
+    stageView.ty = reduceMotion ? 0 : clamp(y, -.82, .82);
+  },
+  setWebBlush(value) { webBlush = Number.isFinite(value) ? clamp(value, 0, 1) : null; },
   setPreviewView(view) {
     if (!manualPreviewView) return;
     if (Number.isFinite(view.yaw)) previewView.yaw = view.yaw;
@@ -7815,6 +7868,8 @@ return {
     syncHeadwear();
   },
   petHappy(durationMs = 1900) {
+    stagePetAt = performance.now();
+    if (webLights && fullBleed) webLights.spark(head.getWorldPosition(tmpGoal));
     const t = performance.now();
     wake(t);
     S.anger = 0;
@@ -8023,6 +8078,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); renderer.dispose(); },
+  destroy() { pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
 };
 };
