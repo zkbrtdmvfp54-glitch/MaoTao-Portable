@@ -50,8 +50,7 @@ const litGem = color => studioMat({ color, roughness: .27, metalness: .39, envMa
 
 /* ---------- materials that a coat preset recolours ---------- */
 const onFace = (color, k) => new THREE.MeshBasicMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k });
-const irisMat = v => { const m = onFace(v, 1); m.toneMapped = false; return m; };
-const M = { lid: onFace('#101010', 3), shut: onFace('#8b8f86', 1), mouth: onFace('#4b4440', 3), fur: flat('#101010'), limb: new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true }), patch: flat('#101010'), glove: flat('#fafbfc'), whisker: flat('#ffffff'), line: back('#8b8f86'), eye: irisMat('#b9d36b'), eyeAlt: irisMat('#b9d36b'), pupil: onFace('#0b0b0b', 2), nose: onFace('#fffaf0', 3), stripe: new THREE.MeshBasicMaterial({ color: '#101010', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), angry: new THREE.MeshBasicMaterial({ color: '#303030', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), inner: flat('#101010'), tuft: flat('#3b414b'), ruff: flat('#f8fafc'), eyeliner: onFace('#383d44', 2) };
+const M = { lid: onFace('#101010', 3), shut: onFace('#8b8f86', 1), mouth: onFace('#4b4440', 3), fur: flat('#101010'), limb: new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true }), patch: flat('#101010'), glove: flat('#fafbfc'), whisker: flat('#ffffff'), line: back('#8b8f86'), eye: onFace('#b9d36b', 1), eyeAlt: onFace('#b9d36b', 1), pupil: onFace('#0b0b0b', 2), nose: onFace('#fffaf0', 3), stripe: new THREE.MeshBasicMaterial({ color: '#101010', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), angry: new THREE.MeshBasicMaterial({ color: '#303030', side: THREE.DoubleSide, transparent: true, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }), inner: flat('#101010'), tuft: flat('#3b414b'), ruff: flat('#f8fafc'), eyeliner: onFace('#383d44', 2) };
 let showWhiskersPref = options.showWhiskers !== false;
 const PAW_GLOVES = { auto: null, white: '#f7f6f0', black: '#202024', pink: '#f7c9d3' };
 let pawGlovesPref = PAW_GLOVES[options.pawGloves] ? options.pawGloves : 'auto';
@@ -665,7 +664,7 @@ const halfD = y => (frontZ(y) - backZ(y)) / 2, midZ = y => (frontZ(y) + backZ(y)
 const upper = new THREE.Group(); cat.add(upper);            // chest and head lean; the feet and tail stay put
 const torso = new THREE.Group(); upper.add(torso);
 let NECK_W = 1, SHOULDER_W = 1, builtNeck = -1;
-const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), studioMat({ color: 0x101010, side: THREE.DoubleSide, roughness: .91, envMapIntensity: .29 }, () => new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide }))); torso.add(bodyMesh); M.body = bodyMesh.material;
+const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide })); torso.add(bodyMesh); M.body = bodyMesh.material;
 let bodyFurShells = [];
 function buildBody() {
   if (builtNeck === NECK_W + SHOULDER_W * 100) return; builtNeck = NECK_W + SHOULDER_W * 100; bodyMesh.geometry.dispose();
@@ -1000,8 +999,7 @@ upper.matrixAutoUpdate = false;                              // the chest leans 
 const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(headFix);   // undoes the shear so the head keeps its shape
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
 const TEX = 512, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; return { c, g: c.getContext('2d'), t: new THREE.CanvasTexture(c) }; };
-const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = studioMat({ map: headTex.t, roughness: .93, envMapIntensity: .27 }, () => new THREE.MeshBasicMaterial({ map: headTex.t }));
-if (webLights) headTex.t.encoding = bodyTex.t.encoding = THREE.sRGBEncoding;
+const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t });
 M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
@@ -3802,27 +3800,24 @@ tail.geometry.setAttribute('fibreDirection', new THREE.BufferAttribute(new Float
 // Use one continuous silhouette through the bend and the rounded tip.
 const plume = {volume:1};
 const paintedTail = M.tail.clone();
-paintedTail.toneMapped = false;
-const coatLighting = { value: 1 };
+// The desktop palette, vertex colors and painted canvases already contain
+// display RGB in Three r128. Keep studio exposure and sRGB encoding on the
+// desk, but pass the cat's unlit pigments through exactly once.
+function preserveCatPalette(material) {
+  if (!webLights || !material?.isMeshBasicMaterial) return;
+  material.toneMapped = false;
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>', '');
+  };
+}
 if (webLights) {
-  // Match the display-space pigments used by the fur while retaining a small
-  // amount of the studio lighting on the painted surface under the strands.
-  for (const material of [M.head, M.body]) {
-    material.onBeforeCompile = shader => {
-      shader.uniforms.coatLighting = coatLighting;
-      shader.fragmentShader = 'uniform float coatLighting;\n' + shader.fragmentShader.replace(
-        '#include <encodings_fragment>',
-        '#include <encodings_fragment>\n gl_FragColor.rgb = mix(texture2D(map,vUv).rgb, gl_FragColor.rgb, coatLighting);'
-      );
-    };
-  }
-  for (const material of [M.tail, paintedTail, M.earL, M.earR,
-    M.inner, M.tuft, M.patch, M.fur, M.glove, M.limb, M.line, M.stripe, M.nose]) {
-    material.toneMapped = false;
-    material.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>', '');
-    };
-  }
+  // Include alternate eye, paw and tail materials even when not yet attached.
+  const pigments = new Set([...Object.values(M), paintedTail, furCardMat]);
+  cat.traverse(node => {
+    if (Array.isArray(node.material)) node.material.forEach(m => pigments.add(m));
+    else if (node.material) pigments.add(node.material);
+  });
+  pigments.forEach(preserveCatPalette);
 }
 let TAIL_K = 1;
 const buildTail = k => {
@@ -4472,11 +4467,6 @@ function applyEyeColor(c = currentCoat) {
   const preset = EYE_PRESETS[currentEyeColor];
   M.eye.color.set(preset ? preset[0] : (c.eye || '#b9d36b'));
   M.eyeAlt.color.set(preset ? preset[1] : (c.eyeAlt || c.eye || '#b9d36b'));
-  if (webLights && M.eye.toneMapped && (currentEyeColor === 'gold' || (currentEyeColor === 'auto' && c.id === 'silvertabby'))) {
-    // Keep the iris amber under the softboxes and ACES highlight rolloff.
-    M.eye.color.set('#d79427');
-    M.eyeAlt.color.copy(M.eye.color);
-  }
   stageEl.dataset.eyeColor = currentEyeColor;
 }
 const WALLS = [['浅色桌面', 'transparent', '#e9ebb6'], ['深色桌面', '#1f2226', '#454c57'], ['蓝色桌面', '#2f5d8a', '#454c57'], ['照片桌面', 'linear-gradient(135deg,#3b2f4a,#b8693f 55%,#e9c46a)', '#454c57']];
@@ -4511,7 +4501,6 @@ function syncEarShape() {
   });
 }
 function colorLongHairFur(c) {
-  coatLighting.value = coatFlags(c).longHair ? .10 : 1;
   const earLC = new THREE.Color(c.earL || c.ear || c.fur);
   const earRC = new THREE.Color(c.earR || c.ear || c.fur);
   const fs = clamp(Number(c.furScale) || 1, 0.18, 1.4);
@@ -4880,7 +4869,7 @@ function createWalkerCat(coatPreset, eyeColorPref = 'auto') {
   const isLiquidBlack = c.id === 'solidblack' && eyeColorPref === 'auto';
   const geos = [], mats = [], texs = [];
   const trackG = g => { geos.push(g); return g; };
-  const trackM = m => { mats.push(m); return m; };
+  const trackM = m => { preserveCatPalette(m); mats.push(m); return m; };
   const mFlat = color => trackM(new THREE.MeshBasicMaterial({ color }));
   const mFace = (color, k = 1) => trackM(new THREE.MeshBasicMaterial({
     color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k
