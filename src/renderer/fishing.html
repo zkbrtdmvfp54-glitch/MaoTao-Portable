@@ -19,8 +19,8 @@
         <div class="hud-pill gold" id="walletBadge" title="与小鱼干衣柜实时互通">
           <span class="ico">✦</span><strong id="fishCoins">30</strong>
         </div>
-        <button type="button" class="hud-pill" id="btnToggleDex" title="查看鱼类图鉴">
-          <span>图鉴</span><strong id="dexCount">4/24</strong>
+        <button type="button" class="hud-pill" id="btnToggleDex" title="查看 126 种鱼类图鉴">
+          <span>图鉴</span><strong id="dexCount">8/126</strong>
         </button>
         <button type="button" class="hud-pill" id="upgradeRodBtn" title="点击升级鱼竿缩短等待并提高稀有率">
           <span class="rod-dot"></span><span id="rodLvlText">竹竿 Lv.1</span>
@@ -80,10 +80,10 @@
   <!-- Compact Bottom Stats & Quick Actions Strip -->
   <footer class="fi-footer">
     <div class="fi-stat-row">
-      <span class="fi-stat">📖 图鉴 <strong id="footDex">4/24</strong></span>
-      <span class="fi-stat">✨ 异色 <strong id="footShiny">2</strong></span>
-      <span class="fi-stat">👑 巨无霸 <strong id="footJumbo">1</strong></span>
-      <span class="fi-stat">🎣 累计 <strong id="footTotal">4</strong> 尾</span>
+      <span class="fi-stat">📖 图鉴 <strong id="footDex">8/126</strong></span>
+      <span class="fi-stat">🌈 炫彩 <strong id="footShiny">1/126</strong></span>
+      <span class="fi-stat">👑 巨无霸 <strong id="footJumbo">3</strong></span>
+      <span class="fi-stat">🎣 累计 <strong id="footTotal">8</strong> 尾</span>
     </div>
     <div class="fi-foot-actions">
       <button type="button" class="mini-btn" id="sellCommonBtn" title="出售鱼篓中未入缸的普通鱼">卖普通鱼</button>
@@ -103,7 +103,19 @@
         <button type="button" class="drawer-close" id="btnCloseDrawer" aria-label="关闭">×</button>
       </div>
       <div class="drawer-body" id="inventoryDrawer"></div>
-      <div class="drawer-dex" id="dexDrawer" hidden></div>
+      <div class="drawer-dex-wrap" id="dexWrap" hidden>
+        <div class="chromatic-banner" id="chromaticBanner">
+          <div class="cb-top">
+            <div>
+              <strong>🌈 炫彩图鉴毕业奖励 · 万象幻彩闪光键盘</strong>
+              <span class="cb-sub" id="chromaticSub">已收集 1/126 种炫彩鱼 · 集齐全部即可永久解锁</span>
+            </div>
+            <button type="button" class="cb-btn" id="btnEquipNeon" disabled>未解锁</button>
+          </div>
+          <div class="cb-bar"><div class="cb-fill" id="chromaticFill"></div></div>
+        </div>
+        <div class="drawer-dex" id="dexDrawer"></div>
+      </div>
     </div>
   </div>
 </div>

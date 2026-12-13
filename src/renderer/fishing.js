@@ -1,20 +1,14 @@
+import { FISH_CATALOG, SPECIES_IDS, SPECIES_BY_RARITY, TOTAL_SPECIES_COUNT } from './fishing-catalog.js';
+
 const api = window.maotao || null;
 const STORAGE_KEY = 'maotao.fishing.v2';
+const NEON_UNLOCK_KEY = 'maotao.chromaticKeyboardUnlocked';
 
 /**
- * 1. 精品 16-bit 像素美术资源与图集映射（8 种高辨识度海洋生物 + 像素皇冠）
+ * 1. 精品 16-bit 像素美术资源与 126 种海洋生物图集映射
  */
 const SpriteAtlas = (() => {
-  const FISH_TEMPLATES = {
-    clownfish: { name: '橙白小丑鱼', rarity: 'common',    price: 10,  baseKg: 0.18, layer: 'top',    col: 0, row: 0, size: 54 },
-    blue_tang: { name: '蓝雀鲷',     rarity: 'rare',      price: 26,  baseKg: 0.36, layer: 'mid',    col: 1, row: 0, size: 58 },
-    gold_koi:  { name: '皇冠锦鲤',   rarity: 'epic',      price: 78,  baseKg: 1.45, layer: 'mid',    col: 2, row: 0, size: 68 },
-    jellyfish: { name: '玻璃水母',   rarity: 'legendary', price: 210, baseKg: 1.24, layer: 'top',    col: 3, row: 0, size: 62 },
-    crab:      { name: '珊瑚小蟹',   rarity: 'rare',      price: 32,  baseKg: 0.44, layer: 'bottom', col: 0, row: 1, size: 58 },
-    puffer:    { name: '粉红小河豚', rarity: 'rare',      price: 34,  baseKg: 0.52, layer: 'top',    col: 1, row: 1, size: 58 },
-    seahorse:  { name: '黄金小海马', rarity: 'epic',      price: 88,  baseKg: 0.28, layer: 'mid',    col: 2, row: 1, size: 56 },
-    octopus:   { name: '紫斑小章鱼', rarity: 'epic',      price: 96,  baseKg: 0.85, layer: 'mid',    col: 3, row: 1, size: 60 },
-  };
+  const FISH_TEMPLATES = FISH_CATALOG;
 
   const loadImg = src => {
     const im = new Image();
@@ -281,19 +275,30 @@ class FishingEngine {
   }
 
   resolveCatch(isManual) {
-    const pool = ['clownfish', 'clownfish', 'blue_tang', 'crab', 'puffer', 'seahorse', 'gold_koi', 'octopus', 'jellyfish'];
-    let idx = Math.floor(Math.random() * pool.length);
     const usedBait = this.specialBait > 0;
     if (usedBait) this.specialBait = Math.max(0, this.specialBait - 1);
-    if (usedBait || isManual) idx = Math.min(pool.length - 1, idx + 1);
+    const bonus = (this.rodLevel - 1) * 0.03 + (usedBait ? 0.14 : 0) + (isManual ? 0.08 : 0);
+    const roll = Math.random();
+    const rarity = roll < (0.05 + bonus * 0.35) ? 'legendary'
+      : roll < (0.18 + bonus * 0.75) ? 'epic'
+      : roll < (0.48 + bonus) ? 'rare'
+      : 'common';
+    const bucket = SPECIES_BY_RARITY[rarity] || SPECIES_IDS;
+    const pickedId = bucket[Math.floor(Math.random() * bucket.length)];
 
-    const fish = this.createFishInstance(pool[idx]);
+    const fish = this.createFishInstance(pickedId);
     const isNewDex = !this.discovered.has(`${fish.speciesId}:${fish.variant}`);
     this.inventory.unshift(fish);
-    if (this.inventory.length > 80) this.inventory.pop();
+    if (this.inventory.length > 120) this.inventory.pop();
     this.discovered.add(`${fish.speciesId}:${fish.variant}`);
     this.totalCaught++;
     if (fish.jumbo) this.jumboCount++;
+
+    // 检查是否集齐全部 126 种炫彩图鉴 -> 解锁「万象幻彩闪光键盘」
+    const chromaCount = SPECIES_IDS.filter(id => this.discovered.has(`${id}:chromatic`)).length;
+    if (chromaCount >= TOTAL_SPECIES_COUNT) {
+      try { localStorage.setItem(NEON_UNLOCK_KEY, '1'); } catch {}
+    }
 
     if (this.aquarium.length < this.maxTankCapacity && (fish.variant !== 'normal' || fish.jumbo || fish.rarity !== 'common')) {
       this.aquarium.push(fish);
@@ -526,11 +531,14 @@ class StudioPixelRenderer {
     ctx.rotate(Math.sin(this.time * 2.6 + phase) * 0.045);
     ctx.scale(sx, sy);
 
+    const baseF = tpl.baseFilter ? `${tpl.baseFilter} ` : '';
     if (fish.variant === 'shiny') {
-      ctx.filter = 'hue-rotate(135deg) saturate(1.28) brightness(1.06)';
+      ctx.filter = `${baseF}hue-rotate(135deg) saturate(1.28) brightness(1.06)`;
     } else if (fish.variant === 'chromatic') {
       const h = Math.round((this.time * 90 + phase * 40) % 360);
-      ctx.filter = `hue-rotate(${h}deg) saturate(1.45) brightness(1.12)`;
+      ctx.filter = `${baseF}hue-rotate(${h}deg) saturate(1.45) brightness(1.12)`;
+    } else if (baseF) {
+      ctx.filter = baseF.trim();
     }
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
@@ -755,13 +763,30 @@ const $ = id => document.getElementById(id);
 const canvas = $('pixelCanvas');
 const RARITY_LABELS = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
 
+function getChromaticDexCount() {
+  let n = 0;
+  for (const id of SPECIES_IDS) {
+    if (engine.discovered.has(`${id}:chromatic`)) n++;
+  }
+  return n;
+}
+
+function getDiscoveredSpeciesCount() {
+  let n = 0;
+  for (const id of SPECIES_IDS) {
+    if (engine.discovered.has(`${id}:normal`) || engine.discovered.has(`${id}:shiny`) || engine.discovered.has(`${id}:chromatic`)) n++;
+  }
+  return n;
+}
+
 function syncHud() {
-  const totalDex = Object.keys(SpriteAtlas.FISH_TEMPLATES).length * 3;
-  const shinyCount = engine.inventory.filter(f => f.variant !== 'normal').length;
+  const discoveredSpecies = getDiscoveredSpeciesCount();
+  const chromaCount = getChromaticDexCount();
+  const unlocked = chromaCount >= TOTAL_SPECIES_COUNT || localStorage.getItem(NEON_UNLOCK_KEY) === '1';
   $('fishCoins').textContent = engine.coins;
-  $('dexCount').textContent = `${engine.discovered.size}/${totalDex}`;
-  $('footDex').textContent = `${engine.discovered.size}/${totalDex}`;
-  $('footShiny').textContent = shinyCount;
+  $('dexCount').textContent = `${discoveredSpecies}/${TOTAL_SPECIES_COUNT}`;
+  $('footDex').textContent = `${discoveredSpecies}/${TOTAL_SPECIES_COUNT}`;
+  $('footShiny').textContent = `${chromaCount}/${TOTAL_SPECIES_COUNT}`;
   $('footJumbo').textContent = engine.jumboCount;
   $('footTotal').textContent = engine.totalCaught;
   $('tankCount').textContent = `${engine.aquarium.length}/${engine.maxTankCapacity}`;
@@ -771,6 +796,19 @@ function syncHud() {
   $('btnTimeMode').textContent = renderer.timeMode.icon;
   $('btnAutoMode').classList.toggle('active', engine.autoMode);
   $('autoModeText').textContent = engine.autoMode ? '挂机中' : '手动钓';
+  const fill = $('chromaticFill');
+  if (fill) fill.style.width = `${Math.min(100, (chromaCount / TOTAL_SPECIES_COUNT) * 100).toFixed(1)}%`;
+  const sub = $('chromaticSub');
+  if (sub) {
+    sub.textContent = unlocked
+      ? `🎉 已集齐 ${TOTAL_SPECIES_COUNT}/${TOTAL_SPECIES_COUNT} 炫彩鱼！已解锁「万象幻彩闪光键盘」`
+      : `已收集 ${chromaCount}/${TOTAL_SPECIES_COUNT} 种炫彩鱼 · 集齐全部即可永久解锁`;
+  }
+  const eqBtn = $('btnEquipNeon');
+  if (eqBtn) {
+    eqBtn.disabled = !unlocked;
+    eqBtn.textContent = unlocked ? '✨ 装备幻彩键盘' : `${chromaCount}/${TOTAL_SPECIES_COUNT}`;
+  }
 }
 
 function renderInventory() {
@@ -803,10 +841,11 @@ function renderDex() {
 function openDrawer(tab = 'bag') {
   renderInventory();
   renderDex();
+  syncHud();
   $('drawerBackdrop').hidden = false;
   document.querySelectorAll('.drawer-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   $('inventoryDrawer').hidden = tab !== 'bag';
-  $('dexDrawer').hidden = tab !== 'dex';
+  $('dexWrap').hidden = tab !== 'dex';
 }
 
 let tipTimer = null;
@@ -882,6 +921,10 @@ $('btnToggleDex').addEventListener('click', () => openDrawer('dex'));
 $('btnOpenBag').addEventListener('click', () => openDrawer('bag'));
 $('btnAqBag').addEventListener('click', () => openDrawer('bag'));
 $('btnCloseDrawer').addEventListener('click', () => { $('drawerBackdrop').hidden = true; });
+$('btnEquipNeon')?.addEventListener('click', () => {
+  api?.menuCommand?.({ type: 'set', key: 'keyboardNeon', value: true });
+  renderer.addFloatText('🌈 已装备幻彩键盘!', 320, 120, '#F5D0FE');
+});
 $('drawerBackdrop').addEventListener('click', e => { if (e.target === $('drawerBackdrop')) $('drawerBackdrop').hidden = true; });
 
 document.querySelectorAll('.drawer-tab').forEach(btn => {

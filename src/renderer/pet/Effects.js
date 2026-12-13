@@ -108,14 +108,15 @@ export class Effects {
         color: palette[i % palette.length]
       });
     }
-    // 3. 精致轻盈的星光奖励浮标
-    this.spawnParticle('starreward', x + (Math.random() - 0.5) * 10, y - 10, {
-      vx: (Math.random() - 0.5) * 5,
-      vy: -24,
-      decay: 0.82,
+    // 3. 精致轻盈的星光奖励浮标（正中垂直上浮、不歪斜）
+    const badge = this.spawnParticle('starreward', x, y - 14, {
+      vx: 0,
+      vy: -28,
+      decay: 0.78,
       text: bonus ? '✦ +1 🐟' : '✦ +1',
       color: bonus ? '#b86814' : '#9c621d'
     });
+    if (badge) badge.rot = 0;
   }
 
   spawnKaomojiBubble(type, x, y, opts = {}) {

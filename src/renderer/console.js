@@ -306,8 +306,33 @@ function bindEvents() {
   document.querySelectorAll('#seg-gloves button').forEach(b => b.addEventListener('click', () => setPref('pawGloves', b.dataset.glove)));
   $('chk-whiskers').addEventListener('change', e => setPref('showWhiskers', e.target.checked));
   $('chk-mug').addEventListener('change', e => setPref('showMug', e.target.checked));
-  $('chk-neon').addEventListener('change', e => setPref('keyboardNeon', e.target.checked));
+  const isNeonUnlocked = () => {
+    try {
+      if (localStorage.getItem('maotao.chromaticKeyboardUnlocked') === '1') return true;
+      const raw = localStorage.getItem('maotao.fishing.v2');
+      if (raw) {
+        const d = JSON.parse(raw);
+        const chroma = (d.discovered || []).filter(k => String(k).endsWith(':chromatic')).length;
+        if (chroma >= 126) return true;
+      }
+    } catch {}
+    return false;
+  };
+  $('chk-neon').addEventListener('change', e => {
+    if (e.target.checked && !isNeonUnlocked()) {
+      e.target.checked = false;
+      alert('🌈 「万象幻彩闪光键盘」需集齐水族馆 126/126 炫彩图鉴解锁！\n点击确定立即前往「摸鱼钓鱼」收集炫彩鱼吧～');
+      api?.openFishing?.();
+      return;
+    }
+    setPref('keyboardNeon', e.target.checked);
+  });
   document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.addEventListener('click', () => {
+    if (!isNeonUnlocked()) {
+      alert('🌈 「万象幻彩闪光键盘」需集齐水族馆 126/126 炫彩图鉴解锁！\n点击确定立即前往「摸鱼钓鱼」收集炫彩鱼吧～');
+      api?.openFishing?.();
+      return;
+    }
     setPref('keyboardNeon', true);
     setPref('keyboardRgbMode', b.dataset.rgb);
   }));

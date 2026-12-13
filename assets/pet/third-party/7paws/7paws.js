@@ -6871,10 +6871,18 @@ function frame() {
   [S.nod, S.nodV] = springStep(S.nod, S.nodV, nodT, 52, 11.8);
   [S.tilt, S.tiltV] = springStep(S.tilt, S.tiltV, tiltT, 44, 10.6);
   { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
-  head.rotation.set(S.nod + S.thump * (0.05 + 0.05 * fast), S.turn + S.shake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend, S.tilt + peekDirection * 0.18 * edgePeekBlend);
-  head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend;
+  // Lively 3D head-pet choreography: cozy nuzzle tilt + joyful nod & spring bounce (not just eye expression!)
+  const petSec = (t - (S.petAt || -1e9)) / 1000;
+  const petActive = petSec >= 0 && petSec < 1.25 && !asleep;
+  const petEnv = petActive ? Math.exp(-petSec * 2.0) : 0;
+  const petNod = petActive ? (Math.sin(petSec * 14.5) * 0.24 * petEnv) : 0;
+  const petNuzzleZ = petActive ? ((S.petSide || 1) * Math.sin(petSec * 10.5) * 0.28 * petEnv) : 0;
+  const petYaw = petActive ? ((S.petSide || 1) * Math.sin(petSec * 8.5) * 0.18 * petEnv) : 0;
+  const petDipY = petActive ? (-Math.sin(Math.min(1, petSec / 0.22) * Math.PI) * 0.17 + Math.sin(petSec * 13) * 0.06 * petEnv) : 0;
+  head.rotation.set(S.nod + petNod + S.thump * (0.05 + 0.05 * fast), S.turn + petYaw + S.shake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend, S.tilt + petNuzzleZ + peekDirection * 0.18 * edgePeekBlend);
+  head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend + petNuzzleZ * 0.14;
   head.position.z = 0.1 - fwd * 0.5 + 0.58 * loaf + 0.34 * hl;
-  head.position.y = (2.3 * P.bodyH + P.neck) * (1 - 0.6 * loaf - 0.16 * S.low - 0.275 * hl) + breath * (0.018 + 0.016 * loaf) + bounce * 0.09 - 0.18 * loaf - S.thump * 0.02 - 0.04 * S.anger;
+  head.position.y = (2.3 * P.bodyH + P.neck) * (1 - 0.6 * loaf - 0.16 * S.low - 0.275 * hl) + breath * (0.018 + 0.016 * loaf) + bounce * 0.09 + petDipY - 0.18 * loaf - S.thump * 0.02 - 0.04 * S.anger;
   { const py = head.position.y; headFix.matrix.set(1, -sx, 0, sx * py,  0, 1, 0, 0,  0, -fwd, 1, fwd * py,  0, 0, 0, 1); }
   if (angerMark && angry) {
     angerAnchor.set(-0.68, 0.72, 0.14);

@@ -493,3 +493,67 @@ canvas#pixelCanvas {
 .dex-b.got-normal { background: #EAF4EC; color: #2E6F40; font-weight: 600; }
 .dex-b.got-shiny { background: #E7F3FF; color: #1976D2; font-weight: 600; }
 .dex-b.got-chromatic { background: linear-gradient(120deg, #FCE4EC, #EDE7F6, #E0F7FA); color: #7B1FA2; font-weight: 700; }
+
+.drawer-dex-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+.chromatic-banner {
+  background: linear-gradient(125deg, #FFF5FC 0%, #F4F0FF 52%, #EEFAFF 100%);
+  border: 1.5px solid #DCCEFF;
+  border-radius: 13px;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.cb-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.cb-top strong {
+  display: block;
+  font-size: 12px;
+  color: #4A287A;
+}
+.cb-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: #796894;
+}
+.cb-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  background: linear-gradient(90deg, #9C6BFF, #EC6BB8);
+  color: #FFF;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cb-btn:disabled {
+  background: #E6E0D6;
+  color: #938B80;
+  cursor: not-allowed;
+}
+.cb-bar {
+  height: 5px;
+  background: rgba(156, 107, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.cb-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #7BEAD8, #7CC2FF, #B894FF, #FF9BD2, #FFD28A);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
