@@ -3726,15 +3726,8 @@ let wizardHaloRing = null;
         const sheen3 = new THREE.Mesh(plumeGeo, iridLav);
         sheen3.position.set(0.34, -0.16, 0.030); sheen3.scale.set(0.56, 0.30, 0.22); sheen3.rotation.z = -0.34; sheen3.renderOrder = 7;
         sideG.add(sheen1, sheen2, sheen3);
-        // Animated dreamy iridescent aurora halo behind the wing
-        const auraMat = new THREE.MeshBasicMaterial({
-          color: '#ffdff6', transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide
-        });
-        const aura = new THREE.Mesh(new THREE.CircleGeometry(0.48, 32), auraMat);
-        aura.position.set(0.42, 0.08, -0.09); aura.scale.set(1.22, 0.94, 1); aura.renderOrder = 2;
-        sideG.add(aura);
         wg.userData.iridMats = wg.userData.iridMats || [];
-        wg.userData.iridMats.push({ mat: auraMat, offset: 0.82 }, { mat: iridPink, offset: 0.90 }, { mat: iridAqua, offset: 0.54 }, { mat: iridLav, offset: 0.72 });
+        wg.userData.iridMats.push({ mat: iridPink, offset: 0.90 }, { mat: iridAqua, offset: 0.54 }, { mat: iridLav, offset: 0.72 });
         // Cute golden-pearl shoulder bead
         const rootGem = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 10), wSub);
         rootGem.position.set(0.08, -0.01, 0.082); rootGem.scale.set(0.95, 1.02, 0.58); rootGem.renderOrder = 7;
