@@ -66,6 +66,7 @@ class FishingEngine {
     this.jumboCount = 0;
     this.timeModeIdx = 0;
     this.autoMode = true;
+    this.coat = 'maotao';
 
     this.state = 'WAITING';
     this.waitMax = 11.0;
@@ -585,7 +586,7 @@ class StudioPixelRenderer {
       ctx.fillRect(sx + (sh.vx > 0 ? -5 : 20), sy - 1, 5, 9);
     }
 
-    // 4. Studio 16-bit pixel silver-tabby cat angler sitting on the wooden pier
+    // 4. Studio 16-bit pixel cat angler sitting on the wooden pier (synced with desktop cat coat!)
     const cx = 318, cy = 172 + Math.round(Math.sin(this.time * 2.8) * 1.6);
     // Subtle soft contact shadow on the wooden pier planks
     ctx.fillStyle = 'rgba(28, 20, 18, 0.30)';
@@ -593,8 +594,28 @@ class StudioPixelRenderer {
     ctx.ellipse(cx + 39, cy + 74, 24, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     if (SpriteAtlas.catImg.complete && SpriteAtlas.catImg.naturalWidth) {
+      const coatFilters = {
+        maotao: 'none',
+        silvertabby: 'none',
+        silvershaded: 'brightness(1.08) contrast(0.96)',
+        orange: 'sepia(0.72) saturate(2.35) hue-rotate(-14deg) brightness(1.06)',
+        goldenshaded: 'sepia(0.65) saturate(2.05) hue-rotate(-8deg) brightness(1.10)',
+        bengal: 'sepia(0.62) saturate(2.1) hue-rotate(-10deg) contrast(1.08)',
+        solidblack: 'brightness(0.32) contrast(1.38) saturate(0.7)',
+        black: 'brightness(0.42) contrast(1.32) saturate(0.75)',
+        white: 'brightness(1.24) contrast(0.92) saturate(0.65)',
+        ragdoll: 'brightness(1.14) sepia(0.18) saturate(0.95)',
+        british: 'hue-rotate(195deg) saturate(0.85) brightness(0.90)',
+        rusblue: 'hue-rotate(200deg) saturate(0.95) brightness(0.84)',
+        calico: 'sepia(0.45) saturate(1.55) hue-rotate(-10deg) brightness(1.04)',
+        siamese: 'sepia(0.38) saturate(1.25) brightness(0.98)',
+        lihua: 'sepia(0.34) contrast(1.12) brightness(0.94)'
+      };
+      ctx.save();
+      ctx.filter = coatFilters[this.engine.coat] || 'none';
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(SpriteAtlas.catImg, cx, cy, 78, 78);
+      ctx.restore();
     }
 
     // 5. Sleek tapered bamboo fishing rod with outline & subtle nodes
@@ -928,6 +949,7 @@ window.addEventListener('keyup', e => {
 let lastFocusDone = null;
 function applyDesktopState(st) {
   if (!st) return;
+  if (typeof st.prefs?.coat === 'string' && st.prefs.coat) engine.coat = st.prefs.coat;
   if (Number.isFinite(st.wardrobe?.fish)) engine.coins = st.wardrobe.fish;
   if (Number.isFinite(st.stats?.todayKeys)) {
     const prev = engine.keyCount;
