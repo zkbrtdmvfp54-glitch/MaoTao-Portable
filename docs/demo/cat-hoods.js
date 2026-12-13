@@ -1931,6 +1931,7 @@
     if (!want || !ctx.head) return;
     var g = def.build(ctx.THREE, tint);
     g.name = 'cat-hood:neck:' + want;
+    if (typeof ctx.preservePalette === 'function') ctx.preservePalette(g);
     if (def.onTorso && (ctx.torso || ctx.cat)) {
       (ctx.torso || ctx.cat).add(g);
     } else {
@@ -1968,6 +1969,7 @@
       if (want) {
         var group = DEFS[want].build(ctx.THREE);
         group.name = 'cat-hood:' + want;
+        if (typeof ctx.preservePalette === 'function') ctx.preservePalette(group);
         ctx.head.add(group);
         st.group = group; st.id = want;
       }

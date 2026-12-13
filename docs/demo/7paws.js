@@ -48,7 +48,7 @@ const scene = new THREE.Scene();
 const fullBleed = Boolean(options.fullBleed);
 const webLights = options.webLights ? window.createMaoStudioLights?.(THREE, renderer, scene, { effects: fullBleed, solo: previewOnly }) : null;
 const stageView = { x: 0, y: 0, tx: 0, ty: 0 };
-let stagePetAt = -Infinity, webBlush = null;
+let stagePetAt = -Infinity, webBlush = null, webSnowOn = false;
 const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
 const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
 const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.35, 0.45);
@@ -4367,10 +4367,20 @@ const paintedTail = M.tail.clone();
 paintedTail.toneMapped = false;
 function preserveCatPalette(material) {
   if (!webLights || !material?.isMeshBasicMaterial) return;
+  if (material.userData?.__maotaoPalettePreserved) return;
+  material.userData = { ...(material.userData || {}), __maotaoPalettePreserved: true };
   material.toneMapped = false;
   material.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>', '');
   };
+  material.needsUpdate = true;
+}
+function preserveObjectPalette(root) {
+  if (!webLights || !root?.traverse) return;
+  root.traverse(node => {
+    if (Array.isArray(node.material)) node.material.forEach(preserveCatPalette);
+    else if (node.material) preserveCatPalette(node.material);
+  });
 }
 if (webLights) {
   const pigments = new Set([...Object.values(M), paintedTail, furCardMat]);
@@ -6295,7 +6305,7 @@ function frame() {
     || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
     || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf'
-    || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || keyboardNeon;
+    || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || keyboardNeon || webSnowOn;
   const minIntervalMs = previewOnly ? 0 : powerSaveMode
     ? (isBusy ? 33 : isAsleep ? 160 : 85)
     : idleFpsThrottle ? (isBusy ? 0 : isAsleep ? 50 : 1000 / 30) : 0;
@@ -6322,6 +6332,7 @@ function frame() {
     }
   }
   const edgePeekBlend = S.edgePeekBlend || 0;
+  webLights?.update(t, reduceMotion ? 1 : ease(4), focusMode, reduceMotion);
   const peekDirection = S.edgePeekSide === 'left' ? -1 : S.edgePeekSide === 'right' ? 1 : 0;
   runDemo(t);
   if (!S.sleepAt && !demo && !focusMode && t - S.lastInput > SLEEP_AFTER) S.sleepAt = t;
@@ -7716,8 +7727,8 @@ return {
   setOrbitYaw(rad) {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
   },
-  setWebLighting(night) { webLights?.setNight(night); },
-  setWebSnow(on) { webLights?.setSnow(on); },
+  setWebLighting(night) { webLights?.setNight(night); forceNextRender = true; },
+  setWebSnow(on) { webSnowOn = Boolean(on); webLights?.setSnow(webSnowOn); forceNextRender = true; },
   setStageParallax(x, y) {
     stageView.tx = reduceMotion ? 0 : clamp(x, -1.25, 1.25);
     stageView.ty = reduceMotion ? 0 : clamp(y, -.82, .82);
@@ -7734,7 +7745,7 @@ return {
     return { ...previewView };
   },
   getCatContext() {
-    return { THREE, scene, camera, cat, paws, head, torso, S, wake };
+    return { THREE, scene, camera, cat, paws, head, torso, S, wake, preservePalette: preserveObjectPalette };
   },
   setWokBridge(cb) {
     wokHook = typeof cb === 'function' ? cb : null;
