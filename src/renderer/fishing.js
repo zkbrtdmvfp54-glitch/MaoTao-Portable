@@ -2,295 +2,52 @@ const api = window.maotao || null;
 const STORAGE_KEY = 'maotao.fishing.v2';
 
 /**
- * 1. 高精 16-bit 描边像素生物精灵烘焙器（8 种海洋生物 × 普通/异色/炫彩 × 2 帧动画 + 皇冠）
+ * 1. 精品 16-bit 像素美术资源与图集映射（8 种高辨识度海洋生物 + 像素皇冠）
  */
-const SpriteBaker = (() => {
-  // O = 深色描边, H = 高光, B = 主色, S = 阴影/肚皮, A = 强调色/条纹, E = 眼睛, C = 腮红, W = 纯白
+const SpriteAtlas = (() => {
   const FISH_TEMPLATES = {
-    clownfish: {
-      name: '橙白小丑鱼', rarity: 'common', price: 10, baseKg: 0.18, layer: 'top',
-      grid1: [
-        '.....OOOOOO.....',
-        '...OOHHBBWBOO...',
-        '..OHHBBBWWBBBO..',
-        '.OOBBWWBBBBBBBOO',
-        'OOBBBWWBBBEWBBBO',
-        'OOBBBWWBBBCBBBBO',
-        '.OOBBWWBBBBBBBOO',
-        '..OOBBBBWWBBBO..',
-        '...OOBBBWWBOO...',
-        '.....OOOOOO.....',
-      ],
-      grid2: [
-        '.....OOOOOO.....',
-        '...OOHHBBWBOO...',
-        '..OHHBBBWWBBBO..',
-        '.OOBBWWBBBBBBBO.',
-        'OOBBBWWBBBEWBBBO',
-        'OOBBBWWBBBCBBBBO',
-        '.OOBBWWBBBBBBBO.',
-        '..OOBBBBWWBBBO..',
-        '...OOBBBWWBOO...',
-        '.....OOOOOO.....',
-      ],
-      normal:    { O: '#3B2320', H: '#FFB36B', B: '#FF7833', W: '#FFFDF7', E: '#1B1924', C: '#FF9EAA' },
-      shiny:     { O: '#4A2338', H: '#FFC2E2', B: '#FF6FA8', W: '#FFF8FC', E: '#1B1924', C: '#FFE08A' },
-      chromatic: { O: '#342556', H: '#A5F3FC', B: '#C084FC', W: '#FEF9C3', E: '#1E1B4B', C: '#F472B6' }
-    },
-    blue_tang: {
-      name: '蓝雀鲷', rarity: 'rare', price: 26, baseKg: 0.36, layer: 'mid',
-      grid1: [
-        '....OOOOOOOO....',
-        '..OOHHBBBBBBBO..',
-        '.OHHBBBBBBBBAAO.',
-        'OOBBBBBBBBEWAAAO',
-        'OOBBBBBBBBCBAAAO',
-        'OOBBBBBBBBBAAAO.',
-        '.OOBBBBBBBBAAO..',
-        '..OOSSSSSSAAO...',
-        '....OOOOOOOO....',
-      ],
-      grid2: [
-        '....OOOOOOOO....',
-        '..OOHHBBBBBBBO..',
-        '.OHHBBBBBBBBAAO.',
-        'OOBBBBBBBBEWAAO.',
-        'OOBBBBBBBBCBAAAO',
-        'OOBBBBBBBBBAAO..',
-        '.OOBBBBBBBBAAO..',
-        '..OOSSSSSSAAO...',
-        '....OOOOOOOO....',
-      ],
-      normal:    { O: '#1E2542', H: '#74B9FF', B: '#3478F6', S: '#2352B8', A: '#FFD447', W: '#FFFFFF', E: '#141726', C: '#FF9EBB' },
-      shiny:     { O: '#1B3B36', H: '#86EFAC', B: '#22C58B', S: '#158C63', A: '#FEF08A', W: '#FFFFFF', E: '#141726', C: '#FDA4AF' },
-      chromatic: { O: '#332258', H: '#F9A8D4', B: '#818CF8', S: '#6366F1', A: '#67E8F9', W: '#FFFFFF', E: '#1E1B4B', C: '#FDE047' }
-    },
-    gold_koi: {
-      name: '皇冠锦鲤', rarity: 'epic', price: 78, baseKg: 1.45, layer: 'mid',
-      grid1: [
-        '......OOOOOO......',
-        '...OOOHHWWWWOOO...',
-        '..OHHWWAAWWWWBBO..',
-        '.OOWWWAAAWWWBBBOO.',
-        'OOWWWWWWWWEWBBBBOO',
-        'OOWWAAWWWCWBBBBBO.',
-        '.OOWWAAWWWWBBBBOO.',
-        '..OOWWWWWWWBBBO...',
-        '...OOSSSSSSOOO....',
-        '......OOOOOO......',
-      ],
-      grid2: [
-        '......OOOOOO......',
-        '...OOOHHWWWWOOO...',
-        '..OHHWWAAWWWWBBO..',
-        '.OOWWWAAAWWWBBBO..',
-        'OOWWWWWWWWEWBBBBOO',
-        'OOWWAAWWWCWBBBBBOO',
-        '.OOWWAAWWWWBBBO...',
-        '..OOWWWWWWWBBBO...',
-        '...OOSSSSSSOOO....',
-        '......OOOOOO......',
-      ],
-      normal:    { O: '#4A2C20', H: '#FFFFFF', W: '#FFFDF5', S: '#EADCC4', A: '#F4434A', B: '#FFBA49', E: '#1E1B18', C: '#FFA6B8' },
-      shiny:     { O: '#18181B', H: '#52525B', W: '#2E2E36', S: '#1F1F25', A: '#FBBF24', B: '#F59E0B', E: '#FFFDF5', C: '#F87171' },
-      chromatic: { O: '#352256', H: '#FFFFFF', W: '#E0F2FE', S: '#C7D2FE', A: '#F472B6', B: '#A78BFA', E: '#1E1B4B', C: '#FDE047' }
-    },
-    jellyfish: {
-      name: '玻璃水母', rarity: 'legendary', price: 210, baseKg: 1.24, layer: 'top',
-      grid1: [
-        '....OOOOOO....',
-        '..OOHHBBBBOO..',
-        '.OHHBBBBBBBBO.',
-        'OOBBBBBBBBBBBO',
-        'OOBBEWBBBEWBBO',
-        'OOBBCBBBBBCBB0',
-        '.OSSSSSSSSSSO.',
-        '..O.OO..OO.O..',
-        '..O..O..O..O..',
-        '.O...O..O...O.',
-        '..O..O..O..O..',
-        '.....O..O.....',
-      ],
-      grid2: [
-        '....OOOOOO....',
-        '..OOHHBBBBOO..',
-        '.OHHBBBBBBBBO.',
-        'OOBBBBBBBBBBBO',
-        'OOBBEWBBBEWBBO',
-        'OOBBCBBBBBCBBO',
-        '.OSSSSSSSSSSO.',
-        '..O..O..O..O..',
-        '...O.O..O.O...',
-        '..O..O..O..O..',
-        '...O....O.....',
-        '..............',
-      ],
-      normal:    { O: '#483D78', H: '#F3EEFF', B: '#B8A9F8', S: '#E2D9FF', W: '#FFFFFF', E: '#241E42', C: '#FFA8C8', '0': '#483D78' },
-      shiny:     { O: '#1E4E6E', H: '#F0FDFF', B: '#7DD3FC', S: '#BAE6FD', W: '#FFFFFF', E: '#0F2940', C: '#FDE047', '0': '#1E4E6E' },
-      chromatic: { O: '#4C2864', H: '#FFF0FA', B: '#F472B6', S: '#A5F3FC', W: '#FFFFFF', E: '#2A1642', C: '#FEF08A', '0': '#4C2864' }
-    },
-    puffer: {
-      name: '粉红小河豚', rarity: 'rare', price: 34, baseKg: 0.52, layer: 'top',
-      grid1: [
-        '...OOOOOOOO...',
-        '..OHHBBBBBBO..',
-        '.OHBBBBBBBBBO.',
-        'OOBBBBBBEWBBBO',
-        'OOBBBBBBCCBBBO',
-        'OOBBBBBBBBBBBO',
-        'OOBSSSSSSSSBBO',
-        '.OSSSSSSSSSSO.',
-        '..OOSSSSSSOO..',
-        '....OOOOOO....',
-      ],
-      grid2: [
-        '...OOOOOOOO...',
-        '..OHHBBBBBBO..',
-        '.OHBBBBBBBBBO.',
-        'OOBBBBBBEWBBBO',
-        'OOBBBBBBCCBBBO',
-        'OOBBBBBBBBBBBO',
-        '.OSSSSSSSSSSO.',
-        '.OSSSSSSSSSSO.',
-        '..OOSSSSSSOO..',
-        '....OOOOOO....',
-      ],
-      normal:    { O: '#58293A', H: '#FFD4E2', B: '#F47EA0', S: '#FFF3E6', W: '#FFFFFF', E: '#241820', C: '#FF5C8A' },
-      shiny:     { O: '#4C3D18', H: '#FEF9C3', B: '#FACC15', S: '#FFFBEB', W: '#FFFFFF', E: '#241820', C: '#FB7185' },
-      chromatic: { O: '#3B2558', H: '#E0F2FE', B: '#C084FC', S: '#F5F3FF', W: '#FFFFFF', E: '#1E1B4B', C: '#67E8F9' }
-    },
-    seahorse: {
-      name: '黄金小海马', rarity: 'epic', price: 88, baseKg: 0.28, layer: 'mid',
-      grid1: [
-        '....OOOO....',
-        '...OHHBBO...',
-        '..OHBBEWBO..',
-        '..OBBCCCBOO.',
-        '...OOBBBOO..',
-        '..OOHBBBO...',
-        '..OOBBBBO...',
-        '...OOBBBO...',
-        '....OBBBO...',
-        '...OOBBO....',
-        '...OOBO.....',
-        '....OO......',
-      ],
-      grid2: [
-        '....OOOO....',
-        '...OHHBBO...',
-        '..OHBBEWBO..',
-        '..OBBCCCBOO.',
-        '...OOBBBOO..',
-        '..OOHBBBO...',
-        '..OOBBBBO...',
-        '...OOBBBO...',
-        '....OBBBO...',
-        '....OBBO....',
-        '...OOBO.....',
-        '....OO......',
-      ],
-      normal:    { O: '#5A3818', H: '#FFF0B8', B: '#F7BE56', C: '#FF9E9E', W: '#FFFFFF', E: '#241810' },
-      shiny:     { O: '#20485A', H: '#E0F7FF', B: '#67D4F5', C: '#FBCFE8', W: '#FFFFFF', E: '#142430' },
-      chromatic: { O: '#46245A', H: '#FFF0FA', B: '#F472B6', C: '#A5F3FC', W: '#FFFFFF', E: '#1E1B4B' }
-    },
-    octopus: {
-      name: '紫斑小章鱼', rarity: 'epic', price: 96, baseKg: 0.85, layer: 'mid',
-      grid1: [
-        '...OOOOOO...',
-        '..OHHBBBBO..',
-        '.OHBBBBBBBO.',
-        'OOBBBBBBBBBO',
-        'OOBBEWBBEWBO',
-        'OOBBCBBBBCBO',
-        '.OOBBBBBBOO.',
-        '.OOB.OO.BOO.',
-        'OOB..OO..BOO',
-        '.OO..OO..OO.',
-      ],
-      grid2: [
-        '...OOOOOO...',
-        '..OHHBBBBO..',
-        '.OHBBBBBBBO.',
-        'OOBBBBBBBBBO',
-        'OOBBEWBBEWBO',
-        'OOBBCBBBBCBO',
-        '.OOBBBBBBOO.',
-        '..OB.OO.BO..',
-        '.OOB.OO.BOO.',
-        '..OO.OO.OO..',
-      ],
-      normal:    { O: '#462858', H: '#EBD6FF', B: '#B583E6', W: '#FFFFFF', E: '#20142E', C: '#FF98B8' },
-      shiny:     { O: '#582424', H: '#FFD8C8', B: '#FF7E67', W: '#FFFFFF', E: '#20142E', C: '#FFE082' },
-      chromatic: { O: '#263864', H: '#E0F2FE', B: '#60A5FA', W: '#FFFFFF', E: '#1E1B4B', C: '#F472B6' }
-    },
-    crab: {
-      name: '珊瑚小蟹', rarity: 'rare', price: 32, baseKg: 0.44, layer: 'bottom',
-      grid1: [
-        '.OO..........OO.',
-        'OHBO..OOOO..OBHO',
-        '.OOBOHHBBHHOBOO.',
-        '..OOBBBBBBBBOO..',
-        '..OBBEWBBBEWBO..',
-        '..OBBCBBBBCBBO..',
-        '...OSSSSSSSSO...',
-        '..OO.O....O.OO..',
-        '.OO..O....O..OO.',
-      ],
-      grid2: [
-        '.OO..........OO.',
-        'OHBO..OOOO..OBHO',
-        '.OOBOHHBBHHOBOO.',
-        '..OOBBBBBBBBOO..',
-        '..OBBEWBBBEWBO..',
-        '..OBBCBBBBCBBO..',
-        '...OSSSSSSSSO...',
-        '...O.OO..OO.O...',
-        '..O..OO..OO..O..',
-      ],
-      normal:    { O: '#54201C', H: '#FFB085', B: '#EE6844', S: '#FFD7B8', W: '#FFFFFF', E: '#1E1414', C: '#FF9BB0' },
-      shiny:     { O: '#543A10', H: '#FEF08A', B: '#F59E0B', S: '#FEF3C7', W: '#FFFFFF', E: '#1E1414', C: '#FDA4AF' },
-      chromatic: { O: '#3B2258', H: '#F9A8D4', B: '#A78BFA', S: '#E0F2FE', W: '#FFFFFF', E: '#1E1B4B', C: '#67E8F9' }
-    }
+    clownfish: { name: '橙白小丑鱼', rarity: 'common',    price: 10,  baseKg: 0.18, layer: 'top',    col: 0, row: 0, size: 54 },
+    blue_tang: { name: '蓝雀鲷',     rarity: 'rare',      price: 26,  baseKg: 0.36, layer: 'mid',    col: 1, row: 0, size: 58 },
+    gold_koi:  { name: '皇冠锦鲤',   rarity: 'epic',      price: 78,  baseKg: 1.45, layer: 'mid',    col: 2, row: 0, size: 68 },
+    jellyfish: { name: '玻璃水母',   rarity: 'legendary', price: 210, baseKg: 1.24, layer: 'top',    col: 3, row: 0, size: 62 },
+    crab:      { name: '珊瑚小蟹',   rarity: 'rare',      price: 32,  baseKg: 0.44, layer: 'bottom', col: 0, row: 1, size: 58 },
+    puffer:    { name: '粉红小河豚', rarity: 'rare',      price: 34,  baseKg: 0.52, layer: 'top',    col: 1, row: 1, size: 58 },
+    seahorse:  { name: '黄金小海马', rarity: 'epic',      price: 88,  baseKg: 0.28, layer: 'mid',    col: 2, row: 1, size: 56 },
+    octopus:   { name: '紫斑小章鱼', rarity: 'epic',      price: 96,  baseKg: 0.85, layer: 'mid',    col: 3, row: 1, size: 60 },
   };
 
+  const loadImg = src => {
+    const im = new Image();
+    im.src = src;
+    return im;
+  };
+
+  const pierImg = loadImg('../../assets/pet/processed/fishing-pier-night.jpg');
+  const aqImg = loadImg('../../assets/pet/processed/fishing-aquarium-bg.jpg');
+  const sheetImg = loadImg('../../assets/pet/processed/fishing-sprites.png');
+  const catImg = loadImg('../../assets/pet/processed/fishing-cat.png');
+
+  // Crisp 9x6 pixel golden crown
+  const crownCanvas = document.createElement('canvas');
+  crownCanvas.width = 9; crownCanvas.height = 6;
+  const cg = crownCanvas.getContext('2d');
   const CROWN_GRID = [
-    'O..O..O',
-    'OYOYOYO',
-    'OYYYYYO',
-    'OYYYYYO',
-    '.OOOOO.',
+    'O...O...O',
+    'OY.OYO.YO',
+    'OYYOYYOYO',
+    'OYYYYYYYO',
+    'OYWWWWYYO',
+    '.OOOOOOO.'
   ];
-
-  const cache = {};
-  function bakeGrid(grid, palette) {
-    const h = grid.length, w = grid[0].length;
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const ctx = c.getContext('2d');
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const ch = grid[y][x];
-        if (ch !== '.' && palette[ch]) {
-          ctx.fillStyle = palette[ch];
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
+  const cp = { O: '#693E0E', Y: '#FFD23F', W: '#FFF5A8' };
+  for (let y = 0; y < 6; y++) {
+    for (let x = 0; x < 9; x++) {
+      const ch = CROWN_GRID[y][x];
+      if (cp[ch]) { cg.fillStyle = cp[ch]; cg.fillRect(x, y, 1, 1); }
     }
-    return c;
   }
 
-  const crownSprite = bakeGrid(CROWN_GRID, { O: '#6B4212', Y: '#FFD84D' });
-
-  function getSprites(speciesId, variant) {
-    const key = `${speciesId}_${variant}`;
-    if (cache[key]) return cache[key];
-    const tpl = FISH_TEMPLATES[speciesId] || FISH_TEMPLATES.clownfish;
-    const pal = variant === 'chromatic' ? tpl.chromatic : variant === 'shiny' ? tpl.shiny : tpl.normal;
-    cache[key] = [bakeGrid(tpl.grid1, pal), bakeGrid(tpl.grid2, pal)];
-    return cache[key];
-  }
-
-  return { FISH_TEMPLATES, getSprites, crownSprite };
+  return { FISH_TEMPLATES, pierImg, aqImg, sheetImg, catImg, crownCanvas, cellSize: 128 };
 })();
 
 /**
@@ -307,10 +64,10 @@ class FishingEngine {
     this.pityChromatic = 0;
     this.totalCaught = 0;
     this.jumboCount = 0;
-    this.timeModeIdx = 0; // 0: night, 1: dusk, 2: day
+    this.timeModeIdx = 0;
     this.autoMode = true;
 
-    this.state = 'WAITING'; // WAITING | BITE | CAUGHT_SHOW
+    this.state = 'WAITING';
     this.waitMax = 11.0;
     this.waitRemaining = 8.0;
     this.biteTimer = 0;
@@ -383,7 +140,7 @@ class FishingEngine {
       { speciesId: 'puffer', variant: 'normal', jumbo: false },
       { speciesId: 'seahorse', variant: 'normal', jumbo: false },
       { speciesId: 'octopus', variant: 'normal', jumbo: false },
-      { speciesId: 'crab', variant: 'shiny', jumbo: false }
+      { speciesId: 'crab', variant: 'normal', jumbo: false }
     ];
     starters.forEach(s => {
       const fish = this.createFishInstance(s.speciesId, s.variant, s.jumbo);
@@ -396,7 +153,7 @@ class FishingEngine {
   }
 
   createFishInstance(speciesId, forcedVariant = null, forcedJumbo = null) {
-    const tpl = SpriteBaker.FISH_TEMPLATES[speciesId] || SpriteBaker.FISH_TEMPLATES.clownfish;
+    const tpl = SpriteAtlas.FISH_TEMPLATES[speciesId] || SpriteAtlas.FISH_TEMPLATES.clownfish;
     let variant = forcedVariant;
     if (!variant) {
       this.pityShiny++;
@@ -553,9 +310,9 @@ class FishingEngine {
 }
 
 /**
- * 3. 高精 16-bit 宫崎骏/星露谷风像素场景渲染器（240×148 整数像素清晰度）
+ * 3. 高清 16-bit 治愈系渲染器（640×360 原画场景 + 透明描边生物精灵 + 动态光效）
  */
-class CozyPixelRenderer {
+class StudioPixelRenderer {
   constructor(canvas, engine) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -563,55 +320,30 @@ class CozyPixelRenderer {
     this.engine = engine;
     this.W = canvas.width;
     this.H = canvas.height;
-    this.viewMode = 'fishing'; // 'fishing' | 'aquarium'
+    this.viewMode = 'fishing';
     this.time = 0;
 
-    this.palettes = [
-      {
-        id: 'night', icon: '🌙', label: '夜色微光',
-        skyTop: '#4A5589', skyMid: '#6C75B0', skyLow: '#939BCE',
-        cloud: '#A7AEE0', cloudHi: '#C8CEF2', mtnFar: '#5D6C9A', mtnNear: '#47597A',
-        waterTop: '#568AA8', waterBot: '#3E7291', reflect: '#FFF3C4',
-        grass: '#5F7F74', grassDark: '#47655C', tree: '#56807D', treeHi: '#78A39B', treeDark: '#365459',
-        aqTop: '#8DA4E4', aqMid: '#768AD1', aqBot: '#6C69B3', sand: '#D7C4EC', sandHi: '#EADDF7',
-        kelp: '#5FA6A4', kelpHi: '#8CD4CE', crystal: '#FFF2B8'
-      },
-      {
-        id: 'dusk', icon: '🌇', label: '晚霞琥珀',
-        skyTop: '#6B5288', skyMid: '#C07B8B', skyLow: '#F3B486',
-        cloud: '#F6C79E', cloudHi: '#FFE5C2', mtnFar: '#7C5D82', mtnNear: '#5B4566',
-        waterTop: '#6C84A6', waterBot: '#4A5F84', reflect: '#FFE0A3',
-        grass: '#697B64', grassDark: '#4E5E4B', tree: '#587868', treeHi: '#7C9E84', treeDark: '#3A5248',
-        aqTop: '#9AA8DC', aqMid: '#7E8BC4', aqBot: '#6263A3', sand: '#E8CFAF', sandHi: '#F7E5CA',
-        kelp: '#589C8A', kelpHi: '#85C7B2', crystal: '#FFE7A3'
-      },
-      {
-        id: 'day', icon: '☀️', label: '晴日浅海',
-        skyTop: '#6CB8E6', skyMid: '#98D4F5', skyLow: '#CDEEFF',
-        cloud: '#FFFFFF', cloudHi: '#FFFFFF', mtnFar: '#7BA8C4', mtnNear: '#5E8FA6',
-        waterTop: '#5EAED1', waterBot: '#408FB5', reflect: '#FFFFFF',
-        grass: '#7BB074', grassDark: '#5B8F58', tree: '#5B9A74', treeHi: '#85C28E', treeDark: '#3F7256',
-        aqTop: '#7CC6EB', aqMid: '#58A6D6', aqBot: '#4684B8', sand: '#EAD7B7', sandHi: '#F7EAD2',
-        kelp: '#4CA384', kelpHi: '#7ED1AD', crystal: '#FFF4C2'
-      }
+    this.timeModes = [
+      { id: 'night', icon: '🌙', filter: 'none' },
+      { id: 'dusk',  icon: '🌇', filter: 'sepia(0.28) saturate(1.35) hue-rotate(-14deg) brightness(1.06)' },
+      { id: 'day',   icon: '☀️', filter: 'brightness(1.18) saturate(1.12) hue-rotate(-8deg)' }
     ];
 
     this.swimEntities = new Map();
     this.pellets = [];
     this.bubbles = [];
     this.sparkles = [];
-    this.fireflies = Array.from({ length: 8 }, (_, i) => ({
-      x: 24 + i * 24, y: 74 + (i % 3) * 14, phase: i * 1.15
+    this.fireflies = Array.from({ length: 12 }, (_, i) => ({
+      x: 70 + i * 44, y: 175 + (i % 4) * 32, phase: i * 1.1
     }));
     this.shadows = Array.from({ length: 4 }, (_, i) => ({
-      x: 135 + i * 26, y: 82 + (i % 3) * 12, vx: (i % 2 === 0 ? -1 : 1) * (6 + i * 1.5)
+      x: 390 + i * 56, y: 225 + (i % 3) * 28, vx: (i % 2 === 0 ? -1 : 1) * (14 + i * 4)
     }));
     this.floatTexts = [];
-    this.pierBgCache = {};
   }
 
-  get pal() {
-    return this.palettes[this.engine.timeModeIdx % this.palettes.length];
+  get timeMode() {
+    return this.timeModes[this.engine.timeModeIdx % this.timeModes.length];
   }
 
   syncAquariumEntities() {
@@ -621,28 +353,26 @@ class CozyPixelRenderer {
     }
     for (const fish of this.engine.aquarium) {
       if (!this.swimEntities.has(fish.uid)) {
-        const yRange = fish.layer === 'top' ? [26, 56] : fish.layer === 'bottom' ? [116, 122] : [54, 102];
+        const yRange = fish.layer === 'top' ? [62, 138] : fish.layer === 'bottom' ? [262, 276] : [132, 232];
         const baseY = yRange[0] + Math.random() * (yRange[1] - yRange[0]);
         this.swimEntities.set(fish.uid, {
           fish,
-          x: 28 + Math.random() * 176,
+          x: 90 + Math.random() * 420,
           y: baseY,
           baseY,
-          vx: (Math.random() > 0.5 ? 1 : -1) * (fish.layer === 'bottom' ? 7 : 11 + Math.random() * 9),
-          phase: Math.random() * Math.PI * 2,
-          animTimer: 0,
-          frame: 0
+          vx: (Math.random() > 0.5 ? 1 : -1) * (fish.layer === 'bottom' ? 16 : 24 + Math.random() * 20),
+          phase: Math.random() * Math.PI * 2
         });
       }
     }
   }
 
   spawnFood(px, py) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       this.pellets.push({
-        x: Math.max(16, Math.min(this.W - 16, px + (Math.random() - 0.5) * 20)),
-        y: Math.max(18, py),
-        vy: 10 + Math.random() * 5
+        x: Math.max(50, Math.min(this.W - 50, px + (Math.random() - 0.5) * 48)),
+        y: Math.max(46, py),
+        vy: 24 + Math.random() * 14
       });
     }
   }
@@ -653,10 +383,9 @@ class CozyPixelRenderer {
 
   pickAquariumFish(px, py) {
     for (const ent of [...this.swimEntities.values()].reverse()) {
-      const sp = SpriteBaker.getSprites(ent.fish.speciesId, ent.fish.variant)[0];
-      const sc = ent.fish.jumbo ? 1.25 : 1.0;
-      const w = sp.width * sc, h = sp.height * sc;
-      if (px >= ent.x - 4 && px <= ent.x + w + 4 && py >= ent.y - 4 && py <= ent.y + h + 4) {
+      const tpl = SpriteAtlas.FISH_TEMPLATES[ent.fish.speciesId] || SpriteAtlas.FISH_TEMPLATES.clownfish;
+      const sz = tpl.size * (ent.fish.jumbo ? 1.24 : 1.0);
+      if (px >= ent.x - 6 && px <= ent.x + sz + 6 && py >= ent.y - 6 && py <= ent.y + sz + 6) {
         return ent;
       }
     }
@@ -667,231 +396,99 @@ class CozyPixelRenderer {
     this.time += dt;
     this.syncAquariumEntities();
 
-    // Update lake shadow fish
     for (const sh of this.shadows) {
       sh.x += sh.vx * dt;
-      if (sh.x < 118) { sh.x = 118; sh.vx = Math.abs(sh.vx); }
-      if (sh.x > 224) { sh.x = 224; sh.vx = -Math.abs(sh.vx); }
+      if (sh.x < 350) { sh.x = 350; sh.vx = Math.abs(sh.vx); }
+      if (sh.x > 600) { sh.x = 600; sh.vx = -Math.abs(sh.vx); }
     }
 
-    // Update aquarium bubbles
-    if (this.viewMode === 'aquarium' && Math.random() < dt * 3.5) {
-      this.bubbles.push({ x: 24 + Math.random() * (this.W - 48), y: 126, vy: 12 + Math.random() * 8, r: Math.random() < 0.35 ? 2 : 1 });
+    if (this.viewMode === 'aquarium' && Math.random() < dt * 4.5) {
+      this.bubbles.push({ x: 80 + Math.random() * (this.W - 160), y: 310, vy: 28 + Math.random() * 18, r: Math.random() < 0.4 ? 4 : 2.5 });
     }
     for (let i = this.bubbles.length - 1; i >= 0; i--) {
       const b = this.bubbles[i];
       b.y -= b.vy * dt;
-      b.x += Math.sin(this.time * 4 + i) * 3 * dt;
-      if (b.y < 16) this.bubbles.splice(i, 1);
+      b.x += Math.sin(this.time * 3.5 + i) * 7 * dt;
+      if (b.y < 36) this.bubbles.splice(i, 1);
     }
 
-    // Update pellets
     for (let i = this.pellets.length - 1; i >= 0; i--) {
       const p = this.pellets[i];
       p.y += p.vy * dt;
-      if (p.y > 128) this.pellets.splice(i, 1);
+      if (p.y > 312) this.pellets.splice(i, 1);
     }
 
-    // Update aquarium fish AI
     for (const ent of this.swimEntities.values()) {
-      ent.animTimer += dt;
-      if (ent.animTimer > 0.28) { ent.animTimer = 0; ent.frame = 1 - ent.frame; }
-
+      const tpl = SpriteAtlas.FISH_TEMPLATES[ent.fish.speciesId] || SpriteAtlas.FISH_TEMPLATES.clownfish;
+      const sz = tpl.size * (ent.fish.jumbo ? 1.24 : 1.0);
       const target = (this.pellets.length > 0 && ent.fish.layer !== 'bottom') ? this.pellets[0] : null;
       if (target) {
-        const dx = target.x - (ent.x + 8), dy = target.y - (ent.y + 5);
-        if (Math.hypot(dx, dy) < 6) {
+        const dx = target.x - (ent.x + sz * 0.5), dy = target.y - (ent.y + sz * 0.5);
+        if (Math.hypot(dx, dy) < 18) {
           this.pellets.shift();
-          this.addFloatText('♥', ent.x + 6, ent.y - 4, '#FF8FA3');
+          this.addFloatText('♥', ent.x + sz * 0.45, ent.y - 4, '#FF8FA3');
         } else {
-          ent.vx = Math.sign(dx) * 26;
+          ent.vx = Math.sign(dx) * 62;
           ent.x += ent.vx * dt;
-          ent.y += Math.sign(dy) * 16 * dt;
+          ent.y += Math.sign(dy) * 38 * dt;
         }
       } else {
         ent.x += ent.vx * dt;
-        if (ent.x < 16) { ent.x = 16; ent.vx = Math.abs(ent.vx); }
-        if (ent.x > this.W - 34) { ent.x = this.W - 34; ent.vx = -Math.abs(ent.vx); }
+        if (ent.x < 72) { ent.x = 72; ent.vx = Math.abs(ent.vx); }
+        if (ent.x > this.W - 72 - sz) { ent.x = this.W - 72 - sz; ent.vx = -Math.abs(ent.vx); }
         if (ent.fish.layer !== 'bottom') {
-          ent.y = ent.baseY + Math.sin(this.time * 2.1 + ent.phase) * 3.0;
+          ent.y = ent.baseY + Math.sin(this.time * 2.0 + ent.phase) * 7.5;
         }
       }
 
-      if ((ent.fish.variant === 'chromatic' || ent.fish.variant === 'shiny') && Math.random() < 0.22) {
+      if ((ent.fish.variant === 'chromatic' || ent.fish.variant === 'shiny') && Math.random() < 0.25) {
         this.sparkles.push({
-          x: ent.x + 8, y: ent.y + 5, life: 0.75,
+          x: ent.x + sz * 0.5 + (Math.random() - 0.5) * 18,
+          y: ent.y + sz * 0.5 + (Math.random() - 0.5) * 14,
+          life: 0.8,
           color: ent.fish.variant === 'chromatic' ? `hsl(${(this.time * 180 + ent.x) % 360},95%,78%)` : '#FFF3B0'
         });
       }
     }
 
     for (let i = this.sparkles.length - 1; i >= 0; i--) {
-      this.sparkles[i].y -= 6 * dt;
+      this.sparkles[i].y -= 14 * dt;
       this.sparkles[i].life -= dt;
       if (this.sparkles[i].life <= 0) this.sparkles.splice(i, 1);
     }
     for (let i = this.floatTexts.length - 1; i >= 0; i--) {
-      this.floatTexts[i].y -= 11 * dt;
+      this.floatTexts[i].y -= 24 * dt;
       this.floatTexts[i].life -= dt;
       if (this.floatTexts[i].life <= 0) this.floatTexts.splice(i, 1);
     }
   }
 
-  getPierBackdrop(pal) {
-    if (this.pierBgCache[pal.id]) return this.pierBgCache[pal.id];
-    const c = document.createElement('canvas');
-    c.width = this.W; c.height = this.H;
-    const g = c.getContext('2d');
-    const W = this.W, H = this.H;
+  drawFishSprite(ctx, fish, cx, cy, size, flipLeft = false, phase = 0) {
+    const tpl = SpriteAtlas.FISH_TEMPLATES[fish.speciesId] || SpriteAtlas.FISH_TEMPLATES.clownfish;
+    const cs = SpriteAtlas.cellSize;
+    if (!SpriteAtlas.sheetImg.complete || !SpriteAtlas.sheetImg.naturalWidth) return;
 
-    // 1. Dithered multi-band twilight/dusk/day sky
-    const bands = [
-      [0, 18, pal.skyTop],
-      [18, 38, pal.skyMid],
-      [38, 60, pal.skyLow]
-    ];
-    for (const [y0, y1, col] of bands) {
-      g.fillStyle = col; g.fillRect(0, y0, W, y1 - y0);
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy));
+    const swimPulse = Math.sin(this.time * 5.2 + phase);
+    const sx = (flipLeft ? -1 : 1) * (1 + swimPulse * 0.035);
+    const sy = 1 - swimPulse * 0.035;
+    ctx.rotate(Math.sin(this.time * 2.6 + phase) * 0.045);
+    ctx.scale(sx, sy);
+
+    if (fish.variant === 'shiny') {
+      ctx.filter = 'hue-rotate(135deg) saturate(1.28) brightness(1.06)';
+    } else if (fish.variant === 'chromatic') {
+      const h = Math.round((this.time * 90 + phase * 40) % 360);
+      ctx.filter = `hue-rotate(${h}deg) saturate(1.45) brightness(1.12)`;
     }
-    // Pixel dithering seam between sky bands
-    g.fillStyle = pal.skyMid;
-    for (let x = 0; x < W; x += 2) g.fillRect(x, 17, 1, 1);
-    g.fillStyle = pal.skyLow;
-    for (let x = 1; x < W; x += 2) g.fillRect(x, 37, 1, 1);
-
-    // 2. Fluffy pixel clouds
-    const drawCloud = (cx, cy, w) => {
-      g.fillStyle = pal.cloud;
-      g.fillRect(cx, cy + 4, w, 7);
-      g.fillRect(cx + 4, cy + 1, w - 8, 5);
-      g.fillStyle = pal.cloudHi;
-      g.fillRect(cx + 6, cy, Math.floor(w * 0.45), 3);
-    };
-    drawCloud(52, 16, 48);
-    drawCloud(150, 22, 54);
-    drawCloud(196, 12, 40);
-
-    // 3. Moon or Sun
-    if (pal.id === 'night') {
-      g.fillStyle = '#FFF3B0';
-      g.fillRect(184, 14, 14, 14);
-      g.fillRect(186, 12, 10, 18);
-      g.fillRect(182, 16, 18, 10);
-      // Carve crescent shadow
-      g.fillStyle = pal.skyTop;
-      g.fillRect(181, 12, 10, 12);
-      g.fillRect(183, 14, 9, 10);
-    } else {
-      g.fillStyle = pal.id === 'dusk' ? '#FFD28A' : '#FFF7C2';
-      g.fillRect(184, 16, 14, 14);
-      g.fillRect(186, 14, 10, 18);
-      g.fillRect(182, 18, 18, 10);
-    }
-
-    // 4. Distant misty mountains
-    g.fillStyle = pal.mtnFar;
-    for (let x = 0; x < W; x++) {
-      const h = 14 + Math.round(Math.sin(x * 0.032) * 8 + Math.cos(x * 0.017) * 5);
-      g.fillRect(x, 60 - h, 1, h);
-    }
-    g.fillStyle = pal.mtnNear;
-    for (let x = 0; x < W; x++) {
-      const h = 8 + Math.round(Math.sin(x * 0.048 + 1.2) * 5);
-      g.fillRect(x, 62 - h, 1, h);
-    }
-
-    // 5. Lake water body
-    const wg = g.createLinearGradient(0, 60, 0, H);
-    wg.addColorStop(0, pal.waterTop);
-    wg.addColorStop(1, pal.waterBot);
-    g.fillStyle = wg;
-    g.fillRect(0, 60, W, H - 60);
-
-    // 6. Left curved grassy lakeside bank
-    for (let y = 58; y < H; y++) {
-      const edge = y < 92 ? (116 - (y - 58) * 1.45) : (66 + (y - 92) * 1.05);
-      const ex = Math.max(0, Math.round(edge));
-      g.fillStyle = pal.grassDark;
-      g.fillRect(0, y, ex + 2, 1);
-      g.fillStyle = pal.grass;
-      g.fillRect(0, y, ex, 1);
-    }
-    // Bank flowers & tiny mushrooms
-    for (const [fx, fy, col] of [[18, 118, '#FFF8E8'], [34, 126, '#FFF8E8'], [56, 134, '#FFD6E0'], [78, 130, '#E0535A'], [86, 134, '#E0535A']]) {
-      g.fillStyle = col; g.fillRect(fx, fy, 3, 2);
-      g.fillStyle = '#FFFDF5'; g.fillRect(fx + 1, fy + 2, 1, 2);
-    }
-
-    // 7. Layered cozy pixel trees on left bank
-    const drawTree = (tx, ty, r) => {
-      // Trunk
-      g.fillStyle = '#4A3434'; g.fillRect(tx - 3, ty, 6, 22);
-      g.fillStyle = '#7C5A52'; g.fillRect(tx - 2, ty, 3, 21);
-      // Canopy shadow + mid + highlight
-      const fillBlob = (cx, cy, rad, col) => {
-        g.fillStyle = col;
-        for (let dy = -rad; dy <= rad; dy++) {
-          const span = Math.round(Math.sqrt(Math.max(0, rad * rad - dy * dy)));
-          g.fillRect(cx - span, cy + dy, span * 2, 1);
-        }
-      };
-      fillBlob(tx, ty - 4, r + 1, '#2C3D44');
-      fillBlob(tx, ty - 4, r, pal.treeDark);
-      fillBlob(tx - 2, ty - 6, r - 2, pal.tree);
-      fillBlob(tx - 4, ty - 9, Math.max(4, r - 6), pal.treeHi);
-    };
-    drawTree(22, 48, 18);
-    drawTree(64, 52, 15);
-    drawTree(96, 58, 10);
-
-    // 8. Continuous perspective wooden pier deck + plank seams + pilings
-    for (let i = 0; i < 126; i++) {
-      const f = i / 125;
-      const px = 26 + i;
-      const py = Math.round(112 - f * 26);
-      const deckH = Math.round(18 - f * 5);
-      // Warm lantern-lit plank gradient near left post -> cooler twilight wood toward lake
-      const warm = f < 0.42;
-      g.fillStyle = '#4B3430'; g.fillRect(px, py - 1, 1, deckH + 3);
-      g.fillStyle = warm ? '#C99B74' : '#9E7D6C'; g.fillRect(px, py, 1, deckH);
-      g.fillStyle = warm ? '#E4B88A' : '#B79784'; g.fillRect(px, py, 1, 2);
-      if (i % 9 === 0) {
-        g.fillStyle = '#5D4037'; g.fillRect(px, py, 1, deckH);
-      }
-    }
-    // Wooden support pilings standing in the water
-    for (const [px, py, ph] of [[56, 114, 16], [94, 106, 22], [126, 98, 25], [148, 92, 24]]) {
-      g.fillStyle = '#4A3330'; g.fillRect(px, py, 5, ph);
-      g.fillStyle = '#856458'; g.fillRect(px + 1, py, 2, ph - 1);
-      g.fillStyle = 'rgba(255,255,255,0.40)'; g.fillRect(px - 2, py + ph - 2, 9, 1);
-    }
-    // Wooden bait bucket next to lantern
-    g.fillStyle = '#4A3330'; g.fillRect(10, 104, 10, 10);
-    g.fillStyle = '#96705A'; g.fillRect(11, 105, 8, 8);
-    g.fillStyle = '#C9A48A'; g.fillRect(11, 105, 8, 2);
-
-    // 9. Lantern post on left of pier
-    g.fillStyle = '#4A3330'; g.fillRect(20, 72, 5, 42);
-    g.fillStyle = '#A88268'; g.fillRect(21, 73, 2, 40);
-    g.fillStyle = '#4A3330'; g.fillRect(24, 74, 12, 3);
-    g.fillStyle = '#A88268'; g.fillRect(24, 75, 11, 1);
-    // Hanging lantern housing
-    g.fillStyle = '#4A3330'; g.fillRect(30, 79, 9, 12);
-    g.fillStyle = '#FFE48A'; g.fillRect(31, 81, 7, 8);
-    g.fillStyle = '#FFFCE0'; g.fillRect(33, 83, 3, 4);
-
-    // 10. Foreground right lily pads
-    const drawPad = (lx, ly, r) => {
-      g.fillStyle = '#2B4A4A'; g.fillRect(lx - r, ly - 2, r * 2, 5);
-      g.fillStyle = '#5F8C78'; g.fillRect(lx - r + 1, ly - 1, r * 2 - 2, 3);
-      g.fillStyle = pal.waterBot; g.fillRect(lx + 2, ly, r - 1, 1); // notch
-    };
-    drawPad(196, 126, 8);
-    drawPad(212, 118, 7);
-    drawPad(214, 134, 7);
-
-    this.pierBgCache[pal.id] = c;
-    return c;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      SpriteAtlas.sheetImg,
+      tpl.col * cs, tpl.row * cs, cs, cs,
+      -size / 2, -size / 2, size, size
+    );
+    ctx.restore();
   }
 
   render() {
@@ -900,281 +497,174 @@ class CozyPixelRenderer {
     if (this.viewMode === 'fishing') this.renderFishingScene(ctx);
     else this.renderAquariumScene(ctx);
 
-    // Floating feedback text
-    ctx.font = 'bold 8px monospace';
+    ctx.font = '700 15px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
     for (const ft of this.floatTexts) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
     }
+    ctx.globalAlpha = 1;
   }
 
   renderFishingScene(ctx) {
-    const pal = this.pal;
-    ctx.drawImage(this.getPierBackdrop(pal), 0, 0);
-
-    // Twinkling pixel stars at night
-    if (pal.id === 'night') {
-      const stars = [[104, 10], [122, 18], [142, 8], [164, 14], [218, 10], [228, 26], [92, 24]];
-      stars.forEach(([sx, sy], i) => {
-        const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.time * 3.5 + i * 1.4));
-        ctx.fillStyle = `rgba(255, 250, 220, ${tw.toFixed(2)})`;
-        ctx.fillRect(sx, sy, 1, 1);
-        if (tw > 0.85) { ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3); }
-      });
+    // 1. Studio 16-bit moonlit lakeside pier backdrop
+    ctx.save();
+    ctx.filter = this.timeMode.filter;
+    if (SpriteAtlas.pierImg.complete && SpriteAtlas.pierImg.naturalWidth) {
+      ctx.drawImage(SpriteAtlas.pierImg, 0, 0, this.W, this.H);
+    } else {
+      ctx.fillStyle = '#384674';
+      ctx.fillRect(0, 0, this.W, this.H);
     }
+    ctx.restore();
 
-    // Warm golden radial lantern glow over the pier
-    const lg = ctx.createRadialGradient(34, 86, 3, 34, 86, 36);
-    lg.addColorStop(0, 'rgba(255, 224, 130, 0.46)');
-    lg.addColorStop(0.55, 'rgba(255, 196, 100, 0.16)');
-    lg.addColorStop(1, 'rgba(255, 196, 100, 0)');
+    // 2. Pulsing warm lantern halo
+    const lanternPulse = 0.85 + 0.15 * Math.sin(this.time * 3.2);
+    const lg = ctx.createRadialGradient(170, 190, 8, 170, 190, 88 * lanternPulse);
+    lg.addColorStop(0, 'rgba(255, 224, 130, 0.36)');
+    lg.addColorStop(0.55, 'rgba(255, 194, 96, 0.12)');
+    lg.addColorStop(1, 'rgba(255, 194, 96, 0)');
     ctx.fillStyle = lg;
-    ctx.fillRect(0, 50, 74, 74);
+    ctx.fillRect(70, 95, 200, 190);
 
-    // Shimmering moonlight/sunlight reflection ripples on water
-    for (let i = 0; i < 8; i++) {
-      const ry = 66 + i * 5;
-      const rw = Math.max(8, 34 - i * 3) + Math.round(Math.sin(this.time * 2.8 + i) * 4);
-      const rx = 188 - Math.floor(rw / 2) + Math.round(Math.sin(this.time * 1.7 + i * 1.3) * 3);
-      ctx.fillStyle = pal.reflect;
-      ctx.globalAlpha = 0.55 - i * 0.05;
-      ctx.fillRect(rx, ry, rw, 2);
-    }
-    ctx.globalAlpha = 1;
-
-    // Underwater swimming shadow fish
-    ctx.fillStyle = 'rgba(24, 48, 68, 0.38)';
+    // 3. Underwater swimming fish shadows in the lake
+    ctx.fillStyle = 'rgba(20, 38, 58, 0.34)';
     for (const sh of this.shadows) {
       const sx = Math.round(sh.x), sy = Math.round(sh.y);
-      ctx.fillRect(sx, sy, 8, 3);
-      ctx.fillRect(sx + (sh.vx > 0 ? -2 : 8), sy, 2, 3);
+      ctx.fillRect(sx, sy, 20, 7);
+      ctx.fillRect(sx + (sh.vx > 0 ? -5 : 20), sy - 1, 5, 9);
     }
 
-    // Swaying right foreground cattail reeds
-    const reedSway = Math.round(Math.sin(this.time * 2.2));
-    for (const [rx, rh] of [[226, 26], [231, 32], [236, 22]]) {
-      ctx.fillStyle = '#365854';
-      ctx.fillRect(rx + reedSway, this.H - rh, 2, rh);
-      ctx.fillStyle = '#6E453E';
-      ctx.fillRect(rx + reedSway - 1, this.H - rh + 2, 4, 7);
+    // 4. Studio 16-bit pixel silver-tabby cat angler sitting on the wooden pier
+    const cx = 318, cy = 172 + Math.round(Math.sin(this.time * 2.8) * 1.6);
+    // Subtle soft contact shadow on the wooden pier planks
+    ctx.fillStyle = 'rgba(28, 20, 18, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(cx + 39, cy + 74, 24, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (SpriteAtlas.catImg.complete && SpriteAtlas.catImg.naturalWidth) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(SpriteAtlas.catImg, cx, cy, 78, 78);
     }
 
-    // Cute detailed pixel cat angler sitting on the pier
-    const cx = 116, cy = 76 + (Math.floor(this.time * 2.2) % 2);
-    // Tail wag
-    const tailWag = Math.round(Math.sin(this.time * 3.2));
-    ctx.fillStyle = '#2B2732';
-    ctx.fillRect(cx + 14, cy + 12 + tailWag, 5, 3);
-    ctx.fillRect(cx + 17, cy + 8 + tailWag, 3, 5);
-    // Cat body (cute dark silver-charcoal tabby / black cat with green headphones like competitor!)
-    ctx.fillStyle = '#24222C';
-    ctx.fillRect(cx + 1, cy + 9, 14, 13);
-    ctx.fillRect(cx + 3, cy + 21, 10, 2);
-    // Head + ears
-    ctx.fillRect(cx + 1, cy + 1, 14, 10);
-    ctx.fillRect(cx + 2, cy - 2, 3, 3);
-    ctx.fillRect(cx + 11, cy - 2, 3, 3);
-    // Cute sage-green headphones
-    ctx.fillStyle = '#7DB885';
-    ctx.fillRect(cx + 4, cy - 2, 8, 2);
-    ctx.fillRect(cx - 1, cy + 2, 2, 6);
-    ctx.fillRect(cx + 15, cy + 2, 2, 6);
-    // Bright golden cat eyes
-    ctx.fillStyle = '#F7C948';
-    ctx.fillRect(cx + 4, cy + 5, 3, 3);
-    ctx.fillRect(cx + 10, cy + 5, 3, 3);
-    ctx.fillStyle = '#18161E';
-    ctx.fillRect(cx + 5, cy + 6, 1, 2);
-    ctx.fillRect(cx + 11, cy + 6, 1, 2);
-
-    // Diagonal bamboo fishing rod
-    const rodTipX = cx + 62;
-    const rodTipY = cy - 12 + (this.engine.state === 'BITE' ? Math.round(Math.sin(this.time * 24) * 2) : 0);
-    for (let i = 0; i < 24; i++) {
-      const f = i / 23;
-      const rx = Math.round(cx + 15 + f * (rodTipX - (cx + 15)));
-      const ry = Math.round(cy + 15 + f * (rodTipY - (cy + 15)));
-      ctx.fillStyle = i % 4 === 0 ? '#5C3B22' : '#E3B45A';
-      ctx.fillRect(rx, ry, 2, 2);
+    // 5. Diagonal bamboo fishing rod
+    const rodStartX = cx + 56, rodStartY = cy + 52;
+    const rodTipX = cx + 174;
+    const rodTipY = cy - 18 + (this.engine.state === 'BITE' ? Math.round(Math.sin(this.time * 26) * 5) : 0);
+    for (let i = 0; i < 36; i++) {
+      const f = i / 35;
+      const rx = Math.round(rodStartX + f * (rodTipX - rodStartX));
+      const ry = Math.round(rodStartY + f * (rodTipY - rodStartY));
+      ctx.fillStyle = i % 5 === 0 ? '#5C3B22' : '#E8BA5E';
+      ctx.fillRect(rx, ry, 4, 4);
     }
 
-    // Bobber & fishing line (or caught fish popping up!)
-    const bobX = rodTipX + 16;
+    const bobX = rodTipX + 36;
     const bobY = this.engine.state === 'BITE'
-      ? 96 + (Math.floor(this.time * 18) % 2) * 3
-      : 94 + Math.round(Math.sin(this.time * 3.2));
+      ? 246 + (Math.floor(this.time * 18) % 2) * 7
+      : 242 + Math.round(Math.sin(this.time * 3.2) * 3);
 
     if (this.engine.state === 'CAUGHT_SHOW' && this.engine.lastCaught) {
-      // Radiant halo + popped-up caught pixel fish right above rod tip!
-      const fx = rodTipX - 18, fy = rodTipY - 4 + Math.round(Math.sin(this.time * 6) * 2);
-      const hg = ctx.createRadialGradient(fx + 14, fy + 8, 2, fx + 14, fy + 8, 22);
-      hg.addColorStop(0, 'rgba(255, 245, 195, 0.85)');
-      hg.addColorStop(0.6, 'rgba(180, 228, 255, 0.35)');
+      // Radiant halo + popped-up studio pixel fish!
+      const fx = rodTipX - 36, fy = rodTipY + 12 + Math.round(Math.sin(this.time * 5.5) * 4);
+      const hg = ctx.createRadialGradient(fx, fy, 6, fx, fy, 58);
+      hg.addColorStop(0, 'rgba(255, 245, 195, 0.90)');
+      hg.addColorStop(0.55, 'rgba(180, 228, 255, 0.35)');
       hg.addColorStop(1, 'rgba(180, 228, 255, 0)');
       ctx.fillStyle = hg;
-      ctx.fillRect(fx - 10, fy - 14, 48, 44);
-      const sp = SpriteBaker.getSprites(this.engine.lastCaught.speciesId, this.engine.lastCaught.variant)[Math.floor(this.time * 4) % 2];
-      ctx.drawImage(sp, fx, fy, Math.round(sp.width * 1.4), Math.round(sp.height * 1.4));
+      ctx.beginPath(); ctx.arc(fx, fy, 58, 0, Math.PI * 2); ctx.fill();
+      this.drawFishSprite(ctx, this.engine.lastCaught, fx, fy, 78, false, 0);
     } else {
-      // Curved pixel fishing line
-      ctx.fillStyle = 'rgba(34, 42, 56, 0.72)';
-      for (let i = 0; i <= 18; i++) {
-        const f = i / 18;
-        const lx = Math.round(rodTipX + f * (bobX - rodTipX));
-        const ly = Math.round(rodTipY + f * (bobY - rodTipY) + Math.sin(f * Math.PI) * 3);
-        ctx.fillRect(lx, ly, 1, 1);
-      }
-      // Animated concentric water ripples around bobber
-      const rip = Math.floor((this.time * 8) % 10);
-      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.75 - rip * 0.065).toFixed(2)})`;
-      ctx.lineWidth = 1;
+      // Curved fishing line
+      ctx.strokeStyle = 'rgba(28, 34, 48, 0.78)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(bobX + 1, bobY + 4, 4 + rip, 1.8 + rip * 0.32, 0, 0, Math.PI * 2);
+      ctx.moveTo(rodTipX + 2, rodTipY + 2);
+      ctx.quadraticCurveTo((rodTipX + bobX) / 2 - 4, (rodTipY + bobY) / 2 + 12, bobX + 2, bobY);
+      ctx.stroke();
+
+      // Concentric water ripple rings around bobber
+      const rip = (this.time * 24) % 26;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.78 - rip / 32).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(bobX + 2, bobY + 10, 10 + rip, 4 + rip * 0.32, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Outlined red-white bobber
-      ctx.fillStyle = '#332222'; ctx.fillRect(bobX - 1, bobY - 1, 6, 7);
-      ctx.fillStyle = '#E84A4A'; ctx.fillRect(bobX, bobY, 4, 3);
-      ctx.fillStyle = '#FFFDF5'; ctx.fillRect(bobX, bobY + 3, 4, 2);
+      ctx.fillStyle = '#2B1B1B'; ctx.fillRect(bobX - 3, bobY - 2, 12, 14);
+      ctx.fillStyle = '#EA4C4C'; ctx.fillRect(bobX - 1, bobY, 8, 6);
+      ctx.fillStyle = '#FFFDF5'; ctx.fillRect(bobX - 1, bobY + 6, 8, 4);
     }
 
-    // Drifting golden fireflies
+    // 6. Drifting golden fireflies
     for (const ff of this.fireflies) {
-      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(this.time * 3.2 + ff.phase));
-      const fx = Math.round(ff.x + Math.sin(this.time * 0.9 + ff.phase) * 8);
-      const fy = Math.round(ff.y + Math.cos(this.time * 1.1 + ff.phase) * 5);
+      const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(this.time * 3.0 + ff.phase));
+      const fx = Math.round(ff.x + Math.sin(this.time * 0.9 + ff.phase) * 18);
+      const fy = Math.round(ff.y + Math.cos(this.time * 1.1 + ff.phase) * 12);
       ctx.fillStyle = `rgba(255, 242, 165, ${tw.toFixed(2)})`;
-      ctx.fillRect(fx, fy, 2, 2);
+      ctx.fillRect(fx, fy, 4, 4);
     }
   }
 
   renderAquariumScene(ctx) {
-    const pal = this.pal;
-    const W = this.W, H = this.H;
-
-    // 1. Dreamy pastel water gradient
-    const wg = ctx.createLinearGradient(0, 0, 0, H);
-    wg.addColorStop(0, pal.aqTop);
-    wg.addColorStop(0.55, pal.aqMid);
-    wg.addColorStop(1, pal.aqBot);
-    ctx.fillStyle = wg;
-    ctx.fillRect(0, 0, W, H);
-
-    // 2. Shimmering pastel water surface wave band
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
-    ctx.fillRect(0, 0, W, 14);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
-    for (let x = 0; x < W; x += 16) {
-      const wx = (x + Math.floor(this.time * 6)) % W;
-      ctx.fillRect(wx, 11 + (x % 3), 10, 2);
-    }
-
-    // 3. Diagonal sunlit/moonlit god-rays streaming down
+    // 1. Studio 16-bit pastel aquarium backdrop
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-    for (const rx of [34, 92, 156]) {
-      ctx.beginPath();
-      ctx.moveTo(rx, 14);
-      ctx.lineTo(rx + 24, 14);
-      ctx.lineTo(rx - 14, H - 18);
-      ctx.lineTo(rx - 38, H - 18);
-      ctx.closePath();
-      ctx.fill();
+    ctx.filter = this.timeMode.filter;
+    if (SpriteAtlas.aqImg.complete && SpriteAtlas.aqImg.naturalWidth) {
+      ctx.drawImage(SpriteAtlas.aqImg, 0, 0, this.W, this.H);
+    } else {
+      ctx.fillStyle = '#7385CA';
+      ctx.fillRect(0, 0, this.W, this.H);
     }
     ctx.restore();
 
-    // 4. Curved pastel sand seafloor + pebbles
-    for (let x = 0; x < W; x++) {
-      const sy = Math.round(126 + Math.sin(x * 0.025) * 4);
-      ctx.fillStyle = '#4B3E68'; ctx.fillRect(x, sy - 1, 1, 1);
-      ctx.fillStyle = pal.sandHi; ctx.fillRect(x, sy, 1, 4);
-      ctx.fillStyle = pal.sand; ctx.fillRect(x, sy + 4, 1, H - sy);
-    }
-    // Outlined smooth rounded pebbles
-    const drawPebble = (rx, ry, rw, rh) => {
-      ctx.fillStyle = '#3B3256';
-      ctx.fillRect(rx + 2, ry, rw - 4, rh);
-      ctx.fillRect(rx, ry + 2, rw, rh - 4);
-      ctx.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
-      ctx.fillStyle = '#9EA4CE';
-      ctx.fillRect(rx + 2, ry + 1, rw - 4, rh - 2);
-      ctx.fillRect(rx + 1, ry + 2, rw - 2, rh - 4);
-      ctx.fillStyle = '#C9CFF0';
-      ctx.fillRect(rx + 3, ry + 1, Math.max(4, rw - 8), 2);
-    };
-    for (const [rx, ry, rw, rh] of [[34, 120, 24, 11], [134, 126, 18, 9], [186, 121, 22, 10], [82, 134, 14, 7]]) {
-      drawPebble(rx, ry, rw, rh);
+    // 2. Rising translucent air bubbles
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1.5;
+    for (const b of this.bubbles) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
-    // 5. Two glowing warm crystal clusters on seafloor
-    for (const [cx, cy] of [[68, 122], [174, 124]]) {
-      const cg = ctx.createRadialGradient(cx + 4, cy, 2, cx + 4, cy, 24);
-      cg.addColorStop(0, 'rgba(255, 242, 175, 0.52)');
-      cg.addColorStop(1, 'rgba(255, 242, 175, 0)');
-      ctx.fillStyle = cg; ctx.fillRect(cx - 20, cy - 24, 48, 48);
-      ctx.fillStyle = '#5D4B3A'; ctx.fillRect(cx + 1, cy - 9, 6, 12); ctx.fillRect(cx - 3, cy - 4, 4, 7); ctx.fillRect(cx + 7, cy - 5, 4, 8);
-      ctx.fillStyle = pal.crystal; ctx.fillRect(cx + 2, cy - 8, 4, 10); ctx.fillRect(cx - 2, cy - 3, 3, 5); ctx.fillRect(cx + 7, cy - 4, 3, 6);
-      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(cx + 3, cy - 7, 1, 6);
-    }
-
-    // 6. Swaying outlined kelp & coral fronds on left and right
-    const sway = Math.round(Math.sin(this.time * 2.1) * 2);
-    const drawKelp = (kx, kh) => {
-      for (let y = 0; y < kh; y += 3) {
-        const off = Math.round(sway * (y / kh));
-        ctx.fillStyle = '#2B4058'; ctx.fillRect(kx + off - 1, 134 - y, 6, 4);
-        ctx.fillStyle = pal.kelp; ctx.fillRect(kx + off, 134 - y, 4, 3);
-        ctx.fillStyle = pal.kelpHi; ctx.fillRect(kx + off, 134 - y, 2, 2);
-      }
-    };
-    drawKelp(10, 48); drawKelp(22, 34);
-    drawKelp(214, 40); drawKelp(226, 52);
-
-    // 7. Rising translucent pixel air bubbles
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    for (const b of this.bubbles) ctx.fillRect(Math.round(b.x), Math.round(b.y), b.r, b.r);
-
-    // 8. Golden pixel food pellets
+    // 3. Golden pixel food pellets
     for (const p of this.pellets) {
-      ctx.fillStyle = '#784410'; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4);
-      ctx.fillStyle = '#FCD34D'; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+      ctx.fillStyle = '#784410'; ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 3, 7, 7);
+      ctx.fillStyle = '#FCD34D'; ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 2, 5, 5);
     }
 
-    // 9. Swimming outlined 16-bit sea creatures + radiant glow + pixel crown!
+    // 4. Studio 16-bit swimming sea creatures + radiant aura + floating pixel crown!
     for (const ent of this.swimEntities.values()) {
-      const sprites = SpriteBaker.getSprites(ent.fish.speciesId, ent.fish.variant);
-      const sp = sprites[ent.frame];
-      const sc = ent.fish.jumbo ? 1.2 : 1.0;
-      const dw = Math.round(sp.width * sc), dh = Math.round(sp.height * sc);
-      const dx = Math.round(ent.x), dy = Math.round(ent.y);
+      const tpl = SpriteAtlas.FISH_TEMPLATES[ent.fish.speciesId] || SpriteAtlas.FISH_TEMPLATES.clownfish;
+      const sz = tpl.size * (ent.fish.jumbo ? 1.24 : 1.0);
+      const cx = ent.x + sz * 0.5;
+      const cy = ent.y + sz * 0.5;
 
       if (ent.fish.jumbo || ent.fish.variant !== 'normal') {
-        const ag = ctx.createRadialGradient(dx + dw / 2, dy + dh / 2, 2, dx + dw / 2, dy + dh / 2, Math.max(dw, dh) * 0.9);
-        ag.addColorStop(0, ent.fish.variant === 'chromatic' ? 'rgba(244, 180, 255, 0.45)' : 'rgba(255, 232, 150, 0.42)');
+        const rad = sz * 0.78;
+        const ag = ctx.createRadialGradient(cx, cy, 4, cx, cy, rad);
+        ag.addColorStop(0, ent.fish.variant === 'chromatic' ? 'rgba(244, 180, 255, 0.48)' : 'rgba(255, 232, 150, 0.46)');
         ag.addColorStop(1, 'rgba(255, 232, 150, 0)');
         ctx.fillStyle = ag;
-        ctx.fillRect(dx - dw, dy - dh, dw * 3, dh * 3);
+        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
       }
 
-      ctx.save();
-      ctx.translate(dx, dy);
-      if (ent.vx < 0) {
-        ctx.scale(-1, 1);
-        ctx.drawImage(sp, -dw, 0, dw, dh);
-      } else {
-        ctx.drawImage(sp, 0, 0, dw, dh);
-      }
-      ctx.restore();
+      this.drawFishSprite(ctx, ent.fish, cx, cy, sz, ent.vx < 0, ent.phase);
 
       if (ent.fish.jumbo) {
-        ctx.drawImage(SpriteBaker.crownSprite, dx + Math.floor((dw - 7) / 2), dy - 6);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(SpriteAtlas.crownCanvas, Math.round(cx - 9), Math.round(ent.y - 10), 18, 12);
       }
     }
 
-    // 10. Twinkling sparkles
+    // 5. Twinkling sparkles
     for (const sp of this.sparkles) {
       ctx.fillStyle = sp.color;
-      ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+      ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 4, 4);
     }
   }
 }
@@ -1187,7 +677,7 @@ const canvas = $('pixelCanvas');
 const RARITY_LABELS = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
 
 function syncHud() {
-  const totalDex = Object.keys(SpriteBaker.FISH_TEMPLATES).length * 3;
+  const totalDex = Object.keys(SpriteAtlas.FISH_TEMPLATES).length * 3;
   const shinyCount = engine.inventory.filter(f => f.variant !== 'normal').length;
   $('fishCoins').textContent = engine.coins;
   $('dexCount').textContent = `${engine.discovered.size}/${totalDex}`;
@@ -1199,7 +689,7 @@ function syncHud() {
   $('bagCount').textContent = engine.inventory.length;
   $('rodLvlText').textContent = `竹竿 Lv.${engine.rodLevel}`;
   $('upgradeRodBtn').title = `点击升级鱼竿（需 ${engine.rodLevel * 60} 🐟）`;
-  $('btnTimeMode').textContent = renderer.pal.icon;
+  $('btnTimeMode').textContent = renderer.timeMode.icon;
   $('btnAutoMode').classList.toggle('active', engine.autoMode);
   $('autoModeText').textContent = engine.autoMode ? '挂机中' : '手动钓';
 }
@@ -1216,7 +706,7 @@ function renderInventory() {
 }
 
 function renderDex() {
-  $('dexDrawer').innerHTML = Object.entries(SpriteBaker.FISH_TEMPLATES).map(([id, tpl]) => {
+  $('dexDrawer').innerHTML = Object.entries(SpriteAtlas.FISH_TEMPLATES).map(([id, tpl]) => {
     const gN = engine.discovered.has(`${id}:normal`);
     const gS = engine.discovered.has(`${id}:shiny`);
     const gC = engine.discovered.has(`${id}:chromatic`);
@@ -1247,8 +737,8 @@ function showFishTooltip(ent, clientX, clientY) {
   const tag = ent.fish.variant === 'chromatic' ? ' · ✨炫彩' : ent.fish.variant === 'shiny' ? ' · 🌟异色' : '';
   const crown = ent.fish.jumbo ? ' · 巨无霸 👑' : '';
   tt.textContent = `${ent.fish.name} · ${ent.fish.weightKg} kg${tag}${crown}`;
-  tt.style.left = `${Math.max(70, Math.min(rect.width - 70, clientX - rect.left))}px`;
-  tt.style.top = `${Math.max(44, clientY - rect.top)}px`;
+  tt.style.left = `${Math.max(85, Math.min(rect.width - 85, clientX - rect.left))}px`;
+  tt.style.top = `${Math.max(46, clientY - rect.top)}px`;
   tt.hidden = false;
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { tt.hidden = true; }, 2600);
@@ -1257,7 +747,7 @@ function showFishTooltip(ent, clientX, clientY) {
 const engine = new FishingEngine((ev) => {
   syncHud();
   if (ev.type === 'KEY_BOOST') {
-    renderer.addFloatText('-0.4s', 124, 62, '#FFF3B0');
+    renderer.addFloatText('-0.4s', 352, 152, '#FFF3B0');
   } else if (ev.type === 'BITE_START') {
     $('biteCard').hidden = renderer.viewMode !== 'fishing';
     $('centerStatusChip').hidden = true;
@@ -1282,7 +772,7 @@ const engine = new FishingEngine((ev) => {
     if (ev.earned > 0) {
       $('walletBadge').classList.add('bump');
       setTimeout(() => $('walletBadge').classList.remove('bump'), 180);
-      renderer.addFloatText(`+${ev.earned}🐟`, 108, 54, '#FFE58A');
+      renderer.addFloatText(`+${ev.earned}🐟`, 320, 128, '#FFE58A');
     }
     renderInventory();
   } else if (ev.type === 'TANK_CHANGED') {
@@ -1290,7 +780,7 @@ const engine = new FishingEngine((ev) => {
   }
 });
 
-const renderer = new CozyPixelRenderer(canvas, engine);
+const renderer = new StudioPixelRenderer(canvas, engine);
 syncHud();
 renderInventory();
 renderDex();
@@ -1324,7 +814,7 @@ $('inventoryDrawer').addEventListener('click', e => {
 });
 
 $('btnTimeMode').addEventListener('click', () => {
-  engine.timeModeIdx = (engine.timeModeIdx + 1) % renderer.palettes.length;
+  engine.timeModeIdx = (engine.timeModeIdx + 1) % renderer.timeModes.length;
   engine.save();
   syncHud();
 });
@@ -1333,13 +823,13 @@ $('btnAutoMode').addEventListener('click', () => {
   engine.save();
   syncHud();
 });
-$('feedBtn').addEventListener('click', () => renderer.spawnFood(120, 20));
+$('feedBtn').addEventListener('click', () => renderer.spawnFood(320, 56));
 $('sellCommonBtn').addEventListener('click', () => engine.sellCommonNormalFish());
 $('upgradeRodBtn').addEventListener('click', () => {
   if (!engine.upgradeRod()) {
-    renderer.addFloatText(`需${engine.rodLevel * 60}🐟`, 92, 46, '#FFD2D2');
+    renderer.addFloatText(`需${engine.rodLevel * 60}🐟`, 300, 120, '#FFD2D2');
   } else {
-    renderer.addFloatText(`竹竿 Lv.${engine.rodLevel}!`, 92, 46, '#FFE58A');
+    renderer.addFloatText(`竹竿 Lv.${engine.rodLevel}!`, 300, 120, '#FFE58A');
   }
 });
 
