@@ -3695,54 +3695,60 @@ let wizardHaloRing = null;
           sideG.add(st);
         }
       } else {
-        // Plump volumetric 3D sculpted layered angel wings (NOT flat slabs!) + soft golden halo aura + twinkling stars
-        const plumeGeo = new THREE.SphereGeometry(0.18, 16, 12);
-        // 5 overlapping volumetric 3D primary feathers fanning upward & outward with natural 3D camber
+        // Cute chubby 3-lobe chibi 3D angel wings (clean soft silhouette, fewer scallops) + dreamy pastel iridescent aurora shimmer
+        const plumeGeo = new THREE.SphereGeometry(0.20, 18, 14);
+        const rimSoft = back('#8a7288');
+        const iridPink = flatD('#ffe3f3', { transparent: true, opacity: 0.72, depthWrite: false });
+        const iridAqua = flatD('#d8f4ff', { transparent: true, opacity: 0.68, depthWrite: false });
+        const iridLav = flatD('#e8dcff', { transparent: true, opacity: 0.66, depthWrite: false });
+        // 3 clean, plump, chubby rounded wing lobes (upper big puff, middle cute puff, lower soft puff)
         const primaryFeathers = [
-          [0.44, 0.30,  0.00, 1.95, 0.54, 0.42,  0.52, wMat],
-          [0.48, 0.14, -0.02, 1.82, 0.52, 0.40,  0.22, wMat],
-          [0.44, -0.02, -0.03, 1.56, 0.50, 0.38, -0.05, wMat],
-          [0.36, -0.15, -0.04, 1.24, 0.48, 0.36, -0.30, wCream],
-          [0.24, -0.24, -0.04, 0.92, 0.45, 0.34, -0.52, wCream],
+          [0.42, 0.24,  0.01, 1.78, 0.76, 0.54,  0.44, wMat],
+          [0.44, 0.02, -0.01, 1.48, 0.68, 0.50,  0.04, wMat],
+          [0.28, -0.16, -0.02, 1.06, 0.60, 0.46, -0.36, wCream],
         ];
         for (const [fx, fy, fz, sx, sy, sz, rz, mat] of primaryFeathers) {
           const fm = new THREE.Mesh(plumeGeo, mat);
           fm.position.set(fx, fy, fz); fm.scale.set(sx, sy, sz); fm.rotation.z = rz; fm.renderOrder = 5;
-          const fr = new THREE.Mesh(plumeGeo, wRim);
-          fr.position.copy(fm.position); fr.scale.set(sx * 1.09, sy * 1.16, sz * 1.18); fr.rotation.z = rz; fr.renderOrder = 3;
+          const fr = new THREE.Mesh(plumeGeo, rimSoft);
+          fr.position.copy(fm.position); fr.scale.set(sx * 1.07, sy * 1.11, sz * 1.14); fr.rotation.z = rz; fr.renderOrder = 3;
           sideG.add(fm, fr);
         }
-        // 3 raised plump upper covert feathers + soft rounded wing shoulder puff for lush 3D volume
-        const covertFeathers = [
-          [0.24, 0.16, 0.055, 1.18, 0.52, 0.44, 0.42],
-          [0.26, 0.03, 0.052, 1.06, 0.48, 0.42, 0.12],
-          [0.22, -0.09, 0.046, 0.88, 0.44, 0.40, -0.18],
-        ];
-        for (const [fx, fy, fz, sx, sy, sz, rz] of covertFeathers) {
-          const cm = new THREE.Mesh(plumeGeo, wMat);
-          cm.position.set(fx, fy, fz); cm.scale.set(sx, sy, sz); cm.rotation.z = rz; cm.renderOrder = 6;
-          sideG.add(cm);
-        }
-        // Soft warm golden halo aura glowing softly behind the wing
-        const aura = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), new THREE.MeshBasicMaterial({
-          color: '#ffe9a8', transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide
-        }));
-        aura.position.set(0.42, 0.10, -0.09); aura.scale.set(1.25, 0.95, 1); aura.renderOrder = 2;
+        // Soft plump inner shoulder puff unifying the 3 lobes into a smooth cute pillowy contour
+        const cushion = new THREE.Mesh(plumeGeo, wMat);
+        cushion.position.set(0.24, 0.08, 0.048); cushion.scale.set(1.18, 0.88, 0.54); cushion.rotation.z = 0.24; cushion.renderOrder = 6;
+        sideG.add(cushion);
+        // Subtle pearlescent iridescent sheen layers hugging the chubby feather tips (pink → lavender → aqua)
+        const sheen1 = new THREE.Mesh(plumeGeo, iridPink);
+        sheen1.position.set(0.54, 0.28, 0.042); sheen1.scale.set(0.92, 0.42, 0.26); sheen1.rotation.z = 0.46; sheen1.renderOrder = 7;
+        const sheen2 = new THREE.Mesh(plumeGeo, iridAqua);
+        sheen2.position.set(0.52, 0.02, 0.036); sheen2.scale.set(0.76, 0.36, 0.24); sheen2.rotation.z = 0.05; sheen2.renderOrder = 7;
+        const sheen3 = new THREE.Mesh(plumeGeo, iridLav);
+        sheen3.position.set(0.34, -0.16, 0.030); sheen3.scale.set(0.56, 0.30, 0.22); sheen3.rotation.z = -0.34; sheen3.renderOrder = 7;
+        sideG.add(sheen1, sheen2, sheen3);
+        // Animated dreamy iridescent aurora halo behind the wing
+        const auraMat = new THREE.MeshBasicMaterial({
+          color: '#ffdff6', transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide
+        });
+        const aura = new THREE.Mesh(new THREE.CircleGeometry(0.48, 32), auraMat);
+        aura.position.set(0.42, 0.08, -0.09); aura.scale.set(1.22, 0.94, 1); aura.renderOrder = 2;
         sideG.add(aura);
-        // Golden shoulder teardrop gem
-        const rootGem = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 10), wSub);
-        rootGem.position.set(0.07, -0.02, 0.078); rootGem.scale.set(0.95, 1.05, 0.62); rootGem.renderOrder = 7;
-        const rootGemR = new THREE.Mesh(new THREE.SphereGeometry(0.098, 12, 10), back('#7a5b14'));
+        wg.userData.iridMats = wg.userData.iridMats || [];
+        wg.userData.iridMats.push({ mat: auraMat, offset: 0.82 }, { mat: iridPink, offset: 0.90 }, { mat: iridAqua, offset: 0.54 }, { mat: iridLav, offset: 0.72 });
+        // Cute golden-pearl shoulder bead
+        const rootGem = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 10), wSub);
+        rootGem.position.set(0.08, -0.01, 0.082); rootGem.scale.set(0.95, 1.02, 0.58); rootGem.renderOrder = 7;
+        const rootGemR = new THREE.Mesh(new THREE.SphereGeometry(0.092, 12, 10), back('#8a6a32'));
         rootGemR.position.copy(rootGem.position); rootGemR.scale.copy(rootGem.scale); rootGemR.renderOrder = 4;
         sideG.add(rootGem, rootGemR);
-        // Floating golden & pearl 4-point wingtip starlights
-        for (const [sx, sy, sz, sr, mat] of [
-          [0.78, 0.36, 0.04, 0.088, wSub],
-          [0.58, 0.48, 0.02, 0.056, wWhite],
-          [0.82, -0.08, -0.02, 0.058, wSub],
-          [0.44, -0.34, 0.00, 0.048, wWhite]
+        // Floating pastel iridescent + golden 4-point wingtip starlights
+        for (const [sx, sy, sz, sr, col] of [
+          [0.76, 0.34, 0.05, 0.085, '#ffe885'],
+          [0.56, 0.44, 0.03, 0.056, '#ffd2f2'],
+          [0.76, -0.06, -0.01, 0.058, '#b8f2ff'],
+          [0.42, -0.30, 0.02, 0.048, '#e2ccff']
         ]) {
-          const st = makeStar4(sr, mat, 8);
+          const st = makeStar4(sr, flatD(col, { transparent: true, opacity: 0.95, depthWrite: false }), 8);
           st.position.set(sx, sy, sz);
           wg.userData.sparkles.push({ mesh: st, baseX: sx, baseY: sy, phase: sx * 4.2 + sy * 5.1 + s });
           sideG.add(st);
@@ -6676,6 +6682,12 @@ function frame() {
         item.mesh.rotation.z = Math.sin(t / 480 + item.phase) * 0.35;
         item.mesh.position.y = item.baseY + Math.sin(t / 520 + item.phase) * 0.042;
       });
+      if (activeWing.userData.iridMats) {
+        for (const entry of activeWing.userData.iridMats) {
+          const h = (((t * 0.00016) + entry.offset) % 1 + 1) % 1;
+          entry.mat.color.setHSL(h, 0.82, 0.88);
+        }
+      }
     }
   }
   if (manualPreviewView && !reduceMotion) {
