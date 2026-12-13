@@ -116,6 +116,31 @@ html, body {
 }
 .wd-preset-item .acts { display: flex; gap: 6px; }
 
+.wd-preview {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+  padding: 24px; background: rgba(26, 23, 20, .52); backdrop-filter: blur(5px);
+}
+.wd-preview[hidden] { display: none; }
+.wd-preview-card {
+  width: min(480px, 100%); overflow: hidden; border: 1px solid #e5dbc8; border-radius: 20px;
+  background: #faf7f0; box-shadow: 0 24px 72px rgba(24, 20, 14, .3);
+}
+.wd-preview-head, .wd-preview-foot { min-height: 64px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.wd-preview-head { border-bottom: 1px solid #e9e0d2; }
+.wd-preview-head > div { display: flex; align-items: center; gap: 12px; }
+.wd-preview-head > div > span { font-size: 30px; }
+.wd-preview-head strong, .wd-preview-head small { display: block; }
+.wd-preview-head small, .wd-preview-foot > span { margin-top: 3px; color: #776e60; font-size: 12px; }
+#wd-preview-close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #eee8dd; font-size: 21px; cursor: pointer; }
+.wd-preview-stage { position: relative; height: 320px; overflow: hidden; cursor: grab; background: radial-gradient(ellipse at 50% 45%, #fffdf8, #e9e0d2); }
+.wd-preview-stage:active { cursor: grabbing; }
+.wd-preview-stage canvas { display: block; width: 100%; height: 100%; }
+.wd-preview-hint { position: absolute; left: 50%; bottom: 12px; z-index: 1; transform: translateX(-50%); color: #847969; font-size: 11px; pointer-events: none; }
+.wd-preview-foot { border-top: 1px solid #e9e0d2; }
+.wd-preview-actions { display: flex; align-items: center; gap: 8px; }
+.wd-preview-actions button { min-width: 84px; }
+.wd-preview-actions button:disabled { opacity: .55; cursor: default; }
+
 /* Floating Try-on Dock */
 .wd-tryon-dock {
   position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);

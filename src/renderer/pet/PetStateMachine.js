@@ -597,8 +597,9 @@ export class PetStateMachine {
       || this.leftPaw.timer || this.rightPaw.timer || this.lean > 0.08 || now < this.wakeUntil
       || (now >= this.nextBlink && now < this.nextBlink + 190 && !this.sleeping)
       || this.effects.floatingLetters.length || (this.effects.mouseClicks?.length ?? 0) || now - this.lastVisual < 135;
-    if (this.prefs.powerSave) return active ? 28 : 60;
-    return active ? 15 : 30;
+    if (this.prefs.powerSave) return active ? 1000 / 30 : 1000 / 15;
+    if (this.prefs.idleFpsThrottle === false) return 1000 / 60;
+    return active ? 1000 / 60 : 1000 / 30;
   }
   slowBlink() {
     this.sleeping = false;

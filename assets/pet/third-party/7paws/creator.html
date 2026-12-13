@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>毛桃创作台 · MAOTAO DESK</title>
+<link rel="stylesheet" href="creator.css">
+</head>
+<body>
+<header>
+<button id="exit" title="返回" aria-label="返回"><svg viewBox="0 0 32 32" width="30" height="30"><path fill="#201e1b" d="M3 21 5 5Q6 2 13 9Q16 8 19 9Q27 2 27 6L29 20C29 32 3 32 3 21Z"/><g fill="#ffcd84"><ellipse cx="11" cy="18" rx="2" ry="3"/><ellipse cx="21" cy="18" rx="2" ry="3"/></g></svg><b>毛桃创作台</b></button>
+<nav><button data-mode="pet">小猫</button><button data-mode="keyboard">键盘</button></nav>
+<div class="space"></div>
+<button id="plaza">逛广场</button>
+<button id="library">我的作品</button>
+<button id="files">文件 ▾</button>
+<button class="primary" id="apply">应用方案 ↗</button>
+</header>
+<main>
+<section id="preview">
+<div id="stage"></div>
+<div class="caption"><i></i><strong id="name"></strong><span id="detail"></span></div>
+<div id="zoom"><button data-scale="-1" aria-label="缩小">−</button><button id="percent" title="重置视角">100%</button><button data-scale="1" aria-label="放大">＋</button></div>
+<div id="dock">
+<div id="backdrops"><button aria-label="亚麻" data-bg="linen"></button><button aria-label="纯白" data-bg="white"></button><button aria-label="深色" data-bg="dark"></button><button aria-label="透明" data-bg="grid"></button></div>
+<button data-angle="0">正面</button><button data-angle="1">左 45°</button><button data-angle="2">俯视</button><button data-angle="3">侧面</button><button data-angle="4">背面</button><button data-angle="5" title="查看脚底肉垫">爪垫</button><button id="rotate">旋转</button><button id="type">模拟打字</button>
+</div>
+<output role="status"></output>
+</section>
+<aside id="rail" aria-label="工具分类"></aside>
+<section id="panel">
+<div class="row title"><strong id="title"></strong><div class="space"></div><button id="undo" title="撤销" aria-label="撤销">↶</button><button id="redo" title="重做" aria-label="重做">↷</button></div>
+<div id="tools"></div>
+</section>
+</main>
+<dialog><div class="row"><strong id="dialogtitle"></strong><button id="close">关闭 ×</button></div><div id="content"></div></dialog>
+<input hidden type="file" accept=".json" id="file"><input hidden type="file" accept="image/*" id="photo">
+<script src="three.min.js"></script><script src="design-engine.js"></script><script src="7paws.js"></script><script src="plaza-data.js"></script><script src="soft-brush.js"></script><script src="uv-board.js"></script><script src="creator.js"></script>
+</body></html>

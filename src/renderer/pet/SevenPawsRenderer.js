@@ -51,9 +51,17 @@ export class SevenPawsRenderer {
     this.currentCoat = preferences.coat || 'maotao';
     this.setPreferences(preferences);
     this.initialized = true;
+    this.createdLook = window.MaoDesign?.bind(this.api, () => this.setPreferences(this.preferences));
   }
 
   setPreferences(preferences) {
+    // A direct appearance edit in the native panel takes precedence over a saved design.
+    if (this.createdLook?.active && ['coat', 'furLength', 'eyeColor', 'eyeStyle', 'accessory', 'keyboardStyle',
+      'numpad', 'keyboardNeon', 'customCat', 'keyboardCustom'].some(k =>
+        JSON.stringify(preferences[k]) !== JSON.stringify(this.preferences[k]))) {
+      localStorage.removeItem(window.MaoDesign.key);
+      this.createdLook.clear();
+    }
     const nextCoat = preferences.coat || 'maotao';
     const coatChanged = this.initialized && nextCoat !== this.currentCoat;
     this.currentCoat = nextCoat;
@@ -105,6 +113,7 @@ export class SevenPawsRenderer {
       style: preferences.gamepadStyle || 'cream',
       deadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
     });
+    this.createdLook?.refresh();
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
   }

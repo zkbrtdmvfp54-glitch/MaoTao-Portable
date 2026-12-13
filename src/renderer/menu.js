@@ -1,3 +1,5 @@
+import { createUpdateChecker } from './update-checker.js';
+
 const api = window.maotao;
 
 const COATS = [
@@ -20,11 +22,22 @@ const COATS = [
 ];
 
 let currentState = null;
+let draggingScale = false;
+let updateChecker = null;
+let updateModalOpen = false;
 
 const $ = id => document.getElementById(id);
 
 function setPref(key, value) {
   api?.menuCommand?.({ type: 'set', key, value });
+}
+
+function renderScale(percent) {
+  $('quick-scale').value = percent;
+  $('quick-scale-value').value = `${percent}%`;
+  document.querySelectorAll('#seg-scale button').forEach(btn => {
+    btn.classList.toggle('active', Math.round(Number(btn.dataset.scale) * 100) === percent);
+  });
 }
 
 function fmtTime(sec) {
@@ -56,6 +69,18 @@ function render(state) {
   const stats = state.stats || { keys: 0, clicks: 0 };
   const w = state.wardrobe || { fish: 0, keyProgress: 0 };
   const pomo = state.pomodoro || { phase: 'idle', paused: false, remainingSec: (p.focusMinutes || 25) * 60 };
+  if (!updateChecker && typeof state.version === 'string') {
+    updateChecker = createUpdateChecker({
+      localVersion: state.version,
+      initialState: state.updateNotice,
+      persist: value => api?.setUpdateNotice?.(value),
+      openExternal: url => api?.openExternalUrl?.(url),
+      onChange: renderUpdateNotice
+    });
+    renderUpdateNotice();
+  } else if (updateChecker && state.updateNotice) {
+    updateChecker.updateStoredState(state.updateNotice);
+  }
 
   const coatInfo = COATS.find(c => c.id === p.coat) || COATS[0];
   $('pet-name').textContent = coatInfo.name;
@@ -87,11 +112,7 @@ function render(state) {
   const pct = Math.min(100, Math.round(((w.keyProgress || 0) % 100)));
   $('fish-progress-bar').style.width = `${Math.max(8, pct)}%`;
 
-  // Scale segment
-  const sc = Number(p.scale || 1);
-  document.querySelectorAll('#seg-scale button').forEach(btn => {
-    btn.classList.toggle('active', Math.abs(Number(btn.dataset.scale) - sc) < 0.06);
-  });
+  if (!draggingScale) renderScale(Math.round((p.scale ?? 1) * 100));
 
   // Peripheral mode segment
   const mode = !p.keyboard ? 'cat' : p.gamepadMode === 'gamepad' ? 'gamepad' : 'kb65';
@@ -112,6 +133,117 @@ function render(state) {
   $('pill-through').classList.toggle('active', Boolean(p.clickThrough));
   $('pill-privacy').classList.toggle('active', Boolean(p.privacyMode));
   $('pill-auto-edge-snap').classList.toggle('active', p.autoEdgeSnap !== false);
+}
+
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value || '';
+}
+
+function formatCheckedAt(value) {
+  const date = new Date(value || '');
+  return Number.isNaN(date.getTime()) ? '' : `上次检查：${date.toLocaleString('zh-CN', { hour12: false })}`;
+}
+
+function renderUpdateNotice(snapshot = updateChecker?.snapshot()) {
+  if (!snapshot) return;
+  const button = $('btn-update');
+  button.disabled = Boolean(snapshot.checking);
+  button.classList.toggle('is-checking', Boolean(snapshot.checking));
+  button.classList.toggle('has-update', Boolean(snapshot.showDot));
+  button.title = snapshot.checking
+    ? `正在检查更新 · 当前版本 v${snapshot.localVersion}`
+    : `当前版本 v${snapshot.localVersion} · 点击检查更新`;
+  button.setAttribute('aria-label', button.title);
+
+  if (!updateModalOpen) return;
+  const release = snapshot.latest;
+  const hasNewer = Boolean(snapshot.updateAvailable && release);
+  const releaseCard = $('update-release');
+  releaseCard.hidden = !hasNewer || snapshot.status === 'checking';
+  if (hasNewer) {
+    setText('update-current-version', `v${snapshot.localVersion}`);
+    setText('update-latest-version', `v${release.version}`);
+    setText('update-release-date', release.releaseDate ? `发布日期 ${release.releaseDate}` : '');
+    setText('update-release-title', release.title);
+    const list = $('update-highlights');
+    list.replaceChildren(...release.highlights.map(item => {
+      const li = document.createElement('li');
+      li.textContent = item;
+      return li;
+    }));
+    if (!release.highlights.length) {
+      const li = document.createElement('li');
+      li.textContent = '查看官网了解本次更新内容。';
+      list.append(li);
+    }
+  }
+
+  const checkedText = formatCheckedAt(snapshot.lastCheckedAt);
+  $('update-last-checked').hidden = !checkedText;
+  setText('update-last-checked', checkedText);
+  const actions = $('update-actions');
+  actions.replaceChildren();
+  const addAction = (label, className, handler, disabled = false) => {
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = className;
+    action.textContent = label;
+    action.disabled = disabled;
+    action.addEventListener('click', handler);
+    actions.append(action);
+  };
+  const checkAgain = () => { void updateChecker.check({ manual: true }); };
+  const visitOfficial = async () => {
+    if (!await updateChecker.openOfficial()) setText('update-message', '无法打开系统浏览器，请稍后再试。');
+  };
+  const openDownload = async () => {
+    if (!await updateChecker.openDownload()) setText('update-message', '无法打开系统浏览器，请稍后再试。');
+  };
+  const ignored = hasNewer && snapshot.ignoredVersion === release.version && !release.forceNotice;
+
+  if (snapshot.status === 'checking') {
+    setText('update-title', '正在检查更新');
+    setText('update-message', '正在连接官网，通常只需几秒。');
+  } else if (snapshot.status === 'offline') {
+    setText('update-title', '暂时无法连接官网');
+    setText('update-message', '网络暂时不可用，可以稍后重试或直接访问官网。');
+    addAction('直接打开官网', 'primary', visitOfficial);
+    addAction('重新检查', 'secondary', checkAgain);
+  } else if (hasNewer) {
+    setText('update-title', '发现新版本');
+    setText('update-message', `当前版本 v${snapshot.localVersion} → 最新版本 v${release.version}`);
+    addAction('前往官网查看/下载', 'primary', openDownload);
+    if (release.forceNotice) return;
+    addAction(ignored ? '已忽略此版本' : '忽略此版本', 'secondary', () => {
+      if (ignored) return;
+      void updateChecker.ignoreLatest();
+    }, ignored);
+  } else if (snapshot.status === 'current') {
+    setText('update-title', '已是最新版本');
+    setText('update-message', `当前版本 v${snapshot.localVersion} 已是最新版。`);
+    addAction('重新检查', 'primary', checkAgain);
+    addAction('访问官网', 'secondary', visitOfficial);
+  } else {
+    setText('update-title', '检查更新');
+    setText('update-message', `当前版本 v${snapshot.localVersion}。你可以检查新版本，或访问官网。`);
+    addAction('检查更新', 'primary', checkAgain);
+    addAction('访问官网', 'secondary', visitOfficial);
+  }
+}
+
+function openUpdateModal() {
+  if (!updateChecker) return;
+  updateModalOpen = true;
+  $('update-modal').hidden = false;
+  renderUpdateNotice();
+  $('btn-close-update').focus();
+  void updateChecker.check({ manual: true });
+}
+
+function closeUpdateModal() {
+  updateModalOpen = false;
+  $('update-modal').hidden = true;
 }
 
 function bindEvents() {
@@ -167,9 +299,26 @@ function bindEvents() {
   // Companion toggle
   $('chk-companion').addEventListener('change', e => setPref('companionEnabled', e.target.checked));
 
-  // Scale segmented
+  const scaleSlider = $('quick-scale');
+  scaleSlider.addEventListener('input', () => {
+    draggingScale = true;
+    renderScale(scaleSlider.valueAsNumber);
+  });
+  scaleSlider.addEventListener('change', () => {
+    draggingScale = false;
+    setPref('scale', scaleSlider.valueAsNumber / 100);
+  });
+  scaleSlider.addEventListener('blur', () => {
+    if (!draggingScale) return;
+    draggingScale = false;
+    renderScale(Math.round((currentState?.prefs?.scale ?? 1) * 100));
+  });
   document.querySelectorAll('#seg-scale button').forEach(btn => {
-    btn.addEventListener('click', () => setPref('scale', Number(btn.dataset.scale)));
+    btn.addEventListener('click', () => {
+      const scale = Number(btn.dataset.scale);
+      renderScale(Math.round(scale * 100));
+      setPref('scale', scale);
+    });
   });
 
   // Mode segmented
@@ -221,12 +370,23 @@ function bindEvents() {
     if (e.target === donateModal) donateModal.hidden = true;
   });
 
+  const updateModal = $('update-modal');
+  $('btn-update').addEventListener('click', openUpdateModal);
+  $('btn-close-update').addEventListener('click', closeUpdateModal);
+  updateModal.addEventListener('click', e => {
+    if (e.target === updateModal) closeUpdateModal();
+  });
+
   // Quit
   $('btn-quit').addEventListener('click', () => api?.closeMenu?.());
 
   // Escape closes popover
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (!$('update-modal').hidden) {
+      closeUpdateModal();
+      return;
+    }
     if (!$('donate-modal').hidden) {
       $('donate-modal').hidden = true;
       return;

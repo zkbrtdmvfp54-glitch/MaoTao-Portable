@@ -5,11 +5,21 @@
 
   function on(channel, callback) {
     if (typeof callback !== 'function') return;
-    listen(channel, event => callback(event.payload));
+    return listen(channel, event => callback(event.payload));
   }
 
   window.maotao = Object.freeze({
+    notifyReady: () => { invoke('pet_ready').catch(() => {}); },
+    snowScreen: enabled => invoke('pet_snow_screen', { enabled }),
     getPreferences: () => invoke('pet_get_preferences'),
+    getPetLayout: () => invoke('pet_get_layout'),
+    onPetLayout: callback => on('pet:layout', callback),
+    reportViewport: (key, snowEnabled, rect) => {
+      if (typeof key !== 'string' || !rect) return Promise.resolve(null);
+      const { x, y, width, height } = rect;
+      if (![x, y, width, height].every(Number.isFinite)) return Promise.resolve(null);
+      return invoke('pet_report_viewport', { key, snowEnabled, x, y, width, height }).catch(() => null);
+    },
     setHitMask: bytes => {
       if (bytes instanceof Uint8Array && bytes.length === 8925) {
         invoke('pet_set_mask', { mask: Array.from(bytes) }).catch(() => {});
@@ -22,7 +32,7 @@
     },
     dragStartFromEdgePeek: () => { invoke('pet_drag_start_from_edge_peek').catch(() => {}); },
     edgePeekPress: held => { invoke('pet_edge_peek_press', { held: Boolean(held) }).catch(() => {}); },
-    dragEnd: () => { invoke('pet_drag_end').catch(() => {}); },
+    dragEnd: span => { invoke('pet_drag_end', { span }).catch(() => {}); },
     exitEdgePeek: () => { invoke('pet_exit_edge_peek').catch(() => {}); },
     openMenu: () => { invoke('pet_open_menu').catch(() => {}); },
     count: kind => {
@@ -37,6 +47,8 @@
       }
     },
     getMenuState: () => invoke('menu_get_state'),
+    setUpdateNotice: state => invoke('menu_set_update_notice', { state }),
+    openExternalUrl: url => invoke('open_external_url', { url: String(url || '') }),
     setAutostart: enabled => invoke('menu_set_autostart', { enabled: Boolean(enabled) }),
     onMenuState: callback => on('menu:state', callback),
     menuCommand: cmd => {
@@ -57,6 +69,7 @@
     updateStudioPreview: payload => invoke('studio_preview_update', { payload }),
     updateStudioPaint: (slot, dataUrl) => invoke('studio_preview_paint', { slot, dataUrl }),
     setStudioPreviewHideFur: hidden => invoke('studio_preview_hide_fur', { hidden: Boolean(hidden) }),
+    onStudioPreviewVisible: callback => on('studio-preview:visible', callback),
     onStudioPreviewUpdate: callback => on('studio-preview:update', callback),
     onStudioPreviewPaint: callback => on('studio-preview:paint', callback),
     onStudioPreviewHideFur: callback => on('studio-preview:hide-fur', callback),

@@ -10,9 +10,11 @@ const MASK_HEIGHT = 85;
 const sizes = { small: 0.76, medium: 1, large: 1.26 };
 
 function fitPosition(bounds, work) {
+  const left = work.x - Math.floor(bounds.width / 2);
+  const top = work.y - Math.floor(bounds.height / 2);
   return {
-    x: Math.max(work.x, Math.min(bounds.x, work.x + work.width - bounds.width)),
-    y: Math.max(work.y, Math.min(bounds.y, work.y + work.height - bounds.height)),
+    x: Math.round(Math.max(left, Math.min(bounds.x, left + work.width))),
+    y: Math.round(Math.max(top, Math.min(bounds.y, top + work.height))),
     width: bounds.width,
     height: bounds.height
   };
@@ -52,7 +54,8 @@ class PetWindow {
       else onQuit();
     });
     this.win.on('blur', () => this.endDrag());
-    this.win.on('hide', () => this.endDrag());
+    this.win.on('hide', () => { this.snow?.hide(); this.endDrag(); });
+    this.win.on('closed', () => this.snowScreen(false));
     this.win.on('closed', () => clearInterval(this.timer));
     this.win.loadURL('maotao://app/src/renderer/index.html');
     this.timer = setInterval(() => this.pollMouse(), 16);
@@ -64,7 +67,9 @@ class PetWindow {
   place(mode) {
     if (this.edgePeek) this.exitEdgePeek();
     const saved = this.store.prefs.position;
-    const viewport = viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
+    const viewport = !this.store.prefs.keyboard && this.store.prefs.companionEnabled
+      ? { x: 126, y: 38, width: 226, height: 228 }
+      : viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
     this.viewport = viewport;
     const rawScale = Number.isFinite(this.store.prefs.scale) ? this.store.prefs.scale : (sizes[this.store.prefs.size] || 1);
     const requestedScale = rawScale * (this.store.prefs.keyboard ? KEYBOARD_WINDOW_SCALE : 1);
@@ -127,6 +132,36 @@ class PetWindow {
   sceneOrigin() {
     return sceneOriginFromWindow(this.win.getBounds(), this.viewport || viewportFor(this.store.prefs.keyboard));
   }
+  snowScreen(enabled) {
+    if (!enabled) {
+      this.snow?.destroy();
+      this.snow = null;
+      return null;
+    }
+    if (!this.win.isVisible() || this.win.isMinimized()) {
+      this.snow?.hide();
+      return null;
+    }
+    const pet = this.win.getContentBounds();
+    const area = screen.getDisplayMatching(pet).bounds;
+    if (!this.snow || this.snow.isDestroyed()) {
+      const win = new BrowserWindow({
+        ...area, show: false, transparent: true, frame: false, hasShadow: false,
+        resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
+        enableLargerThanScreen: true, backgroundColor: '#00000000',
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      });
+      restrictContents(win);
+      win.setIgnoreMouseEvents(true);
+      this.snow = win;
+      win.once('closed', () => { if (this.snow === win) this.snow = null; });
+      win.loadURL('maotao://app/src/renderer/snow.html');
+    }
+    const current = this.snow.getBounds();
+    if (Object.keys(area).some(k => current[k] !== area[k])) this.snow.setBounds(area);
+    if (!this.snow.isVisible()) this.snow.showInactive();
+    return [pet.x-area.x, pet.y-area.y, pet.width, pet.height];
+  }
   startDrag(point) {
     if (!this.win.isVisible() || this.drag || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)
         || point.x < 0 || point.x > WIDTH || point.y < 0 || point.y > HEIGHT) return;
@@ -158,7 +193,7 @@ class PetWindow {
     if (held) this.setIgnored(false);
     else this.pollMouse();
   }
-  endDrag() {
+  endDrag(span) {
     if (!this.drag) return;
     const drag = this.drag;
     this.edgePeekPressHeld = false;
@@ -171,7 +206,12 @@ class PetWindow {
       if (Math.hypot(cursor.x - drag.cursor.x, cursor.y - drag.cursor.y) < 20) return;
     }
     const display = screen.getDisplayMatching(bounds);
-    const side = edgeSide(bounds, display.workArea);
+    if (this.store.prefs.autoEdgeSnap === false) return;
+    const visible = Array.isArray(span) && span.length === 2 && span.every(Number.isFinite)
+      && span[0] >= 0 && span[1] <= 1 && span[1] > span[0]
+      ? { x: bounds.x + bounds.width * span[0], width: bounds.width * (span[1] - span[0]) }
+      : bounds;
+    const side = edgeSide(visible, display.workArea);
     if (side) this.enterEdgePeek(bounds, display.workArea, side);
   }
   enterEdgePeek(bounds, workArea, side) {

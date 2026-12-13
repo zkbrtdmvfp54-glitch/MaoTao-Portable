@@ -36,7 +36,7 @@ function resolveLocalPath(rawUrl) {
   const segments = resource.split('/').filter(Boolean);
   const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
   const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
-  const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|svg|mp3)|third-party\/7paws\/[A-Za-z0-9_.-]+\.js)$/.test(resource);
+  const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
   if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource) ||
       segments.some(segment => segment === '.' || segment === '..')) {
     return null;
@@ -56,7 +56,8 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let pet, tray, store, hook, typing, menu, menuWin, quitting = false, wardrobeTrial = null;
   function effectivePetPrefs() {
-    return wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
+    const prefs = wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
+    return { ...prefs, petViewport: pet?.viewport };
   }
   const pomodoro = { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0, timer: null };
   function clearPomodoroTimer() {
@@ -218,7 +219,8 @@ if (!app.requestSingleInstanceLock()) {
       store.set(key, value);
       if (key === 'focusMinutes') syncPomodoroIdleDuration();
       if (key === 'top') pet.setTopmost(value);
-      if (key === 'size' || key === 'scale' || key === 'keyboard' || key === 'numpad') pet.place(store.prefs.position ? 'restore' : 'dock');
+      if (key === 'autoEdgeSnap' && !value) pet.exitEdgePeek();
+      if (key === 'size' || key === 'scale' || key === 'keyboard' || key === 'numpad' || key === 'companionEnabled') pet.place(store.prefs.position ? 'restore' : 'dock');
       if (key === 'passThroughOpacity') {
         pet.passPreviewUntil = Date.now() + 1800;
         pet.pollMouse();
@@ -366,6 +368,8 @@ if (!app.requestSingleInstanceLock()) {
     } catch {
       // Native input is optional and the desktop interactions keep working.
     }
+    ipcMain.handle('pet:snow-screen', (event, enabled) =>
+      fromWindow(event, pet.win, PET_URL) ? pet.snowScreen(enabled === true) : null);
     ipcMain.handle('pet:preferences', event =>
       fromWindow(event, pet.win, PET_URL) ? effectivePetPrefs() : null);
     ipcMain.on('pet:claim-input-owner', event => {
@@ -500,7 +504,7 @@ if (!app.requestSingleInstanceLock()) {
       'pet:drag-start': point => pet.startDrag(point),
       'pet:edge-peek-drag-start': () => pet.startDragFromEdgePeek(),
       'pet:edge-peek-press': held => pet.setEdgePeekPress(Boolean(held)),
-      'pet:drag-end': () => pet.endDrag(),
+      'pet:drag-end': span => pet.endDrag(span),
       'pet:edge-peek-exit': () => pet.exitEdgePeek(),
       'pet:menu': () => { updateMenu(); menuWin.toggleNear(); },
       'pet:focus-complete': () => {

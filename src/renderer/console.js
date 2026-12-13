@@ -3,6 +3,29 @@ import { createCatStudio } from './cat-studio.js';
 
 const api = window.maotao;
 const $ = id => document.getElementById(id);
+function bindCreator() {
+  const dialog = $('creator-window');
+  const frame = dialog.querySelector('iframe');
+  const key = 'maotao.applied.v1';
+  const reset = $('creator-reset');
+  const sync = () => { reset.hidden = !localStorage.getItem(key); };
+  for (const b of document.querySelectorAll('[data-creator]')) {
+    b.addEventListener('click', () => {
+      frame.src = '../../assets/pet/third-party/7paws/creator.html#' + b.dataset.creator;
+      dialog.showModal();
+    });
+  }
+  $('creator-close').onclick = () => dialog.close();
+  reset.onclick = () => { localStorage.removeItem(key); sync(); };
+  dialog.addEventListener('close', () => { frame.removeAttribute('src'); sync(); });
+  window.addEventListener('message', e => {
+    if (e.source === frame.contentWindow && e.origin === location.origin && e.data === 'maotao:close') dialog.close();
+  });
+  window.addEventListener('storage', e => { if (e.key === key) sync(); });
+  sync();
+}
+bindCreator();
+
 const BROWSER_PREVIEW_PREFS = 'maotao-console-preview-prefs-v1';
 
 function createBrowserPreviewState() {
@@ -18,7 +41,7 @@ function createBrowserPreviewState() {
     idleFpsThrottle: true, autoEdgeSnap: true
   };
   return {
-    version: '2.1.9', prefs: { ...defaults, ...prefs },
+    version: '2.1.12', prefs: { ...defaults, ...prefs },
     stats: { keys: 0, clicks: 0 },
     wardrobe: { fish: 0, keyProgress: 0 },
     pomodoro: { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0 }
@@ -44,6 +67,10 @@ const COATS = [
   { id: 'custom', name: '我的捏猫', color: '#f2a7b8' }
 ];
 
+const pendingSliders = new Set();
+const percentLabel = value => `${value}%`;
+const pitchLabel = value => value === 0 ? '标准' : `${value > 0 ? '+' : ''}${value}%`;
+
 let stateCache = api ? null : createBrowserPreviewState();
 const catStudio = createCatStudio({
   api,
@@ -63,6 +90,27 @@ function setPref(key, value) {
     .then(() => api?.getMenuState?.())
     .then(s => { if (s) render(s); })
     .catch(() => {});
+}
+
+function renderSlider(id, value, format = percentLabel) {
+  if (pendingSliders.has(id)) return;
+  $(`${id}-slider`).value = String(value);
+  $(`${id}-val`).textContent = format(value);
+}
+
+function bindSlider(id, pref, format = percentLabel) {
+  const slider = $(`${id}-slider`);
+  slider.addEventListener('input', () => {
+    pendingSliders.add(id);
+    $(`${id}-val`).textContent = format(slider.valueAsNumber);
+  });
+  slider.addEventListener('change', () => {
+    pendingSliders.delete(id);
+    setPref(pref, slider.valueAsNumber / 100);
+  });
+  slider.addEventListener('blur', () => {
+    if (pendingSliders.delete(id)) render(stateCache);
+  });
 }
 
 function fmtTime(sec) {
@@ -115,8 +163,7 @@ function render(state) {
 
   // Scale
   const pct = Math.round(Number(p.scale || 1) * 100);
-  $('scale-slider').value = String(pct);
-  $('scale-val').textContent = `${pct}%`;
+  renderSlider('scale', pct);
   document.querySelectorAll('#scale-ticks button').forEach(b => {
     b.classList.toggle('active', Math.abs(Number(b.dataset.scale) - Number(p.scale || 1)) < 0.04);
   });
@@ -168,12 +215,10 @@ function render(state) {
   $('chk-sound').checked = Boolean(p.sound);
   $('chk-keysound').checked = Boolean(p.keySound);
   const vol = Math.round(Number(p.volume ?? 0.7) * 100);
-  $('vol-slider').value = String(vol);
-  $('vol-val').textContent = `${vol}%`;
+  renderSlider('vol', vol);
   document.querySelectorAll('[data-key-switch]').forEach(b => b.classList.toggle('active', b.dataset.keySwitch === (p.keySwitch || 'brown')));
   const pitchPct = Math.round(Number(p.keyPitch || 0) * 100);
-  $('key-pitch-slider').value = String(pitchPct);
-  $('key-pitch-val').textContent = pitchPct === 0 ? '标准' : (pitchPct > 0 ? `+${pitchPct}%` : `${pitchPct}%`);
+  renderSlider('key-pitch', pitchPct, pitchLabel);
   document.querySelectorAll('[data-mouse-sound]').forEach(b => b.classList.toggle('active', b.dataset.mouseSound === (p.mouseSound || 'crisp')));
   $('chk-purr').checked = Boolean(p.purrSound);
 
@@ -188,8 +233,7 @@ function render(state) {
   document.querySelectorAll('#seg-gp-mode button').forEach(b => b.classList.toggle('active', b.dataset.gpmode === (p.gamepadMode || 'auto')));
   document.querySelectorAll('#seg-gp-style button').forEach(b => b.classList.toggle('active', b.dataset.gpstyle === (p.gamepadStyle || 'cream')));
   const dzPct = Math.round(Number(p.gamepadDeadzone ?? 0.15) * 100);
-  $('gp-dz-slider').value = String(dzPct);
-  $('gp-dz-val').textContent = `${dzPct}%`;
+  renderSlider('gp-dz', dzPct);
 
   // Window & Backup
   $('chk-top').checked = Boolean(p.top);
@@ -237,11 +281,7 @@ function bindEvents() {
   $('act-reset-pos').addEventListener('click', () => api?.menuCommand?.({ type: 'reset' }));
 
   // Scale
-  $('scale-slider').addEventListener('input', e => {
-    const v = Number(e.target.value) / 100;
-    $('scale-val').textContent = `${e.target.value}%`;
-    setPref('scale', v);
-  });
+  bindSlider('scale', 'scale');
   document.querySelectorAll('#scale-ticks button').forEach(b => {
     b.addEventListener('click', () => setPref('scale', Number(b.dataset.scale)));
   });
@@ -295,16 +335,9 @@ function bindEvents() {
   // Sound
   $('chk-sound').addEventListener('change', e => setPref('sound', e.target.checked));
   $('chk-keysound').addEventListener('change', e => setPref('keySound', e.target.checked));
-  $('vol-slider').addEventListener('input', e => {
-    $('vol-val').textContent = `${e.target.value}%`;
-    setPref('volume', Number(e.target.value) / 100);
-  });
+  bindSlider('vol', 'volume');
   document.querySelectorAll('[data-key-switch]').forEach(b => b.addEventListener('click', () => setPref('keySwitch', b.dataset.keySwitch)));
-  $('key-pitch-slider').addEventListener('input', e => {
-    const v = Number(e.target.value);
-    $('key-pitch-val').textContent = v === 0 ? '标准' : (v > 0 ? `+${v}%` : `${v}%`);
-    setPref('keyPitch', v / 100);
-  });
+  bindSlider('key-pitch', 'keyPitch', pitchLabel);
   document.querySelectorAll('[data-mouse-sound]').forEach(b => b.addEventListener('click', () => setPref('mouseSound', b.dataset.mouseSound)));
   $('chk-purr').addEventListener('change', e => setPref('purrSound', e.target.checked));
 
@@ -318,10 +351,7 @@ function bindEvents() {
   $('chk-mirror-mouse').addEventListener('change', e => setPref('mirrorMouse', e.target.checked));
   document.querySelectorAll('#seg-gp-mode button').forEach(b => b.addEventListener('click', () => setPref('gamepadMode', b.dataset.gpmode)));
   document.querySelectorAll('#seg-gp-style button').forEach(b => b.addEventListener('click', () => setPref('gamepadStyle', b.dataset.gpstyle)));
-  $('gp-dz-slider').addEventListener('input', e => {
-    $('gp-dz-val').textContent = `${e.target.value}%`;
-    setPref('gamepadDeadzone', Number(e.target.value) / 100);
-  });
+  bindSlider('gp-dz', 'gamepadDeadzone');
 
   // Interactive Hotkey Recorder
   const HK_KEY = 'maotao_hotkeys_ui_v1';

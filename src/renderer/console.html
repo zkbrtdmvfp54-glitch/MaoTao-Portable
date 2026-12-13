@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
 <title>毛桃 · 桌面控制台</title>
 <link rel="stylesheet" href="console.css">
 </head>
@@ -14,7 +14,7 @@
     <div class="con-brand">
       <span class="con-logo">🍑</span>
       <strong>毛桃</strong>
-      <span class="con-ver" id="con-version">v2.1.9</span>
+      <span class="con-ver" id="con-version">v2.1.12</span>
     </div>
     <nav class="con-nav" id="con-nav">
       <button type="button" class="con-nav-item active" data-tab="appearance">🐱 伙伴外观</button>
@@ -85,6 +85,16 @@
       <section class="con-panel active" data-panel="appearance">
         <div class="panel-head"><h2>伙伴外观</h2><span>品种毛色、贴纸描边与五官细节</span></div>
 
+        <div class="card">
+          <div class="card-head"><strong>毛桃创作台</strong><span class="muted">五部位 UV 手绘 · 柔边笔 · 三种长毛 · 逐键配色</span></div>
+          <div class="card-foot-row">
+            <button class="btn-outline" type="button" data-creator="pet">宠物 DIY</button>
+            <button class="btn-outline" type="button" data-creator="paint">五部位 UV 手绘</button>
+            <button class="btn-outline" type="button" data-creator="pads">查看三趾肉垫</button>
+            <button class="btn-outline" type="button" data-creator="keyboard">键盘 DIY</button>
+            <button class="btn-outline" type="button" id="creator-reset" hidden>恢复面板外观</button>
+          </div>
+        </div>
         <div class="card">
           <div class="card-head"><strong>猫咪品种与毛色</strong><span class="muted">共 16 款</span></div>
           <div class="coat-grid" id="coat-grid"></div>
@@ -287,7 +297,7 @@
 
         <div class="studio-subtabs" role="tablist" aria-label="捏猫分类">
           <button class="studio-subtab active" data-stab="colors" type="button">配色</button>
-          <button class="studio-subtab" data-stab="patterns" type="button">花纹</button>
+          <button class="studio-subtab" data-stab="patterns" type="button">花纹与长毛</button>
           <button class="studio-subtab" data-stab="paint" type="button">🎨 手绘</button>
           <button class="studio-subtab" data-stab="morph" type="button">体型取色</button>
         </div>
@@ -303,6 +313,11 @@
               <label class="param-field"><span>脸部开脸 / 面罩</span><select id="studio-face-pattern" class="warm-select"><option value="auto">跟随花纹开关</option><option value="none">纯色无面纹</option><option value="bicolor_v">布偶倒 V 八字开脸</option><option value="colorpoint">暹罗 / 重点色面罩</option><option value="bangs_center">可爱中分刘海</option><option value="bangs_side">俏皮斜刘海</option><option value="calico_face">三花不对称脸斑</option><option value="cow_patch">奶牛猫眼罩斑</option><option value="tabby_mask">虎斑脸颊线</option></select></label>
               <label class="param-field"><span>背部 / 身体花纹</span><select id="studio-body-pattern" class="warm-select"><option value="auto">跟随花纹开关</option><option value="none">纯色无背纹</option><option value="saddle">双色背鞍</option><option value="shaded_back">渐层背脊晕染</option><option value="tuxedo_bib">礼服白胸兜</option><option value="tabby_mackerel">鱼骨虎斑纹</option><option value="calico">三花双色斑块</option><option value="tortie">玳瑁暖柔斑</option></select></label>
               <label class="param-field"><span>尾巴花纹</span><select id="studio-tail-pattern" class="warm-select"><option value="auto">跟随花纹开关</option><option value="none">纯色尾巴</option><option value="tip">重点色尾尖渐变</option><option value="rings">虎斑环纹尾</option><option value="bicolor">双色拼尾巴</option></select></label>
+            </div>
+            <div class="studio-fur-styles" role="group" aria-label="长毛渲染风格">
+              <button type="button" data-studio-fur-style="velvet" aria-pressed="false">丝绒雕塑风</button>
+              <button type="button" data-studio-fur-style="fluffy" aria-pressed="false">蓬松长毛风</button>
+              <button type="button" data-studio-fur-style="cards" aria-pressed="false">绒毛插片风</button>
             </div>
             <div class="param-slider-grid">
               <label class="morph-slider-item"><span class="morph-slider-head"><span>毛发长度（短毛 ↔ 长毛）</span><span class="tabular" id="val-fur-scale">短毛 (0%)</span></span><input id="studio-fur-scale" type="range" class="slider" min="0" max="140" step="5" value="0"></label>
@@ -515,7 +530,7 @@
             <label class="switch"><input type="checkbox" id="chk-note-fab"><i></i></label>
           </div>
           <div class="row-toggle">
-            <div><strong>冬日飘雪氛围</strong><small>在桌宠周围飘落轻柔雪花</small></div>
+            <div><strong>冬日飘雪氛围</strong><small>全屏飘雪，雪花会停在猫头和头饰上</small></div>
             <label class="switch"><input type="checkbox" id="chk-snow"><i></i></label>
           </div>
           <div class="row-toggle">
@@ -601,7 +616,7 @@
             <label class="switch"><input type="checkbox" id="chk-powersave"><i></i></label>
           </div>
           <div class="row-toggle">
-            <div><strong>空闲自适应降帧</strong><small>不敲键时自动降至 20 FPS，打盹时降至 10 FPS</small></div>
+              <div><strong>空闲自适应降帧</strong><small>不敲键时约 30 FPS，打盹时约 20 FPS；有交互时恢复流畅帧率</small></div>
             <label class="switch"><input type="checkbox" id="chk-idle-fps"><i></i></label>
           </div>
           <div class="row-toggle">
@@ -627,6 +642,7 @@
 <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
+<dialog id="creator-window"><iframe title="毛桃创作台"></iframe><button id="creator-close" type="button" aria-label="关闭创作台">×</button></dialog>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="console.js"></script>
 </body>

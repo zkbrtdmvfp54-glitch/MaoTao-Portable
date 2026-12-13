@@ -449,9 +449,6 @@ export class PetRenderer {
       this.state.effects.drawFloatingLetters(ctx);
       this.state.effects.drawParticles(ctx);
     }
-    if (this.model?.host) {
-      this.model.host.dataset.floatingLetters = String(this.state.effects.floatingLetters.length);
-    }
     if (clip) ctx.restore();
   }
   drawFocusTimer(ctx) {

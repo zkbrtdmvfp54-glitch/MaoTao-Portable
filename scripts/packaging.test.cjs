@@ -88,7 +88,7 @@ test('standby is persistent, visible in the common menu, and disables global key
   assert.match(tray, /prefs\.standbyMode \? '（待机中）'/);
   assert.match(tray, /label: '外观与窗口'/);
   assert.match(main, /if \(store\.prefs\.standbyMode\) return;/);
-  assert.match(state, /key\(keyObj, label, linked = false\)/);
+  assert.match(state, /key\(keyObj, label, linked = false(?:, meta = \{\})?\)/);
   assert.match(state, /this\.standbyMode \|\| this\.dragging/);
   assert.match(state, /if \(!this\.prefs\.keyboard\) return/);
   assert.match(renderer, /this\.standbyMode \|\| !this\.preferences\.keyboard/);

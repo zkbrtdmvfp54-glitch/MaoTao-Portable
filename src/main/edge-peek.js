@@ -9,8 +9,8 @@ function visiblePeekWidth(bounds, visibleWidth = PEEK_VISIBLE_WIDTH, baseWidth =
 }
 
 function edgeSide(bounds, workArea, threshold = EDGE_SNAP_DISTANCE) {
-  const leftGap = Math.abs(bounds.x - workArea.x);
-  const rightGap = Math.abs(bounds.x + bounds.width - workArea.x - workArea.width);
+  const leftGap = bounds.x - workArea.x;
+  const rightGap = workArea.x + workArea.width - bounds.x - bounds.width;
   const left = leftGap <= threshold;
   const right = rightGap <= threshold;
   if (!left && !right) return null;

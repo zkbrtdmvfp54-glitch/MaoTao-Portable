@@ -1,3 +1,4 @@
+import { desktopSnow } from './snow-profile.js';
 import { loadAssets } from './pet/AssetLoader.js';
 import { PetRenderer } from './pet/PetRenderer.js';
 import { PetStateMachine } from './pet/PetStateMachine.js';
@@ -7,6 +8,7 @@ import { InteractionController } from './interaction/InteractionController.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
 import { PetEventBus } from './pet/PetEventBus.js';
+import { createUpdateChecker } from './update-checker.js';
 
 // 启用 cat-hoods.js 中的全部最新重制 3D 头套模型（鲨鱼/熊猫/小黄鸡/咸鱼/兔/熊/蛙/狗/圣诞星 + 全部 13 款果蔬美食恐龙头套 + 颈饰）
 window.CatHoodsConfig = { head: true };
@@ -20,27 +22,60 @@ const FULL_VIEWPORT = { x: 40, y: 18, width: 340, height: 294 };
 const NUMPAD_VIEWPORT = { x: 20, y: 18, width: 380, height: 294 };
 const CAT_VIEWPORT = { x: 150, y: 20, width: 124, height: 262 };
 const DUAL_CAT_VIEWPORT = { x: 144, y: 20, width: 208, height: 262 };
+const STROKE_PAD = 6;
 let activePreferences = null;
 let renderer = null;
-function viewportFor(prefs) {
+let contentBounds = null;
+let nativeLayout = null;
+function legacyViewportFor(prefs) {
+  if (prefs.petViewport) return prefs.petViewport;
   if (!prefs.keyboard) return prefs.companionEnabled ? DUAL_CAT_VIEWPORT : CAT_VIEWPORT;
   return prefs.numpad ? NUMPAD_VIEWPORT : FULL_VIEWPORT;
 }
+function compositionKey(prefs) {
+  return `${prefs.keyboard ? 'k' : '-'}${prefs.numpad ? 'n' : '-'}${prefs.companionEnabled ? 'c' : '-'}`;
+}
+function unionRect(a, b) {
+  return {
+    left: Math.min(a.left, b.left),
+    top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right),
+    bottom: Math.max(a.bottom, b.bottom)
+  };
+}
+function desiredViewport(prefs) {
+  if (!contentBounds) return legacyViewportFor(prefs);
+  const left = Math.max(0, Math.floor(contentBounds.left - STROKE_PAD));
+  const top = Math.max(0, Math.floor(contentBounds.top - STROKE_PAD));
+  const right = Math.min(SCENE_WIDTH, Math.ceil(contentBounds.right + STROKE_PAD));
+  const bottom = Math.min(SCENE_HEIGHT, Math.ceil(contentBounds.bottom + STROKE_PAD));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
 function applyViewport(prefs) {
-  const viewport = viewportFor(prefs);
+  const viewport = nativeLayout?.viewport || legacyViewportFor(prefs);
   const measuredScale = window.innerWidth / viewport.width;
-  const scale = measuredScale >= 0.5 && measuredScale <= 2.5
-    ? measuredScale
-    : Number.isFinite(prefs.scale) ? prefs.scale : 1;
+  const preferenceScale = Number.isFinite(prefs.scale) ? prefs.scale : 1;
+  const scale = api.getPetLayout
+    ? nativeLayout?.scale ?? preferenceScale * (prefs.keyboard ? 1.28 : 1)
+    : Number.isFinite(measuredScale) && measuredScale > 0 ? measuredScale : preferenceScale;
   scene.style.width = `${SCENE_WIDTH * scale}px`;
   scene.style.height = `${SCENE_HEIGHT * scale}px`;
   scene.style.left = `${-viewport.x * scale}px`;
   scene.style.top = `${-viewport.y * scale}px`;
 }
-window.addEventListener('resize', () => {
+function redrawLayout() {
   if (!activePreferences) return;
   applyViewport(activePreferences);
   renderer?.scale();
+}
+function setNativeLayout(layout) {
+  if (!layout || !Array.isArray(layout.viewport) || !Number.isFinite(layout.scale)) return;
+  const [x, y, width, height] = layout.viewport;
+  nativeLayout = { viewport: { x, y, width, height }, scale: layout.scale };
+  redrawLayout();
+}
+window.addEventListener('resize', () => {
+  if (!api.getPetLayout) redrawLayout();
 });
 let statusTimeout;
 function notify(message) {
@@ -50,8 +85,27 @@ function notify(message) {
   statusTimeout = setTimeout(() => status.classList.remove('visible'), 1500);
 }
 
+function startBackgroundUpdateCheck() {
+  if (typeof api?.getMenuState !== 'function') return;
+  api.getMenuState().then(state => {
+    if (!state?.version) return;
+    const checker = createUpdateChecker({
+      localVersion: state.version,
+      initialState: state.updateNotice,
+      persist: value => api.setUpdateNotice?.(value),
+      openExternal: url => api.openExternalUrl?.(url)
+    });
+    checker.scheduleAutoCheck();
+  }).catch(() => {});
+}
+
 async function start() {
-  const [assets, prefs] = await Promise.all([loadAssets(), api.getPreferences()]);
+  const nativeLayoutReady = api.onPetLayout?.(setNativeLayout).then(async () => {
+    const prior = nativeLayout;
+    const layout = await api.getPetLayout();
+    if (nativeLayout === prior) setNativeLayout(layout);
+  }).catch(() => {});
+  const [assets, prefs] = await Promise.all([loadAssets(), api.getPreferences(), nativeLayoutReady]);
   activePreferences = prefs;
   applyViewport(prefs);
   const canvas = document.querySelector('#pet');
@@ -74,6 +128,7 @@ async function start() {
   window.addEventListener('maotao:gamepad-input', onGamepadInput);
   state.onFocusComplete = () => api.finishFocus();
   renderer = new PetRenderer(canvas, assets, state, model);
+  const snow = desktopSnow(api, renderer);
   let maskRevision = 0;
   const refreshMask = () => {
     const revision = ++maskRevision;
@@ -93,20 +148,7 @@ async function start() {
     document.body.style.opacity = String(baseOp);
     scene.dataset.stickerOutline = next.stickerOutline === false ? 'off' : 'on';
     document.documentElement.style.setProperty('--sticker-color', next.stickerOutlineColor || '#EFE9DC');
-    const snowLayer = document.querySelector('#pet-snow-layer');
-    if (snowLayer) {
-      const snowOn = Boolean(next.snowEnabled);
-      snowLayer.classList.toggle('visible', snowOn);
-      if (snowOn && !snowLayer.childElementCount) {
-        for (let i = 0; i < 24; i += 1) {
-          const flake = document.createElement('span');
-          flake.className = 'pet-snowflake';
-          const sz = 3 + (i % 4);
-          flake.style.cssText = `left:${4 + ((i * 17.3) % 92)}%;width:${sz}px;height:${sz}px;animation-duration:${3.4 + (i % 5) * 0.85}s;animation-delay:${-(i * 0.38)}s;`;
-          snowLayer.appendChild(flake);
-        }
-      }
-    }
+    snow.configure(Boolean(next.snowEnabled));
     const syncNoteCloud = (overridePending) => {
       const cloud = document.querySelector('#pet-note-cloud');
       const cntEl = document.querySelector('#pet-note-cnt');
@@ -168,12 +210,99 @@ async function start() {
     model?.setPreferences(next);
     state.configure(next);
     renderer.scale();
+    scheduleBounds();
     if (updateMask) {
       if (model) refreshMask();
       else api.setHitMask(renderer.silhouette());
     }
   };
+  const measureCanvasBounds = () => {
+    const source = model?.canvas || canvas;
+    if (!source) return null;
+    try {
+      const sample = new OffscreenCanvas(SCENE_WIDTH, SCENE_HEIGHT);
+      const context = sample.getContext('2d', { willReadFrequently: true });
+      model?.renderNow?.();
+      context.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+      context.drawImage(source, 0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+      const data = context.getImageData(0, 0, SCENE_WIDTH, SCENE_HEIGHT).data;
+      let left = SCENE_WIDTH;
+      let top = SCENE_HEIGHT;
+      let right = -1;
+      let bottom = -1;
+      for (let y = 0; y < SCENE_HEIGHT; y += 1) {
+        const row = y * SCENE_WIDTH * 4 + 3;
+        for (let x = 0; x < SCENE_WIDTH; x += 1) {
+          if (data[row + x * 4] < 12) continue;
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          if (y > bottom) bottom = y;
+        }
+      }
+      return right < 0 ? null : { left, top, right: right + 1, bottom: bottom + 1 };
+    } catch {
+      return null;
+    }
+  };
+  const measureOverlayBounds = () => {
+    const sceneRect = scene.getBoundingClientRect();
+    if (sceneRect.width <= 0 || sceneRect.height <= 0) return null;
+    let rect = null;
+    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible')) {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) continue;
+      const next = {
+        left: ((box.left - sceneRect.left) / sceneRect.width) * SCENE_WIDTH,
+        top: ((box.top - sceneRect.top) / sceneRect.height) * SCENE_HEIGHT,
+        right: ((box.right - sceneRect.left) / sceneRect.width) * SCENE_WIDTH,
+        bottom: ((box.bottom - sceneRect.top) / sceneRect.height) * SCENE_HEIGHT
+      };
+      rect = rect ? unionRect(rect, next) : next;
+    }
+    return rect;
+  };
+  let boundsEpochKey = '';
+  let lastReportAt = 0;
+  let lastReported = '';
+  let reporting = false;
+  const refreshBounds = (force = false) => {
+    if (document.hidden) return;
+    const prefs = activePreferences;
+    if (!prefs || !renderer || !api.reportViewport || reporting) return;
+    if (state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
+    const epochKey = `${compositionKey(prefs)}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
+    if (epochKey !== boundsEpochKey) {
+      boundsEpochKey = epochKey;
+      contentBounds = null;
+    }
+    const parts = [measureCanvasBounds(), measureOverlayBounds()].filter(Boolean);
+    if (!parts.length) return;
+    const measured = parts.reduce(unionRect);
+    contentBounds = contentBounds ? unionRect(contentBounds, measured) : measured;
+    applyViewport(prefs);
+    const next = desiredViewport(prefs);
+    const key = compositionKey(prefs);
+    const snowEnabled = Boolean(prefs.snowEnabled);
+    const signature = `${key}|${snowEnabled}|${next.x},${next.y},${next.width},${next.height}`;
+    if (!force && signature === lastReported) return;
+    const now = performance.now();
+    if (!force && now - lastReportAt < 180) return;
+    lastReportAt = now;
+    lastReported = signature;
+    reporting = true;
+    api.reportViewport(key, snowEnabled, next).then(applied => {
+      if (!applied) lastReported = '';
+    }).finally(() => { reporting = false; });
+  };
+  function scheduleBounds() {
+    for (const delay of [0, 350, 1200, 2600]) {
+      setTimeout(() => refreshBounds(delay === 0), delay);
+    }
+  }
+  setInterval(() => refreshBounds(), 2000);
   configure(prefs);
+  startBackgroundUpdateCheck();
   api.onPreferences(configure);
   api.onOpacity?.(op => {
     if (Number.isFinite(op)) {
@@ -194,40 +323,61 @@ async function start() {
   });
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('maotao:gamepad-input', onGamepadInput);
+    snow.configure(false);
     model?.destroy();
   }, { once: true });
   let previous = performance.now();
+  let lastUpdateAt = previous;
   let previousToyVisible = model?.toyVisible?.() ?? false;
   let previousEdgeTransition = false;
   let lastToyMaskAt = 0;
   function tick(now) {
     requestAnimationFrame(tick);
-    if (document.hidden) return;
+    if (document.hidden) {
+      previous = now;
+      lastUpdateAt = now;
+      return;
+    }
     const toyVisible = model?.toyVisible?.() ?? false;
     if (toyVisible !== previousToyVisible || (toyVisible && now - lastToyMaskAt > 200)) {
       previousToyVisible = toyVisible;
       lastToyMaskAt = now;
       refreshMask();
     }
-    const elapsed = now - previous;
+    const elapsed = now - lastUpdateAt;
     if (elapsed > 30000) {
       // OS sleep/wake recovery: reset timers and refresh hit mask cleanly
       previous = now;
+      lastUpdateAt = now;
       state.onSystemResume(now);
       refreshMask();
       return;
     }
-    if (elapsed < state.frameInterval(now)) return;
-    previous = now;
+    const interval = state.frameInterval(now);
+    const scheduleElapsed = now - previous;
+    if (scheduleElapsed < interval) return;
+    // Preserve the target cadence across high-refresh displays instead of
+    // restarting the interval at every slightly-late animation frame.
+    previous = scheduleElapsed > interval * 2 ? now : previous + interval;
     state.update(Math.min(0.085, elapsed / 1000), now);
+    lastUpdateAt = now;
     renderer.draw(now);
+    snow.tick(now);
     const inEdgeTrans = Boolean(state.edgePeekTransition);
     if (previousEdgeTransition && !inEdgeTrans) {
       api.setHitMask(renderer.silhouette());
     }
     previousEdgeTransition = inEdgeTrans;
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const now = performance.now();
+    previous = now;
+    lastUpdateAt = now;
+    refreshMask();
+  });
   renderer.draw(previous);
+  requestAnimationFrame(() => api.notifyReady?.());
   requestAnimationFrame(tick);
 }
 start().catch(error => {

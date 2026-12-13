@@ -5,6 +5,21 @@
   const stageEl = document.querySelector('#preview-stage');
   const stageBox = document.querySelector('#stage-box');
   let catApi = null;
+  let nativeVisible;
+
+  function previewPaused() {
+    return document.hidden || nativeVisible === false;
+  }
+
+  function syncPause() {
+    catApi?.setPreviewPaused?.(previewPaused());
+  }
+
+  document.addEventListener('visibilitychange', syncPause);
+  api?.onStudioPreviewVisible?.(visible => {
+    nativeVisible = visible;
+    syncPause();
+  });
   let yaw = 0;
   let dragging = false;
   let lastX = 0;
@@ -21,7 +36,7 @@
     if (typeof window.createCat !== 'function' || !stageEl) return null;
     catApi = window.createCat(stageEl, {
       previewOnly: true,
-      previewPaused: false,
+      previewPaused: previewPaused(),
       coat: 'custom',
       customCat: payload?.customCat || {},
       eyeColor: 'auto',
@@ -157,7 +172,11 @@
         hideFur = result.hideFur;
         document.querySelector('#btn-hidefur')?.classList.toggle('active', hideFur);
       }
+      if (nativeVisible === undefined && typeof result?.visible === 'boolean') {
+        nativeVisible = result.visible;
+      }
       if (payload && !catApi) ensureCat(payload);
+      syncPause();
       catApi?.setStudioFurHidden?.(hideFur);
     })
     .catch(() => {})

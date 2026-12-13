@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use chrono::Local;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,6 +17,14 @@ where
     } else {
         value
     })
+}
+
+fn deserialize_update_notice<'de, D>(deserializer: D) -> Result<UpdateNoticeState, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -55,6 +64,7 @@ pub struct CustomCatConfig {
     pub shaded: bool,
     pub long_hair: bool,
     pub fur_scale: f64,
+    pub fur_style: String,
     pub ear_tufts: bool,
     pub face_pattern: String,
     pub body_pattern: String,
@@ -74,7 +84,8 @@ pub struct CustomCatConfig {
     pub sock_height: f64,
     pub pattern_strength: f64,
     pub pattern_intensity: f64,
-    pub paint_layers: Option<Value>,
+    // Settings undo snapshots share unchanged hand-drawn textures.
+    pub paint_layers: Option<Arc<Value>>,
 }
 
 impl Default for CustomCatConfig {
@@ -108,6 +119,7 @@ impl Default for CustomCatConfig {
             shaded: false,
             long_hair: false,
             fur_scale: 0.0,
+            fur_style: "fluffy".into(),
             ear_tufts: false,
             face_pattern: "auto".into(),
             body_pattern: "auto".into(),
@@ -450,6 +462,33 @@ pub struct MenuStateSnapshot {
     pub unavailable_reason: String,
     pub version: String,
     pub wayland_session: bool,
+    pub update_notice: UpdateNoticeState,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateRelease {
+    pub version: String,
+    pub release_date: String,
+    pub title: String,
+    pub download_url: String,
+    #[serde(default)]
+    pub highlights: Vec<String>,
+    #[serde(default)]
+    pub force_notice: bool,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateNoticeState {
+    #[serde(default)]
+    pub ignored_version: Option<String>,
+    #[serde(default)]
+    pub last_checked_at: Option<String>,
+    #[serde(default)]
+    pub last_auto_check_at: Option<String>,
+    #[serde(default)]
+    pub latest: Option<UpdateRelease>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -460,6 +499,8 @@ struct PersistedFile {
     wardrobe: Option<WardrobeState>,
     #[serde(default)]
     presets: Vec<Value>,
+    #[serde(default, deserialize_with = "deserialize_update_notice")]
+    update_notice: UpdateNoticeState,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -484,6 +525,7 @@ pub struct SettingsStore {
     pub stats: Stats,
     pub wardrobe: WardrobeState,
     pub presets: Vec<Value>,
+    pub update_notice: UpdateNoticeState,
     history: Vec<Preferences>,
 }
 
@@ -494,6 +536,7 @@ impl SettingsStore {
         let mut stats = Stats::today();
         let mut wardrobe = WardrobeState::default();
         let mut presets = Vec::new();
+        let mut update_notice = UpdateNoticeState::default();
         let mut had_wardrobe = false;
 
         if let Ok(raw) = fs::read_to_string(&file) {
@@ -509,6 +552,7 @@ impl SettingsStore {
                     wardrobe = w;
                 }
                 presets = parsed.presets;
+                update_notice = parsed.update_notice;
             }
         }
 
@@ -548,6 +592,7 @@ impl SettingsStore {
             stats,
             wardrobe,
             presets,
+            update_notice,
             history: Vec::new(),
         };
         store.rollover();
@@ -591,7 +636,24 @@ impl SettingsStore {
             }
             _ => return,
         }
-        self.flush();
+        // 计数只更新内存；落盘节流到最多每 5 秒一次。
+        // 原来每次按键都在全局锁内、且在 Windows 低级键盘钩子回调线程上全量重写 preferences.json，
+        // 会让主线程上的同步命令（包括退出）排队等待，表现为整机发飘和卡死。
+        static LAST_COUNT_FLUSH_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let should_flush = LAST_COUNT_FLUSH_MS
+            .fetch_update(
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+                |last| (now_ms.saturating_sub(last) >= 5_000).then_some(now_ms),
+            )
+            .is_ok();
+        if should_flush {
+            self.flush();
+        }
     }
 
     pub fn earn_fish(&mut self, amount: u64) {
@@ -652,15 +714,13 @@ impl SettingsStore {
     }
 
     pub fn reset_all_prefs(&mut self) -> bool {
-        let before = self.prefs.clone();
-        let keep_pos = self.prefs.position.clone();
         let mut next = Preferences::default();
-        next.position = keep_pos;
-        if next == before {
+        next.position = self.prefs.position.clone();
+        if next == self.prefs {
             return false;
         }
+        let before = std::mem::replace(&mut self.prefs, next);
         self.push_undo_snapshot(before);
-        self.prefs = next;
         self.flush();
         true
     }
@@ -682,11 +742,10 @@ impl SettingsStore {
     pub fn import_backup_json(&mut self, raw: &str) -> Result<(), String> {
         let parsed: BackupArchive =
             serde_json::from_str(raw).map_err(|e| format!("备份文件格式无效: {e}"))?;
-        let keep_pos = self.prefs.position.clone();
-        self.push_undo_snapshot(self.prefs.clone());
         let mut next_prefs = sanitize_prefs(parsed.config);
-        next_prefs.position = keep_pos;
-        self.prefs = next_prefs;
+        next_prefs.position = self.prefs.position.clone();
+        let before = std::mem::replace(&mut self.prefs, next_prefs);
+        self.push_undo_snapshot(before);
         self.stats = parsed.stats;
         self.wardrobe = parsed.inventory;
         self.presets = parsed.presets;
@@ -840,7 +899,12 @@ impl SettingsStore {
                 .map(|v| self.prefs.companion_coat = v.into())
                 .is_some(),
             "customCat" => serde_json::from_value::<CustomCatConfig>(value)
-                .map(|cfg| self.prefs.custom_cat = cfg)
+                .map(|mut cfg| {
+                    if cfg.paint_layers == self.prefs.custom_cat.paint_layers {
+                        cfg.paint_layers = self.prefs.custom_cat.paint_layers.clone();
+                    }
+                    self.prefs.custom_cat = cfg;
+                })
                 .is_ok(),
             "keyboardCustom" => serde_json::from_value::<KeyboardCustomConfig>(value)
                 .map(|cfg| self.prefs.keyboard_custom = cfg)
@@ -1078,6 +1142,7 @@ impl SettingsStore {
             stats: Some(self.stats.clone()),
             wardrobe: Some(self.wardrobe.clone()),
             presets: self.presets.clone(),
+            update_notice: self.update_notice.clone(),
         };
         if let Ok(json) = serde_json::to_string_pretty(&payload) {
             let tmp = self.file.with_extension("json.tmp");
@@ -1086,6 +1151,49 @@ impl SettingsStore {
             }
         }
     }
+
+    pub fn set_update_notice(&mut self, mut state: UpdateNoticeState) {
+        state.ignored_version = state.ignored_version.filter(|v| valid_semver_core(v));
+        state.last_checked_at = state.last_checked_at.filter(|v| v.len() <= 40);
+        state.last_auto_check_at = state.last_auto_check_at.filter(|v| v.len() <= 40);
+        state.latest = state.latest.and_then(|release| {
+            if !valid_semver_core(&release.version) || release.version.len() > 64 {
+                return None;
+            }
+            let download_url = release.download_url.trim();
+            let download_url = if download_url.starts_with("https://")
+                && !download_url.bytes().any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+                && download_url.len() <= 2048
+            {
+                download_url.to_string()
+            } else {
+                String::new()
+            };
+            Some(UpdateRelease {
+                version: release.version,
+                release_date: release.release_date.chars().take(32).collect(),
+                title: release.title.chars().take(120).collect(),
+                download_url,
+                highlights: release.highlights.into_iter()
+                    .take(8)
+                    .map(|item| item.chars().take(200).collect())
+                    .collect(),
+                force_notice: release.force_notice,
+            })
+        });
+        self.update_notice = state;
+        self.flush();
+    }
+}
+
+fn valid_semver_core(value: &str) -> bool {
+    let core = value.split(|c| c == '-' || c == '+').next().unwrap_or_default();
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3 && parts.iter().all(|part| {
+        !part.is_empty()
+            && (part == &"0" || !part.starts_with('0'))
+            && part.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 fn sanitize_prefs(mut p: Preferences) -> Preferences {

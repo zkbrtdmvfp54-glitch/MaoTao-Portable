@@ -319,9 +319,9 @@ test('coat switch triggers handover animation, argue sounds, and full-fps render
     stageCb('argue-out');
     assert.deepEqual(argueRoles, ['incoming', 'outgoing']);
     const idleNow = machine.lastVisual + 5000;
-    assert.equal(machine.frameInterval(idleNow), 15);
+    assert.equal(machine.frameInterval(idleNow), 1000 / 60);
     active = false;
-    assert.ok(machine.frameInterval(idleNow) > 15);
+    assert.equal(machine.frameInterval(idleNow), 1000 / 30);
   } finally {
     delete global.window;
   }

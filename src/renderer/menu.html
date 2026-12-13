@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://zkbrtdmvfp54-glitch.github.io https://maotao-desk.top; base-uri 'none'; form-action 'none'">
 <title>毛桃桌面宠物 · 快捷卡片</title>
 <link rel="stylesheet" href="menu.css">
 </head>
@@ -74,7 +74,7 @@
     <button type="button" class="qc-tile" id="tile-show" title="转圈展示搭配">
       <span class="qc-tile-ico">✨</span><span>展示</span>
     </button>
-    <button type="button" class="qc-tile" id="tile-snow" title="冬日飘雪氛围">
+    <button type="button" class="qc-tile" id="tile-snow" title="全屏飘雪 · 雪花会落在头顶和头饰上">
       <span class="qc-tile-ico">❄️</span><span>飘雪</span>
     </button>
   </div>
@@ -113,7 +113,7 @@
   <!-- Row 6: 4-Row Grouped Quick Controls -->
   <section class="qc-controls">
     <div class="qc-ctrl-row">
-      <span class="qc-ctrl-lbl">大小</span>
+      <label class="qc-ctrl-lbl" for="quick-scale">大小</label>
       <div class="qc-seg" id="seg-scale">
         <button type="button" data-scale="0.75">75%</button>
         <button type="button" data-scale="1">100%</button>
@@ -121,6 +121,10 @@
         <button type="button" data-scale="1.5">150%</button>
       </div>
     </div>
+    <label class="qc-ctrl-row qc-scale-row">
+      <input type="range" id="quick-scale" min="50" max="200" step="1" value="100" aria-label="小猫大小">
+      <output id="quick-scale-value" for="quick-scale">100%</output>
+    </label>
     <div class="qc-ctrl-row">
       <span class="qc-ctrl-lbl">外设</span>
       <div class="qc-seg" id="seg-mode">
@@ -152,6 +156,10 @@
   <!-- Row 7: Footer -->
   <footer class="qc-footer">
     <button type="button" class="qc-all-btn" id="btn-open-console">⚙ 全部设置…</button>
+    <button type="button" class="qc-update-btn" id="btn-update" title="检查版本更新" aria-label="检查版本更新">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.6-2L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.6 2L4 12"/></svg>
+      <i class="qc-update-dot" aria-hidden="true"></i>
+    </button>
     <button type="button" class="qc-donate-btn" id="btn-donate" title="查看赞赏码" aria-label="查看赞赏码">♡</button>
     <button type="button" class="qc-quit-btn" id="btn-quit">退出</button>
   </footer>
@@ -163,6 +171,22 @@
     <img src="donate-qr.jpg" alt="毛桃赞赏二维码">
     <span>感谢你支持毛桃继续开发</span>
   </div>
+</div>
+<div class="qc-update-backdrop" id="update-modal" hidden>
+  <section class="qc-update-dialog" role="dialog" aria-modal="true" aria-labelledby="update-title" aria-describedby="update-message">
+    <button type="button" class="qc-update-close" id="btn-close-update" aria-label="关闭更新提醒">×</button>
+    <div class="qc-update-kicker"><span></span>版本更新</div>
+    <h2 id="update-title">检查更新</h2>
+    <p class="qc-update-message" id="update-message" aria-live="polite"></p>
+    <div class="qc-update-release" id="update-release" hidden>
+      <div class="qc-update-version"><span id="update-current-version"></span><b>→</b><strong id="update-latest-version"></strong></div>
+      <time id="update-release-date"></time>
+      <h3 id="update-release-title"></h3>
+      <ul id="update-highlights"></ul>
+    </div>
+    <div class="qc-update-last-checked" id="update-last-checked"></div>
+    <div class="qc-update-actions" id="update-actions"></div>
+  </section>
 </div>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="menu.js"></script>

@@ -1,4 +1,4 @@
-const $ = id => document.getElementById(id);
+const $ = id => (typeof id === 'string' ? document.getElementById(id.replace(/^#/, '')) : null);
 const PAINT_SIZE = 512;
 const PAINT_SLOTS = ['head', 'body', 'tail', 'armL', 'armR'];
 const EMPTY_PAINT = Object.fromEntries(PAINT_SLOTS.map(slot => [slot, '']));
@@ -9,7 +9,7 @@ const DEFAULT_CUSTOM = {
   lineColor: 'auto', blushEnabled: true, blushColor: '#f38da1', blushStrength: 0.45,
   tabby: true, spots: false, vanCap: false, lightMuzzle: true, lightBib: true, tuxedo: false,
   whiteSocks: false, calicoPatches: false, points: false, showInnerEar: true, showNoseMouth: true,
-  shaded: false, longHair: false, furScale: 0, earTufts: false,
+  shaded: false, longHair: false, furScale: 0, furStyle: 'fluffy', earTufts: false,
   facePattern: 'auto', bodyPattern: 'auto', tailPattern: 'auto', faceSpread: 50, sockHeight: 45, patternIntensity: 88,
   headSize: 1, headW: 1, bodyW: 1, earSize: 1, earSpread: 1, eyeSize: 1, eyeSpread: 1,
   eyeTilt: 0.11, tailThick: 1, paintLayers: { ...EMPTY_PAINT }
@@ -60,11 +60,15 @@ const PRESETS = {
   silvershaded: { name: '银渐层·改', fur: '#fafbfc', patternColor: '#7d8692', chestColor: '#ffffff', eyeLeft: '#7bc844', eyeRight: '#7bc844', shaded: true, tabby: false }
 };
 
-const stableStringify = value => {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
-  return JSON.stringify(value);
-};
+function sameConfig(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length
+    && keys.every(key => Object.hasOwn(right, key) && sameConfig(left[key], right[key]));
+}
 
 function normalizeCustom(raw) {
   const cfg = { ...DEFAULT_CUSTOM, ...(raw && typeof raw === 'object' ? raw : {}) };
@@ -72,6 +76,7 @@ function normalizeCustom(raw) {
   cfg.paintLayers = { ...EMPTY_PAINT, ...layers };
   const sockHeight = Number(cfg.sockHeight);
   if (sockHeight > 0 && sockHeight <= 1) cfg.sockHeight = Math.round(sockHeight * 100);
+  if (!['velvet','fluffy','cards'].includes(cfg.furStyle)) cfg.furStyle = 'fluffy';
   cfg.furScale = Number.isFinite(Number(cfg.furScale)) ? Math.max(0, Math.min(1.4, Number(cfg.furScale))) : (cfg.longHair ? 1 : 0);
   return cfg;
 }
@@ -100,10 +105,12 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   }
 
   let prefs = getPrefs() || {};
-  let draft = normalizeCustom(prefs.customCat);
+  let lastIncoming = prefs.customCat;
+  let draft = normalizeCustom(lastIncoming);
   let studioCatApi = null;
   let studioActive = false;
-  let lastPayloadKey = '';
+  let lastPayload = null;
+  let nativePreviewOperation = Promise.resolve();
   let studioPreviewWindow = null;
   let browserPreviewReady = false;
   let saveTimer = 0;
@@ -162,15 +169,10 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     return { x: ((du - 0.5 + paintState.panX) * z + 0.5), y: (((1 - v) - 0.5 + paintState.panY) * z + 0.5) };
   }
 
-  function makeOptions() {
-    const p = prefs || {};
+  function makeOptions(payload = makePayload()) {
     return {
-      coat: 'custom', customCat: copyCustom(draft), eyeColor: 'auto',
-      eyeHighlight: p.eyeHighlight || 'sparkle', eyeStyle: p.eyeStyle || 'auto',
-      furLength: p.furLength || 'auto', pawGloves: p.pawGloves || 'auto',
-      showWhiskers: p.showWhiskers !== false, accessory: p.accessory || 'none',
-      accessoryColor: p.accessoryColor || 'auto', neckAccessory: p.neckAccessory || 'none',
-      neckColor: p.neckColor || 'auto', showKeyboard: false, showMouse: false, showMug: false
+      ...payload, coat: 'custom', eyeColor: 'auto',
+      showKeyboard: false, showMouse: false, showMug: false
     };
   }
 
@@ -178,7 +180,7 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     const p = prefs || {};
     return {
       customCat: copyCustom(draft), eyeHighlight: p.eyeHighlight || 'sparkle', eyeStyle: p.eyeStyle || 'auto',
-      furLength: p.furLength || 'auto', pawGloves: p.pawGloves || 'auto', showWhiskers: p.showWhiskers !== false,
+      furLength: 'auto', pawGloves: p.pawGloves || 'auto', showWhiskers: p.showWhiskers !== false,
       accessory: p.accessory || 'none', accessoryColor: p.accessoryColor || 'auto',
       neckAccessory: p.neckAccessory || 'none', neckColor: p.neckColor || 'auto'
     };
@@ -195,7 +197,11 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   }
 
   function openStudioPreviewWindow() {
-    if (typeof api?.openStudioPreview === 'function') return Promise.resolve(api.openStudioPreview(makePayload()));
+    if (typeof api?.openStudioPreview === 'function') {
+      nativePreviewOperation = nativePreviewOperation.catch(() => {})
+        .then(() => api.openStudioPreview(makePayload()));
+      return nativePreviewOperation;
+    }
     if (studioPreviewWindow?.closed) {
       studioPreviewWindow = null;
       browserPreviewReady = false;
@@ -214,7 +220,11 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   }
 
   function closeStudioPreviewWindow() {
-    if (typeof api?.closeStudioPreview === 'function') return Promise.resolve(api.closeStudioPreview());
+    if (typeof api?.closeStudioPreview === 'function') {
+      nativePreviewOperation = nativePreviewOperation.catch(() => {})
+        .then(() => api.closeStudioPreview());
+      return nativePreviewOperation;
+    }
     try { if (studioPreviewWindow && !studioPreviewWindow.closed) studioPreviewWindow.close(); } catch {}
     studioPreviewWindow = null;
     browserPreviewReady = false;
@@ -252,11 +262,10 @@ export function createCatStudio({ api, getPrefs, setPref }) {
 
   function updateStudioPreview(force = false) {
     const payload = makePayload();
-    const payloadKey = stableStringify(payload);
-    if (!force && payloadKey === lastPayloadKey) return;
-    lastPayloadKey = payloadKey;
+    if (!force && sameConfig(payload, lastPayload)) return;
+    lastPayload = payload;
     if (studioActive) ensureStudioCat();
-    studioCatApi?.setOptions?.(makeOptions());
+    studioCatApi?.setOptions?.(makeOptions(payload));
     if (studioCatApi?.setLivePaintCanvas) {
       for (const slot of PAINT_SLOTS) {
         studioCatApi.setLivePaintCanvas(slot, paintLayers[slot].dirty ? paintLayers[slot].canvas : null);
@@ -280,7 +289,6 @@ export function createCatStudio({ api, getPrefs, setPref }) {
 
   function setDraftValue(key, value, save = true) {
     draft[key] = value;
-    lastPayloadKey = '';
     updateStudioPreview(true);
     if (save) scheduleSave();
   }
@@ -294,6 +302,9 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     for (const input of document.querySelectorAll('[data-studio-flag]')) input.checked = Boolean(draft[input.dataset.studioFlag]);
     for (const select of [$('#studio-face-pattern'), $('#studio-body-pattern'), $('#studio-tail-pattern')]) {
       if (select) select.value = draft[select.dataset.setting] || 'auto';
+    }
+    for (const button of document.querySelectorAll('[data-studio-fur-style]')) {
+      button.setAttribute('aria-pressed', String(draft.longHair && draft.furStyle === button.dataset.studioFurStyle));
     }
     const furScale = Math.round(Number(draft.furScale || 0) * 100);
     if ($('#studio-fur-scale')) $('#studio-fur-scale').value = String(furScale);
@@ -328,11 +339,12 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     if (patternList) {
       patternList.innerHTML = PATTERN_FLAGS.map(([key, title, desc]) => `<label class="studio-pat-row"><span class="studio-pat-meta"><span class="studio-pat-title">${title}</span><span class="studio-pat-desc">${desc}</span></span><input type="checkbox" data-studio-flag="${key}"></label>`).join('');
       patternList.querySelectorAll('[data-studio-flag]').forEach(input => input.addEventListener('change', () => {
-        setDraftValue(input.dataset.studioFlag, input.checked);
         if (input.dataset.studioFlag === 'longHair') {
-          draft.furScale = input.checked ? Math.max(0.2, Number(draft.furScale || 0)) : 0;
-          if ($('#studio-fur-scale')) $('#studio-fur-scale').value = String(Math.round(draft.furScale * 100));
-        }
+          draft.longHair = input.checked;
+          draft.furScale = input.checked ? (draft.furScale > .05 ? draft.furScale : 1) : 0;
+          syncControls();
+          scheduleSave();
+        } else setDraftValue(input.dataset.studioFlag, input.checked);
       }));
     }
     if (morphGrid) {
@@ -361,11 +373,21 @@ export function createCatStudio({ api, getPrefs, setPref }) {
         setDraftValue(key, value);
       });
     }
+    for (const button of document.querySelectorAll('[data-studio-fur-style]')) {
+      button.addEventListener('click', () => {
+        draft.longHair = true;
+        if (draft.furScale <= .05) draft.furScale = 1;
+        draft.furStyle = button.dataset.studioFurStyle;
+        syncControls();
+        if (prefs.coat === 'custom' && prefs.furLength === 'short') {
+          saveCustomNow().then(() => setPref('furLength', 'auto'));
+        } else scheduleSave();
+      });
+    }
     $('#studio-fur-scale')?.addEventListener('input', e => {
       const value = Math.max(0, Math.min(1.4, Number(e.target.value) / 100));
       draft.furScale = value;
       draft.longHair = value > 0.05;
-      draft.earTufts = value > 0.05;
       if ($('#val-fur-scale')) $('#val-fur-scale').textContent = value <= 0.05 ? '短毛 (0%)' : `长毛 (${Math.round(value * 100)}%)`;
       syncControls();
       scheduleSave();
@@ -409,7 +431,6 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     const dataUrl = draft.paintLayers[slot] || '';
     if (api?.updateStudioPaint) Promise.resolve(api.updateStudioPaint(slot, dataUrl)).catch(() => {});
     else sendBrowserPreviewMessage({ type: 'paint', slot, dataUrl });
-    lastPayloadKey = '';
     updateStudioPreview(true);
     saveCustomNow();
     if (layer) layer.dirty = Boolean(draft.paintLayers[slot]);
@@ -689,7 +710,7 @@ export function createCatStudio({ api, getPrefs, setPref }) {
       for (const slot of PAINT_SLOTS) { paintLayers[slot].ctx.clearRect(0, 0, PAINT_SIZE, PAINT_SIZE); paintLayers[slot].dirty = false; }
       syncControls(); saveCustomNow(); showToast(`已载入「${cfg.name?.replace('·改', '') || '猫咪'}」作为起点`, true);
     });
-    $('#btn-use-custom')?.addEventListener('click', async () => { await saveCustomNow(); await setPref('coat', 'custom'); showToast('定制小猫已登场！', true); });
+    $('#btn-use-custom')?.addEventListener('click', async () => { await saveCustomNow(); await setPref('furLength', 'auto'); await setPref('coat', 'custom'); showToast('定制小猫已登场！', true); });
     $('#btn-random-custom')?.addEventListener('click', () => {
       const pick = list => list[Math.floor(Math.random() * list.length)];
       draft = normalizeCustom({ ...DEFAULT_CUSTOM, name: '随机灵感猫', fur: pick(['#ebb064', '#cfd5dc', '#faf7ef', '#8d98a6', '#9d7452', '#ebe4e8', '#1c1b1d']), patternColor: pick(['#c97b34', '#4f5660', '#262426', '#49332d', '#7d8692', '#6e4c36']), eyeLeft: pick(['#87c948', '#45a3e5', '#e8b838', '#9a7ee0', '#e688a8']), eyeRight: pick(['#87c948', '#45a3e5', '#e8b838', '#9a7ee0', '#e688a8']), tabby: Math.random() < 0.45, spots: Math.random() < 0.25, vanCap: Math.random() < 0.2, tuxedo: Math.random() < 0.25, calicoPatches: Math.random() < 0.25, points: Math.random() < 0.2, shaded: Math.random() < 0.25, longHair: Math.random() < 0.4, earTufts: Math.random() < 0.35 });
@@ -778,12 +799,14 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   function render(state) {
     if (!state?.prefs) return;
     prefs = state.prefs;
-    const incoming = normalizeCustom(prefs.customCat);
-    if (stableStringify(incoming) !== stableStringify(draft)) {
-      draft = incoming;
-      history.undo.length = 0; history.redo.length = 0; syncPaintUndoButtons();
-      syncControls(); hydratePaintFromExternal();
-      lastPayloadKey = '';
+    if (!sameConfig(prefs.customCat, lastIncoming)) {
+      lastIncoming = prefs.customCat;
+      const incoming = normalizeCustom(lastIncoming);
+      if (!sameConfig(incoming, draft)) {
+        draft = incoming;
+        history.undo.length = 0; history.redo.length = 0; syncPaintUndoButtons();
+        syncControls(); hydratePaintFromExternal();
+      }
     }
     updateStudioPreview();
   }
@@ -794,6 +817,7 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     if (studioActive) {
       ensureStudioCat(); studioCatApi?.setPreviewPaused?.(false);
       requestAnimationFrame(() => {
+        if (!studioActive) return;
         renderPaintViewport(); updateStudioPreview(true);
         if (api?.openStudioPreview) openStudioPreviewWindow().catch(() => showToast('独立 3D 观察窗暂时无法打开'));
       });

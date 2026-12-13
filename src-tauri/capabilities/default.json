@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Capabilities for all MAOTAO desktop windows",
-  "windows": ["pet", "menu", "typing", "console", "wardrobe", "notes", "studio-preview"],
+  "windows": ["pet", "menu", "typing", "console", "wardrobe", "notes", "studio-preview", "snow"],
   "permissions": [
     "core:default",
     "dialog:default",

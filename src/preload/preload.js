@@ -6,6 +6,7 @@ function on(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('maotao', Object.freeze({
+  snowScreen: enabled => ipcRenderer.invoke('pet:snow-screen', enabled),
   getPreferences: () => ipcRenderer.invoke('pet:preferences'),
   setHitMask: bytes => {
     if (bytes instanceof Uint8Array && bytes.length === 8925) ipcRenderer.send('pet:mask', bytes);
@@ -15,7 +16,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   },
   dragStartFromEdgePeek: () => ipcRenderer.send('pet:edge-peek-drag-start'),
   edgePeekPress: held => ipcRenderer.send('pet:edge-peek-press', Boolean(held)),
-  dragEnd: () => ipcRenderer.send('pet:drag-end'),
+  dragEnd: span => ipcRenderer.send('pet:drag-end', span),
   exitEdgePeek: () => ipcRenderer.send('pet:edge-peek-exit'),
   openMenu: () => ipcRenderer.send('pet:menu'),
   claimInputOwner: () => ipcRenderer.send('pet:claim-input-owner'),

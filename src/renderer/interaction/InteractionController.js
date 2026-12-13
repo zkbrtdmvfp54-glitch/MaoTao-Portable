@@ -1,3 +1,5 @@
+import { headSpan } from '../snow-profile.js';
+
 const names = {
   ' ': 'Space', Enter: 'Enter', Backspace: '⌫', Delete: 'Del', Escape: 'Esc',
   Tab: 'Tab', Shift: 'Shift', Control: 'Ctrl', Alt: 'Alt', Meta: '⌘',
@@ -156,7 +158,7 @@ export class InteractionController {
     const { zone, dragging, tucked, longPressed } = this.pointer;
     this.pointer = null;
     if (tucked) this.api.edgePeekPress?.(false);
-    if (dragging) this.api.dragEnd();
+    if (dragging) this.api.dragEnd(headSpan(this.renderer.model));
     else if (longPressed) { /* handled continuously while holding */ }
     else if (clicked && tucked) { this.state.pet(true, 'tap'); this.api.count('pets'); }
     else if (clicked && zone === 'head') {
