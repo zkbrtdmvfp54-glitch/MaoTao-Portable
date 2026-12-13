@@ -216,44 +216,57 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     keyMap.set(spec.code, kEntry);
   }
   const mouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
-  // Aurora neon 3D surface ripple rings (hovering just above keycaps) + floating 3D starlights
+  // Aurora neon 3D surface ripple rings (dreamy multi-layer halo hovering above keycaps) + floating 3D starlights
   const neonRings = [];
   for (let ri = 0; ri < 4; ri++) {
     const ringGrp = new THREE.Group();
+    ringGrp.renderOrder = 25;
     const ringMat = new THREE.MeshBasicMaterial({
-      color: '#c7a6ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+      color: '#bda3ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
     });
-    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.31, 36), ringMat);
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.44, 48), ringMat);
     ringMesh.rotation.x = -Math.PI / 2;
-    const discMat = new THREE.MeshBasicMaterial({
-      color: '#d9ecff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    ringMesh.renderOrder = 25;
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: '#bfefff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
     });
-    const discMesh = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), discMat);
+    const innerRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.23, 40), innerRingMat);
+    innerRingMesh.rotation.x = -Math.PI / 2;
+    innerRingMesh.position.y = 0.002;
+    innerRingMesh.renderOrder = 26;
+    const discMat = new THREE.MeshBasicMaterial({
+      color: '#e6f6ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const discMesh = new THREE.Mesh(new THREE.CircleGeometry(0.15, 36), discMat);
     discMesh.rotation.x = -Math.PI / 2;
-    ringGrp.add(ringMesh, discMesh);
-    ringGrp.position.set(baseCenterX, 0.215, baseZ);
+    discMesh.position.y = 0.001;
+    discMesh.renderOrder = 25;
+    ringGrp.add(ringMesh, innerRingMesh, discMesh);
+    ringGrp.position.set(baseCenterX, 0.228, baseZ);
     ringGrp.visible = false;
     group.add(ringGrp);
-    neonRings.push({ grp: ringGrp, ringMat, discMat });
+    neonRings.push({ grp: ringGrp, ringMat, innerRingMat, discMat });
   }
   const neonStars = [];
   const neonStarShape = new THREE.Shape();
-  neonStarShape.moveTo(0, 0.055);
-  neonStarShape.quadraticCurveTo(0.011, 0.011, 0.055, 0);
-  neonStarShape.quadraticCurveTo(0.011, -0.011, 0, -0.055);
-  neonStarShape.quadraticCurveTo(-0.011, -0.011, -0.055, 0);
-  neonStarShape.quadraticCurveTo(-0.011, 0.011, 0, 0.055);
+  neonStarShape.moveTo(0, 0.088);
+  neonStarShape.quadraticCurveTo(0.017, 0.017, 0.088, 0);
+  neonStarShape.quadraticCurveTo(0.017, -0.017, 0, -0.088);
+  neonStarShape.quadraticCurveTo(-0.017, -0.017, -0.088, 0);
+  neonStarShape.quadraticCurveTo(-0.017, 0.017, 0, 0.088);
   const neonStarGeo = new THREE.ShapeGeometry(neonStarShape);
   const neonStarAnchors = [
-    { fx: -0.44, fz: -0.36, y: 0.36, phase: 0.2, hue: 0.13 },
-    { fx: -0.18, fz:  0.34, y: 0.30, phase: 1.5, hue: 0.52 },
-    { fx:  0.14, fz: -0.32, y: 0.40, phase: 2.7, hue: 0.78 },
-    { fx:  0.42, fz:  0.18, y: 0.33, phase: 4.1, hue: 0.90 },
-    { fx:  0.02, fz:  0.42, y: 0.35, phase: 5.2, hue: 0.14 },
+    { fx: -0.48, fz: -0.34, y: 0.34, phase: 0.2, hue: 0.13 },
+    { fx: -0.26, fz:  0.38, y: 0.30, phase: 1.5, hue: 0.52 },
+    { fx: -0.04, fz: -0.40, y: 0.44, phase: 2.4, hue: 0.78 },
+    { fx:  0.22, fz:  0.34, y: 0.34, phase: 3.6, hue: 0.14 },
+    { fx:  0.46, fz: -0.24, y: 0.38, phase: 4.5, hue: 0.89 },
+    { fx:  0.36, fz:  0.42, y: 0.32, phase: 5.4, hue: 0.54 },
   ];
   for (const sa of neonStarAnchors) {
-    const sMat = new THREE.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide });
+    const sMat = new THREE.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
     const sMesh = new THREE.Mesh(neonStarGeo, sMat);
+    sMesh.renderOrder = 28;
     const sx = baseCenterX + sa.fx * (totalUnits * KB.unit);
     const sz = baseZ + sa.fz * (totalRows * KB.unit);
     sMesh.position.set(sx, sa.y, sz);
@@ -261,7 +274,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     group.add(sMesh);
     neonStars.push({ mesh: sMesh, mat: sMat, bx: sx, by: sa.y, bz: sz, phase: sa.phase, hue: sa.hue });
   }
-  const layout = { id, totalUnits, totalRows, group, base, plate, neonStrip, neonRings, neonStars, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
+  const layout = { id, totalUnits, totalRows, group, base, baseRim, plate, neonStrip, neonRings, neonStars, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
   const frontZ = totalRows * KB.unit * 0.5 + 0.106;
   const frontW = totalUnits * KB.unit + 0.04;
   // White wavy sea stripe along the keyboard front bezel for `ocean` theme
@@ -2286,7 +2299,7 @@ let wizardHaloRing = null;
   halo.add(haloMesh, haloRim);
   accessoriesGroup.add(halo); accessoryMap.halo = halo;
 
-  const angelWings = new THREE.Group(); angelWings.position.set(0, 1.48, -0.46);
+  const angelWings = new THREE.Group(); angelWings.position.set(0, 1.48, backZ(1.48) + 0.05);
   const wingMat = flat('#fffdf7');
   const wingShadeMat = flat('#efe9dd');
   const wingRim = back('#4e463f');
@@ -3562,7 +3575,10 @@ let wizardHaloRing = null;
   // MumuDesk-faithful flat-cel back wings (extruded translucent butterflywings, 9-feather sweeping crystal snowwings + snowflakes, raised plump 3-lobe angelwings)
   const makeBackWings = (id, mainHex, subHex, rimHex, style) => {
     const wg = new THREE.Group();
-    wg.position.set(0, style === 'snow' ? 1.46 : (style === 'angel' ? 1.44 : 1.34), style === 'snow' ? -0.46 : -0.44);
+    const wy = style === 'snow' ? 1.46 : (style === 'angel' ? 1.44 : 1.36);
+    // Anchor wing roots flush against the true upper-back surface (backZ ≈ -0.94) so wings never sink into the torso
+    const wz = backZ(wy) + 0.06;
+    wg.position.set(0, wy, wz);
     wg.userData = { wingStyle: style, sides: [], snowflakes: [], sparkles: [] };
     const wMat = style === 'angel'
       ? flatD(mainHex)
@@ -3571,8 +3587,8 @@ let wizardHaloRing = null;
     registerTint(id, wMat, mainHex, 0, 'neck');
     for (const s of [-1, 1]) {
       const sideG = new THREE.Group();
-      sideG.position.set(s * (style === 'snow' ? 0.36 : (style === 'angel' ? 0.50 : 0.46)), 0.02, 0);
-      sideG.rotation.y = -s * 0.22;
+      sideG.position.set(s * (style === 'snow' ? 0.22 : (style === 'angel' ? 0.26 : 0.24)), 0.02, 0);
+      sideG.rotation.y = s * 0.24;
       sideG.scale.x = s;
       wg.userData.sides.push({ group: sideG, s });
       if (style === 'butterfly') {
@@ -6284,43 +6300,46 @@ function frame() {
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
   if (activeLayout?.neonStrip) activeLayout.neonStrip.visible = Boolean(keyboardNeon);
   if (keyboardNeon && activeLayout?.plate) {
-    const auroraHue = ((t * 0.00014) % 1 + 1) % 1;
-    // Pearlescent aurora case tint (soft lavender-white pearl sheen)
+    const auroraHue = ((t * 0.00012) % 1 + 1) % 1;
+    // Soft pearlescent milky-lavender aurora body + soft pastel outline (replacing harsh black rim)
     if (activeLayout.base) {
-      activeLayout.base.material.color.setHSL((auroraHue + 0.68) % 1, 0.36, 0.92);
+      activeLayout.base.material.color.setHSL((auroraHue + 0.68) % 1, 0.32, 0.94);
+    }
+    if (activeLayout.baseRim) {
+      activeLayout.baseRim.material.color.setHSL((auroraHue + 0.72) % 1, 0.45, 0.80);
     }
     if (keyboardRgbMode === 'cyber') {
       const cy = 0.5 + 0.5 * Math.sin(t * 0.0028);
-      activeLayout.plate.material.color.setHSL(0.54 + cy * 0.32, 0.85, 0.62);
-      activeLayout.neonStrip?.material.color.setHSL(0.86 - cy * 0.32, 0.92, 0.72);
+      activeLayout.plate.material.color.setHSL(0.54 + cy * 0.32, 0.72, 0.78);
+      activeLayout.neonStrip?.material.color.setHSL(0.84 - cy * 0.30, 0.82, 0.82);
     } else if (keyboardRgbMode === 'breathe') {
-      const br = 0.58 + 0.24 * (0.5 + 0.5 * Math.sin(t * 0.0032));
-      const pHue = ((t * 0.00012) % 1 + 1) % 1;
-      activeLayout.plate.material.color.setHSL(pHue, 0.72, br);
-      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.12) % 1, 0.88, 0.74);
+      const br = 0.76 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.0030));
+      const pHue = ((t * 0.00011) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.58, br);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.14) % 1, 0.78, 0.84);
     } else if (keyboardRgbMode === 'ripple') {
-      // Gentle ambient demo ripple when idle so ripple ring is immediately visible
-      if (!rgbRipples.length && (Math.floor(t / 1700) !== Math.floor((t - dt * 1000) / 1700))) {
-        rgbRipples.push({ x: activeLayout.baseCenterX + Math.sin(t * 0.001) * 0.52, z: KB.z0 + 0.52, t });
+      if (!rgbRipples.length && (Math.floor(t / 1350) !== Math.floor((t - dt * 1000) / 1350))) {
+        rgbRipples.push({ x: activeLayout.baseCenterX + Math.sin(t * 0.0011) * 0.58, z: KB.z0 + 0.52, t });
       }
-      const pHue = ((t * 0.0002) % 1 + 1) % 1;
-      activeLayout.plate.material.color.setHSL((pHue + 0.65) % 1, 0.45, 0.78);
-      activeLayout.neonStrip?.material.color.setHSL(pHue, 0.88, 0.74);
+      const pHue = ((t * 0.00016) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL((pHue + 0.64) % 1, 0.42, 0.88);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.72) % 1, 0.78, 0.84);
     } else {
-      if (!rgbRipples.length && (Math.floor(t / 2100) !== Math.floor((t - dt * 1000) / 2100))) {
-        rgbRipples.push({ x: activeLayout.baseCenterX + Math.cos(t * 0.0009) * 0.48, z: KB.z0 + 0.48, t });
+      if (!rgbRipples.length && (Math.floor(t / 1550) !== Math.floor((t - dt * 1000) / 1550))) {
+        rgbRipples.push({ x: activeLayout.baseCenterX + Math.cos(t * 0.0009) * 0.55, z: KB.z0 + 0.50, t });
       }
-      const pHue = ((t * 0.00022) % 1 + 1) % 1;
-      activeLayout.plate.material.color.setHSL((pHue + 0.58) % 1, 0.52, 0.78);
-      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.16) % 1, 0.88, 0.76);
+      const pHue = ((t * 0.00018) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL((pHue + 0.58) % 1, 0.46, 0.88);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.16) % 1, 0.78, 0.85);
     }
     S._wasKeyboardNeon = true;
   } else if (S._wasKeyboardNeon) {
     S._wasKeyboardNeon = false;
+    if (activeLayout?.baseRim) activeLayout.baseRim.material.color.set('#111214');
     applyKeyboardStyle(currentKeyboardStyle);
   }
-  while (rgbRipples.length && t - rgbRipples[0].t > 1050) rgbRipples.shift();
-  // Update 3D surface light rings & floating starlights above the aurora keyboard
+  while (rgbRipples.length && t - rgbRipples[0].t > 1200) rgbRipples.shift();
+  // Update dreamy multi-layer 3D surface light rings & floating starlights above the aurora keyboard
   if (activeLayout?.neonRings) {
     for (let ri = 0; ri < activeLayout.neonRings.length; ri++) {
       const slot = activeLayout.neonRings[ri];
@@ -6329,22 +6348,26 @@ function frame() {
         slot.grp.visible = false;
         continue;
       }
-      const age = clamp((t - rp.t) / 980, 0, 1);
+      const age = clamp((t - rp.t) / 1150, 0, 1);
       if (age >= 1) {
         slot.grp.visible = false;
         continue;
       }
       slot.grp.visible = true;
-      slot.grp.position.set(rp.x, 0.214 + ri * 0.002, rp.z);
-      const easeOutAge = 1 - Math.pow(1 - age, 3);
-      const sc = 0.42 + easeOutAge * 2.55;
-      slot.grp.scale.set(sc, 1, sc * 0.78);
-      const fade = Math.sin(age * Math.PI) * (1 - age * 0.35);
-      const rHue = ((rp.t * 0.00035 + age * 0.25 + 0.68) % 1 + 1) % 1;
-      slot.ringMat.color.setHSL(rHue, 0.82, 0.76);
-      slot.ringMat.opacity = fade * 0.56;
-      slot.discMat.color.setHSL((rHue + 0.86) % 1, 0.74, 0.86);
-      slot.discMat.opacity = fade * 0.24;
+      slot.grp.position.set(rp.x, 0.228 + ri * 0.003, rp.z);
+      const easeOutAge = 1 - Math.pow(1 - age, 2.6);
+      const sc = 0.52 + easeOutAge * 2.65;
+      slot.grp.scale.set(sc, 1, sc * 0.82);
+      const fade = Math.sin(age * Math.PI) * (1 - age * 0.25);
+      const rHue = ((rp.t * 0.00028 + age * 0.18 + 0.72) % 1 + 1) % 1;
+      slot.ringMat.color.setHSL(rHue, 0.78, 0.80);
+      slot.ringMat.opacity = fade * 0.62;
+      if (slot.innerRingMat) {
+        slot.innerRingMat.color.setHSL((rHue + 0.82) % 1, 0.82, 0.86);
+        slot.innerRingMat.opacity = fade * 0.54;
+      }
+      slot.discMat.color.setHSL((rHue + 0.88) % 1, 0.65, 0.92);
+      slot.discMat.opacity = fade * 0.30;
     }
   }
   if (activeLayout?.neonStars) {
@@ -6352,57 +6375,57 @@ function frame() {
       st.mesh.visible = Boolean(keyboardNeon);
       if (!keyboardNeon) continue;
       const bob = Math.sin(t * 0.0032 + st.phase);
-      const tw = 0.68 + 0.38 * Math.sin(t * 0.0064 + st.phase * 1.7);
-      st.mesh.position.set(st.bx + Math.cos(t * 0.0018 + st.phase) * 0.03, st.by + bob * 0.045, st.bz);
+      const tw = 0.72 + 0.42 * Math.sin(t * 0.0062 + st.phase * 1.7);
+      st.mesh.position.set(st.bx + Math.cos(t * 0.0018 + st.phase) * 0.04, st.by + bob * 0.055, st.bz);
       st.mesh.scale.setScalar(tw);
       st.mesh.lookAt(camera.position);
-      st.mat.color.setHSL((st.hue + t * 0.00008) % 1, 0.85, 0.84);
-      st.mat.opacity = 0.55 + 0.42 * (0.5 + 0.5 * Math.sin(t * 0.0055 + st.phase));
+      st.mat.color.setHSL((st.hue + t * 0.00006) % 1, 0.88, 0.86);
+      st.mat.opacity = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(t * 0.0055 + st.phase));
     }
   }
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
     if (keyboardNeon) {
-      let topBlend = k.down ? 0.94 : 0.76 + k.glow * 0.18;
-      let skirtL = 0.74;
+      let topBlend = k.down ? 0.96 : 0.86 + k.glow * 0.12;
+      let skirtL = 0.89;
       if (keyboardRgbMode === 'ripple') {
-        const baseHue = (((t * 0.00018) + (k.ox || 0) * 0.18 + (k.z || 0) * 0.14) % 1 + 1) % 1;
+        const baseHue = (((t * 0.00014) + (k.ox || 0) * 0.17 + (k.z || 0) * 0.10) % 1 + 1) % 1;
         let waveStrength = 0, waveHue = baseHue;
         for (let r = 0; r < rgbRipples.length; r++) {
           const rp = rgbRipples[r];
           const age = (t - rp.t) / 1000;
           const dist = Math.hypot((k.x || 0) - rp.x, (k.z || 0) - rp.z);
-          const ring = Math.exp(-Math.pow((dist - age * 2.2) * 3.2, 2)) * Math.max(0, 1 - age * 0.92);
-          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.00042 + dist * 0.22 + 0.55) % 1; }
+          const ring = Math.exp(-Math.pow((dist - age * 2.1) * 2.8, 2)) * Math.max(0, 1 - age * 0.85);
+          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.00032 + dist * 0.20 + 0.56) % 1; }
         }
-        neonColor.setHSL(waveStrength > 0.15 ? waveHue : baseHue, 0.78 + waveStrength * 0.18, 0.80 - waveStrength * 0.06);
-        topBlend = k.down ? 0.95 : Math.min(0.94, 0.64 + waveStrength * 0.30 + k.glow * 0.22);
-        skirtL = 0.68 + waveStrength * 0.14;
+        neonColor.setHSL(waveStrength > 0.15 ? waveHue : baseHue, 0.74 + waveStrength * 0.18, 0.85 - waveStrength * 0.04);
+        topBlend = k.down ? 0.96 : Math.min(0.96, 0.82 + waveStrength * 0.14 + k.glow * 0.14);
+        skirtL = 0.88 + waveStrength * 0.06;
       } else if (keyboardRgbMode === 'breathe') {
-        const pulse = 0.5 + 0.5 * Math.sin(t * 0.0032);
-        const hue = (((t * 0.00014) + (k.ox || 0) * 0.12) % 1 + 1) % 1;
-        neonColor.setHSL(hue, 0.76 + pulse * 0.16, 0.76 + pulse * 0.10);
-        topBlend = k.down ? 0.92 : 0.58 + pulse * 0.24 + k.glow * 0.16;
-        skirtL = 0.66 + pulse * 0.14;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 0.0030);
+        const hue = (((t * 0.00012) + (k.ox || 0) * 0.13) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.72 + pulse * 0.16, 0.83 + pulse * 0.06);
+        topBlend = k.down ? 0.96 : 0.78 + pulse * 0.14 + k.glow * 0.10;
+        skirtL = 0.86 + pulse * 0.07;
       } else if (keyboardRgbMode === 'cyber') {
         const ratio = clamp(((k.ox || 0) + 1.6) / 3.2, 0, 1);
         const shift = 0.5 + 0.5 * Math.sin(t * 0.0028 + ratio * 3.14);
-        neonColor.setHSL(mix(0.48, 0.92, shift), 0.86, 0.75);
-        topBlend = k.down ? 0.94 : 0.72 + k.glow * 0.20;
+        neonColor.setHSL(mix(0.48, 0.92, shift), 0.82, 0.82);
+        topBlend = k.down ? 0.96 : 0.84 + k.glow * 0.12;
       } else {
-        // Pastel aurora rainbow wave (mint → sky → lavender → pink → peach → butter)
-        const hue = (((t * 0.00022) + (k.ox || 0) * 0.19 + (k.z || 0) * 0.14) % 1 + 1) % 1;
-        neonColor.setHSL(hue, 0.82, 0.79);
+        // Frosted macaron aurora rainbow wave (mint → aqua → sky → lavender → pink → peach)
+        const hue = (((t * 0.00016) + (k.ox || 0) * 0.18 + (k.z || 0) * 0.11) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.78, 0.85);
       }
-      const hitBoost = k.down ? 0.52 : k.glow * 0.36;
+      const hitBoost = k.down ? 0.45 : k.glow * 0.30;
       if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
       k.mesh.material.color.copy(k.base).lerp(neonColor, topBlend);
       if (k.skirt) {
         const hsl = {}; neonColor.getHSL(hsl);
-        k.skirt.material.color.setHSL(hsl.h, 0.74, clamp(skirtL - 0.10 + (k.down ? 0.14 : 0), 0.52, 0.88));
+        k.skirt.material.color.setHSL(hsl.h, 0.58, clamp(skirtL + (k.down ? 0.05 : 0), 0.78, 0.95));
       }
-      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.58);
+      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.72);
     } else if (k.down || k.glow > 0.01) {
       keyShadeColor.copy(k.base).lerp(KEYCAP.accent, k.down ? 0.82 : k.glow * 0.65);
       k.mesh.material.color.copy(keyShadeColor);
