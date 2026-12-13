@@ -63,8 +63,8 @@ class FishingEngine {
     this.coat = 'maotao';
 
     this.state = 'WAITING';
-    this.waitMax = 11.0;
-    this.waitRemaining = 8.0;
+    this.waitMax = 28.0;
+    this.waitRemaining = 24.0;
     this.biteTimer = 0;
     // Stardew-style horizontal reeling minigame state (0..100 coordinates)
     this.reel = {
@@ -113,7 +113,7 @@ class FishingEngine {
       this.aquarium = this.inventory.filter(f => tankIds.has(f.uid)).slice(0, this.maxTankCapacity);
       this.discovered = new Set(Array.isArray(d.discovered) ? d.discovered : []);
       for (const f of this.inventory) this.discovered.add(`${f.speciesId}:${f.variant}`);
-      this.waitMax = Math.max(4.5, 11.0 - (this.rodLevel - 1) * 1.0);
+      this.waitMax = Math.max(14.0, 28.0 - (this.rodLevel - 1) * 1.8);
       this.waitRemaining = this.waitMax;
       return true;
     } catch { return false; }
@@ -139,15 +139,10 @@ class FishingEngine {
   }
 
   seedInitialFish() {
+    // 初始仅赠送 2 条基础观赏鱼，保留 124 种鱼类与全部 126 种炫彩图鉴的长期收集乐趣
     const starters = [
       { speciesId: 'clownfish', variant: 'normal', jumbo: false },
-      { speciesId: 'blue_tang', variant: 'shiny', jumbo: true },
-      { speciesId: 'gold_koi', variant: 'chromatic', jumbo: true },
-      { speciesId: 'jellyfish', variant: 'normal', jumbo: true },
-      { speciesId: 'puffer', variant: 'normal', jumbo: false },
-      { speciesId: 'seahorse', variant: 'normal', jumbo: false },
-      { speciesId: 'octopus', variant: 'normal', jumbo: false },
-      { speciesId: 'crab', variant: 'normal', jumbo: false }
+      { speciesId: 'blue_tang', variant: 'normal', jumbo: false }
     ];
     starters.forEach(s => {
       const fish = this.createFishInstance(s.speciesId, s.variant, s.jumbo);
@@ -166,15 +161,15 @@ class FishingEngine {
       this.pityShiny++;
       this.pityChromatic++;
       const roll = Math.random();
-      if (roll < 0.045 || this.pityChromatic >= 60) {
+      if (roll < 0.012 || this.pityChromatic >= 120) {
         variant = 'chromatic'; this.pityChromatic = 0;
-      } else if (roll < 0.18 || this.pityShiny >= 20) {
+      } else if (roll < 0.062 || this.pityShiny >= 45) {
         variant = 'shiny'; this.pityShiny = 0;
       } else {
         variant = 'normal';
       }
     }
-    const jumbo = forcedJumbo !== null ? forcedJumbo : (Math.random() < 0.22);
+    const jumbo = forcedJumbo !== null ? forcedJumbo : (Math.random() < 0.10);
     const weightKg = Number((tpl.baseKg * (jumbo ? (1.45 + Math.random() * 0.45) : (0.75 + Math.random() * 0.45))).toFixed(2));
     const mult = (variant === 'chromatic' ? 4.5 : variant === 'shiny' ? 2.2 : 1) * (jumbo ? 1.4 : 1);
     return {
@@ -249,7 +244,7 @@ class FishingEngine {
       this.caughtShowTimer -= dt;
       if (this.caughtShowTimer <= 0) {
         this.state = 'WAITING';
-        this.waitMax = Math.max(4.5, 11.0 - (this.rodLevel - 1) * 1.0);
+        this.waitMax = Math.max(14.0, 28.0 - (this.rodLevel - 1) * 1.8);
         this.waitRemaining = this.waitMax;
         this.keyBoostWindow = 0;
         this.lastCaught = null;
@@ -260,9 +255,9 @@ class FishingEngine {
 
   onKeyPress(fromGlobal = false) {
     if (!fromGlobal) this.keyCount++;
-    if (this.state === 'WAITING' && this.keyBoostWindow < this.waitMax * 0.55) {
-      const shave = 0.4;
-      this.waitRemaining = Math.max(0.35, this.waitRemaining - shave);
+    if (this.state === 'WAITING' && this.keyBoostWindow < this.waitMax * 0.40) {
+      const shave = 0.25;
+      this.waitRemaining = Math.max(1.2, this.waitRemaining - shave);
       this.keyBoostWindow += shave;
       this.onUpdate({ type: 'KEY_BOOST', shave });
     } else {
@@ -277,11 +272,11 @@ class FishingEngine {
   resolveCatch(isManual) {
     const usedBait = this.specialBait > 0;
     if (usedBait) this.specialBait = Math.max(0, this.specialBait - 1);
-    const bonus = (this.rodLevel - 1) * 0.03 + (usedBait ? 0.14 : 0) + (isManual ? 0.08 : 0);
+    const bonus = (this.rodLevel - 1) * 0.015 + (usedBait ? 0.08 : 0) + (isManual ? 0.04 : 0);
     const roll = Math.random();
-    const rarity = roll < (0.05 + bonus * 0.35) ? 'legendary'
-      : roll < (0.18 + bonus * 0.75) ? 'epic'
-      : roll < (0.48 + bonus) ? 'rare'
+    const rarity = roll < (0.02 + bonus * 0.25) ? 'legendary'
+      : roll < (0.10 + bonus * 0.55) ? 'epic'
+      : roll < (0.32 + bonus * 0.85) ? 'rare'
       : 'common';
     const bucket = SPECIES_BY_RARITY[rarity] || SPECIES_IDS;
     const pickedId = bucket[Math.floor(Math.random() * bucket.length)];
@@ -356,7 +351,7 @@ class FishingEngine {
     if (this.coins < cost) return false;
     this.coins -= cost;
     this.rodLevel++;
-    this.waitMax = Math.max(4.5, 11.0 - (this.rodLevel - 1) * 1.0);
+    this.waitMax = Math.max(14.0, 28.0 - (this.rodLevel - 1) * 1.8);
     api?.menuCommand?.({ type: 'fishingAdjustFish', value: -cost });
     this.save();
     this.onUpdate({ type: 'ROD_UPGRADED', nextCost: this.rodLevel * 60 });
