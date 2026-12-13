@@ -3595,10 +3595,12 @@ let wizardHaloRing = null;
 
     for (const s of [-1, 1]) {
       const sideG = new THREE.Group();
-      sideG.position.set(s * (style === 'snow' ? 0.16 : 0.18), 0.0, 0.0);
-      // Positive s sweeps +X toward -Z (BACKWARD away from the torso!)
-      sideG.rotation.y = s * 0.46;
-      sideG.scale.x = s;
+      // Spread wing roots wider along the shoulder blades & slightly below cheeks so all 3 wings frame the cat clearly from the front
+      sideG.position.set(s * (style === 'snow' ? 0.42 : 0.48), style === 'snow' ? -0.02 : -0.08, 0.0);
+      // Positive s sweeps +X toward -Z (BACKWARD away from the torso!) while opening wide to both sides
+      sideG.rotation.y = s * 0.16;
+      const spanScale = style === 'snow' ? 1.10 : 1.28;
+      sideG.scale.set(s * spanScale, spanScale, spanScale);
       wg.userData.sides.push({ group: sideG, s });
 
       if (style === 'butterfly') {
@@ -6660,8 +6662,8 @@ function frame() {
       const wave = Math.sin(t / speed);
       const waveLag = Math.sin(t / speed - 0.55);
       for (const { group, s } of activeWing.userData.sides) {
-        // Positive s sweeps wings BACKWARD away from the torso (0.38..0.72 rad) so they NEVER clip from any side/back angle!
-        group.rotation.y = s * (0.42 + (0.5 + 0.5 * wave) * ampY);
+        // Positive s sweeps wings BACKWARD away from the torso (0.12..0.34 rad) — wide front framing + 0 side/back clipping!
+        group.rotation.y = s * (0.12 + (0.5 + 0.5 * wave) * ampY);
         group.rotation.z = waveLag * ampZ;
       }
       activeWing.userData.snowflakes.forEach((item, idx) => {
