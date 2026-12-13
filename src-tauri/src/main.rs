@@ -507,7 +507,7 @@ fn place_pet(app: &AppHandle, mode: &str) {
             wy + (wh - phys_h as i32) / 2,
         )
     } else if mode == "restore" {
-        if let Some(pos) = saved {
+        if let Some(ref pos) = saved {
             (
                 pos.x + (viewport.0 * scale * dpr).round() as i32,
                 pos.y + (viewport.1 * scale * dpr).round() as i32,
