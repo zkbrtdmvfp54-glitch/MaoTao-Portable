@@ -3572,125 +3572,179 @@ let wizardHaloRing = null;
   const xmascape = makeCapeGroup('xmascape', '#c93236', '#fffdf8', '#541216', false);
   neckAccessoriesGroup.add(xmascape); accessoryMap.xmascape = xmascape;
 
-  // MumuDesk-faithful flat-cel back wings (extruded translucent butterflywings, 9-feather sweeping crystal snowwings + snowflakes, raised plump 3-lobe angelwings)
+  // Volumetric sculpted 3D back wings (beveled jewel butterflywings, 3D faceted crystal snowwings, plump layered 3D feather angelwings) + floating particle VFX
   const makeBackWings = (id, mainHex, subHex, rimHex, style) => {
     const wg = new THREE.Group();
-    const wy = style === 'snow' ? 1.46 : (style === 'angel' ? 1.44 : 1.36);
-    // Anchor wing roots flush against the true upper-back surface (backZ ≈ -0.94) so wings never sink into the torso
-    const wz = backZ(wy) + 0.06;
+    const wy = style === 'snow' ? 1.46 : (style === 'angel' ? 1.44 : 1.38);
+    // Anchor cleanly behind the true upper-back surface (backZ ≈ -0.94) so wings NEVER clip the torso from any 360° angle
+    const wz = backZ(wy) - 0.03;
     wg.position.set(0, wy, wz);
-    wg.userData = { wingStyle: style, sides: [], snowflakes: [], sparkles: [] };
+    wg.userData = { wingStyle: style, sides: [], snowflakes: [], sparkles: [], extraSparkles: [] };
     const wMat = style === 'angel'
       ? flatD(mainHex)
-      : flatD(mainHex, { transparent: true, opacity: style === 'butterfly' ? 0.88 : 0.76, depthWrite: false });
-    const wSub = flatD(subHex), wWhite = flatD('#ffffff', { transparent: true, opacity: 0.96 }), wRim = back(rimHex), wCream = flatD('#e8dfd0');
+      : flatD(mainHex, { transparent: true, opacity: style === 'butterfly' ? 0.86 : 0.78, depthWrite: false });
+    const wSub = flatD(subHex), wWhite = flatD('#ffffff', { transparent: true, opacity: 0.96 }), wRim = back(rimHex), wCream = flatD('#f2e6d0');
     registerTint(id, wMat, mainHex, 0, 'neck');
+    // Small rounded back clasp bridge joining left & right wings flush against the upper back
+    const claspMat = style === 'snow' ? flatD('#d8f4ff') : style === 'butterfly' ? flatD('#f6d97c') : flatD('#f6cc5e');
+    const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), claspMat);
+    clasp.position.set(0, -0.02, 0.04); clasp.scale.set(1.35, 0.78, 0.45); clasp.renderOrder = 4;
+    const claspOut = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 10), wRim);
+    claspOut.position.copy(clasp.position); claspOut.scale.copy(clasp.scale); claspOut.renderOrder = 3;
+    wg.add(clasp, claspOut);
+
     for (const s of [-1, 1]) {
       const sideG = new THREE.Group();
-      sideG.position.set(s * (style === 'snow' ? 0.22 : (style === 'angel' ? 0.26 : 0.24)), 0.02, 0);
-      sideG.rotation.y = s * 0.24;
+      sideG.position.set(s * (style === 'snow' ? 0.16 : 0.18), 0.0, 0.0);
+      // Positive s sweeps +X toward -Z (BACKWARD away from the torso!)
+      sideG.rotation.y = s * 0.46;
       sideG.scale.x = s;
       wg.userData.sides.push({ group: sideG, s });
+
       if (style === 'butterfly') {
-        // Extruded flat-cel translucent sky-blue butterfly upper & lower wings + highlights + pearl dots
+        // Beveled 3D translucent jewel butterfly wings with layered upper/lower depth, inner aqua/lavender glow & gold veins
         const upS = new THREE.Shape();
         upS.moveTo(0, 0.02);
-        upS.bezierCurveTo(0.14, 0.36, 0.58, 0.54, 0.72, 0.32);
-        upS.bezierCurveTo(0.80, 0.16, 0.62, -0.04, 0.16, -0.04);
+        upS.bezierCurveTo(0.18, 0.40, 0.64, 0.58, 0.80, 0.34);
+        upS.bezierCurveTo(0.88, 0.16, 0.68, -0.04, 0.18, -0.04);
         upS.closePath();
-        const upG = new THREE.ExtrudeGeometry(upS, { depth: 0.022, bevelEnabled: false }); upG.translate(0, 0, -0.011);
-        const up = new THREE.Mesh(upG, wMat); up.renderOrder = 4;
-        const upR = new THREE.Mesh(upG, wRim); upR.scale.set(1.08, 1.10, 1.9); upR.renderOrder = 3;
+        const upG = new THREE.ExtrudeGeometry(upS, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.018, bevelSegments: 3 });
+        upG.translate(0, 0, -0.014);
+        const up = new THREE.Mesh(upG, wMat); up.renderOrder = 5;
+        const upR = new THREE.Mesh(upG, wRim); upR.scale.set(1.06, 1.07, 1.42); upR.renderOrder = 3;
+        const upPane = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), flatD('#c8e8ff', { transparent: true, opacity: 0.52, depthWrite: false }));
+        upPane.position.set(0.46, 0.24, 0.028); upPane.scale.set(1.35, 0.65, 0.16); upPane.rotation.z = 0.28; upPane.renderOrder = 6;
+        // Curved 3D golden wing vein rib
+        const vein1 = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0.04, 0.02, 0.025), V(0.36, 0.22, 0.036), V(0.68, 0.30, 0.026)]), 12, 0.014, 6, false), wSub);
+        vein1.renderOrder = 6;
         const loS = new THREE.Shape();
-        loS.moveTo(0.06, -0.02);
-        loS.bezierCurveTo(0.36, -0.02, 0.62, -0.14, 0.54, -0.32);
-        loS.bezierCurveTo(0.46, -0.46, 0.16, -0.34, 0.02, -0.10);
+        loS.moveTo(0.04, -0.03);
+        loS.bezierCurveTo(0.38, -0.03, 0.66, -0.16, 0.58, -0.36);
+        loS.bezierCurveTo(0.48, -0.50, 0.18, -0.38, 0.02, -0.12);
         loS.closePath();
-        const loG = new THREE.ExtrudeGeometry(loS, { depth: 0.020, bevelEnabled: false }); loG.translate(0, 0, -0.010);
-        const lo = new THREE.Mesh(loG, wMat); lo.renderOrder = 4;
-        const loR = new THREE.Mesh(loG, wRim); loR.scale.set(1.10, 1.12, 1.9); loR.renderOrder = 3;
-        const gl1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), flatD('#e2f3ff'));
-        gl1.position.set(0.44, 0.28, 0.026); gl1.scale.set(1.38, 0.44, 0.16); gl1.rotation.z = 0.42; gl1.renderOrder = 5;
-        const gl2 = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), flatD('#fffdf8'));
-        gl2.position.set(0.38, -0.22, 0.024); gl2.scale.z = 0.22; gl2.renderOrder = 5;
-        const gl3 = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), flatD('#fffdf8'));
-        gl3.position.set(0.56, 0.18, 0.026); gl3.scale.z = 0.22; gl3.renderOrder = 5;
-        sideG.add(up, upR, lo, loR, gl1, gl2, gl3);
+        const loG = new THREE.ExtrudeGeometry(loS, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.015, bevelSegments: 3 });
+        loG.translate(0, 0, -0.012);
+        const loWrap = new THREE.Group(); loWrap.position.set(0, 0, -0.032); loWrap.rotation.y = 0.14;
+        const lo = new THREE.Mesh(loG, flatD('#b5b8ff', { transparent: true, opacity: 0.84, depthWrite: false })); lo.renderOrder = 4;
+        const loR = new THREE.Mesh(loG, wRim); loR.scale.set(1.07, 1.08, 1.45); loR.renderOrder = 3;
+        loWrap.add(lo, loR);
+        const gl2 = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), wWhite);
+        gl2.position.set(0.56, 0.26, 0.036); gl2.scale.z = 0.4; gl2.renderOrder = 7;
+        const gl3 = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), wSub);
+        gl3.position.set(0.42, -0.24, 0.010); gl3.scale.z = 0.4; gl3.renderOrder = 7;
+        sideG.add(up, upR, upPane, vein1, loWrap, gl2, gl3);
+        // Floating butterfly-dust sparkles attached to wing
+        for (const [sx, sy, sz, sr, col] of [
+          [0.86, 0.42, -0.04, 0.068, '#fff2a6'],
+          [0.72, -0.22, -0.06, 0.056, '#b8f3ff'],
+          [0.52, 0.52, -0.02, 0.048, '#e3c8ff'],
+          [0.94, 0.06, -0.08, 0.050, '#ffffff']
+        ]) {
+          const st = makeStar4(sr, flatD(col, { transparent: true, opacity: 0.94, depthWrite: false }), 8);
+          st.position.set(sx, sy, sz);
+          wg.userData.sparkles.push({ mesh: st, baseX: sx, baseY: sy, phase: sx * 5 + sy * 4 + s });
+          sideG.add(st);
+        }
       } else if (style === 'snow') {
-        // MumuDesk-faithful sweeping 9-feather 3D diamond crystal wing + ice midribs + rotating snowflake sigils + scattered ice sparkles (NO dark outline!)
-        const iceGlow = new THREE.MeshBasicMaterial({ color: '#45b7f5', side: THREE.BackSide, transparent: true, opacity: 0.48, depthWrite: false });
-        const iceLight = flatD('#8fe0ff', { transparent: true, opacity: 0.84, depthWrite: false });
+        // Faceted 3D beveled ice-crystal feathers in 2 overlapping depth layers + frost spines + snowflakes & shards
+        const iceGlow = new THREE.MeshBasicMaterial({ color: '#78d8ff', transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide });
+        const iceLight = flatD('#a8ecff', { transparent: true, opacity: 0.88, depthWrite: false });
         const bShape = new THREE.Shape();
-        bShape.moveTo(0, 0); bShape.lineTo(0.28, 0.135); bShape.lineTo(1.0, 0); bShape.lineTo(0.28, -0.135); bShape.closePath();
-        const bGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.022, bevelEnabled: false }); bGeo.translate(0, 0, -0.011);
-        // 5 sweeping graduated primary crystal feathers (inverted-triangle angel wing silhouette)
+        bShape.moveTo(0, 0); bShape.lineTo(0.28, 0.125); bShape.lineTo(1.0, 0); bShape.lineTo(0.28, -0.125); bShape.closePath();
+        const bGeo = new THREE.ExtrudeGeometry(bShape, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.024, bevelSize: 0.014, bevelSegments: 2 });
+        bGeo.translate(0, 0, -0.012);
         const primaries = [
-          [0.02, 0.14, 1.62, 1.12, 0.62, wMat],
-          [0.04, 0.06, 1.38, 1.04, 0.34, iceLight],
-          [0.06, -0.02, 1.10, 0.96, 0.08, wMat],
-          [0.06, -0.10, 0.86, 0.88, -0.16, iceLight],
-          [0.04, -0.18, 0.64, 0.78, -0.38, wMat],
+          [0.02, 0.14, 1.56, 1.06, 0.58, 0.00, wMat],
+          [0.04, 0.06, 1.34, 1.00, 0.32, -0.022, iceLight],
+          [0.06, -0.02, 1.08, 0.94, 0.06, -0.040, wMat],
+          [0.05, -0.10, 0.86, 0.86, -0.18, -0.054, iceLight],
+          [0.03, -0.18, 0.64, 0.78, -0.40, -0.064, wMat],
         ];
-        for (const [bx, by, len, wSc, rz, mat] of primaries) {
-          const fg = new THREE.Group(); fg.position.set(bx, by, 0); fg.rotation.z = rz;
-          const fm = new THREE.Mesh(bGeo, mat); fm.scale.set(len, wSc, 1); fm.renderOrder = 4;
-          const fgl = new THREE.Mesh(bGeo, iceGlow); fgl.scale.set(len * 1.04, wSc * 1.18, 1.6); fgl.renderOrder = 3;
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(len * 0.92, 0.018, 0.028), wWhite);
-          rib.position.set(len * 0.46, 0, 0.010); rib.renderOrder = 5;
+        for (const [bx, by, len, wSc, rz, bz, mat] of primaries) {
+          const fg = new THREE.Group(); fg.position.set(bx, by, bz); fg.rotation.z = rz;
+          const fm = new THREE.Mesh(bGeo, mat); fm.scale.set(len, wSc, 1); fm.renderOrder = 5;
+          const fgl = new THREE.Mesh(bGeo, iceGlow); fgl.scale.set(len * 1.06, wSc * 1.24, 1.45); fgl.renderOrder = 3;
+          const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.016, len * 0.90, 6), wWhite);
+          rib.rotation.z = -Math.PI * 0.5; rib.position.set(len * 0.45, 0, 0.026); rib.renderOrder = 6;
           fg.add(fm, fgl, rib);
           sideG.add(fg);
         }
-        // 4 layered front covert crystal feathers for crystalline richness
         const coverts = [
-          [0.02, 0.08, 0.98, 0.86, 0.50],
-          [0.04, 0.00, 0.82, 0.80, 0.22],
-          [0.04, -0.08, 0.66, 0.74, -0.04],
-          [0.02, -0.14, 0.48, 0.68, -0.28],
+          [0.02, 0.08, 0.94, 0.84, 0.48],
+          [0.04, 0.00, 0.78, 0.78, 0.20],
+          [0.04, -0.08, 0.62, 0.72, -0.06],
+          [0.02, -0.14, 0.46, 0.66, -0.28],
         ];
         for (const [bx, by, len, wSc, rz] of coverts) {
           const cm = new THREE.Mesh(bGeo, iceLight);
-          cm.position.set(bx, by, 0.026); cm.rotation.z = rz; cm.scale.set(len, wSc, 1); cm.renderOrder = 5;
+          cm.position.set(bx, by, 0.044); cm.rotation.z = rz; cm.scale.set(len, wSc, 0.95); cm.renderOrder = 6;
           sideG.add(cm);
         }
-        // Crisp 6-point white snowflake sigils & 4-point sparkles along & around the wings
-        for (const [fx, fy, fr] of [[0.78, 0.46, 0.125], [0.56, 0.10, 0.115], [0.36, -0.18, 0.095], [1.14, 0.74, 0.085], [0.96, 0.18, 0.080]]) {
-          const sf = makeSnow6(fr, wWhite, 7);
-          sf.position.set(fx, fy, 0.055);
+        for (const [fx, fy, fr] of [[0.78, 0.46, 0.135], [0.56, 0.10, 0.120], [0.36, -0.18, 0.098], [1.14, 0.74, 0.092], [0.96, 0.18, 0.085]]) {
+          const sf = makeSnow6(fr, wWhite, 8);
+          sf.position.set(fx, fy, 0.068);
           wg.userData.snowflakes.push({ mesh: sf, baseX: fx, baseY: fy, phase: fx * 5 + fy * 3 });
           sideG.add(sf);
         }
-        const spBlue = flatD('#40b8f5', { transparent: true, opacity: 0.95 });
-        for (const [sx, sy, sr, m] of [[1.32, 0.96, 0.068, spBlue], [1.12, 0.50, 0.058, wWhite], [0.84, -0.06, 0.056, spBlue], [0.52, -0.34, 0.052, spBlue], [0.92, 0.82, 0.048, spBlue]]) {
-          const st = makeStar4(sr, m, 7); st.position.set(sx, sy, 0.058);
+        const spBlue = flatD('#40b8f5', { transparent: true, opacity: 0.95, depthWrite: false });
+        for (const [sx, sy, sr, m] of [[1.32, 0.96, 0.078, spBlue], [1.12, 0.50, 0.066, wWhite], [0.84, -0.06, 0.062, spBlue], [0.52, -0.34, 0.056, spBlue], [0.92, 0.82, 0.054, wWhite]]) {
+          const st = makeStar4(sr, m, 8); st.position.set(sx, sy, 0.072);
           wg.userData.sparkles.push({ mesh: st, baseX: sx, baseY: sy, phase: sx * 4 + sy * 6 });
           sideG.add(st);
         }
       } else {
-        // MumuDesk-faithful mini plump 3-lobe flat-cel angel wing + cream lower feather + golden shoulder bead + golden wingtip stars
-        const wingShape = new THREE.Shape();
-        wingShape.moveTo(0, 0.04);
-        wingShape.bezierCurveTo(0.16, 0.36, 0.56, 0.46, 0.72, 0.28);
-        wingShape.quadraticCurveTo(0.78, 0.14, 0.60, 0.05);
-        wingShape.quadraticCurveTo(0.74, -0.08, 0.52, -0.16);
-        wingShape.quadraticCurveTo(0.54, -0.30, 0.26, -0.26);
-        wingShape.quadraticCurveTo(0.08, -0.22, 0, -0.08);
-        wingShape.closePath();
-        const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.042, bevelEnabled: false });
-        wingGeo.translate(0, 0, -0.021);
-        const wm = new THREE.Mesh(wingGeo, wMat); wm.renderOrder = 4;
-        const wr = new THREE.Mesh(wingGeo, wRim); wr.scale.set(1.08, 1.10, 1.65); wr.renderOrder = 3;
-        const shadowLobe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), wCream);
-        shadowLobe.position.set(0.32, -0.16, -0.015); shadowLobe.scale.set(1.42, 0.62, 0.32); shadowLobe.renderOrder = 4;
-        const shadowLobeR = new THREE.Mesh(shadowLobe.geometry, wRim);
-        shadowLobeR.position.copy(shadowLobe.position); shadowLobeR.scale.set(1.56, 0.76, 0.44); shadowLobeR.renderOrder = 3;
-        const rootGem = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), wSub);
-        rootGem.position.set(0.06, -0.05, 0.032); rootGem.scale.set(0.95, 1.02, 0.52); rootGem.renderOrder = 5;
-        const rootGemR = new THREE.Mesh(new THREE.SphereGeometry(0.098, 10, 8), back('#7a5b14'));
+        // Plump volumetric 3D sculpted layered angel wings (NOT flat slabs!) + soft golden halo aura + twinkling stars
+        const plumeGeo = new THREE.SphereGeometry(0.18, 16, 12);
+        // 5 overlapping volumetric 3D primary feathers fanning upward & outward with natural 3D camber
+        const primaryFeathers = [
+          [0.44, 0.30,  0.00, 1.95, 0.54, 0.42,  0.52, wMat],
+          [0.48, 0.14, -0.02, 1.82, 0.52, 0.40,  0.22, wMat],
+          [0.44, -0.02, -0.03, 1.56, 0.50, 0.38, -0.05, wMat],
+          [0.36, -0.15, -0.04, 1.24, 0.48, 0.36, -0.30, wCream],
+          [0.24, -0.24, -0.04, 0.92, 0.45, 0.34, -0.52, wCream],
+        ];
+        for (const [fx, fy, fz, sx, sy, sz, rz, mat] of primaryFeathers) {
+          const fm = new THREE.Mesh(plumeGeo, mat);
+          fm.position.set(fx, fy, fz); fm.scale.set(sx, sy, sz); fm.rotation.z = rz; fm.renderOrder = 5;
+          const fr = new THREE.Mesh(plumeGeo, wRim);
+          fr.position.copy(fm.position); fr.scale.set(sx * 1.09, sy * 1.16, sz * 1.18); fr.rotation.z = rz; fr.renderOrder = 3;
+          sideG.add(fm, fr);
+        }
+        // 3 raised plump upper covert feathers + soft rounded wing shoulder puff for lush 3D volume
+        const covertFeathers = [
+          [0.24, 0.16, 0.055, 1.18, 0.52, 0.44, 0.42],
+          [0.26, 0.03, 0.052, 1.06, 0.48, 0.42, 0.12],
+          [0.22, -0.09, 0.046, 0.88, 0.44, 0.40, -0.18],
+        ];
+        for (const [fx, fy, fz, sx, sy, sz, rz] of covertFeathers) {
+          const cm = new THREE.Mesh(plumeGeo, wMat);
+          cm.position.set(fx, fy, fz); cm.scale.set(sx, sy, sz); cm.rotation.z = rz; cm.renderOrder = 6;
+          sideG.add(cm);
+        }
+        // Soft warm golden halo aura glowing softly behind the wing
+        const aura = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), new THREE.MeshBasicMaterial({
+          color: '#ffe9a8', transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide
+        }));
+        aura.position.set(0.42, 0.10, -0.09); aura.scale.set(1.25, 0.95, 1); aura.renderOrder = 2;
+        sideG.add(aura);
+        // Golden shoulder teardrop gem
+        const rootGem = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 10), wSub);
+        rootGem.position.set(0.07, -0.02, 0.078); rootGem.scale.set(0.95, 1.05, 0.62); rootGem.renderOrder = 7;
+        const rootGemR = new THREE.Mesh(new THREE.SphereGeometry(0.098, 12, 10), back('#7a5b14'));
         rootGemR.position.copy(rootGem.position); rootGemR.scale.copy(rootGem.scale); rootGemR.renderOrder = 4;
-        const st1 = makeStar4(0.085, wSub, 6); st1.position.set(0.62, 0.24, 0.055);
-        const st2 = makeStar4(0.048, wSub, 6); st2.position.set(0.46, 0.34, 0.055);
-        wg.userData.sparkles.push({ mesh: st1, baseX: 0.62, baseY: 0.24, phase: 0.4 }, { mesh: st2, baseX: 0.46, baseY: 0.34, phase: 2.1 });
-        sideG.add(wm, wr, shadowLobe, shadowLobeR, rootGem, rootGemR, st1, st2);
+        sideG.add(rootGem, rootGemR);
+        // Floating golden & pearl 4-point wingtip starlights
+        for (const [sx, sy, sz, sr, mat] of [
+          [0.78, 0.36, 0.04, 0.088, wSub],
+          [0.58, 0.48, 0.02, 0.056, wWhite],
+          [0.82, -0.08, -0.02, 0.058, wSub],
+          [0.44, -0.34, 0.00, 0.048, wWhite]
+        ]) {
+          const st = makeStar4(sr, mat, 8);
+          st.position.set(sx, sy, sz);
+          wg.userData.sparkles.push({ mesh: st, baseX: sx, baseY: sy, phase: sx * 4.2 + sy * 5.1 + s });
+          sideG.add(st);
+        }
       }
       wg.add(sideG);
     }
@@ -6212,7 +6266,8 @@ function frame() {
     || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
     || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
-    || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf' || keyboardNeon;
+    || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf'
+    || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || keyboardNeon;
   const minIntervalMs = previewOnly ? 0 : powerSaveMode
     ? (isBusy ? 33 : isAsleep ? 160 : 85)
     : idleFpsThrottle ? (isBusy ? 0 : isAsleep ? 50 : 1000 / 30) : 0;
@@ -6605,7 +6660,8 @@ function frame() {
       const wave = Math.sin(t / speed);
       const waveLag = Math.sin(t / speed - 0.55);
       for (const { group, s } of activeWing.userData.sides) {
-        group.rotation.y = -s * (0.20 + wave * ampY);
+        // Positive s sweeps wings BACKWARD away from the torso (0.38..0.72 rad) so they NEVER clip from any side/back angle!
+        group.rotation.y = s * (0.42 + (0.5 + 0.5 * wave) * ampY);
         group.rotation.z = waveLag * ampZ;
       }
       activeWing.userData.snowflakes.forEach((item, idx) => {
