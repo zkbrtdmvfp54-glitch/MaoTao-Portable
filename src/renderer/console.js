@@ -368,7 +368,20 @@ function bindEvents() {
 
   // Display
   $('chk-key-chips').addEventListener('change', e => setPref('showKeyChips', e.target.checked));
-  document.querySelectorAll('#seg-bubble button').forEach(b => b.addEventListener('click', () => setPref('keyBubbleStyle', b.dataset.bubble)));
+  const XMAS_BUBBLE_DEADLINE = new Date('2026-12-31T23:59:59').getTime();
+  document.querySelectorAll('#seg-bubble button').forEach(b => b.addEventListener('click', () => {
+    const style = b.dataset.bubble;
+    if (style === 'xmas') {
+      let redeemed = false;
+      try { redeemed = localStorage.getItem('maotao.xmasBubbleRedeemed') === '1'; } catch {}
+      if (!redeemed && stateCache?.prefs?.keyBubbleStyle !== 'xmas' && Date.now() > XMAS_BUBBLE_DEADLINE) {
+        alert('🎄 「圣诞暖铃气泡」限时兑换已于 2026.12.31 截止（已兑换用户永久保留）');
+        return;
+      }
+      try { localStorage.setItem('maotao.xmasBubbleRedeemed', '1'); } catch {}
+    }
+    setPref('keyBubbleStyle', style);
+  }));
   $('chk-privacy').addEventListener('change', e => setPref('privacyMode', e.target.checked));
   $('chk-note-fab').addEventListener('change', e => setPref('showNoteFab', e.target.checked));
   $('chk-snow').addEventListener('change', e => setPref('snowEnabled', e.target.checked));

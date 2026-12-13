@@ -72,7 +72,7 @@ const CATALOG = {
   ],
   desk: [
     { id: 'cream', name: '经典奶白', ico: '⌨️', price: 0 },
-    { id: 'xmas', name: '圣诞雪夜键盘', ico: '🎄', price: 0 },
+    { id: 'xmas', name: '圣诞雪夜键盘', ico: '🎄', price: 0, limitedUntil: '2026-12-31' },
     { id: 'matcha', name: '抹茶团子', ico: '🍵', price: 0 },
     { id: 'custom', name: '自定义配色', ico: '🎨', price: 0 },
     { id: 'paw', name: '猫爪奶茶', ico: '🐾', price: 15 },
@@ -177,12 +177,22 @@ function renderGrid() {
   $('wd-grid').hidden = false;
   $('wd-presets-pane').hidden = true;
 
+  const XMAS_DEADLINE_TS = new Date('2026-12-31T23:59:59').getTime();
+  const isXmasOpen = () => Date.now() <= XMAS_DEADLINE_TS;
+  const isXmasDeskRedeemed = () => {
+    try { return localStorage.getItem('maotao.xmasDeskRedeemed') === '1'; } catch { return false; }
+  };
   const items = CATALOG[currentSlot] || [];
   $('wd-grid').innerHTML = items.map(item => {
     const itemKey = `${currentSlot}:${item.id}`;
     const isMouse = currentSlot === 'mouse';
     const isGamepad = currentSlot === 'gamepad';
-    const isOwned = isMouse || isGamepad || item.price === 0 || unlocked.has(itemKey);
+    const isLimitedXmas = Boolean(item.limitedUntil);
+    const xmasRedeemed = isLimitedXmas && (isXmasDeskRedeemed() || unlocked.has(itemKey) || p.keyboardStyle === item.id);
+    const xmasExpired = isLimitedXmas && !xmasRedeemed && !isXmasOpen();
+    const isOwned = isLimitedXmas
+      ? (xmasRedeemed || isXmasOpen())
+      : (isMouse || isGamepad || item.price === 0 || unlocked.has(itemKey));
     const isEquipped =
       (currentSlot === 'head' && p.accessory === item.id) ||
       (currentSlot === 'neck' && p.neckAccessory === item.id) ||
@@ -192,17 +202,37 @@ function renderGrid() {
     const isTrying = trialKey === itemKey;
     const badge = isEquipped
       ? '<span class="wd-badge on">佩戴中</span>'
-      : isOwned
-        ? '<span class="wd-badge owned">已拥有</span>'
-        : `<span class="wd-badge price">🐟 ${item.price}</span>`;
-    return `<button type="button" class="wd-card${isEquipped ? ' equipped' : ''}${isTrying ? ' trying' : ''}" data-id="${item.id}" data-owned="${isOwned}">` +
+      : xmasExpired
+        ? '<span class="wd-badge price">已截止</span>'
+        : isLimitedXmas && !xmasRedeemed
+          ? '<span class="wd-badge price">12.31截止</span>'
+          : isOwned
+            ? '<span class="wd-badge owned">已拥有</span>'
+            : `<span class="wd-badge price">🐟 ${item.price}</span>`;
+    const subText = isTrying
+      ? '试穿中'
+      : xmasExpired
+        ? '12.31 兑换已截止'
+        : isLimitedXmas && !xmasRedeemed
+          ? '12.31前免费兑换·永久保留'
+          : isOwned
+            ? '点击穿戴'
+            : (tryonMode ? '点击试穿' : '点击解锁穿戴');
+    return `<button type="button" class="wd-card${isEquipped ? ' equipped' : ''}${isTrying ? ' trying' : ''}" data-id="${item.id}" data-owned="${isOwned}" data-expired="${xmasExpired}" data-limited="${isLimitedXmas}">` +
       `${badge}<div class="wd-ico">${item.ico}</div><div class="wd-name">${item.name}</div>` +
-      `<div class="wd-sub">${isTrying ? '试穿中' : isOwned ? '点击穿戴' : (tryonMode ? '点击试穿' : '点击解锁穿戴')}</div></button>`;
+      `<div class="wd-sub">${subText}</div></button>`;
   }).join('');
 
   $('wd-grid').querySelectorAll('.wd-card').forEach(card => {
     card.addEventListener('click', () => {
       const id = card.dataset.id;
+      if (card.dataset.expired === 'true') {
+        alert('🎄 「圣诞雪夜键盘」限时兑换已于 2026.12.31 截止（已兑换用户永久保留）');
+        return;
+      }
+      if (card.dataset.limited === 'true') {
+        try { localStorage.setItem('maotao.xmasDeskRedeemed', '1'); } catch {}
+      }
       const syncAfter = (p) => Promise.resolve(p)
         .then(() => api?.getMenuState?.())
         .then(s => { if (s) { stateCache = s; renderGrid(); } })
