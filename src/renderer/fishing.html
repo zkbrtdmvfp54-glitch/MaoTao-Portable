@@ -4,71 +4,103 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
-<title>毛桃 · 像素渔场与海洋馆</title>
+<title>毛桃 · 摸鱼钓鱼与水族馆</title>
 <link rel="stylesheet" href="fishing.css">
 </head>
 <body>
-<div class="fi-app">
-  <header class="fi-head">
-    <div class="fi-brand">
-      <span class="fi-ico">🎣</span>
-      <div>
-        <strong>像素渔场</strong>
-        <span class="fi-status" id="fmStatusBadge">自动垂钓 · 12s</span>
-      </div>
-    </div>
-    <div class="fi-wallet" id="walletBadge" title="与小鱼干衣柜实时互通">
-      <span>🐟</span>
-      <strong id="fishCoins">0</strong>
-    </div>
-  </header>
+<div class="fi-app" id="fiApp">
+  <!-- Main Visual Stage (Full-bleed cozy 16-bit pixel art + floating pill HUD) -->
+  <section class="fi-stage-shell">
+    <canvas id="pixelCanvas" width="240" height="148"></canvas>
 
-  <section class="fi-stage-card">
-    <div class="pixel-stage-wrap">
-      <canvas id="pixelCanvas" width="164" height="78"></canvas>
-
-      <div class="stage-hud-top">
-        <div class="hud-pill-group">
-          <button type="button" class="hud-tab active" data-view="fishing">🎣 垂钓池</button>
-          <button type="button" class="hud-tab" data-view="aquarium">🐠 海洋馆 (<span id="tankCount">0</span>/12)</button>
+    <!-- Floating Top HUD Bar (competitor-inspired clean glass pills) -->
+    <div class="hud-top">
+      <div class="hud-group">
+        <div class="hud-pill gold" id="walletBadge" title="与小鱼干衣柜实时互通">
+          <span class="ico">✦</span><strong id="fishCoins">30</strong>
         </div>
-        <div class="hud-pill-group">
-          <button type="button" class="hud-tab" id="feedBtn" title="在海洋馆投喂像素鱼食">🫧 投喂</button>
-          <button type="button" class="hud-tab" id="themeBtn" title="切换鱼缸水色">🎨 换景</button>
-        </div>
+        <button type="button" class="hud-pill" id="btnToggleDex" title="查看鱼类图鉴">
+          <span>图鉴</span><strong id="dexCount">4/24</strong>
+        </button>
+        <button type="button" class="hud-pill" id="upgradeRodBtn" title="点击升级鱼竿缩短等待并提高稀有率">
+          <span class="rod-dot"></span><span id="rodLvlText">竹竿 Lv.1</span>
+        </button>
       </div>
-
-      <div class="catch-toast" id="catchToast"></div>
+      <div class="hud-group">
+        <button type="button" class="hud-pill icon-only" id="btnTimeMode" title="切换夜色 / 黄昏 / 晴日">🌙</button>
+        <button type="button" class="hud-pill auto active" id="btnAutoMode" title="切换自动挂机 / 手动抛竿">
+          <span class="auto-dot"></span><span id="autoModeText">挂机中</span>
+        </button>
+        <button type="button" class="hud-pill strong" id="btnSwitchView">水族馆</button>
+      </div>
     </div>
 
-    <div class="fi-controls">
-      <div class="fi-stats">
-        <span>鱼竿 <strong id="rodLvlText">Lv.1</strong></span>
-        <span class="sep">·</span>
-        <span>特级饵 <strong id="baitCountText">1</strong></span>
-        <span class="sep">·</span>
-        <span>今日 <strong id="keyCountText">0</strong> 键</span>
+    <!-- Center Floating Status Chip (Fishing Mode) -->
+    <div class="hud-center-chip" id="centerStatusChip">佛系挂机垂钓中...</div>
+
+    <!-- Aquarium-only Right Floating Actions -->
+    <div class="hud-aq-bar" id="aqBar" hidden>
+      <button type="button" class="hud-pill dark" id="btnAqBag">展缸管理 <strong id="tankCount">4/18</strong></button>
+      <button type="button" class="hud-pill amber" id="feedBtn">撒鱼食</button>
+    </div>
+
+    <!-- Fish Inspect Tooltip (Aquarium click) -->
+    <div class="fish-tooltip" id="fishTooltip" hidden></div>
+
+    <!-- Bottom Interactive Overlay: Catch Card / Bite Action / Cast Bar -->
+    <div class="catch-card" id="catchCard" hidden>
+      <div class="catch-left">
+        <div class="catch-title-row">
+          <span class="rarity-tag" id="catchRarity">稀有</span>
+          <strong id="catchName">皇冠锦鲤</strong>
+          <span class="mode-tag" id="catchModeTag">挂机</span>
+        </div>
+        <div class="catch-meta" id="catchMeta">1.24 kg · 巨无霸 👑 · 已收录图鉴</div>
       </div>
-      <div class="fi-btn-row">
-        <button type="button" class="pill-action" id="sellCommonBtn" title="出售鱼篓中未入缸的普通鱼">卖普通鱼</button>
-        <button type="button" class="pill-action active" id="upgradeRodBtn">升竿 60🐟</button>
+      <div class="catch-right">
+        <button type="button" class="catch-cta" id="btnCatchToTank">水族馆</button>
+        <span class="catch-sub">稍后自动抛下一竿</span>
+      </div>
+    </div>
+
+    <div class="bite-card" id="biteCard" hidden>
+      <div class="bite-title">🐟 鱼儿咬钩啦！点击水面或按空格提竿</div>
+      <div class="bite-track">
+        <div class="bite-zone"></div>
+        <div class="bite-cursor" id="biteCursor">🐟</div>
       </div>
     </div>
   </section>
 
-  <section class="fi-lower">
-    <div class="fi-subtabs">
-      <button type="button" class="fi-subtab active" data-panel="bag">🧺 鱼篓 (<span id="bagCount">0</span>)</button>
-      <button type="button" class="fi-subtab" data-panel="dex">📖 异色图鉴 (<span id="dexCount">0</span>/15)</button>
-      <span class="fi-subhint" id="lowerHint">点击鱼卡片可入缸/撤出</span>
+  <!-- Compact Bottom Stats & Quick Actions Strip -->
+  <footer class="fi-footer">
+    <div class="fi-stat-row">
+      <span class="fi-stat">📖 图鉴 <strong id="footDex">4/24</strong></span>
+      <span class="fi-stat">✨ 异色 <strong id="footShiny">2</strong></span>
+      <span class="fi-stat">👑 巨无霸 <strong id="footJumbo">1</strong></span>
+      <span class="fi-stat">🎣 累计 <strong id="footTotal">4</strong> 尾</span>
     </div>
-    <div class="fi-list" id="inventoryDrawer"></div>
-    <div class="fi-dex" id="dexDrawer" hidden></div>
-  </section>
-
-  <footer class="fi-foot">
-    <span>⌨️ 敲击键盘自动加速咬钩 · 海洋馆点击水面投喂</span>
+    <div class="fi-foot-actions">
+      <button type="button" class="mini-btn" id="sellCommonBtn" title="出售鱼篓中未入缸的普通鱼">卖普通鱼</button>
+      <button type="button" class="mini-btn" id="btnOpenBag">鱼篓 (<span id="bagCount">4</span>)</button>
+      <span class="fi-tip" id="footTip">敲键加速 · 点水面互动</span>
+    </div>
   </footer>
+
+  <!-- Slide-up Modal Drawer for Fish Bag / Dex -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden>
+    <div class="drawer-sheet">
+      <div class="drawer-head">
+        <div class="drawer-tabs">
+          <button type="button" class="drawer-tab active" data-tab="bag">🧺 展缸与鱼篓</button>
+          <button type="button" class="drawer-tab" data-tab="dex">📖 鱼类图鉴</button>
+        </div>
+        <button type="button" class="drawer-close" id="btnCloseDrawer" aria-label="关闭">×</button>
+      </div>
+      <div class="drawer-body" id="inventoryDrawer"></div>
+      <div class="drawer-dex" id="dexDrawer" hidden></div>
+    </div>
+  </div>
 </div>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="fishing.js"></script>

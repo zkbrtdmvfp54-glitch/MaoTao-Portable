@@ -271,7 +271,37 @@ function bindEvents() {
   $('btn-open-console').addEventListener('click', () => api?.openConsole?.('appearance'));
   $('btn-open-studio').addEventListener('click', () => api?.openConsole?.('studio'));
   $('btn-open-notes').addEventListener('click', () => api?.openNotes?.());
-  $('btn-open-fishing')?.addEventListener('click', () => api?.openFishing?.());
+  $('btn-open-fishing')?.addEventListener('click', e => {
+    if (e.target.closest('#lbl-fishing-auto')) return;
+    api?.openFishing?.();
+  });
+  const chkFishAuto = $('chk-fishing-auto');
+  const txtFishAuto = $('txt-fishing-auto');
+  const lblFishAuto = $('lbl-fishing-auto');
+  if (chkFishAuto) {
+    const syncFishAutoUi = () => {
+      let enabled = true;
+      try {
+        const raw = localStorage.getItem('maotao.fishing.v2');
+        if (raw) { const d = JSON.parse(raw); if (typeof d.autoMode === 'boolean') enabled = d.autoMode; }
+      } catch {}
+      chkFishAuto.checked = enabled;
+      if (txtFishAuto) txtFishAuto.textContent = enabled ? '挂机中' : '已暂停';
+      lblFishAuto?.classList.toggle('is-on', enabled);
+    };
+    syncFishAutoUi();
+    chkFishAuto.addEventListener('change', () => {
+      const enabled = chkFishAuto.checked;
+      if (txtFishAuto) txtFishAuto.textContent = enabled ? '挂机中' : '已暂停';
+      lblFishAuto?.classList.toggle('is-on', enabled);
+      try {
+        const raw = localStorage.getItem('maotao.fishing.v2');
+        const d = raw ? JSON.parse(raw) : {};
+        d.autoMode = enabled;
+        localStorage.setItem('maotao.fishing.v2', JSON.stringify(d));
+      } catch {}
+    });
+  }
   $('btn-open-typing').addEventListener('click', () => {
     api?.menuCommand?.({ type: 'typing' });
     api?.closeMenu?.();

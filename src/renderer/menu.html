@@ -110,14 +110,18 @@
     <span class="qc-note-cta">+ 记一笔</span>
   </div>
 
-  <!-- Row 5b: Pixel Fishing & Aquarium Strip (opens standalone window) -->
-  <div class="qc-note-row" id="btn-open-fishing" title="打开独立像素渔场与动态海洋馆窗口">
+  <!-- Row 5b: Pixel Fishing & Aquarium Strip (opens standalone window + inline auto-fishing switch) -->
+  <div class="qc-note-row qc-fish-row" id="btn-open-fishing" title="打开摸鱼钓鱼与动态水族馆">
     <div class="qc-note-left">
       <span class="qc-note-ico">🎣</span>
-      <strong>像素渔场</strong>
-      <span class="qc-note-sub">挂机钓鱼 · 动态海洋馆</span>
+      <strong>摸鱼钓鱼</strong>
+      <span class="qc-arrow">›</span>
     </div>
-    <span class="qc-note-cta">去钓鱼 ›</span>
+    <label class="qc-fish-auto" id="lbl-fishing-auto" title="开启或暂停后台自动挂机钓鱼">
+      <span id="txt-fishing-auto">挂机中</span>
+      <input type="checkbox" id="chk-fishing-auto" checked>
+      <span class="qc-switch"></span>
+    </label>
   </div>
 
   <!-- Row 6: 4-Row Grouped Quick Controls -->

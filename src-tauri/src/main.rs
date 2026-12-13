@@ -1858,9 +1858,9 @@ async fn open_fishing_window(app: AppHandle) {
         "fishing",
         WebviewUrl::App("/src/renderer/fishing.html".into()),
     )
-    .title("毛桃 · 像素渔场与海洋馆")
-    .inner_size(400.0, 540.0)
-    .min_inner_size(360.0, 480.0)
+    .title("毛桃 · 摸鱼钓鱼与水族馆")
+    .inner_size(580.0, 420.0)
+    .min_inner_size(480.0, 360.0)
     .resizable(true)
     .decorations(true)
     .always_on_top(true)
