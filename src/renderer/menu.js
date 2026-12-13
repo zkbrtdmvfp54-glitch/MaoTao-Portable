@@ -271,6 +271,7 @@ function bindEvents() {
   $('btn-open-console').addEventListener('click', () => api?.openConsole?.('appearance'));
   $('btn-open-studio').addEventListener('click', () => api?.openConsole?.('studio'));
   $('btn-open-notes').addEventListener('click', () => api?.openNotes?.());
+  $('btn-open-fishing')?.addEventListener('click', () => api?.openFishing?.());
   $('btn-open-typing').addEventListener('click', () => {
     api?.menuCommand?.({ type: 'typing' });
     api?.closeMenu?.();

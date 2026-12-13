@@ -63,6 +63,7 @@
     openConsole: tab => { invoke('open_console_window', { tab: tab ? String(tab) : null }).catch(() => {}); },
     openWardrobe: () => { invoke('open_wardrobe_window').catch(() => {}); },
     openNotes: () => { invoke('open_notes_window').catch(() => {}); },
+    openFishing: () => { invoke('open_fishing_window').catch(() => {}); },
     openStudioPreview: payload => invoke('studio_preview_open', { payload }),
     closeStudioPreview: () => invoke('studio_preview_close'),
     getStudioPreviewState: () => invoke('studio_preview_get_state'),

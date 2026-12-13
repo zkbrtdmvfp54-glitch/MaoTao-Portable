@@ -664,7 +664,7 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
 
 fn push_menu_state(app: &AppHandle) {
     let state = build_menu_state(app);
-    for target in ["menu", "console", "wardrobe", "notes"] {
+    for target in ["menu", "console", "wardrobe", "notes", "fishing"] {
         let _ = app.emit_to(target, "menu:state", &state);
     }
     if let Some(tray_icon) = app.tray_by_id("main-tray") {
@@ -1251,6 +1251,22 @@ fn run_command(
                 }
             }
         }
+        "fishingAdjustFish" => {
+            if let Some(delta) = value.as_ref().and_then(|v| v.as_i64()) {
+                let st = app.state::<AppState>();
+                let mut g = st.0.lock().unwrap();
+                if delta > 0 {
+                    g.store.earn_fish(delta.min(100_000) as u64);
+                } else if delta < 0 {
+                    let cost = (-delta).min(100_000) as u64;
+                    if g.store.wardrobe.fish >= cost {
+                        g.store.wardrobe.fish -= cost;
+                        g.store.flush();
+                    }
+                }
+                return true;
+            }
+        }
         "typing" => open_typing_window(app),
         "quit" => {
             if let Some(snow) = app.get_webview_window("snow") {
@@ -1826,6 +1842,37 @@ async fn open_notes_window(app: AppHandle) {
 }
 
 #[tauri::command]
+async fn open_fishing_window(app: AppHandle) {
+    if let Some(menu) = app.get_webview_window("menu") {
+        let _ = menu.hide();
+    }
+    if let Some(win) = app.get_webview_window("fishing") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        push_menu_state(&app);
+        return;
+    }
+    if let Ok(win) = WebviewWindowBuilder::new(
+        &app,
+        "fishing",
+        WebviewUrl::App("/src/renderer/fishing.html".into()),
+    )
+    .title("毛桃 · 像素渔场与海洋馆")
+    .inner_size(400.0, 540.0)
+    .min_inner_size(360.0, 480.0)
+    .resizable(true)
+    .decorations(true)
+    .always_on_top(true)
+    .center()
+    .build()
+    {
+        let _ = win.set_focus();
+        push_menu_state(&app);
+    }
+}
+
+#[tauri::command]
 async fn studio_preview_open(app: AppHandle, payload: Value) -> Result<(), String> {
     if let Ok(mut state) = app.state::<AppState>().0.lock() {
         state.studio_preview_payload = payload.clone();
@@ -2124,6 +2171,10 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
                 let h = app.clone();
                 tauri::async_runtime::spawn(async move { open_notes_window(h).await; });
             }
+            "openFishing" => {
+                let h = app.clone();
+                tauri::async_runtime::spawn(async move { open_fishing_window(h).await; });
+            }
             _ => {
                 run_command(app, act, None, None, None);
             }
@@ -2376,6 +2427,7 @@ fn main() {
             open_console_window,
             open_wardrobe_window,
             open_notes_window,
+            open_fishing_window,
             studio_preview_open,
             studio_preview_close,
             studio_preview_get_state,

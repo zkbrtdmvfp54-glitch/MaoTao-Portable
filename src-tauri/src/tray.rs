@@ -17,11 +17,13 @@ pub fn build_tray_menu<R: Runtime>(
     let open_console = MenuItem::with_id(app, "action:openConsole", "打开桌面控制台…", true, None::<&str>)?;
     let open_wardrobe = MenuItem::with_id(app, "action:openWardrobe", "打开小鱼干衣柜…", true, None::<&str>)?;
     let open_notes = MenuItem::with_id(app, "action:openNotes", "打开毛桃便签…", true, None::<&str>)?;
+    let open_fishing = MenuItem::with_id(app, "action:openFishing", "打开像素渔场与海洋馆…", true, None::<&str>)?;
     menu.append(&title)?;
     menu.append(&open_panel)?;
     menu.append(&open_console)?;
     menu.append(&open_wardrobe)?;
     menu.append(&open_notes)?;
+    menu.append(&open_fishing)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
 
     // 花色子菜单
