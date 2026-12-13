@@ -211,7 +211,7 @@ export class Effects {
     this.mouseClicks.push(mc);
   }
 
-  update(dt, now) {
+  update(dt, now = performance.now()) {
     for (let i = this.mouseClicks.length - 1; i >= 0; i--) {
       const mc = this.mouseClicks[i];
       mc.age += dt;
