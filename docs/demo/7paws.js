@@ -5,48 +5,62 @@ const stageEl = host, hintEl = document.createElement('div');
 const stubs = {}, $ = id => stubs[id] || (stubs[id] = document.createElement(id.startsWith('btn') ? 'button' : 'div'));
 const offs = [], on = (type, fn, opt) => { window.addEventListener(type, fn, opt); offs.push(() => window.removeEventListener(type, fn, opt)); };
 let dead = false, raf = 0, followKeys = false, standbyMode = false, showKeyLabels = true, lastStrikeAt = -1e9;
+let idleFpsThrottle = options.idleFpsThrottle !== false, powerSaveMode = Boolean(options.powerSaveMode), lastRenderAt = 0, forceNextRender = true;
+let keyboardMaterialMode = options.keyboardMaterial || 'matte';
+let keyboardRgbMode = options.keyboardRgbMode || 'wave';
+const rgbRipples = [];
+let gamepadMode = options.gamepadMode || 'auto';
+let gamepadStyle = options.gamepadStyle || 'cream';
+let gamepadDeadzone = Number.isFinite(options.gamepadDeadzone) ? options.gamepadDeadzone : 0.15;
+let lastGamepadAt = -1e9;
+let previousGamepadButtons = new Set();
+let previousGamepadDirection = '';
+const GAMEPAD_FACE_LABELS = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y' };
+const GAMEPAD_DPAD_LABELS = { 12: '↑', 13: '↓', 14: '←', 15: '→' };
+const emitGamepadInput = (label, code) => {
+  window.dispatchEvent(new CustomEvent('maotao:gamepad-input', { detail: { label, code } }));
+};
+const GAMEPAD_PALETTES = {
+  cream:    { body: '#faf5ea', grip: '#ede5d5', accent: '#e8a848', rim: '#262320', stick: '#32302d' },
+  obsidian: { body: '#23252a', grip: '#191b1f', accent: '#60a5fa', rim: '#0d0e11', stick: '#464a54' },
+  sakura:   { body: '#fde4ec', grip: '#f6cad8', accent: '#ec6b93', rim: '#5e3545', stick: '#7d4b5e' },
+  ocean:    { body: '#dff0fa', grip: '#c2e0f4', accent: '#3b82f6', rim: '#24405c', stick: '#355c82' },
+  mint:     { body: '#def5ea', grip: '#bfe8d4', accent: '#10b981', rim: '#214d3d', stick: '#2d6a54' },
+  taro:     { body: '#ece4fa', grip: '#d8c8f5', accent: '#8b5cf6', rim: '#3f2e61', stick: '#5a4387' }
+};
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
 const manualPreviewView = previewOnly && Boolean(options.manualPreviewView);
+const showDeskInPreview = Boolean(options.showDeskInPreview);
+let accessorySetAt = -Infinity, neckSetAt = -Infinity;
 let previewPaused = Boolean(options.previewPaused);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
 catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
+const MAX_ANISO = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const fullBleed = Boolean(options.fullBleed);
-const webLights = options.webLights ? window.createMaoStudioLights?.(THREE, renderer, scene, { effects: fullBleed, solo: previewOnly }) : null;
-const stageView = { x: 0, y: 0, tx: 0, ty: 0 };
-let accessorySetAt = -Infinity, neckSetAt = -Infinity, webBlush = null;
-const showDeskInPreview = Boolean(options.showDeskInPreview);
 const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
 const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
 const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.35, 0.45);
-const deskStage = Boolean(options.deskStage || showDeskInPreview);
-if (deskStage) {
-  camera.zoom = showDeskInPreview ? 1.0 : 1.19;
-  if (!showDeskInPreview) LOOK.y = 1.12;
-  camera.updateProjectionMatrix();
-}
 // Balanced warm studio fill lighting for 2.5D jewelry & layered accessories; cat fur keeps its signature vector-flat coat.
-if (!webLights) scene.add(new THREE.AmbientLight(0xffffff, 0.56));
-if (!webLights) scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
+scene.add(new THREE.AmbientLight(0xffffff, 0.56));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
 const headphoneKeyLight = new THREE.DirectionalLight(0xfffcf4, 0.54);
 headphoneKeyLight.position.set(-3.2, 5.2, 6.8);
-if (!webLights) scene.add(headphoneKeyLight);
-const studioMat = (parameters, fallback) => webLights ? new THREE.MeshStandardMaterial(parameters) : fallback();
+scene.add(headphoneKeyLight);
 const VIEW = previewOnly ? new URLSearchParams('') : new URLSearchParams(location.search);
 const flat = color => new THREE.MeshBasicMaterial({ color });
 const back = color => new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
 const litSoft = (color, doubleSide = false) => new THREE.MeshPhongMaterial({ color, specular: 0x3b3530, shininess: 18, side: doubleSide ? THREE.DoubleSide : THREE.FrontSide });
 const litPearl = color => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 92 });
 const litGold = color => new THREE.MeshPhongMaterial({ color, specular: 0xfffce2, shininess: 108 });
-const litGem = color => studioMat({ color, roughness: .27, metalness: .39, envMapIntensity: .66 }, () => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 120 }));
+const litGem = color => new THREE.MeshPhongMaterial({ color, specular: 0xffffff, shininess: 120 });
 
 /* ---------- materials that a coat preset recolours ---------- */
 const onFace = (color, k) => new THREE.MeshBasicMaterial({ color, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k });
@@ -173,6 +187,8 @@ function buildLayout(id, totalUnits, totalRows, specs) {
   base.position.set(baseCenterX, 0, baseZ); group.add(base);
   const baseRim = new THREE.Mesh(roundedSlab(baseW + 0.036, baseD + 0.036, 0.125, 0.092), back('#111214'));
   baseRim.position.set(0, -0.002, 0); base.add(baseRim);
+  const neonStrip = new THREE.Mesh(roundedSlab(baseW + 0.064, baseD + 0.064, 0.138, 0.036), new THREE.MeshBasicMaterial({ color: '#00f0ff', transparent: true, opacity: 0.92 }));
+  neonStrip.position.set(0, 0.022, 0); neonStrip.visible = false; base.add(neonStrip);
   const plate = new THREE.Mesh(roundedSlab(totalUnits * KB.unit + 0.04, totalRows * KB.unit + 0.04, 0.055, 0.020), flat('#15171b'));
   plate.position.set(0, 0.088, 0); base.add(plate);
   const keyMap = new Map();
@@ -182,7 +198,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     const wx = DESK_DX + (7.5 - (spec.uStart + spec.uWidth / 2)) * KB.unit;
     const wz = KB.z0 + (totalRows - (spec.rowY + span / 2)) * KB.unit;
     const baseColor = baseColorFor(spec.code, spec.uWidth, spec.accent);
-    const mesh = new THREE.Mesh(roundedSlab(kw - 0.054, kd - 0.054, 0.028, 0.032), studioMat({ color: '#fbfbf3', roughness: .57, metalness: .08, emissive: '#e5a35c', emissiveIntensity: 0, envMapIntensity: .37 }, () => flat('#fbfbf3')));
+    const mesh = new THREE.Mesh(roundedSlab(kw - 0.054, kd - 0.054, 0.028, 0.032), flat('#fbfbf3'));
     mesh.geometry.translate(0, 0.015, 0);
     const skirt = new THREE.Mesh(roundedSlab(kw - 0.022, kd - 0.022, 0.034, 0.062), flat('#d5d1c2'));
     skirt.geometry.translate(0, -0.045, 0);
@@ -200,7 +216,65 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     keyMap.set(spec.code, kEntry);
   }
   const mouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
-  const layout = { id, totalUnits, totalRows, group, base, plate, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
+  // Aurora neon 3D surface ripple rings (dreamy multi-layer halo hovering above keycaps) + floating 3D starlights
+  const neonRings = [];
+  for (let ri = 0; ri < 4; ri++) {
+    const ringGrp = new THREE.Group();
+    ringGrp.renderOrder = 25;
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#bda3ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.44, 48), ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.renderOrder = 25;
+    const innerRingMat = new THREE.MeshBasicMaterial({
+      color: '#bfefff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const innerRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.23, 40), innerRingMat);
+    innerRingMesh.rotation.x = -Math.PI / 2;
+    innerRingMesh.position.y = 0.002;
+    innerRingMesh.renderOrder = 26;
+    const discMat = new THREE.MeshBasicMaterial({
+      color: '#e6f6ff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+    });
+    const discMesh = new THREE.Mesh(new THREE.CircleGeometry(0.15, 36), discMat);
+    discMesh.rotation.x = -Math.PI / 2;
+    discMesh.position.y = 0.001;
+    discMesh.renderOrder = 25;
+    ringGrp.add(ringMesh, innerRingMesh, discMesh);
+    ringGrp.position.set(baseCenterX, 0.228, baseZ);
+    ringGrp.visible = false;
+    group.add(ringGrp);
+    neonRings.push({ grp: ringGrp, ringMat, innerRingMat, discMat });
+  }
+  const neonStars = [];
+  const neonStarShape = new THREE.Shape();
+  neonStarShape.moveTo(0, 0.088);
+  neonStarShape.quadraticCurveTo(0.017, 0.017, 0.088, 0);
+  neonStarShape.quadraticCurveTo(0.017, -0.017, 0, -0.088);
+  neonStarShape.quadraticCurveTo(-0.017, -0.017, -0.088, 0);
+  neonStarShape.quadraticCurveTo(-0.017, 0.017, 0, 0.088);
+  const neonStarGeo = new THREE.ShapeGeometry(neonStarShape);
+  const neonStarAnchors = [
+    { fx: -0.48, fz: -0.34, y: 0.34, phase: 0.2, hue: 0.13 },
+    { fx: -0.26, fz:  0.38, y: 0.30, phase: 1.5, hue: 0.52 },
+    { fx: -0.04, fz: -0.40, y: 0.44, phase: 2.4, hue: 0.78 },
+    { fx:  0.22, fz:  0.34, y: 0.34, phase: 3.6, hue: 0.14 },
+    { fx:  0.46, fz: -0.24, y: 0.38, phase: 4.5, hue: 0.89 },
+    { fx:  0.36, fz:  0.42, y: 0.32, phase: 5.4, hue: 0.54 },
+  ];
+  for (const sa of neonStarAnchors) {
+    const sMat = new THREE.MeshBasicMaterial({ color: '#fff3a8', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    const sMesh = new THREE.Mesh(neonStarGeo, sMat);
+    sMesh.renderOrder = 28;
+    const sx = baseCenterX + sa.fx * (totalUnits * KB.unit);
+    const sz = baseZ + sa.fz * (totalRows * KB.unit);
+    sMesh.position.set(sx, sa.y, sz);
+    sMesh.visible = false;
+    group.add(sMesh);
+    neonStars.push({ mesh: sMesh, mat: sMat, bx: sx, by: sa.y, bz: sz, phase: sa.phase, hue: sa.hue });
+  }
+  const layout = { id, totalUnits, totalRows, group, base, baseRim, plate, neonStrip, neonRings, neonStars, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08), charms: {} };
   const frontZ = totalRows * KB.unit * 0.5 + 0.106;
   const frontW = totalUnits * KB.unit + 0.04;
   // White wavy sea stripe along the keyboard front bezel for `ocean` theme
@@ -220,6 +294,22 @@ function buildLayout(id, totalUnits, totalRows, specs) {
   const escAnchor = keyMap.get('Escape');
   const cornerX = escAnchor ? escAnchor.ox : ((totalUnits * 0.5 - 0.6) * KB.unit);
   const cornerZ = escAnchor ? (escAnchor.z - baseZ) : (-(totalRows * 0.5 - 0.5) * KB.unit);
+
+  // Corner little mini Christmas tree + gold star (`xmas`)
+  const cornerXmas = new THREE.Group();
+  cornerXmas.position.set(cornerX, 0.165, cornerZ);
+  const xTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.05, 8), flat('#6e472b'));
+  xTrunk.position.y = 0.02;
+  const xTier1 = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.12, 8), flat('#1d6b41'));
+  xTier1.position.y = 0.095;
+  const xTier2 = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.10, 8), flat('#258550'));
+  xTier2.position.y = 0.165;
+  const xStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), litGold('#ffd24a'));
+  xStar.position.y = 0.23;
+  cornerXmas.add(xTrunk, xTier1, xTier2, xStar);
+  cornerXmas.visible = false;
+  base.add(cornerXmas);
+  layout.charms.xmas = cornerXmas;
 
   // Corner little orange fish (`ocean`)
   const cornerFish = new THREE.Group();
@@ -274,13 +364,138 @@ function buildLayout(id, totalUnits, totalRows, specs) {
 buildLayout('65', 15, 5, specsFromRows(ROWS));
 buildLayout('104', 22.7, 6.25, KEYS_104);
 let activeLayout = LAYOUTS['65'];
-let framedLayout;
 let board = activeLayout.group;
 let keys = activeLayout.keys;
 let MOUSE_AT = activeLayout.mouseAt.clone();
 let showKeyboard = true;
 LAYOUTS['104'].group.visible = false;
 const mouseGroup = new THREE.Group(); mouseGroup.position.copy(MOUSE_AT); scene.add(mouseGroup);
+// Sculpted ergonomic 3D Cartoon Gamepad (scaled 1.42x, rotated 180° facing the cat, gentle +0.12rad tabletop tilt)
+const gamepadGroup = new THREE.Group();
+gamepadGroup.position.set(0, 0.20, KB.z0 + 0.44);
+gamepadGroup.rotation.set(0.12, Math.PI, 0);
+gamepadGroup.scale.setScalar(1.42);
+gamepadGroup.visible = false;
+scene.add(gamepadGroup);
+const gpBodyMat = litSoft(GAMEPAD_PALETTES.cream.body);
+const gpGripMat = litSoft(GAMEPAD_PALETTES.cream.grip);
+const gpAccentMat = litSoft(GAMEPAD_PALETTES.cream.accent);
+const gpRimMat = back(GAMEPAD_PALETTES.cream.rim);
+const gpStickMat = litSoft(GAMEPAD_PALETTES.cream.stick);
+const gpWellMat = flat('#1c1b1a');
+const gpLedMat = flat('#38f2a8');
+const gpAbxy = [];
+const gpStickL = new THREE.Group();
+const gpStickR = new THREE.Group();
+let gpSimBtn = -1, gpSimUntil = 0, gpSimStickX = 0, gpSimStickZ = 0;
+{
+  const makeGamepadShape = (s = 1) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.52 * s, 0.44 * s);
+    sh.bezierCurveTo(-0.18 * s, 0.48 * s, 0.18 * s, 0.48 * s, 0.52 * s, 0.44 * s);
+    sh.bezierCurveTo(0.82 * s, 0.40 * s, 0.96 * s, 0.14 * s, 1.04 * s, -0.22 * s);
+    sh.bezierCurveTo(1.10 * s, -0.50 * s, 0.94 * s, -0.70 * s, 0.72 * s, -0.64 * s);
+    sh.bezierCurveTo(0.55 * s, -0.58 * s, 0.46 * s, -0.34 * s, 0.34 * s, -0.24 * s);
+    sh.bezierCurveTo(0.16 * s, -0.20 * s, -0.16 * s, -0.20 * s, -0.34 * s, -0.24 * s);
+    sh.bezierCurveTo(-0.46 * s, -0.34 * s, -0.55 * s, -0.58 * s, -0.72 * s, -0.64 * s);
+    sh.bezierCurveTo(-0.94 * s, -0.70 * s, -1.10 * s, -0.50 * s, -1.04 * s, -0.22 * s);
+    sh.bezierCurveTo(-0.96 * s, 0.14 * s, -0.82 * s, 0.40 * s, -0.52 * s, 0.44 * s);
+    return sh;
+  };
+  const bodyGeo = new THREE.ExtrudeGeometry(makeGamepadShape(1.0), {
+    depth: 0.16, bevelEnabled: true, bevelThickness: 0.065, bevelSize: 0.055, bevelSegments: 4, curveSegments: 16
+  });
+  bodyGeo.rotateX(-Math.PI / 2);
+  const bodyMesh = new THREE.Mesh(bodyGeo, gpBodyMat);
+  gamepadGroup.add(bodyMesh);
+
+  const rimGeo = new THREE.ExtrudeGeometry(makeGamepadShape(1.045), {
+    depth: 0.19, bevelEnabled: true, bevelThickness: 0.075, bevelSize: 0.065, bevelSegments: 3, curveSegments: 14
+  });
+  rimGeo.rotateX(-Math.PI / 2);
+  const rimMesh = new THREE.Mesh(rimGeo, gpRimMat);
+  rimMesh.position.y = -0.015;
+  gamepadGroup.add(rimMesh);
+
+  // Sculpted Grip Pads + Curved Shoulder Bumpers (LB/RB) & Triggers
+  for (const dir of [-1, 1]) {
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), gpGripMat);
+    pad.scale.set(0.88, 0.34, 1.38);
+    pad.position.set(dir * 0.74, 0.18, 0.36);
+    pad.rotation.y = -dir * 0.24;
+    const lb = new THREE.Mesh(roundedSlab(0.42, 0.12, 0.05, 0.08), gpAccentMat);
+    lb.position.set(dir * 0.56, 0.11, -0.49);
+    lb.rotation.y = -dir * 0.16;
+    gamepadGroup.add(pad, lb);
+  }
+
+  // Center Touch/Logo Plate + Start/Select + Home + Player-1 LED
+  const centerPlate = new THREE.Mesh(roundedSlab(0.42, 0.20, 0.06, 0.025), gpGripMat);
+  centerPlate.position.set(0, 0.222, -0.22);
+  const ledBar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.028), gpLedMat);
+  ledBar.position.set(0, 0.242, -0.30);
+  const homeBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.028, 16), gpAccentMat);
+  homeBtn.position.set(0, 0.232, 0.02);
+  const selBtn = new THREE.Mesh(roundedSlab(0.09, 0.038, 0.016, 0.022), gpStickMat);
+  selBtn.position.set(-0.18, 0.232, -0.04);
+  const stBtn = new THREE.Mesh(roundedSlab(0.09, 0.038, 0.016, 0.022), gpStickMat);
+  stBtn.position.set(0.18, 0.232, -0.04);
+  gamepadGroup.add(centerPlate, ledBar, homeBtn, selBtn, stBtn);
+
+  // Asymmetric Ergonomic Thumbsticks (Left upper-left, Right lower-right) with recessed wells
+  const buildStick = (grp, x, z) => {
+    const well = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.018, 20), gpWellMat);
+    well.position.set(x, 0.224, z);
+    gamepadGroup.add(well);
+    grp.position.set(x, 0.225, z);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.064, 0.10, 14), gpStickMat);
+    stem.position.y = 0.05;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.118, 0.048, 20), gpStickMat);
+    cap.position.y = 0.112;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.016, 8, 20), gpAccentMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.136;
+    grp.add(stem, cap, ring);
+    gamepadGroup.add(grp);
+  };
+  buildStick(gpStickL, -0.56, -0.10);
+  buildStick(gpStickR, 0.30, 0.14);
+
+  // Sculpted Cross D-Pad (lower-left)
+  const dpadBase = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.18, 0.016, 20), gpWellMat);
+  dpadBase.position.set(-0.30, 0.224, 0.14);
+  const dpadH = new THREE.Mesh(roundedSlab(0.27, 0.092, 0.024, 0.052), gpStickMat);
+  const dpadV = new THREE.Mesh(roundedSlab(0.092, 0.27, 0.024, 0.052), gpStickMat);
+  dpadH.position.set(-0.30, 0.23, 0.14);
+  dpadV.position.set(-0.30, 0.23, 0.14);
+  gamepadGroup.add(dpadBase, dpadH, dpadV);
+
+  // Glossy Jewelled ABXY Face Buttons (upper-right)
+  const abxyDefs = [
+    { idx: 0, dx: 0, dz: 0.135, color: '#22c55e' },
+    { idx: 1, dx: 0.135, dz: 0, color: '#ef4444' },
+    { idx: 2, dx: -0.135, dz: 0, color: '#3b82f6' },
+    { idx: 3, dx: 0, dz: -0.135, color: '#f59e0b' }
+  ];
+  for (const def of abxyDefs) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.075, 0.018, 16), gpWellMat);
+    collar.position.set(0.58 + def.dx, 0.224, -0.10 + def.dz);
+    const mat = litPearl(def.color);
+    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.062, 0.058, 16), mat);
+    btn.position.set(0.58 + def.dx, 0.252, -0.10 + def.dz);
+    gamepadGroup.add(collar, btn);
+    gpAbxy.push({ idx: def.idx, mesh: btn, baseColor: new THREE.Color(def.color), baseY: 0.252 });
+  }
+}
+function applyGamepadPalette(style) {
+  const pal = GAMEPAD_PALETTES[style] || GAMEPAD_PALETTES.cream;
+  gpBodyMat.color.set(pal.body);
+  gpGripMat.color.set(pal.grip);
+  gpAccentMat.color.set(pal.accent);
+  gpRimMat.color.set(pal.rim);
+  gpStickMat.color.set(pal.stick);
+}
+applyGamepadPalette(gamepadStyle);
 // Which paw works the mouse, and which way the desk set is laid out. The picture mirrors its owner: a mouse in the owner's right
 // hand sits on the left of the picture. For a left-handed mouse the keyboard and mouse swap sides, still centred on the cat together.
 let MOUSE_PAW = 'L', DESK_DIR = 1;
@@ -336,7 +551,6 @@ coffeeMug.position.set(-1.02, 0, 0.42);
 scene.add(coffeeMug);
 
 function setHanded(leftMouse) {
-  if ((DESK_DIR < 0) !== leftMouse) framedLayout = null;
   DESK_DIR = leftMouse ? -1 : 1; MOUSE_PAW = leftMouse ? 'R' : 'L';
   for (const layout of Object.values(LAYOUTS)) {
     layout.base.position.x = layout.baseCenterX * DESK_DIR;
@@ -504,7 +718,8 @@ const KEYBOARD_STYLES = {
   obsidian:   { case: '#141518', plain: '#2c2f36', mod: '#202228', accent: '#e5a44d', mouse: '#2c2f36', wheel: '#e5a44d', mug: '#586274' },
   ocean:      { case: '#275987', plain: '#f4f9fd', mod: '#badbf5', accent: '#f0a64b', mouse: '#f4f9fd', wheel: '#f0a64b', mug: '#6aa9dc' },
   paw:        { case: '#463336', plain: '#fffbf8', mod: '#f4bfd0', accent: '#e87a98', mouse: '#fffaf8', wheel: '#e87a98', mug: '#f5ccd9' },
-  strawberry: { case: '#4f2a33', plain: '#fff5f7', mod: '#f7b7c6', accent: '#e24d6b', mouse: '#fff7f8', wheel: '#e24d6b', mug: '#f2a4b6' }
+  strawberry: { case: '#4f2a33', plain: '#fff5f7', mod: '#f7b7c6', accent: '#e24d6b', mouse: '#fff7f8', wheel: '#e24d6b', mug: '#f2a4b6' },
+  xmas:       { case: '#163f2a', plain: '#fffaf0', mod: '#c63636', accent: '#f0b83a', mouse: '#fffaf0', wheel: '#c63636', mug: '#c63636' }
 };
 let currentKeyboardStyle = 'cream';
 let customKeyboardColors = options.keyboardCustom || null;
@@ -543,6 +758,7 @@ function applyKeyboardStyle(id, customColors = customKeyboardColors) {
     if (layout.charms.strawberry) layout.charms.strawberry.visible = currentKeyboardStyle === 'strawberry';
     if (layout.charms.paw) layout.charms.paw.visible = currentKeyboardStyle === 'paw';
     if (layout.charms.matcha) layout.charms.matcha.visible = currentKeyboardStyle === 'matcha';
+    if (layout.charms.xmas) layout.charms.xmas.visible = currentKeyboardStyle === 'xmas';
   }
   if (mugPawGroup) mugPawGroup.visible = currentKeyboardStyle === 'cream' || currentKeyboardStyle === 'paw' || currentKeyboardStyle === 'sakura';
   if (mugFish) mugFish.visible = currentKeyboardStyle === 'ocean';
@@ -1021,7 +1237,6 @@ function makePawPads(){
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geo.setIndex(indices);
   const mat=new THREE.MeshBasicMaterial({vertexColors:true});
-  preserveCatPalette(mat);
   return {attach(foot){
     const pads=new THREE.Mesh(geo,mat);
     pads.name='paw-pads';pads.renderOrder=4;foot.add(pads);
@@ -1034,9 +1249,8 @@ const HEAD_R = [0.9, 0.7, 0.72];
 upper.matrixAutoUpdate = false;                              // the chest leans by shearing, so its base never leaves the desk
 const headFix = new THREE.Group(); headFix.matrixAutoUpdate = false; upper.add(headFix);   // undoes the shear so the head keeps its shape
 const head = new THREE.Group(); head.position.set(0, 2.3, 0.1); headFix.add(head);
-const TEX = 512, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; return { c, g: c.getContext('2d'), t: new THREE.CanvasTexture(c) }; };
-const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t });
-M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
+const TEX = 768, mkTex = () => { const c = document.createElement('canvas'); c.width = c.height = TEX; const t = new THREE.CanvasTexture(c); t.anisotropy = MAX_ANISO; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return { c, g: c.getContext('2d'), t }; };
+const bodyTex = mkTex(), headTex = mkTex(); M.body.map = bodyTex.t; M.head = new THREE.MeshBasicMaterial({ map: headTex.t }); M.tail = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true });
 const baseTexSnapshots = { head: document.createElement('canvas'), body: document.createElement('canvas') };
 baseTexSnapshots.head.width = baseTexSnapshots.head.height = TEX;
 baseTexSnapshots.body.width = baseTexSnapshots.body.height = TEX;
@@ -1814,7 +2028,7 @@ let wizardHaloRing = null;
   accessoriesGroup.add(retro); accessoryMap.retro = retro;
 
   // 3. 招财铃铛项圈 (bell — unsheared planar-cel spherical 3D charm suspended cleanly from collar anchor)
-  const bell = new THREE.Group(); bell.position.set(0, 1.58, 0.12);
+  const bell = new THREE.Group(); bell.position.set(0, 1.72, 0.04);
   const strapMat = flat('#e04a42');
   const bellTexCanvas = document.createElement('canvas');
   bellTexCanvas.width = 128; bellTexCanvas.height = 128;
@@ -1841,12 +2055,12 @@ let wizardHaloRing = null;
   const bellGold = new THREE.MeshBasicMaterial({ map: bellTex });
   const bellBrassMat = flat('#e7a81c'), bellBandMat = flat('#ba760b'), bellDark = flat('#2e1c0e');
   registerTint('bell', strapMat, '#e04a42', 0, 'neck');
-  const collarTorus = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.052, 16, 36), strapMat);
+  const collarTorus = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.052, 16, 36), strapMat);
   collarTorus.rotation.x = Math.PI * 0.52; collarTorus.scale.set(1.06, 0.88, 1);
-  const collarRim = new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.068, 12, 36), back('#362312'));
+  const collarRim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.068, 12, 36), back('#362312'));
   collarRim.rotation.x = Math.PI * 0.52; collarRim.scale.set(1.06, 0.88, 1);
   const bellAnchor = new THREE.Object3D();
-  bellAnchor.position.set(0, -0.12, 0.82);
+  bellAnchor.position.set(0, -0.155, 0.725);
   bell.add(collarTorus, collarRim, bellAnchor);
   bell.userData.anchor = bellAnchor;
 
@@ -1907,25 +2121,30 @@ let wizardHaloRing = null;
   accessoriesGroup.add(fish); accessoryMap.fish = fish;
 
   // 5. 暖冬小红围巾 (scarf — attached to torso neck)
-  const scarf = new THREE.Group(); scarf.position.set(0, 1.50, 0.12);
+  const scarf = new THREE.Group(); scarf.position.set(0, 1.66, 0.04);
   const scarfMat = flat('#d6453d'), scarfStripeMat = flat('#f7efe2');
   registerTint('scarf', scarfMat, '#d6453d', 0, 'neck');
-  const scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.145, 16, 36), scarfMat);
+  const scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.165, 16, 36), scarfMat);
   scarfWrap.rotation.x = Math.PI * 0.52; scarfWrap.scale.set(1.08, 0.90, 1.0);
-  const scarfWrapRim = new THREE.Mesh(new THREE.TorusGeometry(0.79, 0.16, 14, 36), back('#4a1c1a'));
+  const scarfWrapRim = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.185, 14, 36), back('#4a1c1a'));
   scarfWrapRim.rotation.x = Math.PI * 0.52; scarfWrapRim.scale.set(1.08, 0.90, 1.0);
-  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.30, 0.74); tailPanel.rotation.set(-0.22, 0.18, 0.22);
-  const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.54, 0.09), scarfMat);
-  const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.565, 0.115), back('#4a1c1a'));
-  const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.14;
-  const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st2.position.y = -0.21;
-  tailPanel.add(sTail, sTailRim, st1, st2);
+  const tailPanel = new THREE.Group(); tailPanel.position.set(0.28, -0.08, 0.58); tailPanel.rotation.set(-0.22, 0.18, 0.22);
+  const sTail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.36, 0.09), scarfMat); sTail.position.y = -0.18;
+  const sTailRim = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.385, 0.115), back('#4a1c1a')); sTailRim.position.y = -0.18;
+  const st1 = new THREE.Mesh(new THREE.BoxGeometry(0.268, 0.038, 0.098), scarfStripeMat); st1.position.y = -0.32;
+  const tailTip = new THREE.Group(); tailTip.position.set(0, -0.36, 0);
+  const sTip = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.19, 0.085), scarfMat); sTip.position.y = -0.095;
+  const sTipRim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.215, 0.11), back('#4a1c1a')); sTipRim.position.y = -0.095;
+  const st2 = new THREE.Mesh(new THREE.BoxGeometry(0.266, 0.038, 0.096), scarfStripeMat); st2.position.y = -0.11;
+  tailTip.add(sTip, sTipRim, st2);
   for (let i = -1; i <= 1; i++) {
-    const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.10, 6), scarfStripeMat);
-    fringe.position.set(i * 0.075, -0.31, 0);
-    tailPanel.add(fringe);
+    const fringe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.11, 6), scarfStripeMat);
+    fringe.position.set(i * 0.075, -0.22, 0);
+    tailTip.add(fringe);
   }
+  tailPanel.add(sTail, sTailRim, st1, tailTip);
   scarf.add(scarfWrap, scarfWrapRim, tailPanel);
+  scarf.userData = { tailPanel, tailTip, angleZ: 0.22, velZ: 0, tipZ: 0, tipVelZ: 0 };
   neckAccessoriesGroup.add(scarf); accessoryMap.scarf = scarf;
 
   // 6. 迷你巫师尖帽 (wizard — bent indigo cone + gold band + orbiting star halo)
@@ -2080,7 +2299,7 @@ let wizardHaloRing = null;
   halo.add(haloMesh, haloRim);
   accessoriesGroup.add(halo); accessoryMap.halo = halo;
 
-  const angelWings = new THREE.Group(); angelWings.position.set(0, 1.48, -0.46);
+  const angelWings = new THREE.Group(); angelWings.position.set(0, 1.48, backZ(1.48) + 0.05);
   const wingMat = flat('#fffdf7');
   const wingShadeMat = flat('#efe9dd');
   const wingRim = back('#4e463f');
@@ -2156,16 +2375,16 @@ let wizardHaloRing = null;
   accessoriesGroup.add(dizzy); accessoryMap.dizzy = dizzy;
 
   // 13. 优雅小领结 (bowtie — attached to torso neck)
-  const bowtie = new THREE.Group(); bowtie.position.set(0, 1.52, 0.12);
+  const bowtie = new THREE.Group(); bowtie.position.set(0, 1.70, 0.04);
   const bowMat = flat('#d9483b'), bowKnotMat = flat('#b53328'), bowRim = back('#331b18');
   registerTint('bowtie', bowMat, '#d9483b', 0, 'neck');
   registerTint('bowtie', bowKnotMat, '#b53328', 0.22, 'neck');
-  const bowBand = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.042, 14, 34), bowKnotMat);
+  const bowBand = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.042, 14, 34), bowKnotMat);
   bowBand.rotation.x = Math.PI * 0.52; bowBand.scale.set(1.06, 0.88, 1);
-  const bowBandRim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.058, 12, 34), bowRim);
+  const bowBandRim = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.058, 12, 34), bowRim);
   bowBandRim.rotation.x = Math.PI * 0.52; bowBandRim.scale.set(1.06, 0.88, 1);
   bowtie.add(bowBand, bowBandRim);
-  const bowFront = new THREE.Group(); bowFront.position.set(0, -0.02, 0.78);
+  const bowFront = new THREE.Group(); bowFront.position.set(0, -0.02, 0.66);
   const wingG = new THREE.SphereGeometry(0.145, 16, 12);
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(wingG, bowMat);
@@ -2428,6 +2647,76 @@ let wizardHaloRing = null;
   flCenter.scale.z = 0.55; flCenter.position.z = 0.025;
   flower.add(flCenter);
   accessoriesGroup.add(flower); accessoryMap.flower = flower;
+
+  // 20b. 驼鹿角头饰 (antler — cozy red knit headband + broad palmate moose/reindeer antlers + holly & bell)
+  const antler = new THREE.Group(); antler.position.set(0, 0.24, 0.03);
+  const antMain = flat('#8b5a36'), antTip = flat('#b58054'), antRim = back('#3d2415');
+  const antBand = flat('#c83238'), antBandRim = back('#5c1619');
+  const antLeaf = flat('#246e42'), antBerry = flat('#e23b42'), antGold = flat('#f6cb56');
+  registerTint('antler', antMain, '#8b5a36');
+  // Festive red knit headband arching snugly across the crown
+  const aBand = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.044, 10, 32, Math.PI * 0.84), antBand);
+  aBand.rotation.z = Math.PI * 0.08; aBand.position.set(0, -0.02, 0.02); aBand.scale.set(1.06, 0.94, 1.0);
+  const aBandOut = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.056, 10, 32, Math.PI * 0.84), antBandRim);
+  aBandOut.rotation.copy(aBand.rotation); aBandOut.position.copy(aBand.position); aBandOut.scale.copy(aBand.scale);
+  antler.add(aBand, aBandOut);
+  // Sculpted broad moose/reindeer antlers on both sides
+  for (const s of [-1, 1]) {
+    const sideG = new THREE.Group();
+    sideG.position.set(s * 0.30, 0.52, -0.01);
+    const beamCurve = new THREE.CatmullRomCurve3([
+      V(0, -0.02, 0),
+      V(s * 0.14, 0.14, 0.02),
+      V(s * 0.30, 0.34, 0.01),
+      V(s * 0.42, 0.56, -0.03),
+    ]);
+    const beam = new THREE.Mesh(new THREE.TubeGeometry(beamCurve, 14, 0.056, 10, false), antMain);
+    const beamOut = new THREE.Mesh(new THREE.TubeGeometry(beamCurve, 14, 0.070, 10, false), antRim);
+    // Palmate moose brow paddle + 3 cute rounded tines
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), antMain);
+    palm.position.set(s * 0.34, 0.43, -0.01); palm.scale.set(1.25, 0.92, 0.52); palm.rotation.z = -s * 0.42;
+    const palmOut = new THREE.Mesh(new THREE.SphereGeometry(0.126, 12, 10), antRim);
+    palmOut.position.copy(palm.position); palmOut.scale.copy(palm.scale); palmOut.rotation.copy(palm.rotation);
+    sideG.add(beam, beamOut, palm, palmOut);
+    const tines = [
+      [V(s * 0.14, 0.14, 0.02), V(s * 0.06, 0.32, 0.10), V(s * 0.04, 0.43, 0.12), 0.040],
+      [V(s * 0.28, 0.34, 0.01), V(s * 0.24, 0.52, 0.03), V(s * 0.22, 0.65, 0.02), 0.044],
+      [V(s * 0.38, 0.46, -0.02), V(s * 0.52, 0.54, -0.03), V(s * 0.58, 0.63, -0.04), 0.042],
+    ];
+    for (const [p0, p1, p2, rad] of tines) {
+      const tc = new THREE.CatmullRomCurve3([p0, p1, p2]);
+      sideG.add(
+        new THREE.Mesh(new THREE.TubeGeometry(tc, 10, rad, 8, false), antMain),
+        new THREE.Mesh(new THREE.TubeGeometry(tc, 10, rad + 0.013, 8, false), antRim)
+      );
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.04, 10, 8), antTip);
+      cap.position.copy(p2);
+      sideG.add(cap);
+    }
+    const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), antTip);
+    topCap.position.set(s * 0.42, 0.56, -0.03);
+    sideG.add(topCap);
+    antler.add(sideG);
+  }
+  // Festive holly leaves + 3 red berries + mini gold bell at center-front of headband
+  const hollyG = new THREE.Group(); hollyG.position.set(0, 0.57, 0.14);
+  for (const s of [-1, 1]) {
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), antLeaf);
+    lf.position.set(s * 0.095, 0.01, -0.01); lf.scale.set(1.25, 0.56, 0.34); lf.rotation.z = -s * 0.32;
+    const lfO = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), antRim);
+    lfO.position.copy(lf.position); lfO.scale.copy(lf.scale); lfO.rotation.copy(lf.rotation);
+    hollyG.add(lf, lfO);
+  }
+  for (const [bx, by, bz] of [[0, 0.03, 0.04], [-0.042, -0.015, 0.035], [0.042, -0.015, 0.035]]) {
+    const br = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), antBerry);
+    br.position.set(bx, by, bz);
+    hollyG.add(br);
+  }
+  const aBell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), antGold);
+  aBell.position.set(0, -0.06, 0.04);
+  hollyG.add(aBell);
+  antler.add(hollyG);
+  accessoriesGroup.add(antler); accessoryMap.antler = antler;
 
   // 21. 珍珠项链 (pearl — 30 closely strung 2.5D specular pearls on gold chain + sculpted beveled 2.5D heart locket)
   const pearlAcc = new THREE.Group(); pearlAcc.position.set(0, 1.69, 0.04);
@@ -2919,13 +3208,30 @@ let wizardHaloRing = null;
   ccGem.position.set(0, 0.015, 0.275); ccGem.scale.set(0.84, 1.18, 0.48); ccGem.renderOrder = 7;
   const ccGemHi = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), ccSnow);
   ccGemHi.position.set(-0.012, 0.032, 0.302); ccGemHi.renderOrder = 8;
-  // Crisp 6-point white snowflake perched atop the center spire + tiny sparkles
+  // Crisp 6-point white snowflake perched atop the center spire + animated twinkling ice crystals
   const sfCrest = makeSnow6(0.115, ccSnow, 8);
   sfCrest.position.set(0, 0.46, 0.245);
   crystalcrown.add(ccGem, ccGemHi, sfCrest);
-  for (const [sx, sy, sz, sr] of [[-0.24, 0.42, 0.14, 0.042], [0.25, 0.40, 0.12, 0.038], [0.15, 0.54, 0.20, 0.032]]) {
-    const st = makeStar4(sr, ccSnow, 8); st.position.set(sx, sy, sz); crystalcrown.add(st);
+  const ccSparkles = [];
+  const ccIceShardMat = flatD('#b8f0ff', { transparent: true, opacity: 0.9, depthWrite: false });
+  for (const [idx, [sx, sy, sz, sr, isShard]] of [
+    [-0.26, 0.42, 0.16, 0.050, false],
+    [0.27, 0.40, 0.14, 0.046, false],
+    [0.16, 0.56, 0.22, 0.038, false],
+    [-0.16, 0.54, 0.20, 0.036, false],
+    [-0.34, 0.26, 0.18, 0.032, true],
+    [0.34, 0.28, 0.18, 0.032, true],
+    [0.0, 0.62, 0.24, 0.034, true]
+  ].entries()) {
+    const obj = isShard
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), ccIceShardMat)
+      : makeStar4(sr, ccSnow, 8);
+    obj.position.set(sx, sy, sz);
+    obj.renderOrder = 9;
+    crystalcrown.add(obj);
+    ccSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 1.15, isShard });
   }
+  crystalcrown.userData = { sfCrest, sparkles: ccSparkles };
   accessoriesGroup.add(crystalcrown); accessoryMap.crystalcrown = crystalcrown;
 
   // 32. 圣诞冬青丝绒蝴蝶结 (hollybow — MumuDesk-faithful flat-cel velvet red bow + gold torus trim + 4 dark-green holly leaves + snow cushion + 3 berries + dangling gold bell)
@@ -3088,7 +3394,19 @@ let wizardHaloRing = null;
   const omTassel = new THREE.Mesh(new THREE.ConeGeometry(0.040, 0.11, 10), omGold);
   omTassel.position.set(0, -0.20, 0); omTassel.renderOrder = 5;
   omFront.add(omBody, omBodyR, omStrip, omBadge, omKnot, omTassel);
-  omamori.add(omCord, omCordR, omFront); omamori.userData.pendant = omFront;
+  const omSparkles = [];
+  const omStarMat = flatD('#fff5b8', { transparent: true, opacity: 0.96, depthWrite: false });
+  for (const [idx, [ox, oy, oz, os]] of [
+    [-0.08, 0.09, 0.058, 0.032],
+    [0.09, -0.04, 0.058, 0.028],
+    [-0.02, -0.11, 0.060, 0.024]
+  ].entries()) {
+    const sp = makeStar4(os, omStarMat, 9);
+    sp.position.set(ox, oy, oz);
+    omFront.add(sp);
+    omSparkles.push({ obj: sp, phase: idx * 1.9 });
+  }
+  omamori.add(omCord, omCordR, omFront); omamori.userData = { pendant: omFront, sparkles: omSparkles };
   neckAccessoriesGroup.add(omamori); accessoryMap.omamori = omamori;
 
   // 36. 摸鱼工牌 (workbadge — flat-cel blue lanyard + crisp vertical ID card with blue header & avatar)
@@ -3230,6 +3548,25 @@ let wizardHaloRing = null;
   };
   // 38. 星光魔法披风 (magiccape)
   const magiccape = makeCapeGroup('magiccape', '#3b467a', '#f5c443', '#171c38', true);
+  const mcSparkles = [];
+  const mcGoldStar = flatD('#ffe77a', { transparent: true, opacity: 0.95, depthWrite: false });
+  const mcVioletStar = flatD('#d8b4fe', { transparent: true, opacity: 0.90, depthWrite: false });
+  for (const [idx, [mx, my, mz, mr, isViolet]] of [
+    [-0.74, -0.18, 0.36, 0.046, false],
+    [0.74, -0.18, 0.36, 0.046, false],
+    [-0.86, -0.46, 0.22, 0.038, true],
+    [0.86, -0.46, 0.22, 0.038, true],
+    [-0.52, -0.58, 0.56, 0.040, false],
+    [0.52, -0.58, 0.56, 0.040, false],
+    [-0.96, -0.30, -0.05, 0.036, true],
+    [0.96, -0.30, -0.05, 0.036, true]
+  ].entries()) {
+    const sp = makeStar4(mr, isViolet ? mcVioletStar : mcGoldStar, 9);
+    sp.position.set(mx, my, mz);
+    magiccape.add(sp);
+    mcSparkles.push({ obj: sp, baseY: my, phase: idx * 0.85 });
+  }
+  magiccape.userData = { sparkles: mcSparkles };
   neckAccessoriesGroup.add(magiccape); accessoryMap.magiccape = magiccape;
   // 39. 雪边圣诞小斗篷 (xmascape)
   const xmascape = makeCapeGroup('xmascape', '#c93236', '#fffdf8', '#541216', false);
@@ -3238,7 +3575,10 @@ let wizardHaloRing = null;
   // MumuDesk-faithful flat-cel back wings (extruded translucent butterflywings, 9-feather sweeping crystal snowwings + snowflakes, raised plump 3-lobe angelwings)
   const makeBackWings = (id, mainHex, subHex, rimHex, style) => {
     const wg = new THREE.Group();
-    wg.position.set(0, style === 'snow' ? 1.46 : (style === 'angel' ? 1.44 : 1.34), style === 'snow' ? -0.46 : -0.44);
+    const wy = style === 'snow' ? 1.46 : (style === 'angel' ? 1.44 : 1.36);
+    // Anchor wing roots flush against the true upper-back surface (backZ ≈ -0.94) so wings never sink into the torso
+    const wz = backZ(wy) + 0.06;
+    wg.position.set(0, wy, wz);
     wg.userData = { wingStyle: style, sides: [], snowflakes: [], sparkles: [] };
     const wMat = style === 'angel'
       ? flatD(mainHex)
@@ -3247,8 +3587,8 @@ let wizardHaloRing = null;
     registerTint(id, wMat, mainHex, 0, 'neck');
     for (const s of [-1, 1]) {
       const sideG = new THREE.Group();
-      sideG.position.set(s * (style === 'snow' ? 0.36 : (style === 'angel' ? 0.50 : 0.46)), 0.02, 0);
-      sideG.rotation.y = -s * 0.22;
+      sideG.position.set(s * (style === 'snow' ? 0.22 : (style === 'angel' ? 0.26 : 0.24)), 0.02, 0);
+      sideG.rotation.y = s * 0.24;
       sideG.scale.x = s;
       wg.userData.sides.push({ group: sideG, s });
       if (style === 'butterfly') {
@@ -3359,8 +3699,30 @@ let wizardHaloRing = null;
   // 40. 琉璃小蝶翼 (butterflywings)
   const butterflywings = makeBackWings('butterflywings', '#8ec5f0', '#f7d87c', '#35587c', 'butterfly');
   neckAccessoriesGroup.add(butterflywings); accessoryMap.butterflywings = butterflywings;
-  // 41. 圣诞冰晶雪花翼 (snowwings)
+  // 41. 圣诞冰晶雪花翼 (snowwings) + 悬浮闪烁冰晶特效
   const snowwings = makeBackWings('snowwings', '#5ec8ff', '#ffffff', '#40b8f5', 'snow');
+  const swSparkles = [];
+  const swSnowMat = flatD('#ffffff', { transparent: true, opacity: 0.95, depthWrite: false });
+  const swIceMat = flatD('#9ce8ff', { transparent: true, opacity: 0.88, depthWrite: false });
+  for (const [idx, [sx, sy, sz, sr, isShard]] of [
+    [-0.78, 0.34, -0.10, 0.056, false],
+    [0.78, 0.34, -0.10, 0.056, false],
+    [-1.02, 0.14, -0.06, 0.044, true],
+    [1.02, 0.14, -0.06, 0.044, true],
+    [-0.64, -0.06, -0.04, 0.042, false],
+    [0.64, -0.06, -0.04, 0.042, false],
+    [-0.92, 0.44, -0.12, 0.036, true],
+    [0.92, 0.44, -0.12, 0.036, true]
+  ].entries()) {
+    const obj = isShard
+      ? new THREE.Mesh(new THREE.OctahedronGeometry(sr, 0), swIceMat)
+      : makeStar4(sr, swSnowMat, 9);
+    obj.position.set(sx, sy, sz);
+    obj.renderOrder = 9;
+    snowwings.add(obj);
+    swSparkles.push({ obj, baseX: sx, baseY: sy, baseZ: sz, phase: idx * 0.92, isShard });
+  }
+  snowwings.userData.extraSparkles = swSparkles;
   neckAccessoriesGroup.add(snowwings); accessoryMap.snowwings = snowwings;
   // 42. 迷你天使翼 (angelwings)
   const angelwings = makeBackWings('angelwings', '#fffcf5', '#f5c443', '#6e6254', 'angel');
@@ -3418,20 +3780,120 @@ let wizardHaloRing = null;
   const apronStrap = flat('#e06d44'), apronOut = back('#332b26');
   registerTint('apron', apronStrap, '#e06d44', 0, 'neck');
   const aCollar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.036, 12, 34), apronStrap);
-  aCollar.rotation.x = Math.PI * 0.52; aCollar.position.y = 0.22; aCollar.scale.set(1.06, 0.88, 1);
+  aCollar.rotation.x = Math.PI * 0.52; aCollar.position.set(0, 0.22, midZ(1.70) - midZ(1.48)); aCollar.scale.set(1.22, 1.03, 1);
   // Curved flared apron shell hugging the front chest & belly
   const aShellGeo = new THREE.CylinderGeometry(0.56, 0.72, 0.78, 28, 1, true, -Math.PI * 0.30, Math.PI * 0.60);
   const aShell = new THREE.Mesh(aShellGeo, apronCloth);
-  aShell.position.set(0, -0.22, 0.14); aShell.rotation.x = -0.10;
+  aShell.position.set(0, -0.22, 0.36); aShell.rotation.x = -0.10;
   const aShellOut = new THREE.Mesh(aShellGeo, apronOut);
   aShellOut.position.copy(aShell.position); aShellOut.rotation.copy(aShell.rotation); aShellOut.scale.set(1.03, 1.03, 1.03);
-  // Waist tie band wrapping the sides
+  // Waist tie band wrapping the sides and back cleanly
   const aWaist = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.026, 10, 32), apronStrap);
-  aWaist.rotation.x = Math.PI * 0.5; aWaist.position.set(0, -0.14, 0.08); aWaist.scale.set(1.02, 0.92, 1);
+  aWaist.rotation.x = Math.PI * 0.5; aWaist.position.set(0, -0.14, midZ(1.34) - midZ(1.48)); aWaist.scale.set(1.44, 1.24, 1);
+  apron.position.z = midZ(1.48);
   apron.add(aCollar, aShell, aShellOut, aWaist);
   neckAccessoriesGroup.add(apron); accessoryMap.apron = apron;
+
+  // 43b. 动态飘动圣诞围巾 (xmasscarf — festive red/green/snow-white knitted collar + articulated fluttering tails)
+  const xmasscarf = new THREE.Group(); xmasscarf.position.set(0, 1.69, 0.04);
+  const xsRed = flat('#cf2d35'), xsGreen = flat('#226b42'), xsSnow = flat('#fff8ef'), xsGold = flat('#f5c954'), xsRim = back('#4e1518');
+  registerTint('xmasscarf', xsRed, '#cf2d35', 0, 'neck');
+  // Thick cozy knitted neck wrap with white/green trim rings
+  const xsCollar = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.135, 14, 38), xsRed);
+  xsCollar.rotation.x = Math.PI * 0.5; xsCollar.scale.set(1.06, 0.90, 1.14);
+  const xsCollarOut = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.152, 14, 38), xsRim);
+  xsCollarOut.rotation.copy(xsCollar.rotation); xsCollarOut.scale.copy(xsCollar.scale);
+  const xsStripeHi = new THREE.Mesh(new THREE.TorusGeometry(0.705, 0.032, 10, 36), xsSnow);
+  xsStripeHi.rotation.x = Math.PI * 0.5; xsStripeHi.position.y = 0.088; xsStripeHi.scale.set(1.07, 0.91, 1.0);
+  const xsStripeLo = new THREE.Mesh(new THREE.TorusGeometry(0.705, 0.032, 10, 36), xsGreen);
+  xsStripeLo.rotation.x = Math.PI * 0.5; xsStripeLo.position.y = -0.072; xsStripeLo.scale.set(1.07, 0.91, 1.0);
+  // Side knot at front-right neck
+  const xsKnot = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), xsRed);
+  xsKnot.position.set(0.38, -0.04, 0.59); xsKnot.scale.set(1.15, 0.92, 0.88);
+  const xsKnotOut = new THREE.Mesh(new THREE.SphereGeometry(0.162, 12, 10), xsRim);
+  xsKnotOut.position.copy(xsKnot.position); xsKnotOut.scale.copy(xsKnot.scale);
+  const xsKnotBell = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), xsGold);
+  xsKnotBell.position.set(0.39, -0.08, 0.72);
+  xmasscarf.add(xsCollar, xsCollarOut, xsStripeHi, xsStripeLo, xsKnot, xsKnotOut, xsKnotBell);
+  // Two articulated fluttering scarf tails (chain of hinged segments for smooth wind-wave motion)
+  const xsFlutterSegs = [];
+  const buildFlutterTail = (origin, segCount, baseWidth, segLen, baseRotX, baseRotY, baseRotZ, phaseOffset, ampMul) => {
+    let parent = new THREE.Group();
+    parent.position.copy(origin);
+    parent.rotation.set(baseRotX, baseRotY, baseRotZ);
+    xmasscarf.add(parent);
+    for (let si = 0; si < segCount; si++) {
+      const piv = new THREE.Group();
+      if (si > 0) piv.position.set(0, -segLen * 0.92, 0);
+      const w = baseWidth * (1 + si * 0.06);
+      const segMesh = new THREE.Mesh(new THREE.BoxGeometry(w, segLen, 0.062), xsRed);
+      segMesh.position.set(0, -segLen * 0.5, 0);
+      const segOut = new THREE.Mesh(new THREE.BoxGeometry(w + 0.026, segLen + 0.02, 0.082), xsRim);
+      segOut.position.copy(segMesh.position);
+      piv.add(segMesh, segOut);
+      // Festive green & snow-white horizontal knit stripes on alternating segments
+      if (si === segCount - 2 || si === segCount - 1) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(w + 0.008, segLen * 0.24, 0.070),
+          si === segCount - 1 ? xsSnow : xsGreen
+        );
+        stripe.position.set(0, -segLen * 0.62, 0);
+        piv.add(stripe);
+      }
+      if (si === segCount - 1) {
+        // 4 snow-white yarn fringe tassels along the bottom edge
+        for (let fi = 0; fi < 4; fi++) {
+          const fx = ((fi / 3) - 0.5) * (w * 0.78);
+          const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.11, 6), xsSnow);
+          tassel.position.set(fx, -segLen - 0.048, 0);
+          piv.add(tassel);
+        }
+      }
+      parent.add(piv);
+      xsFlutterSegs.push({
+        piv,
+        idx: si,
+        phase: phaseOffset,
+        amp: ampMul * (0.09 + si * 0.055),
+        baseZ: si === 0 ? 0.18 * ampMul : 0.08 * ampMul,
+        baseX: si === 0 ? -0.10 : -0.05,
+      });
+      parent = piv;
+    }
+  };
+  // Longer fluttering outer tail + shorter inner tail
+  buildFlutterTail(V(0.42, -0.08, 0.58), 4, 0.23, 0.195, -0.16, 0.28, 0.34, 0.0, 1.0);
+  buildFlutterTail(V(0.32, -0.10, 0.62), 3, 0.19, 0.175, -0.22, -0.12, 0.10, 1.35, 0.78);
+  xmasscarf.userData.flutterSegs = xsFlutterSegs;
+  neckAccessoriesGroup.add(xmasscarf); accessoryMap.xmasscarf = xmasscarf;
+
+  // Align all wrap-around neck accessories to the true torso neck cross-section
+  // (midZ(y) ≈ -0.18, halfW ≈ 0.79, halfD ≈ 0.65) so back & sides sit flush without clipping.
+  for (const [key, sx, sz] of [
+    ['bell', 1.11, 1.11],
+    ['scarf', 1.10, 1.08],
+    ['xmasscarf', 1.11, 1.09],
+    ['bowtie', 1.11, 1.11],
+    ['bib', 1.14, 1.13],
+    ['lace', 1.14, 1.13],
+    ['tie', 1.11, 1.11],
+    ['pearl', 1.13, 1.12],
+    ['omamori', 1.12, 1.12],
+    ['workbadge', 1.12, 1.12],
+    ['camera', 1.12, 1.12],
+    ['magiccape', 1.11, 1.11],
+    ['xmascape', 1.11, 1.11],
+  ]) {
+    const grp = accessoryMap[key];
+    if (!grp) continue;
+    grp.position.z = midZ(grp.position.y);
+    grp.scale.set(sx, 1, sz);
+  }
+  if (accessoryMap.scarf?.userData?.tailPanel) {
+    accessoryMap.scarf.userData.tailPanel.position.z = 0.68;
+  }
 }
-const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron']);
+const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'xmasscarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron']);
 const FULL_HOOD_ACCESSORIES = new Set(['bunny', 'bear', 'panda', 'chick', 'frog', 'puppy']);
 const HOOD_ACCESSORIES = new Set(['shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish']);
 let currentAccessory = 'crown';
@@ -3621,7 +4083,6 @@ function fillPatch(mesh, cx, cy, rx, ry, turn, lift, clipTop = Infinity, clipCur
     onHead(cx + ax * lx, cy + by * ly, cz + az * lx + bz * ly, lift, pos, 1 + (r - 1) * PS + k);
   }
   pos.needsUpdate = true;
-  if (mesh.material.isMeshStandardMaterial) mesh.geometry.computeVertexNormals();
 }
 const nose = makePatch(M.nose, 6);
 // Soft radial-feathered KeyCat-style oval cheek blushes positioned snugly below outer eye corners.
@@ -3836,25 +4297,7 @@ tail.geometry.setAttribute('fibreDirection', new THREE.BufferAttribute(new Float
 // Use one continuous silhouette through the bend and the rounded tip.
 const plume = {volume:1};
 const paintedTail = M.tail.clone();
-// The desktop palette, vertex colors and painted canvases already contain
-// display RGB in Three r128. Keep studio exposure and sRGB encoding on the
-// desk, but pass the cat's unlit pigments through exactly once.
-function preserveCatPalette(material) {
-  if (!webLights || !material?.isMeshBasicMaterial) return;
-  material.toneMapped = false;
-  material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <encodings_fragment>', '');
-  };
-}
-if (webLights) {
-  // Include alternate eye, paw and tail materials even when not yet attached.
-  const pigments = new Set([...Object.values(M), paintedTail, furCardMat]);
-  cat.traverse(node => {
-    if (Array.isArray(node.material)) node.material.forEach(m => pigments.add(m));
-    else if (node.material) pigments.add(node.material);
-  });
-  pigments.forEach(preserveCatPalette);
-}
+paintedTail.toneMapped = false;
 let TAIL_K = 1;
 const buildTail = k => {
   TAIL_K = k;
@@ -4768,8 +5211,26 @@ function strike(side, x, z, t, key) {
   if (!showKeyboard) return;
   const p = paws[side]; if (!p.landed) land(p, t);
   if (p.mode === 'up') p.pos.copy(UP[side]);
-  p.from.copy(p.pos); p.to.set(x, KEY_TOP + 0.09, z); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
-  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(x, KEY_TOP + 0.12, z); S.hasKeyAim = true;
+  let tx = x, ty = KEY_TOP + 0.09, tz = z;
+  if (gamepadGroup.visible) {
+    ty = 0.60;
+    if (side === 'L') {
+      const btnIdx = Math.abs(Math.round((x + z) * 10)) % 4;
+      const b = gpAbxy[btnIdx];
+      tx = -0.80 + (b ? (btnIdx === 1 ? -0.15 : btnIdx === 2 ? 0.15 : 0) : 0);
+      tz = KB.z0 + 0.56 + (b ? (btnIdx === 0 ? -0.15 : btnIdx === 3 ? 0.15 : 0) : 0);
+      gpSimBtn = btnIdx; gpSimUntil = t + 180;
+    } else {
+      const ang = (x + z) * 3.1;
+      tx = 0.72 + Math.cos(ang) * 0.12;
+      tz = KB.z0 + 0.48 + Math.sin(ang) * 0.12;
+      gpSimStickX = Math.cos(ang) * 0.45;
+      gpSimStickZ = Math.sin(ang) * 0.45;
+      gpSimUntil = t + 180;
+    }
+  }
+  p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
+  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
 }
 function keyDown(code, t = performance.now()) {
   if (!showKeyboard || S.down.has(code)) return; wake(t);
@@ -4777,9 +5238,12 @@ function keyDown(code, t = performance.now()) {
   const k = keys.get(keyCode); let side, x, z;
   const spaceSide = t - S.lastMouse < 1600 ? (MOUSE_PAW === 'L' ? 'R' : 'L') : 'L';
   side = code === 'Space:second' ? (spaceSide === 'L' ? 'R' : 'L') : code === 'Space' ? spaceSide : pawFor(code);
-  if (deskStage) side = S.lastSide === 'L' ? 'R' : 'L';
   if (k) { x = k.x; z = k.z; if (code === 'Space' || code === 'Space:second') x += (side === 'L' ? -1 : 1) * 0.3; } else { x = (side === 'L' ? -1 : 1) * 0.8; z = KB.z0 + 0.55; }
   S.down.set(code, side); strike(side, x, z, t, k); paws[side].held = 1;
+  if (keyboardNeon && keyboardRgbMode === 'ripple') {
+    rgbRipples.push({ x, z, t });
+    if (rgbRipples.length > 5) rgbRipples.shift();
+  }
 }
 function keyUp(code) {
   const side = S.down.get(code); if (!side) return; S.down.delete(code);
@@ -4817,7 +5281,6 @@ on('pointermove', e => {
     }
     return;
   }
-  if (deskStage) return;
   const r = stageEl.getBoundingClientRect(), pointer = { x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 };
   setPointerTarget(pointer.x, pointer.y);
   if (e.pointerType === 'touch') return;
@@ -4955,7 +5418,7 @@ function createWalkerCat(coatPreset, eyeColorPref = 'auto') {
   const isLiquidBlack = c.id === 'solidblack' && eyeColorPref === 'auto';
   const geos = [], mats = [], texs = [];
   const trackG = g => { geos.push(g); return g; };
-  const trackM = m => { preserveCatPalette(m); mats.push(m); return m; };
+  const trackM = m => { mats.push(m); return m; };
   const mFlat = color => trackM(new THREE.MeshBasicMaterial({ color }));
   const mFace = (color, k = 1) => trackM(new THREE.MeshBasicMaterial({
     color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 * k, polygonOffsetUnits: -4 * k
@@ -5732,8 +6195,37 @@ function updateHandover(t, dt) {
 
 /* ---------- frame ---------- */
 const shoulderW = V(0, 0, 0), proj = V(0, 0, 0), tmpGoal = V(0, 0, 0), angerAnchor = V(0, 0, 0), tailImpactAt = V(0, 0, 0);
+const resetFrameClockWhenVisible = () => {
+  if (document.hidden) return;
+  S.last = performance.now();
+  lastRenderAt = 0;
+  forceNextRender = true;
+};
+document.addEventListener('visibilitychange', resetFrameClockWhenVisible);
+offs.push(() => document.removeEventListener('visibilitychange', resetFrameClockWhenVisible));
 function frame() {
-  const t = performance.now(), realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
+  if (dead || previewPaused) { raf = 0; return; }
+  if (typeof document !== 'undefined' && document.hidden) { raf = requestAnimationFrame(frame); return; }
+  const t = performance.now();
+  const isAsleep = sleeping(t);
+  const isBusy = S.dragging || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
+    || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
+    || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
+    || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
+    || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf' || keyboardNeon;
+  const minIntervalMs = previewOnly ? 0 : powerSaveMode
+    ? (isBusy ? 33 : isAsleep ? 160 : 85)
+    : idleFpsThrottle ? (isBusy ? 0 : isAsleep ? 50 : 1000 / 30) : 0;
+  const forcedFrame = forceNextRender;
+  if (minIntervalMs > 0 && !forcedFrame && t - lastRenderAt + 1 < minIntervalMs) {
+    raf = requestAnimationFrame(frame);
+    return;
+  }
+  forceNextRender = false;
+  const sinceLastRender = t - lastRenderAt;
+  lastRenderAt = minIntervalMs > 0 && !forcedFrame && sinceLastRender < minIntervalMs * 2
+    ? lastRenderAt + minIntervalMs : t;
+  const realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.085, realDt); S.last = t;
   const ease = k => 1 - Math.exp(-dt * k);
   if (S.edgePeekTransition) {
     const transition = S.edgePeekTransition;
@@ -5746,7 +6238,6 @@ function frame() {
       if (!S.edgePeek) S.edgePeekSide = null;
     }
   }
-  const warmth = webLights?.update(t, reduceMotion ? 1 : ease(4), focusMode, reduceMotion) || 0;
   const edgePeekBlend = S.edgePeekBlend || 0;
   const peekDirection = S.edgePeekSide === 'left' ? -1 : S.edgePeekSide === 'right' ? 1 : 0;
   runDemo(t);
@@ -5773,28 +6264,20 @@ function frame() {
   S.anger += (angerTarget - S.anger) * ease(angerTarget > S.anger ? 9 : 4);
   const angry = !asleep && S.anger > 0.16;
   const angerBeat = angry ? Math.pow(Math.max(0, Math.sin(t / 76)), 4) : 0;
-  if (angerMark) angerMark.classList.toggle('visible', angry);
+  if (angerMark && angerMark.classList.contains('visible') !== angry) angerMark.classList.toggle('visible', angry);
   angryBrows.forEach(st => { st.mesh.visible = false; });
-  stageEl.dataset.mood = asleep ? 'sleeping' : angry ? 'angry' : typing ? 'typing' : 'calm';
-  stageEl.dataset.tailHit = angerBeat > 0.88 ? 'true' : 'false';
+  const mood = asleep ? 'sleeping' : angry ? 'angry' : typing ? 'typing' : 'calm';
+  if (stageEl.dataset.mood !== mood) stageEl.dataset.mood = mood;
+  const tailHit = angerBeat > 0.88 ? 'true' : 'false';
+  if (stageEl.dataset.tailHit !== tailHit) stageEl.dataset.tailHit = tailHit;
   S.thump *= Math.exp(-dt * 13);
 
   if (dead || previewPaused) { raf = 0; return; }
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
-  if ((fullBleed && framedLayout !== activeLayout) || renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) {
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
-    if (fullBleed) {
-      const compact = w < 750;
-      framedLayout = activeLayout;
-      const fit = compact ? Math.min(.755, 1.72*w/h) : Math.min(1.13, .76*w/h);
-      // The numpad and mouse extend the desk on the selected hand's side.
-      const wide = activeLayout === LAYOUTS['104'];
-      const shift = wide ? -DESK_DIR * (compact ? .117 : .046) * w : 0;
-      camera.zoom = fit * (wide ? .72 : 1);
-      camera.setViewOffset(w, h, (compact ? 0 : -w * .212) + shift, compact ? -h * .159 : -h * .015, w, h);
-    }
+  const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
+  if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
+  if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
+    if (previewOnly && !showDeskInPreview && !manualPreviewView) camera.zoom = Math.min(.71, camera.aspect*.75);
     camera.updateProjectionMatrix();
   }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
@@ -5811,32 +6294,138 @@ function frame() {
   } else {
     camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z);
   }
-  if (fullBleed) {
-    stageView.x += (stageView.tx - stageView.x) * ease(7);
-    stageView.y += (stageView.ty - stageView.y) * ease(7);
-    camera.position.x += stageView.x;
-    camera.position.y += stageView.y;
-  }
   camera.lookAt(LOOK);
 
-  // keys
+  // keys & aurora pearlescent 4-mode RGB (wave / ripple / breathe / cyber) + 3D surface rings & starlights
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
+  if (activeLayout?.neonStrip) activeLayout.neonStrip.visible = Boolean(keyboardNeon);
   if (keyboardNeon && activeLayout?.plate) {
-    const pHue = ((t * 0.00018) % 1 + 1) % 1;
-    activeLayout.plate.material.color.setHSL(pHue, 0.82, 0.30);
+    const auroraHue = ((t * 0.00012) % 1 + 1) % 1;
+    // Soft pearlescent milky-lavender aurora body + soft pastel outline (replacing harsh black rim)
+    if (activeLayout.base) {
+      activeLayout.base.material.color.setHSL((auroraHue + 0.68) % 1, 0.32, 0.94);
+    }
+    if (activeLayout.baseRim) {
+      activeLayout.baseRim.material.color.setHSL((auroraHue + 0.72) % 1, 0.45, 0.80);
+    }
+    if (keyboardRgbMode === 'cyber') {
+      const cy = 0.5 + 0.5 * Math.sin(t * 0.0028);
+      activeLayout.plate.material.color.setHSL(0.54 + cy * 0.32, 0.72, 0.78);
+      activeLayout.neonStrip?.material.color.setHSL(0.84 - cy * 0.30, 0.82, 0.82);
+    } else if (keyboardRgbMode === 'breathe') {
+      const br = 0.76 + 0.14 * (0.5 + 0.5 * Math.sin(t * 0.0030));
+      const pHue = ((t * 0.00011) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL(pHue, 0.58, br);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.14) % 1, 0.78, 0.84);
+    } else if (keyboardRgbMode === 'ripple') {
+      if (!rgbRipples.length && (Math.floor(t / 1350) !== Math.floor((t - dt * 1000) / 1350))) {
+        rgbRipples.push({ x: activeLayout.baseCenterX + Math.sin(t * 0.0011) * 0.58, z: KB.z0 + 0.52, t });
+      }
+      const pHue = ((t * 0.00016) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL((pHue + 0.64) % 1, 0.42, 0.88);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.72) % 1, 0.78, 0.84);
+    } else {
+      if (!rgbRipples.length && (Math.floor(t / 1550) !== Math.floor((t - dt * 1000) / 1550))) {
+        rgbRipples.push({ x: activeLayout.baseCenterX + Math.cos(t * 0.0009) * 0.55, z: KB.z0 + 0.50, t });
+      }
+      const pHue = ((t * 0.00018) % 1 + 1) % 1;
+      activeLayout.plate.material.color.setHSL((pHue + 0.58) % 1, 0.46, 0.88);
+      activeLayout.neonStrip?.material.color.setHSL((pHue + 0.16) % 1, 0.78, 0.85);
+    }
+    S._wasKeyboardNeon = true;
+  } else if (S._wasKeyboardNeon) {
+    S._wasKeyboardNeon = false;
+    if (activeLayout?.baseRim) activeLayout.baseRim.material.color.set('#111214');
+    applyKeyboardStyle(currentKeyboardStyle);
+  }
+  while (rgbRipples.length && t - rgbRipples[0].t > 1200) rgbRipples.shift();
+  // Update dreamy multi-layer 3D surface light rings & floating starlights above the aurora keyboard
+  if (activeLayout?.neonRings) {
+    for (let ri = 0; ri < activeLayout.neonRings.length; ri++) {
+      const slot = activeLayout.neonRings[ri];
+      const rp = keyboardNeon ? rgbRipples[rgbRipples.length - 1 - ri] : null;
+      if (!rp) {
+        slot.grp.visible = false;
+        continue;
+      }
+      const age = clamp((t - rp.t) / 1150, 0, 1);
+      if (age >= 1) {
+        slot.grp.visible = false;
+        continue;
+      }
+      slot.grp.visible = true;
+      slot.grp.position.set(rp.x, 0.228 + ri * 0.003, rp.z);
+      const easeOutAge = 1 - Math.pow(1 - age, 2.6);
+      const sc = 0.52 + easeOutAge * 2.65;
+      slot.grp.scale.set(sc, 1, sc * 0.82);
+      const fade = Math.sin(age * Math.PI) * (1 - age * 0.25);
+      const rHue = ((rp.t * 0.00028 + age * 0.18 + 0.72) % 1 + 1) % 1;
+      slot.ringMat.color.setHSL(rHue, 0.78, 0.80);
+      slot.ringMat.opacity = fade * 0.62;
+      if (slot.innerRingMat) {
+        slot.innerRingMat.color.setHSL((rHue + 0.82) % 1, 0.82, 0.86);
+        slot.innerRingMat.opacity = fade * 0.54;
+      }
+      slot.discMat.color.setHSL((rHue + 0.88) % 1, 0.65, 0.92);
+      slot.discMat.opacity = fade * 0.30;
+    }
+  }
+  if (activeLayout?.neonStars) {
+    for (const st of activeLayout.neonStars) {
+      st.mesh.visible = Boolean(keyboardNeon);
+      if (!keyboardNeon) continue;
+      const bob = Math.sin(t * 0.0032 + st.phase);
+      const tw = 0.72 + 0.42 * Math.sin(t * 0.0062 + st.phase * 1.7);
+      st.mesh.position.set(st.bx + Math.cos(t * 0.0018 + st.phase) * 0.04, st.by + bob * 0.055, st.bz);
+      st.mesh.scale.setScalar(tw);
+      st.mesh.lookAt(camera.position);
+      st.mat.color.setHSL((st.hue + t * 0.00006) % 1, 0.88, 0.86);
+      st.mat.opacity = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(t * 0.0055 + st.phase));
+    }
   }
   keys.forEach(k => {
     if (!k.down && k.glow > 0) k.glow = Math.max(0, k.glow - dt * 5.2);
     k.mesh.position.y = 0.145 - (k.down ? 0.048 : 0);
-    if (webLights) k.mesh.material.emissiveIntensity = warmth * .11 + k.glow * .17;
     if (keyboardNeon) {
-      const hue = (((t * 0.00018) + (k.ox || 0) * 0.16 + (k.z || 0) * 0.12) % 1 + 1) % 1;
-      neonColor.setHSL(hue, 0.92, 0.62);
-      const hitBoost = k.down ? 0.55 : k.glow * 0.42;
+      let topBlend = k.down ? 0.96 : 0.86 + k.glow * 0.12;
+      let skirtL = 0.89;
+      if (keyboardRgbMode === 'ripple') {
+        const baseHue = (((t * 0.00014) + (k.ox || 0) * 0.17 + (k.z || 0) * 0.10) % 1 + 1) % 1;
+        let waveStrength = 0, waveHue = baseHue;
+        for (let r = 0; r < rgbRipples.length; r++) {
+          const rp = rgbRipples[r];
+          const age = (t - rp.t) / 1000;
+          const dist = Math.hypot((k.x || 0) - rp.x, (k.z || 0) - rp.z);
+          const ring = Math.exp(-Math.pow((dist - age * 2.1) * 2.8, 2)) * Math.max(0, 1 - age * 0.85);
+          if (ring > waveStrength) { waveStrength = ring; waveHue = (rp.t * 0.00032 + dist * 0.20 + 0.56) % 1; }
+        }
+        neonColor.setHSL(waveStrength > 0.15 ? waveHue : baseHue, 0.74 + waveStrength * 0.18, 0.85 - waveStrength * 0.04);
+        topBlend = k.down ? 0.96 : Math.min(0.96, 0.82 + waveStrength * 0.14 + k.glow * 0.14);
+        skirtL = 0.88 + waveStrength * 0.06;
+      } else if (keyboardRgbMode === 'breathe') {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 0.0030);
+        const hue = (((t * 0.00012) + (k.ox || 0) * 0.13) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.72 + pulse * 0.16, 0.83 + pulse * 0.06);
+        topBlend = k.down ? 0.96 : 0.78 + pulse * 0.14 + k.glow * 0.10;
+        skirtL = 0.86 + pulse * 0.07;
+      } else if (keyboardRgbMode === 'cyber') {
+        const ratio = clamp(((k.ox || 0) + 1.6) / 3.2, 0, 1);
+        const shift = 0.5 + 0.5 * Math.sin(t * 0.0028 + ratio * 3.14);
+        neonColor.setHSL(mix(0.48, 0.92, shift), 0.82, 0.82);
+        topBlend = k.down ? 0.96 : 0.84 + k.glow * 0.12;
+      } else {
+        // Frosted macaron aurora rainbow wave (mint → aqua → sky → lavender → pink → peach)
+        const hue = (((t * 0.00016) + (k.ox || 0) * 0.18 + (k.z || 0) * 0.11) % 1 + 1) % 1;
+        neonColor.setHSL(hue, 0.78, 0.85);
+      }
+      const hitBoost = k.down ? 0.45 : k.glow * 0.30;
       if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
-      k.mesh.material.color.copy(k.base).lerp(neonColor, k.down ? 0.48 : 0.18 + k.glow * 0.25);
-      if (k.skirt) k.skirt.material.color.copy(neonColor);
-      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.32);
+      k.mesh.material.color.copy(k.base).lerp(neonColor, topBlend);
+      if (k.skirt) {
+        const hsl = {}; neonColor.getHSL(hsl);
+        k.skirt.material.color.setHSL(hsl.h, 0.58, clamp(skirtL + (k.down ? 0.05 : 0), 0.78, 0.95));
+      }
+      if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.72);
     } else if (k.down || k.glow > 0.01) {
       keyShadeColor.copy(k.base).lerp(KEYCAP.accent, k.down ? 0.82 : k.glow * 0.65);
       k.mesh.material.color.copy(keyShadeColor);
@@ -5848,6 +6437,78 @@ function frame() {
       if (k.legend) k.legend.material.color.copy(k.base).lerp(KEYCAP.caseShadow, 0.42);
     }
   });
+
+  // Poll Gamepad API (zero-cost when no gamepad connected; gentle idle stick motion in manual gamepad preview)
+  let gpLive = false;
+  if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' && gamepadMode !== 'keyboard') {
+    const pads = navigator.getGamepads();
+    const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
+    if (gp && gp.connected) {
+      gpLive = true;
+      const dz = clamp(gamepadDeadzone, 0.05, 0.45);
+      const ax0 = Math.abs(gp.axes[0] || 0) > dz ? gp.axes[0] : 0;
+      const ax1 = Math.abs(gp.axes[1] || 0) > dz ? gp.axes[1] : 0;
+      const ax2 = Math.abs(gp.axes[2] || 0) > dz ? gp.axes[2] : 0;
+      const ax3 = Math.abs(gp.axes[3] || 0) > dz ? gp.axes[3] : 0;
+      let anyBtn = false;
+      const pressedButtons = new Set();
+      for (const b of gpAbxy) {
+        const pressed = Boolean(gp.buttons?.[b.idx]?.pressed);
+        if (pressed) {
+          anyBtn = true;
+          pressedButtons.add(b.idx);
+          if (!previousGamepadButtons.has(b.idx)) emitGamepadInput(GAMEPAD_FACE_LABELS[b.idx], `button-${b.idx}`);
+        }
+        b.mesh.position.y = b.baseY - (pressed ? 0.026 : 0);
+        b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.55 : 0);
+      }
+      for (const [index, label] of Object.entries(GAMEPAD_DPAD_LABELS)) {
+        if (!gp.buttons?.[index]?.pressed) continue;
+        anyBtn = true;
+        const id = Number(index);
+        pressedButtons.add(id);
+        if (!previousGamepadButtons.has(id)) emitGamepadInput(label, `dpad-${label}`);
+      }
+      previousGamepadButtons = pressedButtons;
+      gpStickL.rotation.z = -ax0 * 0.42;
+      gpStickL.rotation.x = ax1 * 0.42;
+      gpStickR.rotation.z = -ax2 * 0.42;
+      gpStickR.rotation.x = ax3 * 0.42;
+      const stickX = Math.abs(ax0) >= Math.abs(ax2) ? ax0 : ax2;
+      const stickY = Math.abs(ax1) >= Math.abs(ax3) ? ax1 : ax3;
+      let direction = '';
+      if (stickX || stickY) {
+        if (Math.abs(stickX) > Math.abs(stickY) * 1.35) direction = stickX > 0 ? '→' : '←';
+        else if (Math.abs(stickY) > Math.abs(stickX) * 1.35) direction = stickY > 0 ? '↓' : '↑';
+        else direction = `${stickY > 0 ? '↓' : '↑'}${stickX > 0 ? '→' : '←'}`;
+      }
+      if (direction && direction !== previousGamepadDirection) emitGamepadInput(direction, 'stick');
+      previousGamepadDirection = direction;
+      if (anyBtn || ax0 || ax1 || ax2 || ax3) {
+        lastGamepadAt = t;
+        wake(t);
+      }
+    } else {
+      previousGamepadButtons = new Set();
+      previousGamepadDirection = '';
+    }
+  } else {
+    previousGamepadButtons = new Set();
+    previousGamepadDirection = '';
+  }
+  if (!gpLive && gamepadGroup.visible) {
+    const simActive = t < gpSimUntil;
+    for (const b of gpAbxy) {
+      const pressed = simActive && b.idx === gpSimBtn;
+      b.mesh.position.y = b.baseY - (pressed ? 0.032 : 0);
+      b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.65 : 0);
+    }
+    gpStickL.rotation.z = simActive ? gpSimStickX : Math.sin(t * 0.0022) * 0.12;
+    gpStickL.rotation.x = simActive ? gpSimStickZ : Math.cos(t * 0.0017) * 0.09;
+    gpStickR.rotation.z = Math.cos(t * 0.0019) * 0.09;
+    gpStickR.rotation.x = Math.sin(t * 0.0024) * 0.07;
+    gpLedMat.color.setHSL(0.42 + 0.04 * Math.sin(t * 0.003), 0.9, 0.62);
+  }
 
   // body
   const act0 = S.act, stretching = act0 === 'stretch', licking = act0 === 'lick' || act0 === 'wash', yawning = act0 === 'yawn', flicking = act0 === 'tail', pouncing = act0 === 'pounce', playing = act0 === 'play', chasingButterfly = act0 === 'butterfly', tilting = act0 === 'tilt', lookingAct = act0 === 'look', slowBlinking = act0 === 'slowBlink', actLeft = S.actUntil - t;
@@ -5868,8 +6529,10 @@ function frame() {
   const loaf = S.loaf, squat = 1 - 0.52 * loaf - 0.16 * S.low - 0.275 * hl;       // asleep / handover low-settle smooth continuous morph
   const fl = coatFlags(currentCoat);
   const hideDesk = (previewOnly && !showDeskInPreview) || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
-  activeLayout.group.visible = showKeyboard && !hideDesk;
-  mouseGroup.visible = showMousePref && !hideDesk;
+  const useGamepad = !hideDesk && showKeyboard && (gamepadMode === 'gamepad' || (gamepadMode === 'auto' && t - lastGamepadAt < 25000 && lastGamepadAt > S.lastKey));
+  activeLayout.group.visible = showKeyboard && !hideDesk && !useGamepad;
+  mouseGroup.visible = showMousePref && !hideDesk && !useGamepad;
+  gamepadGroup.visible = useGamepad;
   coffeeMug.visible = showKeyboard && showMugPref && !hideDesk;
   if (coffeeMug.visible) {
     for (const sw of mugSteams) {
@@ -6017,7 +6680,7 @@ function frame() {
   // Continuous integrated phase for silky, jitter-free tail motion across all typing/idle speeds.
   const tailFreq = angry ? 10.5 : crouch ? 9.0 : typing ? (2.2 + fast * 3.0) : 1.45;
   S.tailPhase = (S.tailPhase || 0) + dt * tailFreq;
-  const tailAmpTarget = drag > 0.05 ? 0 : flicking ? 1.0 : angry ? 0.25 : crouch ? 0.5 : typing ? (0.28 + fast * 0.34) : idleTail ? 0.52 : 0.14;
+  const tailAmpTarget = drag > 0.05 ? 0 : flicking ? 1.0 : angry ? 0.25 : crouch ? 0.5 : (t < S.happyUntil) ? 0.58 : typing ? (0.28 + fast * 0.34) : idleTail ? 0.52 : 0.14;
   S.tailAmp = (S.tailAmp || 0.4) + (tailAmpTarget - (S.tailAmp || 0.4)) * ease(5);
   const tailWag = drag > 0.05
     ? clamp(-dragSwing * 3.4 - S.dragVel * 0.28, -2.1, 2.1) * drag
@@ -6034,17 +6697,25 @@ function frame() {
 
   // head
   const happy = t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
-  if (fullBleed) {
-    const petAge = (t - stagePetAt) / 620;
-    const squash = !reduceMotion && petAge < 1 ? Math.sin(petAge * Math.PI * 2.15) * (1 - petAge) * .10 : 0;
-    head.scale.set(P.headSize * P.headW * (1 + squash * .42), P.headSize * P.headH * (1 - squash), P.headSize);
-  }
+  // Soft Q-bounce squash & stretch when petted on the head
+  const petAge = S.petAt ? (t - S.petAt) / 680 : 2;
+  const petSquash = !reduceMotion && petAge >= 0 && petAge < 1
+    ? Math.sin(petAge * Math.PI * 2.2) * Math.exp(-petAge * 2.5) * 0.115
+    : 0;
+  head.scale.set(
+    P.headSize * P.headW * (1 + petSquash * 0.46),
+    P.headSize * P.headH * (1 - petSquash),
+    P.headSize * (1 + petSquash * 0.32)
+  );
   const pointerStale = Boolean(S.pointer) && (t - S.lastPointerMove >= POINTER_STARE_TIMEOUT_MS);
   const curiousTarget = (!asleep && S.anger < 0.2 && t < S.curiousUntil) ? 1 : 0;
   S.curious = (S.curious || 0) + (curiousTarget - (S.curious || 0)) * ease(12);
   const startIdleAct = (forced = null) => {
-    const idlePool = ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'wash', 'yawn'];
+    const idlePool = wokHook
+      ? ['tilt', 'ear', 'slowBlink', 'look', 'tail']
+      : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail', 'wash', 'yawn'];
     const pick = forced || idlePool[Math.floor(Math.random() * idlePool.length)];
+    if (wokHook && (pick === 'wash' || pick === 'stretch' || pick === 'loaf')) return;
     const dur = pick === 'tilt' ? 1850
       : pick === 'ear' ? 460
       : pick === 'slowBlink' ? 1450
@@ -6080,9 +6751,9 @@ function frame() {
     startIdleAct();
   }
   if (S.act && (t > S.actUntil || (playingNow ? (typing || asleep || happy) : !calm))) S.act = null;
-  const looking = typing && t - S.lastKey < 1000 && (!deskStage || S.down.size > 0);
+  const looking = typing && t - S.lastKey < 1000;
   const mouseMoving = t - S.lastPointerMove < POINTER_IDLE_MS;
-  const typingDirection = (deskStage ? looking : typing) && !mouseMoving && S.hasKeyAim;
+  const typingDirection = typing && !mouseMoving && S.hasKeyAim;
   // Yarn ball and butterfly always win gaze whenever visible; otherwise moving/recent cursor wins (until 10s idle timeout).
   const watchYarn = yarn.visible && !asleep;
   const watchButterfly = butterfly.visible && !asleep;
@@ -6219,7 +6890,7 @@ function frame() {
     ears[1].rotation.y = S.earYR;
     ears[0].rotation.x = ears[1].rotation.x = -0.28 * fast + 0.15 * drag - 0.36 * airplane + S.nod * 0.12 + idlePitch + curiousPerk - 0.18 * yawn;
   }
-  const restingBlush = webBlush ?? (fl.blushEnabled ? (currentCoat?.blushStrength ?? 0.42) : 0);
+  const restingBlush = fl.blushEnabled ? (currentCoat?.blushStrength ?? 0.42) : 0;
   const blushTarget = asleep ? 0 : (happy || licking) ? Math.max(0.88, restingBlush) : yawning ? Math.max(restingBlush, yawn * 0.72) : restingBlush;
   S.blush = (S.blush === undefined ? restingBlush : S.blush) + (blushTarget - (S.blush === undefined ? restingBlush : S.blush)) * ease(10);
   const showBlush = S.blush > 0.02;
@@ -6288,6 +6959,19 @@ function frame() {
       w.pivot.rotation.z = w.s * flap * 0.35;
     }
   }
+  if (accessoryMap.xmasscarf?.visible) {
+    // Dynamic breeze-wave flutter along the articulated Christmas scarf tails
+    const gust = 1 + (typing ? 0.55 + fast * 0.45 : 0) + (happy ? 0.40 : 0) + (S.dragging ? 0.65 : 0);
+    const breeze = 0.65 + 0.35 * Math.sin(t * 0.0014);
+    for (const seg of accessoryMap.xmasscarf.userData.flutterSegs || []) {
+      const wave1 = Math.sin(t * 0.0046 - seg.idx * 0.78 + seg.phase);
+      const wave2 = Math.sin(t * 0.0084 - seg.idx * 1.15 + seg.phase * 1.4);
+      const flutter = (wave1 * 0.72 + wave2 * 0.28) * seg.amp * gust * breeze;
+      seg.piv.rotation.z = seg.baseZ + flutter;
+      seg.piv.rotation.x = seg.baseX + Math.cos(t * 0.0038 - seg.idx * 0.65 + seg.phase) * seg.amp * 0.58 * gust;
+      seg.piv.rotation.y = Math.sin(t * 0.0031 - seg.idx * 0.5 + seg.phase) * seg.amp * 0.42 * gust;
+    }
+  }
 
   // eyes
   if (t > S.blinkAt) {
@@ -6300,8 +6984,6 @@ function frame() {
   const lidT = asleep || dragResigned || t < S.blinkUntil || happy || licking || stretching || yawn > 0.25 ? 1 : slowLidWave > 0.02 ? slowLidWave * 0.88 : 0; S.lid += (lidT - S.lid) * (1 - Math.exp(-realDt * (slowBlinking ? 10 : lidT > S.lid ? 34 : 16)));
   const gx = gazeTarget ? clamp(pdx * 2.2, -1, 1) : lookingAct ? (S.idleLookSide || 1) * 0.78 * lookEnv : mousing ? -0.8 * DESK_DIR : looking ? (S.lastSide === 'L' ? -0.5 : 0.5) : 0, gy = gazeTarget ? clamp(pdy * 2.2, -1, 1) : lookingAct ? -0.35 * lookEnv : looking || mousing ? 1 : 0;
   S.gazeX += (gx - S.gazeX) * ease(9); S.gazeY += (gy - S.gazeY) * ease(9);
-  stageEl.dataset.gazeX = S.gazeX.toFixed(3);
-  stageEl.dataset.gazeY = S.gazeY.toFixed(3);
   const isLiquidBlack = currentCoat?.id === 'solidblack' && currentEyeColor === 'auto';
   const ex = 0.37 * P.eyeSpread, ey = P.eyeY, er = 0.205 * P.eyeSize, irx = er * 0.94 * (1 + 0.05 * S.curious), iry = er * 1.15 * (1 + 0.09 * S.curious), c = S.lid, dir = S.lidDir || 1;
   const angerClip = smooth(0.06, 0.72, S.anger);
@@ -6381,21 +7063,27 @@ function frame() {
     e.glintStarV.visible = isStarEye;
     e.glintMain.visible = allowGlint && !isStarEye;
     e.glintSub.visible = allowGlint && (isStarEye || (sparkleMode && es !== 'ring' && es !== 'slit')) && h > iry * 0.44;
-    e.glintStar.visible = allowGlint && !isStarEye && sparkleMode && es !== 'ring' && es !== 'slit' && h > iry * 0.44;
+    e.glintStar.visible = allowGlint && (isStarEye || (sparkleMode && es !== 'ring' && es !== 'slit')) && h > iry * 0.44;
     if (isStarEye) {
       const sr = Math.min(pupilRx, pupilRy);
-      fillPatch(e.glintStarH, px - sr * 0.06, py + sr * 0.08, sr * 0.54, sr * 0.14, 0, 0.017);
-      fillPatch(e.glintStarV, px - sr * 0.06, py + sr * 0.08, sr * 0.14, sr * 0.56, 0, 0.017);
+      const starPulse = reduceMotion ? 1 : 0.86 + 0.20 * Math.sin(t * 0.0054 + e.s * 0.65);
+      const starTilt = reduceMotion ? 0 : Math.sin(t * 0.0029 + e.s * 0.45) * 0.26;
+      const sx = px - sr * 0.05;
+      const sy = py + sr * 0.07;
+      fillPatch(e.glintStarH, sx, sy, sr * 0.56 * starPulse, sr * 0.145 * starPulse, starTilt, 0.017);
+      fillPatch(e.glintStarV, sx, sy, sr * 0.145 * starPulse, sr * 0.58 * starPulse, starTilt, 0.017);
     }
     if (e.glintMain.visible) {
       const gScale = es === 'ring' ? 0.18 : es === 'slit' ? 0.22 : 0.26;
       fillPatch(e.glintMain, px - pupilRx * 0.32, py + pupilRy * 0.34, Math.max(0.022, pupilRx * gScale), Math.max(0.022, pupilRy * (gScale * 0.92)), 0.22, 0.016);
     }
     if (e.glintSub.visible) {
-      fillPatch(e.glintSub, px + pupilRx * 0.34, py - pupilRy * 0.32, Math.max(0.016, pupilRx * 0.13), Math.max(0.016, pupilRy * 0.13), 0, 0.016);
+      const subPulse = isStarEye && !reduceMotion ? (0.62 + 0.48 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.0068 + e.s * 1.1 + 1.1), 2)) : 1;
+      fillPatch(e.glintSub, px + pupilRx * 0.34, py - pupilRy * 0.32, Math.max(0.014, pupilRx * 0.14 * subPulse), Math.max(0.014, pupilRy * 0.14 * subPulse), 0, 0.016);
     }
     if (e.glintStar.visible) {
-      fillPatch(e.glintStar, px + pupilRx * 0.34, py + pupilRy * 0.28, pupilRx * 0.085, pupilRy * 0.085, 0.4, 0.016);
+      const miniPulse = isStarEye && !reduceMotion ? (0.55 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(t * 0.0076 + e.s * 1.4 + 2.6), 2)) : 1;
+      fillPatch(e.glintStar, px + pupilRx * 0.34, py + pupilRy * 0.28, pupilRx * (isStarEye ? 0.105 : 0.085) * miniPulse, pupilRy * (isStarEye ? 0.105 : 0.085) * miniPulse, 0.4 + (isStarEye && !reduceMotion ? Math.sin(t * 0.004 + e.s) * 0.3 : 0), 0.016);
     }
   }
 
@@ -6422,7 +7110,11 @@ function frame() {
       p.pos.y += Math.sin(progress * Math.PI) * 0.14;
     } else {
       if (!p.landed) land(p, t);
-      if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
+      if (wokTargets[side]) {
+        p.mode = 'wok';
+        p.pos.lerp(wokTargets[side], ease(26));
+      }
+      else if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
       else if (side === MOUSE_PAW && mouseOn && since > STRIKE + 110) {
         p.mode = 'mouse';
         // Aim at the mouse shell's centre, place the paw sole on its top, then convert into the scaled cat space.
@@ -6487,37 +7179,139 @@ function frame() {
           p.pos.y += Math.sin(t / 240 + (side === 'L' ? 0 : 1.8)) * 0.004;
         } else {
           p.mode = 'rest';
-          p.pos.lerp(REST[side], ease(9));
+          if (gamepadGroup.visible) {
+            tmpGoal.set(side === 'L' ? -0.76 : 0.72, 0.64, KB.z0 + (side === 'L' ? 0.54 : 0.48));
+            p.pos.lerp(tmpGoal, ease(10));
+          } else {
+            p.pos.lerp(REST[side], ease(9));
+          }
         }
       }
     }
     shoulderW.copy(SHOULDER[side]); shoulderW.x += sx * shoulderW.y - 0.14 * loaf; shoulderW.z += fwd * shoulderW.y + 0.12 * loaf; shoulderW.y = shoulderW.y * (1 - fwd * fwd * 0.35) * squat + breath * 0.02 + bounce * 0.06; drawLimb(p, shoulderW, t);
   }
 
+  // Accessory live VFX: sparkling ice-crystals on crystalcrown + 360° spinning star on xmas_star
+  const ccMesh = accessoryMap.crystalcrown;
+  if (ccMesh && ccMesh.visible && ccMesh.userData?.sparkles) {
+    if (ccMesh.userData.sfCrest) ccMesh.userData.sfCrest.rotation.z = Math.sin(t * 0.0016) * 0.35;
+    for (const sp of ccMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0055 + sp.phase);
+      const sc = 0.35 + tw * 1.05;
+      sp.obj.scale.setScalar(sc);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0028 + sp.phase) * 0.045;
+      if (sp.isShard) {
+        sp.obj.rotation.y = t * 0.003 + sp.phase;
+        sp.obj.rotation.x = Math.sin(t * 0.002 + sp.phase) * 0.4;
+      } else {
+        sp.obj.rotation.z = t * 0.002 + sp.phase;
+      }
+    }
+  }
+  const swMesh = accessoryMap.snowwings;
+  if (swMesh && swMesh.visible && swMesh.userData?.extraSparkles) {
+    for (const sp of swMesh.userData.extraSparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0052 + sp.phase);
+      sp.obj.scale.setScalar(0.32 + tw * 1.08);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0026 + sp.phase) * 0.055;
+      if (sp.isShard) {
+        sp.obj.rotation.y = t * 0.0032 + sp.phase;
+        sp.obj.rotation.x = Math.cos(t * 0.0022 + sp.phase) * 0.45;
+      } else {
+        sp.obj.rotation.z = t * 0.0022 + sp.phase;
+      }
+    }
+  }
+  // Omamori plaque golden starlight sparkles
+  const omMesh = accessoryMap.omamori;
+  if (omMesh && omMesh.visible && omMesh.userData?.sparkles) {
+    for (const sp of omMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0062 + sp.phase);
+      sp.obj.scale.setScalar(0.20 + tw * 1.15);
+      sp.obj.rotation.z = t * 0.0025 + sp.phase;
+    }
+  }
+  // Scarf 2-segment spring-damped cloth physics (breeze + typing velocity + lean)
+  const scMesh = accessoryMap.scarf;
+  if (scMesh && scMesh.visible && scMesh.userData?.tailPanel) {
+    const sd = scMesh.userData;
+    const breeze = Math.sin(t * 0.0032) * 0.14 + Math.sin(t * 0.0071) * 0.06;
+    const impulse = (S.rate * 0.032) * Math.sin(t * 0.015) + (S.mouseLean || 0) * 0.16;
+    const targetZ = 0.22 + breeze + impulse;
+    const accZ = (targetZ - sd.angleZ) * 42 - sd.velZ * 6.5;
+    sd.velZ += accZ * dt;
+    sd.angleZ += sd.velZ * dt;
+    sd.tailPanel.rotation.z = sd.angleZ;
+    sd.tailPanel.rotation.x = -0.22 + Math.cos(t * 0.0028) * 0.09 + S.rate * 0.018;
+    const tipTarget = (sd.angleZ - 0.22) * 1.45 + Math.sin(t * 0.0055 - 0.9) * 0.20;
+    const tipAcc = (tipTarget - sd.tipZ) * 36 - sd.tipVelZ * 5.2;
+    sd.tipVelZ += tipAcc * dt;
+    sd.tipZ += sd.tipVelZ * dt;
+    sd.tailTip.rotation.z = sd.tipZ;
+    sd.tailTip.rotation.x = Math.sin(t * 0.0048) * 0.14;
+  }
+  // Magic cape starlight sparkles
+  const mcMesh = accessoryMap.magiccape;
+  if (mcMesh && mcMesh.visible && mcMesh.userData?.sparkles) {
+    for (const sp of mcMesh.userData.sparkles) {
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.0058 + sp.phase);
+      sp.obj.scale.setScalar(0.25 + tw * 1.20);
+      sp.obj.position.y = sp.baseY + Math.sin(t * 0.0028 + sp.phase) * 0.048;
+      sp.obj.rotation.z = t * 0.0024 + sp.phase;
+    }
+  }
+  // Christmas tree cape twinkling multicolor fairy lights (from cat-hoods.js)
+  for (const hostGrp of [torso, cat, head]) {
+    if (!hostGrp) continue;
+    for (let bi = 0; bi < hostGrp.children.length; bi++) {
+      const lights = hostGrp.children[bi]?.userData?.xmasLights;
+      if (lights) {
+        for (const lt of lights) {
+          const tw = 0.5 + 0.5 * Math.sin(t * 0.0068 + lt.phase);
+          lt.mat.color.copy(lt.dimColor).lerp(lt.brightColor, tw);
+          lt.mesh.scale.setScalar(0.84 + tw * 0.34);
+        }
+      }
+    }
+  }
+  for (let hi = 0; hi < head.children.length; hi++) {
+    const starPivot = head.children[hi]?.userData?.spinStar;
+    if (starPivot) {
+      starPivot.rotation.y = (t * 0.0026) % (Math.PI * 2);
+      starPivot.position.y = 0.58 + Math.sin(t * 0.0032) * 0.014;
+    }
+  }
+
+  if (wokHook) wokHook(t, dt);
   updateCompanion(t, asleep, angry, happy, edgePeekBlend);
   design?.before(t);
   renderer.render(scene, camera);
   design?.after();
-  stageEl.dataset.toyVisible = yarn.visible ? 'true' : 'false';
-  stageEl.dataset.idleAct = handover.active ? 'handover' : (S.act || (asleep ? 'sleep' : 'none'));
-  stageEl.dataset.handover = handover.active ? handover.stage : 'none';
-  if (!manualPreviewView) {
-    const nosePoint = projectNose();
-    stageEl.dataset.nosePoint = `${nosePoint.x.toFixed(1)},${nosePoint.y.toFixed(1)}`;
-  }
   // Labels above the keys that were hit.
-  zzz.classList.toggle('visible', asleep);
-  S.chips = S.chips.filter(c => { const out = c.gone ? (t - c.gone) / 240 : 0; if (out >= 1) { c.el.remove(); return false; }
-    proj.set(c.k.x, 0.75, c.k.z).project(camera); c.el.style.left = ((proj.x + 1) / 2 * w) + 'px'; c.el.style.top = ((1 - proj.y) / 2 * h - out * 8) + 'px'; c.el.style.opacity = String(Math.min(1, (t - c.born) / 80) * (1 - out)); return true; });
+  if (zzz.classList.contains('visible') !== asleep) zzz.classList.toggle('visible', asleep);
+  for (let i = S.chips.length - 1; i >= 0; i -= 1) {
+    const chip = S.chips[i];
+    const out = chip.gone ? (t - chip.gone) / 240 : 0;
+    if (out >= 1) {
+      chip.el.remove();
+      S.chips.splice(i, 1);
+      continue;
+    }
+    proj.set(chip.k.x, 0.75, chip.k.z).project(camera);
+    chip.el.style.left = ((proj.x + 1) / 2 * w) + 'px';
+    chip.el.style.top = ((1 - proj.y) / 2 * h - out * 8) + 'px';
+    chip.el.style.opacity = String(Math.min(1, (t - chip.born) / 80) * (1 - out));
+  }
   raf = requestAnimationFrame(frame);
 }
 const coatIndex = id => Math.max(0, COATS.findIndex(c => c.id === id));
 const bellPosTmp = V(0, 0, 0);
 let studioOrbitYaw = 0;
-let stagePetAt = -Infinity;
 let studioPitch = 0;
 let studioZoom = 1;
 const previewView = { yaw: 0, pitch: 0, zoom: 1, spin: false };
+let wokHook = null;
+const wokTargets = { L: null, R: null };
 const companion = { enabled: Boolean(options.companionEnabled), coatId: options.companionCoat || 'calico', furLength: options.companionFurLength || 'auto', walker: null };
 function rebuildCompanion() {
   if (companion.walker) { companion.walker.dispose(); companion.walker = null; }
@@ -6791,7 +7585,6 @@ return {
   setLivePaintCanvas(slot, canvas) {
     if (!(slot in livePaintCanvases)) return;
     livePaintCanvases[slot] = canvas || null;
-    const c = currentCoat || COATS[0];
     if (slot === 'head' || slot === 'body') {
       const target = slot === 'head' ? headTex : bodyTex;
       const snap = baseTexSnapshots[slot];
@@ -6814,13 +7607,6 @@ return {
   setOrbitYaw(rad) {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
   },
-  setWebLighting(night) { webLights?.setNight(night); },
-  setWebSnow(on) { webLights?.setSnow(on); },
-  setStageParallax(x, y) {
-    stageView.tx = reduceMotion ? 0 : clamp(x, -1.25, 1.25);
-    stageView.ty = reduceMotion ? 0 : clamp(y, -.82, .82);
-  },
-  setWebBlush(value) { webBlush = Number.isFinite(value) ? clamp(value, 0, 1) : null; },
   setPreviewView(view) {
     if (!manualPreviewView) return;
     if (Number.isFinite(view.yaw)) previewView.yaw = view.yaw;
@@ -6833,6 +7619,13 @@ return {
   },
   getCatContext() {
     return { THREE, scene, camera, cat, paws, head, torso, S, wake };
+  },
+  setWokBridge(cb) {
+    wokHook = typeof cb === 'function' ? cb : null;
+    if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
+  },
+  getWokContext() {
+    return { THREE, scene, camera, cat, paws, head, torso, S, wokTargets, wake };
   },
   slowBlink() {
     const t = performance.now();
@@ -6847,6 +7640,53 @@ return {
     renderer.render(scene, camera);
     design?.after();
     return renderer.domElement.toDataURL('image/png');
+  },
+  renderNow() {
+    if (dead) return;
+    design?.before(performance.now());
+    renderer.render(scene, camera);
+    design?.after();
+  },
+  notifyActivity() {
+    forceNextRender = true;
+  },
+  setIdleFpsThrottle(enabled) {
+    idleFpsThrottle = Boolean(enabled);
+    forceNextRender = true;
+  },
+  setPowerSaveMode(enabled) {
+    powerSaveMode = Boolean(enabled);
+    forceNextRender = true;
+  },
+  setKeyboardMaterial(mode) {
+    const next = (mode === 'pudding' || mode === 'jelly') ? mode : 'matte';
+    keyboardMaterialMode = next;
+    keys.forEach(k => {
+      if (k.mesh && k.mesh.material) {
+        k.mesh.material.transparent = next === 'jelly';
+        k.mesh.material.opacity = next === 'jelly' ? 0.82 : 1;
+        k.mesh.material.needsUpdate = true;
+      }
+      if (k.skirt && k.skirt.material) {
+        k.skirt.material.transparent = next !== 'matte';
+        k.skirt.material.opacity = next === 'pudding' ? 0.42 : next === 'jelly' ? 0.56 : 1;
+        k.skirt.material.needsUpdate = true;
+      }
+    });
+    forceNextRender = true;
+  },
+  setKeyboardRgbMode(mode) {
+    keyboardRgbMode = (mode === 'ripple' || mode === 'breathe' || mode === 'cyber') ? mode : 'wave';
+    forceNextRender = true;
+  },
+  setGamepadOptions(opts = {}) {
+    if (opts.mode === 'auto' || opts.mode === 'keyboard' || opts.mode === 'gamepad') gamepadMode = opts.mode;
+    if (opts.style && GAMEPAD_PALETTES[opts.style]) {
+      gamepadStyle = opts.style;
+      applyGamepadPalette(gamepadStyle);
+    }
+    if (Number.isFinite(opts.deadzone)) gamepadDeadzone = clamp(opts.deadzone, 0.05, 0.45);
+    forceNextRender = true;
   },
   setDragging(enabled) {
     const next = Boolean(enabled);
@@ -6912,13 +7752,15 @@ return {
     syncHeadwear();
   },
   petHappy(durationMs = 1900) {
-    stagePetAt = performance.now();
-    if (webLights && fullBleed) webLights.spark(head.getWorldPosition(tmpGoal));
     const t = performance.now();
     wake(t);
     S.anger = 0;
     S.angerUntil = 0;
+    S.petAt = t;
     S.petSide = Math.random() < 0.5 ? -1 : 1;
+    S.earSide = Math.random() < 0.5 ? 0 : 1;
+    S.earAct = 'double';
+    S.earStart = t;
     S.happyUntil = Math.max(S.happyUntil, t + durationMs);
   },
   setStandbyMode(enabled) {
@@ -7039,6 +7881,22 @@ return {
     S.angerUntil = t + 2800; S.anger = Math.max(S.anger, 0.42);
     S.pet = false; S.happyUntil = 0; S.act = null; S.rate = 0;
   },
+  playCurious(durationMs = 2400) {
+    const t = performance.now();
+    wake(t);
+    S.lastKey = S.lastMouse = -1e9;
+    S.rate = 0;
+    S.curiousUntil = Math.max(S.curiousUntil, t + durationMs);
+  },
+  playSpin() {
+    const t = performance.now();
+    wake(t);
+    S.lastKey = S.lastMouse = -1e9;
+    S.rate = 0;
+    S.spinning = true;
+    S.spin = 0;
+    S.nextAct = t + 7000;
+  },
   toyVisible() { return yarn.visible; },
   pickToy(x, y) {
     if (!yarn.visible || !stageEl.clientWidth || !stageEl.clientHeight) return false;
@@ -7102,6 +7960,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); webLights?.dispose(); renderer.dispose(); },
+  destroy() { pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); companion.walker?.dispose(); companion.walker = null; dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); renderer.domElement.remove(); renderer.dispose(); },
 };
 };
