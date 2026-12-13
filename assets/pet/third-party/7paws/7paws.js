@@ -7186,6 +7186,14 @@ function frame() {
         p.pos.lerp(wokTargets[side], ease(26));
       }
       else if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
+      else if (happy && !asleep && !typing && since > STRIKE + 110) {
+        // Happy head-petting body language: tuck both paws back off the keyboard/mouse with cute alternating kneading!
+        p.mode = 'rest';
+        const s = side === 'L' ? -1 : 1;
+        const knead = Math.max(0, Math.sin(t * 0.011 + (side === 'L' ? 0 : Math.PI)));
+        tmpGoal.set(s * 0.36, 0.34 + knead * 0.14, 0.58 + knead * 0.06);
+        p.pos.lerp(tmpGoal, ease(16));
+      }
       else if (side === MOUSE_PAW && mouseOn && since > STRIKE + 110) {
         p.mode = 'mouse';
         // Aim at the mouse shell's centre, place the paw sole on its top, then convert into the scaled cat space.

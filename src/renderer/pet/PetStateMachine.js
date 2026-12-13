@@ -259,12 +259,14 @@ export class PetStateMachine {
     const [headX, headY] = this.model?.headTop?.() ?? [166, 102];
     this.petComboCount = (this.petComboCount || 0) + 1;
     const isStarBonus = this.petComboCount % 5 === 0;
-    this.effects.spawnStarlightReward?.(headX, headY - 4, { bonus: isStarBonus });
+    if (isStarBonus) {
+      this.effects.spawnStarlightReward?.(headX, headY - 4, { bonus: true });
+    }
     this.effects.spawnHeartBubbles(headX, headY - 3);
+    this.effects.spawnKaomojiBubble('face', headX + 2, headY - 3, {
+      delay: 0.28, color: '#f3f0e9', size: 17, expression: 'happy'
+    });
     if (withMeow) {
-      this.effects.spawnKaomojiBubble('face', headX + 2, headY - 3, {
-        delay: 0.32, color: '#f3f0e9', size: 17, expression: 'happy'
-      });
       this.effects.spawnKaomojiBubble('purr', headX - 2, headY - 3, {
         delay: 0.96, color: '#f3f0e9', size: 13
       });

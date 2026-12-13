@@ -86,37 +86,28 @@ export class Effects {
     }));
   }
 
-  /** 摸头时绽放自然的星光粒子 + 柔暖光晕 + 星光奖励提示 */
+  /** 触发星光奖励时绽放纯粹的柔暖光晕 + 四角星光飞散特效（无文字气泡） */
   spawnStarlightReward(x, y, { bonus = false } = {}) {
     // 1. 中心柔和暖金光晕扩散
-    this.spawnParticle('starglow', x, y + 4, {
-      vx: 0, vy: -4, size: bonus ? 34 : 26, decay: 1.9,
+    this.spawnParticle('starglow', x, y + 2, {
+      vx: 0, vy: -4, size: bonus ? 36 : 28, decay: 1.8,
       color: bonus ? '#f7c95c' : '#fde293'
     });
-    // 2. 6~8 颗轻盈四角星光沿弧线向四周自然飘散
-    const count = bonus ? 9 : 7;
+    // 2. 7~10 颗轻盈四角星光沿弧线向四周自然飘散闪烁
+    const count = bonus ? 10 : 7;
     const palette = ['#fff7d6', '#ffd873', '#ffbe86', '#f7b2c4', '#ffffff'];
     for (let i = 0; i < count; i++) {
-      const spread = -Math.PI * 0.92 + (Math.PI * 0.84) * ((i + 0.5) / count) + (Math.random() - 0.5) * 0.24;
-      const speed = (bonus ? 46 : 36) + Math.random() * 28;
+      const spread = -Math.PI * 0.94 + (Math.PI * 0.88) * ((i + 0.5) / count) + (Math.random() - 0.5) * 0.24;
+      const speed = (bonus ? 50 : 38) + Math.random() * 28;
       this.spawnParticle('starburst', x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 8, {
-        delay: i * 0.025,
+        delay: i * 0.022,
         vx: Math.cos(spread) * speed,
-        vy: Math.sin(spread) * speed - 12,
-        size: (bonus ? 4.4 : 3.6) + Math.random() * 3.4,
-        decay: 0.95 + Math.random() * 0.45,
+        vy: Math.sin(spread) * speed - 14,
+        size: (bonus ? 4.8 : 3.8) + Math.random() * 3.4,
+        decay: 0.92 + Math.random() * 0.42,
         color: palette[i % palette.length]
       });
     }
-    // 3. 精致轻盈的星光奖励浮标（正中垂直上浮、不歪斜）
-    const badge = this.spawnParticle('starreward', x, y - 14, {
-      vx: 0,
-      vy: -28,
-      decay: 0.78,
-      text: bonus ? '✦ +1 🐟' : '✦ +1',
-      color: bonus ? '#b86814' : '#9c621d'
-    });
-    if (badge) badge.rot = 0;
   }
 
   spawnKaomojiBubble(type, x, y, opts = {}) {

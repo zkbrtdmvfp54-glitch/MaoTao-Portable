@@ -626,17 +626,17 @@ class StudioPixelRenderer {
       ctx.restore();
     }
 
-    // 5. Sleek tapered bamboo fishing rod + cute raised kitten paw gripping the handle!
-    const rodStartX = cx + 48, rodStartY = cy + 50;
+    // 5. Sleek tapered bamboo fishing rod (tucked cleanly behind/beside the pixel cat's natural paw)
+    const rodStartX = cx + 52, rodStartY = cy + 54;
     const rodTipX = cx + 174;
     const rodTipY = cy - 18 + (this.engine.state === 'BITE' ? Math.round(Math.sin(this.time * 26) * 5) : 0);
     ctx.save();
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#4A2F1B';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.5;
     ctx.beginPath(); ctx.moveTo(rodStartX, rodStartY); ctx.lineTo(rodTipX, rodTipY); ctx.stroke();
     ctx.strokeStyle = '#E6B95E';
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.moveTo(rodStartX, rodStartY); ctx.lineTo(rodTipX, rodTipY); ctx.stroke();
     ctx.fillStyle = '#6E4726';
     for (const f of [0.22, 0.46, 0.70, 0.90]) {
@@ -644,17 +644,6 @@ class StudioPixelRenderer {
       const jy = rodStartY + f * (rodTipY - rodStartY);
       ctx.fillRect(Math.round(jx) - 1, Math.round(jy) - 1, 3, 3);
     }
-    // Cute extended kitten forearm & white mitten paw holding the rod grip
-    ctx.strokeStyle = '#2F2C36';
-    ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(cx + 42, cy + 52); ctx.lineTo(rodStartX + 12, rodStartY - 6); ctx.stroke();
-    ctx.strokeStyle = '#D5D8E0';
-    ctx.lineWidth = 4.5;
-    ctx.beginPath(); ctx.moveTo(cx + 42, cy + 52); ctx.lineTo(rodStartX + 12, rodStartY - 6); ctx.stroke();
-    ctx.fillStyle = '#2F2C36';
-    ctx.beginPath(); ctx.arc(rodStartX + 13, rodStartY - 7, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#FFFDF9';
-    ctx.beginPath(); ctx.arc(rodStartX + 13, rodStartY - 7, 3.4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
     const bobX = rodTipX + 36;
