@@ -957,7 +957,7 @@
           </a>
         </div>
         <div class="hero-trust" aria-label="产品特性">
-          <span>纯本地离线</span><span>不记录打字内容</span><span>轻量低耗</span>
+          <span>纯本地离线</span><span>不记录打字内容</span><span>轻量低耗</span><span id="hero-dl-count">已累计下载 <b id="hero-dl-num">579</b> 次</span>
         </div>
         <div class="platform-line"><span>其他版本</span>
           <a id="download-mac" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest">macOS Apple 芯片</a>
@@ -2498,6 +2498,35 @@ async function loadVersionInfo() {
   }
 }
 loadVersionInfo();
+
+(async function loadDownloadCount() {
+  const numEl = document.getElementById('hero-dl-num');
+  if (!numEl) return;
+  const cacheKey = 'maotao.web.dlCount.v1';
+  try {
+    const cached = Number(localStorage.getItem(cacheKey) || 0);
+    if (cached > 579) numEl.textContent = cached.toLocaleString('zh-CN');
+  } catch {}
+  try {
+    let total = 0;
+    for (let page = 1; page <= 3; page += 1) {
+      const res = await fetch(`https://api.github.com/repos/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?per_page=100&page=${page}`, {
+        headers: { Accept: 'application/vnd.github+json' }
+      });
+      if (!res.ok) break;
+      const list = await res.json();
+      if (!Array.isArray(list) || !list.length) break;
+      for (const r of list) {
+        for (const a of (r.assets || [])) total += Number(a.download_count || 0);
+      }
+      if (list.length < 100) break;
+    }
+    if (total > 0) {
+      numEl.textContent = total.toLocaleString('zh-CN');
+      try { localStorage.setItem(cacheKey, String(total)); } catch {}
+    }
+  } catch {}
+})();
 
 const snowToggle = document.getElementById('stage-snow-toggle');
 snowToggle.onclick = () => {
