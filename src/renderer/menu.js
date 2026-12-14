@@ -281,6 +281,210 @@ function bindEvents() {
   $('btn-open-studio').addEventListener('click', () => api?.openConsole?.('studio'));
   $('btn-open-notes').addEventListener('click', () => api?.openNotes?.());
 
+  const COAT_LOGO_PALETTES = {
+    silvertabby:  { fur: '#d2d7dd', mark: '#464d57', muzzle: '#f7f9fb', ear: '#efb3be', eye: '#c49d31', tabby: true },
+    maotao:       { fur: '#f2ba7a', mark: '#c97932', muzzle: '#fff8ec', ear: '#f4b5bc', eye: '#7fa84a', tabby: true },
+    solidblack:   { fur: '#1b1c20', mark: '#1b1c20', muzzle: null,      ear: '#7a4d57', eye: '#eebc46' },
+    black:        { fur: '#faf7f0', mark: '#1d1d21', muzzle: null,      ear: '#f2b3be', eye: '#c79a30', cow: true },
+    orange:       { fur: '#eba654', mark: '#bd651d', muzzle: '#fff5e6', ear: '#f5b5bd', eye: '#7aa649', tabby: true },
+    bluegrey:     { fur: '#8d98a6', mark: '#6c7785', muzzle: '#e3e8ee', ear: '#eab4c0', eye: '#d6a438' },
+    white:        { fur: '#fbfaf5', mark: '#e8e4da', muzzle: null,      ear: '#f5b8c5', eye: '#7fa8d8' },
+    calico:       { fur: '#faf7ef', mark: '#e48b3b', mark2: '#262426',  ear: '#f3b3be', eye: '#82a648', calico: true },
+    siamese:      { fur: '#f0dfc4', mark: '#4c352e', muzzle: null,      ear: '#6e4e44', eye: '#6ba8e2', points: true },
+    ragdoll:      { fur: '#fcfaf5', mark: '#665146', muzzle: '#ffffff', ear: '#e8b6bf', eye: '#6ba8e2', points: true },
+    devon:        { fur: '#d5c7b4', mark: '#b4a28b', muzzle: '#f5efe6', ear: '#eeb4be', eye: '#86ab4d' },
+    lihua:        { fur: '#998060', mark: '#382a1e', muzzle: '#eee5d8', ear: '#e2a4ad', eye: '#82a648', tabby: true },
+    goldenshaded: { fur: '#eab464', mark: '#c98234', muzzle: '#fbf2df', ear: '#f2b4bd', eye: '#59a66b', shaded: true },
+    silvershaded: { fur: '#eef2f5', mark: '#838c97', muzzle: '#ffffff', ear: '#f2b5bf', eye: '#59a66b', shaded: true },
+    mainecoon:    { fur: '#9c7e63', mark: '#4d3a2a', muzzle: '#efe6da', ear: '#e2a6ae', eye: '#c49d31', tabby: true }
+  };
+
+  function getCoatLogoStyle(coatId, customCat) {
+    if (coatId === 'custom' && customCat) {
+      return {
+        fur: customCat.fur || '#ebb064',
+        mark: customCat.patternColor || '#c97b34',
+        mark2: customCat.calicoColor || '#262426',
+        muzzle: customCat.lightMuzzle !== false ? '#fff8ec' : null,
+        ear: customCat.innerColor || '#efb09e',
+        eye: customCat.eyeLeft || '#25211d',
+        tabby: Boolean(customCat.tabby),
+        points: Boolean(customCat.points),
+        calico: Boolean(customCat.calicoPatches),
+        cow: Boolean(customCat.vanCap),
+        shaded: Boolean(customCat.shaded)
+      };
+    }
+    return COAT_LOGO_PALETTES[coatId] || COAT_LOGO_PALETTES.silvertabby;
+  }
+
+  function drawReceiptCatHeadLogo(g, cx, cy, size, coatId, customCat, darkBg = false) {
+    const pal = getCoatLogoStyle(coatId, customCat);
+    const r = size * 0.34;
+    const strokeCol = (coatId === 'solidblack' && darkBg) ? '#dfd8ca' : '#352d25';
+    const lw = Math.max(1.6, size * 0.048);
+
+    const traceHead = () => {
+      g.beginPath();
+      // Left ear -> top -> right ear -> chubby cheeks -> chin
+      g.moveTo(cx - r * 0.88, cy - r * 0.25);
+      g.quadraticCurveTo(cx - r * 0.92, cy - r * 1.12, cx - r * 0.72, cy - r * 1.16);
+      g.quadraticCurveTo(cx - r * 0.42, cy - r * 1.05, cx - r * 0.26, cy - r * 0.76);
+      g.quadraticCurveTo(cx, cy - r * 0.86, cx + r * 0.26, cy - r * 0.76);
+      g.quadraticCurveTo(cx + r * 0.42, cy - r * 1.05, cx + r * 0.72, cy - r * 1.16);
+      g.quadraticCurveTo(cx + r * 0.92, cy - r * 1.12, cx + r * 0.88, cy - r * 0.25);
+      g.bezierCurveTo(cx + r * 1.12, cy + r * 0.28, cx + r * 0.78, cy + r * 0.86, cx, cy + r * 0.86);
+      g.bezierCurveTo(cx - r * 0.78, cy + r * 0.86, cx - r * 1.12, cy + r * 0.28, cx - r * 0.88, cy - r * 0.25);
+      g.closePath();
+    };
+
+    g.save();
+    traceHead();
+    g.fillStyle = pal.fur;
+    g.fill();
+
+    // Coat markings clipped inside the head silhouette
+    g.save();
+    traceHead();
+    g.clip();
+    if (pal.shaded) {
+      const grad = g.createLinearGradient(cx, cy - r * 1.1, cx, cy + r * 0.7);
+      grad.addColorStop(0, pal.mark);
+      grad.addColorStop(0.55, pal.fur);
+      grad.addColorStop(1, pal.muzzle || pal.fur);
+      g.fillStyle = grad;
+      g.fillRect(cx - r * 1.3, cy - r * 1.3, r * 2.6, r * 2.4);
+    }
+    if (pal.cow) {
+      g.fillStyle = pal.mark;
+      g.beginPath();
+      g.ellipse(cx - r * 0.56, cy - r * 0.68, r * 0.62, r * 0.58, -0.3, 0, Math.PI * 2);
+      g.ellipse(cx + r * 0.64, cy - r * 0.74, r * 0.48, r * 0.48, 0.25, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (pal.calico) {
+      g.fillStyle = pal.mark;
+      g.beginPath();
+      g.ellipse(cx - r * 0.62, cy - r * 0.62, r * 0.58, r * 0.56, -0.2, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = pal.mark2 || '#262426';
+      g.beginPath();
+      g.ellipse(cx + r * 0.62, cy - r * 0.62, r * 0.54, r * 0.54, 0.2, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (pal.points) {
+      g.fillStyle = pal.mark;
+      g.beginPath();
+      g.ellipse(cx - r * 0.62, cy - r * 0.84, r * 0.42, r * 0.48, -0.2, 0, Math.PI * 2);
+      g.ellipse(cx + r * 0.62, cy - r * 0.84, r * 0.42, r * 0.48, 0.2, 0, Math.PI * 2);
+      g.ellipse(cx, cy + r * 0.14, r * 0.54, r * 0.42, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (pal.muzzle && !pal.points) {
+      g.fillStyle = pal.muzzle;
+      g.beginPath();
+      g.ellipse(cx, cy + r * 0.44, r * 0.56, r * 0.36, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (pal.tabby) {
+      g.strokeStyle = pal.mark;
+      g.lineCap = 'round';
+      g.lineWidth = Math.max(1.2, r * 0.11);
+      for (const ox of [-0.22, 0, 0.22]) {
+        g.beginPath();
+        g.moveTo(cx + r * ox, cy - r * 0.82);
+        g.lineTo(cx + r * ox * 0.72, cy - r * 0.46);
+        g.stroke();
+      }
+      for (const side of [-1, 1]) {
+        for (const oy of [0.06, 0.28]) {
+          g.beginPath();
+          g.moveTo(cx + side * r * 1.05, cy + r * oy);
+          g.lineTo(cx + side * r * 0.64, cy + r * (oy + 0.05));
+          g.stroke();
+        }
+      }
+    }
+    g.restore();
+
+    // Inner ears
+    g.fillStyle = pal.ear;
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(cx + side * r * 0.74, cy - r * 0.52);
+      g.lineTo(cx + side * r * 0.67, cy - r * 0.96);
+      g.lineTo(cx + side * r * 0.38, cy - r * 0.68);
+      g.closePath();
+      g.fill();
+    }
+
+    // Minimalist hand-drawn head outline
+    traceHead();
+    g.strokeStyle = strokeCol;
+    g.lineWidth = lw;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.stroke();
+
+    // Eyes (minimalist rounded dots + sparkle)
+    for (const side of [-1, 1]) {
+      const ex = cx + side * r * 0.36, ey = cy + r * 0.04;
+      g.fillStyle = (coatId === 'solidblack') ? pal.eye : '#2a221b';
+      g.beginPath();
+      g.arc(ex, ey, r * 0.115, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(ex - r * 0.035, ey - r * 0.035, r * 0.038, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Cheek blush
+    g.fillStyle = 'rgba(243, 138, 158, 0.48)';
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(cx + side * r * 0.54, cy + r * 0.24, r * 0.14, r * 0.08, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Tiny nose + w mouth
+    g.fillStyle = '#ea8896';
+    g.beginPath();
+    g.ellipse(cx, cy + r * 0.21, r * 0.08, r * 0.055, 0, 0, Math.PI * 2);
+    g.fill();
+
+    g.strokeStyle = coatId === 'solidblack' ? '#dfd8ca' : strokeCol;
+    g.lineWidth = Math.max(1.1, lw * 0.68);
+    g.beginPath();
+    g.moveTo(cx - r * 0.14, cy + r * 0.34);
+    g.quadraticCurveTo(cx - r * 0.07, cy + r * 0.42, cx, cy + r * 0.31);
+    g.quadraticCurveTo(cx + r * 0.07, cy + r * 0.42, cx + r * 0.14, cy + r * 0.34);
+    g.stroke();
+
+    // 2 minimalist short whiskers per side
+    g.strokeStyle = strokeCol;
+    g.lineWidth = Math.max(1.0, lw * 0.56);
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(cx + side * r * 0.78, cy + r * 0.12);
+      g.lineTo(cx + side * r * 1.16, cy + r * 0.06);
+      g.moveTo(cx + side * r * 0.78, cy + r * 0.26);
+      g.lineTo(cx + side * r * 1.16, cy + r * 0.30);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  function renderReceiptCatLogoPng(coatId, customCat, theme) {
+    const img = $('co-cat-logo-img');
+    if (!img) return;
+    const cv = document.createElement('canvas');
+    cv.width = 96; cv.height = 96;
+    const g = cv.getContext('2d');
+    drawReceiptCatHeadLogo(g, 48, 52, 82, coatId, customCat, theme === 'ink');
+    img.src = cv.toDataURL('image/png');
+  }
+
   // Clock-out designer-toy thermal receipt modal + printer extrusion animation + PNG export
   const clockModal = $('clockout-modal');
   const receiptEl = $('co-receipt');
@@ -314,6 +518,7 @@ function bindEvents() {
     const h = now.getHours();
     const mood = h >= 22 || h < 5 ? '深夜守望' : h < 10 ? '早鸟达人' : keys >= 2000 ? '键盘战神' : '摸鱼冠军';
     $('co-mood-pill').textContent = mood;
+    renderReceiptCatLogoPng(s.preferences?.coat || 'silvertabby', s.preferences?.customCat, receiptTheme);
     $('clockout-date').textContent = `${todayStr.replace(/-/g, '.')} · NO.${todayStr.replace(/-/g, '')}`;
     $('co-keys').textContent = `${keys.toLocaleString()} 次`;
     $('co-clicks').textContent = `${clicks.toLocaleString()} 次`;
@@ -335,6 +540,7 @@ function bindEvents() {
       receiptTheme = btn.dataset.ctheme || 'cream';
       document.querySelectorAll('#co-themes .co-theme').forEach(b => b.classList.toggle('active', b === btn));
       if (receiptEl) receiptEl.className = `co-receipt theme-${receiptTheme}`;
+      renderReceiptCatLogoPng(currentState?.preferences?.coat || 'silvertabby', currentState?.preferences?.customCat, receiptTheme);
       playPrintAnim();
     });
   });
@@ -370,9 +576,10 @@ function bindEvents() {
     for (let x = 36; x < 524; x += 24) {
       g.beginPath(); g.moveTo(x, 662); g.lineTo(x + 12, 648); g.lineTo(x + 24, 662); g.fill();
     }
+    drawReceiptCatHeadLogo(g, 88, 80, 48, s.preferences?.coat || 'silvertabby', s.preferences?.customCat, receiptTheme === 'ink');
     g.fillStyle = fgMap[receiptTheme];
     g.font = 'bold 26px "Segoe UI","Microsoft YaHei",sans-serif';
-    g.fillText('🐱 MAOTAO · 陪工小票', 64, 88);
+    g.fillText('MAOTAO · 陪工小票', 124, 88);
     g.fillStyle = subMap[receiptTheme];
     g.font = '18px monospace';
     g.fillText(`${todayStr.replace(/-/g, '.')}   NO.${todayStr.replace(/-/g, '')}`, 64, 122);
