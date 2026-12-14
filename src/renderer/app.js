@@ -175,13 +175,13 @@ async function start() {
           btn.type = 'button';
           btn.className = 'pet-note-tag';
           const text = String(item.text || '').trim() || '待办提醒';
-          // Deterministic playful scatter near cat's head without overlap
+          // Deterministic playful horizontal/tilt scatter while stacked vertically above head
           let h = 0;
           const seed = `${item.id || ''}:${text}:${idx}`;
           for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) | 0;
-          const dy = ((Math.abs(h) % 9) - 4); // -4px .. +4px
-          const rot = (((Math.abs(h >> 4) % 7) - 3) * 0.9).toFixed(1); // -2.7deg .. +2.7deg
-          btn.style.transform = `translateY(${dy}px) rotate(${rot}deg)`;
+          const dx = ((Math.abs(h) % 21) - 10); // -10px .. +10px
+          const rot = (((Math.abs(h >> 4) % 7) - 3) * 0.8).toFixed(1); // -2.4deg .. +2.4deg
+          btn.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
           btn.style.animationDelay = `${(idx * 0.45).toFixed(2)}s`;
           btn.title = `${text}（点击查看毛桃便签）`;
           const ico = document.createElement('span');
