@@ -8,7 +8,7 @@
 
   const SESSION_KEY = 'maotao.auth.session.v1';
   const ACCOUNTS_KEY = 'maotao.auth.accounts.v1';
-  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const EMAIL_RE = /^(?:1[3-9]\d{9}|[^\s@]+@[^\s@]+\.[^\s@]{2,})$/;
   const OTP_RE = /^\d{6}$/;
   const AVATARS = ['#C9732A', '#3B6E8C', '#557A5C', '#8C5E8A', '#262420', '#C45B6B'];
 
@@ -173,7 +173,7 @@
 
         <form class="mt-auth-form" id="mt-form-pwd" novalidate>
           <label class="mt-field">
-            <input type="email" id="mt-pwd-email" placeholder="邮箱" autocomplete="email" required>
+            <input type="text" id="mt-pwd-email" placeholder="手机号或邮箱" autocomplete="username" required>
           </label>
           <label class="mt-field">
             <input type="password" id="mt-pwd-pass" class="has-right-btn" placeholder="密码" autocomplete="current-password" required>
@@ -191,7 +191,7 @@
 
         <form class="mt-auth-form" id="mt-form-otp" novalidate hidden>
           <label class="mt-field">
-            <input type="email" id="mt-otp-email" placeholder="邮箱" autocomplete="email" required>
+            <input type="text" id="mt-otp-email" placeholder="手机号或邮箱" autocomplete="username" required>
           </label>
           <div class="mt-otp-row">
             <label class="mt-field">
