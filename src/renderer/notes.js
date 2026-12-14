@@ -8,9 +8,11 @@ function load() {
 }
 function save(items) {
   localStorage.setItem(KEY, JSON.stringify(items));
-  const pending = items.filter(it => it && !it.done).length;
-  try { notesChannel?.postMessage({ type: 'notes-updated', pending }); } catch {}
-  try { window.__TAURI__?.event?.emit?.('maotao:notes-updated', { pending }); } catch {}
+  const active = items.filter(it => it && !it.done);
+  const pending = active.length;
+  const title = String(active[0]?.text || '').trim();
+  try { notesChannel?.postMessage({ type: 'notes-updated', pending, title }); } catch {}
+  try { window.__TAURI__?.event?.emit?.('maotao:notes-updated', { pending, title }); } catch {}
 }
 
 function render() {

@@ -149,32 +149,67 @@ async function start() {
     scene.dataset.stickerOutline = next.stickerOutline === false ? 'off' : 'on';
     document.documentElement.style.setProperty('--sticker-color', next.stickerOutlineColor || '#EFE9DC');
     snow.configure(Boolean(next.snowEnabled));
-    const syncNoteCloud = (overridePending) => {
+    const syncNoteCloud = (overridePending, overrideTitle) => {
       const cloud = document.querySelector('#pet-note-cloud');
-      const cntEl = document.querySelector('#pet-note-cnt');
       if (!cloud) return;
-      let pending = typeof overridePending === 'number' ? overridePending : 0;
-      if (typeof overridePending !== 'number') {
-        try {
-          const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
-          pending = Array.isArray(items) ? items.filter(it => it && !it.done).length : 0;
-        } catch {}
-      }
+      let active = [];
+      try {
+        const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
+        active = Array.isArray(items) ? items.filter(it => it && !it.done && String(it.text || '').trim()) : [];
+      } catch {}
+      const pending = active.length || (typeof overridePending === 'number' ? overridePending : 0);
       const curPrefs = activePreferences || next;
       const shouldShow = pending > 0 && curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
       const wasVisible = cloud.classList.contains('visible');
       cloud.classList.toggle('visible', shouldShow);
-      if (cntEl) cntEl.textContent = String(pending);
+      const topThree = active.slice(0, 3);
+      if (!topThree.length && pending > 0) {
+        topThree.push({ id: 'fallback', text: overrideTitle || '待办提醒' });
+      }
+      const sig = `${shouldShow}|${pending}|${topThree.map(t => `${t.id}:${t.text}`).join('|')}`;
+      if (cloud.dataset.sig !== sig) {
+        cloud.dataset.sig = sig;
+        cloud.innerHTML = '';
+        topThree.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pet-note-tag';
+          const text = String(item.text || '').trim() || '待办提醒';
+          // Deterministic playful scatter near cat's head without overlap
+          let h = 0;
+          const seed = `${item.id || ''}:${text}:${idx}`;
+          for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) | 0;
+          const dy = ((Math.abs(h) % 9) - 4); // -4px .. +4px
+          const rot = (((Math.abs(h >> 4) % 7) - 3) * 0.9).toFixed(1); // -2.7deg .. +2.7deg
+          btn.style.transform = `translateY(${dy}px) rotate(${rot}deg)`;
+          btn.style.animationDelay = `${(idx * 0.45).toFixed(2)}s`;
+          btn.title = `${text}（点击查看毛桃便签）`;
+          const ico = document.createElement('span');
+          ico.className = 'cloud-ico';
+          ico.textContent = '📝';
+          const ttl = document.createElement('span');
+          ttl.className = 'cloud-title';
+          ttl.textContent = text;
+          btn.append(ico, ttl);
+          if (idx === topThree.length - 1 && pending > 3) {
+            const extra = document.createElement('span');
+            extra.className = 'cloud-cnt';
+            extra.textContent = `+${pending - 3}`;
+            btn.appendChild(extra);
+          }
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            api.openNotes?.();
+          });
+          cloud.appendChild(btn);
+        });
+      }
       if (wasVisible !== shouldShow) {
         if (model) refreshMask();
         else api.setHitMask(renderer.silhouette());
       }
       if (!cloud.dataset.bound) {
         cloud.dataset.bound = '1';
-        cloud.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          api.openNotes?.();
-        });
         window.addEventListener('storage', (ev) => {
           if (!ev.key || ev.key === 'maotao_quick_notes_v1') syncNoteCloud();
         });
@@ -182,13 +217,19 @@ async function start() {
           try {
             const ch = new BroadcastChannel('maotao_notes_sync');
             ch.addEventListener('message', (ev) => {
-              syncNoteCloud(typeof ev.data?.pending === 'number' ? ev.data.pending : undefined);
+              syncNoteCloud(
+                typeof ev.data?.pending === 'number' ? ev.data.pending : undefined,
+                typeof ev.data?.title === 'string' ? ev.data.title : undefined
+              );
             });
           } catch {}
         }
         try {
           window.__TAURI__?.event?.listen?.('maotao:notes-updated', (ev) => {
-            syncNoteCloud(typeof ev.payload?.pending === 'number' ? ev.payload.pending : undefined);
+            syncNoteCloud(
+              typeof ev.payload?.pending === 'number' ? ev.payload.pending : undefined,
+              typeof ev.payload?.title === 'string' ? ev.payload.title : undefined
+            );
           });
         } catch {}
         setInterval(() => syncNoteCloud(), 1200);
