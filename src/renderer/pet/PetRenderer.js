@@ -467,20 +467,13 @@ export class PetRenderer {
     ];
     const digitW = 11, digitH = 19, thick = 2.5, gap = 2.5, colonW = 4;
     const width = digitW * 4 + gap * 3 + colonW + 6;
-    const padX = 11, padY = 6;
-    const hasNotes = typeof document !== 'undefined' && document.querySelector('#pet-note-cloud.visible');
-    const x = hasNotes ? 58 : (420 - width) / 2;
-    const y = hasNotes ? 92 : 24;
+    const x = (420 - width) / 2;
+    const y = 295;
     ctx.save();
-    ctx.fillStyle = 'rgba(21, 20, 18, 0.84)';
-    ctx.strokeStyle = 'rgba(118, 239, 186, 0.55)';
+    ctx.shadowColor = 'rgba(18, 20, 18, 0.85)';
+    ctx.shadowBlur = 4;
+    ctx.strokeStyle = 'rgba(18, 20, 18, 0.82)';
     ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(x - padX, y - padY, width + padX * 2, digitH + padY * 2, 999);
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowColor = 'rgba(71, 223, 170, .55)';
-    ctx.shadowBlur = 3;
     ctx.fillStyle = '#76efba';
     const segments = [
       [thick, 0, digitW - thick * 2, thick],
@@ -494,7 +487,9 @@ export class PetRenderer {
     let cx = x;
     for (const char of digits) {
       if (char === ':') {
+        ctx.strokeRect(cx + 1, y + 5, 2, 2);
         ctx.fillRect(cx + 1, y + 5, 2, 2);
+        ctx.strokeRect(cx + 1, y + 12, 2, 2);
         ctx.fillRect(cx + 1, y + 12, 2, 2);
         cx += colonW + 4;
         continue;
@@ -504,6 +499,7 @@ export class PetRenderer {
         const [sx, sy, sw, sh] = segments[i];
         ctx.beginPath();
         ctx.roundRect(cx + sx, y + sy, sw, sh, Math.min(thick / 2, 1.2));
+        ctx.stroke();
         ctx.fill();
       }
       cx += digitW + gap;
