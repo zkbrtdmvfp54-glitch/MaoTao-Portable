@@ -16,12 +16,20 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #pet-scene[data-sticker-outline="off"] > canvas:not(#pet) { filter: none; }
 /* Head-top Cloud Todo Reminder Bubbles (anchored by bottom right above cat ears across all scales) */
 .pet-note-cloud {
-  position: absolute; left: 50%; bottom: 71%; transform: translateX(-50%); z-index: 20;
+  position: absolute; left: 50%; bottom: 71%; z-index: 20;
   width: min(72%, 220px);
-  display: none; flex-direction: column; align-items: center; gap: clamp(2px, 0.9%, 4px);
+  display: flex; flex-direction: column; align-items: center; gap: clamp(2px, 0.9%, 4px);
   pointer-events: none;
+  opacity: 0;
+  transform: translate(24px, 34px) scale(0.18);
+  transform-origin: right bottom;
+  transition: opacity 200ms ease, transform 280ms cubic-bezier(.22, 1.15, .36, 1);
 }
-.pet-note-cloud.visible { display: flex; }
+.pet-note-cloud.visible {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+.pet-note-cloud:not(.visible) .pet-note-tag { pointer-events: none; }
 .pet-note-tag {
   position: relative; pointer-events: auto; cursor: pointer;
   display: inline-flex; align-items: center; gap: 4px;

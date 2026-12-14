@@ -139,6 +139,7 @@ async function start() {
       api.setHitMask(renderer.silhouette());
     }));
   };
+  let notesExpanded = false;
   const configure = next => {
     const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad || next.coat !== state.prefs.coat || next.furLength !== state.prefs.furLength || next.companionEnabled !== state.prefs.companionEnabled || next.accessory !== state.prefs.accessory || next.neckAccessory !== state.prefs.neckAccessory || next.showMug !== state.prefs.showMug;
     activePreferences = next;
@@ -159,7 +160,8 @@ async function start() {
       } catch {}
       const pending = active.length || (typeof overridePending === 'number' ? overridePending : 0);
       const curPrefs = activePreferences || next;
-      const shouldShow = pending > 0 && curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
+      const showEnv = curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
+      const shouldShow = notesExpanded && pending > 0 && showEnv;
       const wasVisible = cloud.classList.contains('visible');
       cloud.classList.toggle('visible', shouldShow);
       const topThree = active.slice(0, 3);
@@ -242,10 +244,10 @@ async function start() {
       }
       const envBtn = document.querySelector('#pet-note-envelope');
       const envBadge = document.querySelector('#pet-env-badge');
-      const showEnv = curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
       const wasEnvVisible = envBtn ? envBtn.classList.contains('visible') : false;
       if (envBtn) {
         envBtn.classList.toggle('visible', showEnv);
+        envBtn.classList.toggle('is-open', notesExpanded);
         if (envBadge) {
           envBadge.hidden = pending <= 0;
           envBadge.textContent = pending > 9 ? '9+' : String(pending);
@@ -254,12 +256,22 @@ async function start() {
           envBtn.dataset.bound = '1';
           envBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
+            notesExpanded = !notesExpanded;
+            syncNoteCloud();
+            scheduleBounds?.();
             if (typeof api.toggleNotes === 'function') api.toggleNotes();
             else api.openNotes?.();
           });
           try {
             window.__TAURI__?.event?.listen?.('maotao:notes-open-state', (ev) => {
-              envBtn.classList.toggle('is-open', Boolean(ev.payload));
+              const open = Boolean(ev.payload);
+              if (notesExpanded !== open) {
+                notesExpanded = open;
+                syncNoteCloud();
+                scheduleBounds?.();
+              } else {
+                envBtn.classList.toggle('is-open', open);
+              }
             });
           } catch {}
         }
