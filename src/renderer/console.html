@@ -3,37 +3,40 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://xoyxziwsatmkxpuczyyq.supabase.co; base-uri 'none'; form-action 'none'">
 <title>毛桃 · 桌面控制台</title>
+<link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="auth.css">
 </head>
 <body>
 <div class="con-app">
   <!-- Left Sidebar -->
   <aside class="con-side">
     <div class="con-brand">
-      <span class="con-logo">🍑</span>
+      <span data-brand></span>
       <strong>毛桃</strong>
-      <span class="con-ver" id="con-version">v2.1.14</span>
+      <span class="con-ver" id="con-version">本地预览</span>
     </div>
     <nav class="con-nav" id="con-nav">
-      <button type="button" class="con-nav-item active" data-tab="appearance">🐱 伙伴外观</button>
-      <button type="button" class="con-nav-item" data-tab="cursor">🖱️ 鼠标指针</button>
-      <button type="button" class="con-nav-item" data-tab="studio">🎨 自由捏猫</button>
-      <button type="button" class="con-nav-item" data-tab="keyboard">⌨️ 键盘工坊</button>
-      <button type="button" class="con-nav-item" data-tab="habit">😺 习性互动</button>
-      <button type="button" class="con-nav-item" data-tab="focus">⏱️ 专注陪伴</button>
-      <button type="button" class="con-nav-item" data-tab="sound">🎵 声音手感</button>
-      <button type="button" class="con-nav-item" data-tab="display">⌨️ 交互显示</button>
-      <button type="button" class="con-nav-item" data-tab="hotkeys">⚡ 快捷系统</button>
-      <button type="button" class="con-nav-item" data-tab="backup">💾 窗口与备份</button>
+      <button type="button" class="con-nav-item active" data-tab="appearance"><i data-icon="cat"></i>伙伴外观</button>
+      <button type="button" class="con-nav-item" data-tab="cursor"><i data-icon="cursor"></i>鼠标指针</button>
+      <button type="button" class="con-nav-item" data-tab="studio"><i data-icon="paint"></i>自由捏猫</button>
+      <button type="button" class="con-nav-item" data-tab="keyboard"><i data-icon="desk"></i>键盘工坊</button>
+      <button type="button" class="con-nav-item" data-tab="habit"><i data-icon="paw"></i>习性互动</button>
+      <button type="button" class="con-nav-item" data-tab="focus"><i data-icon="timer"></i>专注陪伴</button>
+      <button type="button" class="con-nav-item" data-tab="sound"><i data-icon="sound"></i>声音手感</button>
+      <button type="button" class="con-nav-item" data-tab="display"><i data-icon="screen"></i>交互显示</button>
+      <button type="button" class="con-nav-item" data-tab="hotkeys"><i data-icon="hotkey"></i>快捷系统</button>
+      <button type="button" class="con-nav-item" data-tab="backup"><i data-icon="window"></i>窗口与备份</button>
     </nav>
     <div class="con-side-foot">
+      <div data-auth-slot></div>
       <div class="con-offline-badge">
         <span class="dot"></span>
         <div>
-          <strong>纯本地离线</strong>
-          <small>0 联网 · 不录文本</small>
+          <strong>本地运行</strong>
+          <small>不保存输入内容</small>
         </div>
       </div>
     </div>
@@ -44,30 +47,18 @@
     <!-- Persistent Top Bar -->
     <div class="con-topbar">
       <div class="con-stats-bar">
-        <span>敲键 <strong id="stat-keys">0</strong> · 点击 <strong id="stat-clicks">0</strong></span>
+        <span class="con-activity"><i data-icon="stats"></i>敲键 <strong id="stat-keys">0</strong><span>点击</span> <strong id="stat-clicks">0</strong></span>
         <span class="con-sep"></span>
         <span class="con-prog-wrap">
           <span id="stat-progress-text">0/100</span>
           <span class="con-prog"><i id="stat-progress-fill"></i></span>
         </span>
-        <button type="button" class="con-fish-pill" id="btn-top-fish" title="打开小鱼干衣柜">🐟 <span id="stat-fish">30</span></button>
+        <button type="button" class="con-fish-pill mt-wallet" id="btn-top-fish" title="打开小鱼干衣柜"><i class="mt-token" aria-hidden="true"></i><span id="stat-fish">0</span></button>
       </div>
       <div class="con-eco-row">
-        <button type="button" class="con-eco-card" id="eco-wardrobe">
-          <span class="eco-ico gold">🛍️</span>
-          <span><strong>小鱼干衣柜</strong><small>试穿与换装</small></span>
-          <span class="eco-arr">›</span>
-        </button>
-        <button type="button" class="con-eco-card" id="eco-studio">
-          <span class="eco-ico mint">🎨</span>
-          <span><strong>自由捏猫</strong><small>定制专属毛色</small></span>
-          <span class="eco-arr">›</span>
-        </button>
-        <button type="button" class="con-eco-card" id="eco-notes">
-          <span class="eco-ico pink">📝</span>
-          <span><strong>毛桃便签</strong><small>桌面随手记事</small></span>
-          <span class="eco-arr">›</span>
-        </button>
+        <button type="button" class="con-eco-card" id="eco-wardrobe"><i data-icon="shop"></i>小鱼干衣柜</button>
+        <button type="button" class="con-eco-card" id="eco-studio" data-creator="pet"><i data-icon="paint"></i>3D 创作台</button>
+        <button type="button" class="con-eco-card" id="eco-notes"><i data-icon="notes"></i>毛桃便签</button>
       </div>
     </div>
 
@@ -75,7 +66,7 @@
     <div class="con-scroll" id="con-scroll">
       <!-- Admin Elevation Banner (shown only when not elevated) -->
       <div class="con-banner" id="admin-banner" hidden>
-        <p><strong>检测到普通权限运行（高权限游戏可能拦截键鼠）：</strong>Windows 系统隔离会暂停转发管理员窗口的键鼠输入。以管理员身份重启即可恢复全局监听（仍保持纯本地只读监听）。</p>
+        <p><strong>部分游戏中没有跟打？</strong> 如果游戏以管理员身份运行，可以用同样权限重启毛桃。</p>
         <div class="con-banner-actions">
           <button type="button" class="btn-black" id="btn-relaunch-admin">以管理员身份重启</button>
           <button type="button" class="btn-ghost" id="btn-dismiss-admin">暂不提示</button>
@@ -84,32 +75,22 @@
 
       <!-- TAB 1: 伙伴外观 -->
       <section class="con-panel active" data-panel="appearance">
-        <div class="panel-head"><h2>伙伴外观</h2><span>品种毛色、贴纸描边与五官细节</span></div>
-
-        <div class="card">
-          <div class="card-head"><strong>毛桃创作台</strong><span class="muted">五部位 UV 手绘 · 柔边笔 · 三种长毛 · 逐键配色</span></div>
-          <div class="card-foot-row">
-            <button class="btn-outline" type="button" data-creator="pet">宠物 DIY</button>
-            <button class="btn-outline" type="button" data-creator="paint">五部位 UV 手绘</button>
-            <button class="btn-outline" type="button" data-creator="pads">查看三趾肉垫</button>
-            <button class="btn-outline" type="button" data-creator="keyboard">键盘 DIY</button>
-            <button class="btn-outline" type="button" id="creator-reset" hidden>恢复面板外观</button>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><strong>猫咪品种与毛色</strong><span class="muted">共 16 款</span></div>
+        <div class="panel-head"><h2>伙伴外观</h2><button type="button" class="con-link" id="btn-open-presets"><i data-icon="presets"></i>套装与分享码<i data-icon="arrow"></i></button></div>
+        <div class="card coat-block">
+          <div class="card-head"><strong>品种与毛色</strong><span class="muted">16 款</span></div>
           <div class="coat-grid" id="coat-grid"></div>
-          <div class="card-foot-row">
-            <button type="button" class="btn-outline" id="btn-open-presets">+ 导入/分享码 (MT1:)</button>
-            <span class="muted">支持在衣柜保存本地套装</span>
+          <div class="coat-edit">
+            <button class="con-link" type="button" data-creator="paint"><i data-icon="paint"></i>UV 手绘</button>
+            <button class="con-link" type="button" data-creator="pads"><i data-icon="paw"></i>查看肉垫</button>
+            <button class="con-link" type="button" id="creator-reset" hidden>恢复默认搭配</button>
           </div>
         </div>
 
         <div class="action-strip">
-          <button type="button" class="pill-action" id="act-showcase">✨ 展示搭配</button>
-          <button type="button" class="pill-action" id="act-peek">🧲 立即贴边</button>
-          <button type="button" class="pill-action" id="act-nap">🌙 切换打盹</button>
-          <button type="button" class="pill-action" id="act-reset-pos">📍 重置位置</button>
+          <button type="button" class="pill-action" id="act-showcase"><i data-icon="camera"></i>展示搭配</button>
+          <button type="button" class="pill-action" id="act-peek"><i data-icon="magnet"></i>立即贴边</button>
+          <button type="button" class="pill-action" id="act-nap"><i data-icon="moon"></i>切换打盹</button>
+          <button type="button" class="pill-action" id="act-reset-pos"><i data-icon="reset"></i>重置位置</button>
         </div>
 
         <div class="card">
@@ -205,10 +186,6 @@
             <label class="switch"><input type="checkbox" id="chk-whiskers"><i></i></label>
           </div>
           <div class="row-toggle">
-            <div><strong>桌上的咖啡杯</strong></div>
-            <label class="switch"><input type="checkbox" id="chk-mug"><i></i></label>
-          </div>
-          <div class="row-toggle">
             <div><strong>键盘 RGB 炫光灯效</strong><small>支持 4 套流光与按键涟漪扩散光效</small></div>
             <label class="switch"><input type="checkbox" id="chk-neon"><i></i></label>
           </div>
@@ -283,7 +260,7 @@
 
       <!-- TAB 2: 自由捏猫 -->
       <section class="con-panel" data-panel="studio">
-        <div class="panel-head"><h2>自由捏猫工作室</h2><span>配色 · 花纹 · 手绘 · 体型，实时保存到本地</span></div>
+        <div class="panel-head"><h2>自由捏猫工作室</h2><span>自动保存到本机</span><button type="button" class="btn-black" id="studio-publish">发布小猫</button></div>
         <div class="card studio-hero-card">
           <div id="studio-preview" class="studio-preview-inline" aria-label="当前小猫 3D 预览"></div>
           <div class="studio-hero-side">
@@ -353,21 +330,30 @@
 
       <!-- TAB 2.5: 键盘外观与键盘工坊 -->
       <section class="con-panel" data-panel="keyboard">
-        <div class="panel-head"><h2>键盘外观与键盘工坊</h2><span>9 款主题外观 · 材质与配列 · 逐键 3D DIY</span></div>
-        <div class="card">
-          <div class="card-head"><strong>键盘主题外观</strong><span class="muted">点击立即同步至桌面小猫键盘</span></div>
-          <div class="kb-theme-grid" id="kb-theme-grid">
-            <button type="button" class="kb-theme-card" data-kb-style="cream"><span class="kb-swatch" style="background:linear-gradient(135deg,#fbfbf3 50%,#e3dfce 50%)"></span><strong>奶油复古</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="matcha"><span class="kb-swatch" style="background:linear-gradient(135deg,#eef5e7 50%,#7ca36b 50%)"></span><strong>抹茶拿铁</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="paw"><span class="kb-swatch" style="background:linear-gradient(135deg,#fff5f8 50%,#f3a8bc 50%)"></span><strong>萌爪粉白</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="strawberry"><span class="kb-swatch" style="background:linear-gradient(135deg,#fff0f3 50%,#ea6b87 50%)"></span><strong>草莓牛奶</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="sakura"><span class="kb-swatch" style="background:linear-gradient(135deg,#fff7fa 50%,#f7c2d6 50%)"></span><strong>樱花奶白</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="obsidian"><span class="kb-swatch" style="background:linear-gradient(135deg,#2b2f38 50%,#12141a 50%)"></span><strong>极夜暗黑</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="ocean"><span class="kb-swatch" style="background:linear-gradient(135deg,#e6f6ff 50%,#3d9be0 50%)"></span><strong>海盐小鱼</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="xmas"><span class="kb-swatch" style="background:linear-gradient(135deg,#c93737 50%,#216e43 50%)"></span><strong>圣诞雪夜</strong></button>
-            <button type="button" class="kb-theme-card" data-kb-style="neon"><span class="kb-swatch" style="background:linear-gradient(135deg,#ff9de2,#a78bfa,#7dd3fc,#fde68a)"></span><strong>万象幻彩</strong></button>
+        <div class="panel-head"><h2>键盘工坊</h2><button type="button" id="desk-publish" class="btn-outline sm" hidden>发布当前键盘</button><button type="button" class="btn-black" data-creator="keyboard"><i data-icon="paint"></i>逐键 DIY 与发布</button></div>
+        <div class="kb-setup">
+          <div id="kb-desk-preview" class="mt-turntable" aria-label="键盘、鼠标和咖啡杯 3D 预览，可拖动旋转"></div>
+          <div class="kb-hint"><span id="kb-setup-name"></span><small>拖动旋转</small></div>
+          <div class="mt-turn-actions">
+            <button type="button" data-turn="spin" aria-pressed="false" title="自动旋转" aria-label="自动旋转"><i data-icon="rotate"></i></button>
+            <button type="button" data-turn="home" title="复位" aria-label="复位"><i data-icon="reset"></i></button>
           </div>
-          <div class="divider"></div>
+        </div>
+        <div class="card kb-choices">
+          <div class="kb-split">
+            <div class="row-inline"><span>配列</span>
+              <div class="seg-inline" id="seg-kb-layout2">
+                <button type="button" data-layout2="65">紧凑</button>
+                <button type="button" data-layout2="104">全键</button>
+              </div>
+            </div>
+            <div class="row-inline"><span>鼠标</span>
+              <div class="seg-inline" id="seg-kb-hand2">
+                <button type="button" data-hand2="false">右手</button>
+                <button type="button" data-hand2="true">左手</button>
+              </div>
+            </div>
+          </div>
           <div class="row-inline">
             <span>键帽材质</span>
             <div class="seg-inline" id="seg-kb-mat2">
@@ -376,29 +362,23 @@
               <button type="button" data-mat2="jelly">果冻半透</button>
             </div>
           </div>
+          <div class="divider"></div>
           <div class="row-inline">
-            <span>键盘配列</span>
-            <div class="seg-inline" id="seg-kb-layout2">
-              <button type="button" data-layout2="65">65% 紧凑</button>
-              <button type="button" data-layout2="104">98% 全键</button>
-            </div>
+            <label for="kb-mug-style">咖啡杯</label>
+            <div class="kb-cup-row"><select id="kb-mug-style"></select><label class="switch"><input type="checkbox" id="chk-mug" aria-label="显示咖啡杯"><i></i></label></div>
           </div>
           <div class="row-inline">
-            <span>鼠标位置</span>
-            <div class="seg-inline" id="seg-kb-hand2">
-              <button type="button" data-hand2="false">右手鼠标</button>
-              <button type="button" data-hand2="true">左手鼠标</button>
+            <span>杯身颜色</span>
+            <div class="kb-cup-row">
+              <button class="con-link" type="button" data-mug-color="auto">原色</button>
+              <div id="kb-mug-swatches"></div>
+              <label class="kb-custom-color" title="自选杯色"><i data-icon="edit"></i><input type="color" id="kb-mug-color" aria-label="自选杯色"></label>
             </div>
           </div>
         </div>
         <div class="card">
-          <div class="card-head">
-            <strong>毛桃键盘工坊（逐键配色 · 3D 实时预览）</strong>
-            <button type="button" class="btn-outline" data-creator="keyboard">↗ 全屏工坊</button>
-          </div>
-          <div class="kb-workshop-wrap">
-            <iframe id="kb-workshop-frame" class="kb-workshop-frame" title="毛桃键盘工坊"></iframe>
-          </div>
+          <div class="card-head"><strong>键盘主题</strong><span class="muted" id="kb-status" role="status">已拥有的款式可直接切换</span></div>
+          <div class="kb-theme-grid" id="kb-theme-grid"></div>
         </div>
       </section>
 
@@ -566,7 +546,7 @@
                 <i class="bubble-swatch classic" aria-hidden="true">Aa</i><span>默认暖白</span>
               </button>
               <button type="button" data-bubble="xmas" title="2026圣诞限定 · 12.31前可免费兑换并永久保留">
-                <i class="bubble-swatch xmas" aria-hidden="true">Aa</i><span>圣诞暖铃 · 12.31截止</span>
+                <i class="bubble-swatch xmas" aria-hidden="true">Aa</i><span>圣诞暖铃</span>
               </button>
               <button type="button" data-bubble="iridescent">
                 <i class="bubble-swatch iridescent" aria-hidden="true">Aa</i><span>幻彩琉璃</span>
@@ -692,6 +672,8 @@
   </main>
 </div>
 <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="../../assets/pet/third-party/7paws/plaza-data.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <dialog id="creator-window"><iframe title="毛桃创作台"></iframe><button id="creator-close" type="button" aria-label="关闭创作台">×</button></dialog>

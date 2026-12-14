@@ -135,7 +135,7 @@ function sanitizeKeyboardCustom(raw) {
 const defaults = Object.freeze({
   top: true, keyboard: true, sound: true, keySound: true, focusMode: false, standbyMode: false, volume: 0.7,
   size: 'medium', scale: 1, dock: 'right', view: 'cat', keyboardStyle: 'cream', keyboardCustom: DEFAULT_KEYBOARD_CUSTOM, keyboardNeon: false, mouseStyle: 'classic',
-  showMug: true, showWhiskers: true, pawGloves: 'auto', theme: 'cream',
+  showMug: true, mugStyle: 'auto', mugColor: 'auto', showWhiskers: true, pawGloves: 'auto', theme: 'cream',
   coat: 'silvertabby', furLength: 'auto', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
   accessory: 'crown', accessoryColor: 'auto', neckAccessory: 'none', neckColor: 'auto',
   companionEnabled: false, companionCoat: 'calico', companionFurLength: 'auto', customCat: DEFAULT_CUSTOM_CAT,
@@ -159,6 +159,7 @@ const choices = {
   dock: ['left', 'right'],
   view: ['cat', 'mirror'],
   keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'xmas', 'custom'],
+  mugStyle: ['auto', 'paw', 'matcha', 'ocean', 'berry', 'cocoa', 'night'],
   mouseStyle: ['classic', 'cheese', 'ladybug', 'orange', 'bone', 'seed', 'gift'],
   coat: COAT_LIST,
   companionCoat: COAT_LIST,
@@ -214,6 +215,7 @@ function localDate(date = new Date()) {
 }
 function validate(key, value) {
   if (choices[key]) return choices[key].includes(value);
+  if (key === 'mugColor') return typeof value === 'string' && (value === 'auto' || /^#[0-9a-f]{6}$/i.test(value));
   if (typeof defaults[key] === 'boolean') return typeof value === 'boolean';
   if (key === 'volume') return Number.isFinite(value) && value >= 0 && value <= 1;
   if (key === 'petOpacity') return Number.isFinite(value) && value >= 0.2 && value <= 1;
@@ -397,7 +399,7 @@ class SettingsStore {
     const [slot, id] = itemKey.split(':');
     if (slot === 'head') this.set('accessory', id);
     else if (slot === 'neck') this.set('neckAccessory', id);
-    else if (slot === 'desk') this.set('keyboardStyle', id);
+    else if (slot === 'desk') { this.set('keyboardStyle', id); this.prefs.keyboardNeon = false; }
     this.schedule();
     return { ok: true, unlockedNow: !already, fish: this.wardrobe.fish };
   }

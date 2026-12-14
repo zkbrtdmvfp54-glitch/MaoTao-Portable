@@ -838,5 +838,10 @@ export function createCatStudio({ api, getPrefs, setPref }) {
   syncControls();
   syncPaintUndoButtons();
 
-  return { render, setActive, bindEvents: () => {} };
+  function workForPlaza() {
+    const design = window.MaoDesign.fromStudio(copyCustom(draft), prefs);
+    return { kind:'pet', name:draft.name || '我的小猫', data:window.MaoPlaza.part(design,'pet'),
+      notice:'将公开小猫造型、手绘和创作台支持的头饰。衣柜限定装扮及颈饰不会上传。' };
+  }
+  return { render, setActive, workForPlaza, bindEvents: () => {} };
 }

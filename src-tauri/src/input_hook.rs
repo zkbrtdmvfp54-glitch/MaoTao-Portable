@@ -120,6 +120,7 @@ fn dispatch(payload: InputPayload, min_interval_ms: u128) {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn emit_key(code: &'static str, label: &'static str, is_right: bool, is_number: bool) {
     emit_key_with_ctrl(code, label, is_right, is_number, false);
 }

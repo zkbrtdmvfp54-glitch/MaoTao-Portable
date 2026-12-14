@@ -6,6 +6,7 @@
 <link rel="icon" href="data:,">
 <title>毛桃创作台 · MAOTAO DESK</title>
 <link rel="stylesheet" href="creator.css">
+<link rel="stylesheet" href="../../../../src/renderer/auth.css">
 </head>
 <body>
 <header>
@@ -13,9 +14,11 @@
 <nav><button data-mode="pet">小猫</button><button data-mode="keyboard">键盘</button></nav>
 <div class="space"></div>
 <button id="plaza">逛广场</button>
+<button id="publish">发布</button>
 <button id="library">我的作品</button>
 <button id="files">文件 ▾</button>
 <button class="primary" id="apply">应用方案 ↗</button>
+<span data-auth-slot></span>
 </header>
 <main>
 <section id="preview">
@@ -36,5 +39,5 @@
 </main>
 <dialog><div class="row"><strong id="dialogtitle"></strong><button id="close">关闭 ×</button></div><div id="content"></div></dialog>
 <input hidden type="file" accept=".json" id="file"><input hidden type="file" accept="image/*" id="photo">
-<script src="three.min.js"></script><script src="design-engine.js"></script><script src="7paws.js"></script><script src="plaza-data.js"></script><script src="soft-brush.js"></script><script src="uv-board.js"></script><script src="creator.js"></script>
+<script type="module" src="../../../../src/renderer/auth.js"></script><script src="three.min.js"></script><script src="design-engine.js"></script><script src="7paws.js"></script><script src="plaza-data.js"></script><script src="soft-brush.js"></script><script src="uv-board.js"></script><script src="creator.js"></script>
 </body></html>

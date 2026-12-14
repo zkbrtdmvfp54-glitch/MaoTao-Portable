@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://zkbrtdmvfp54-glitch.github.io https://maotao-desk.top; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://zkbrtdmvfp54-glitch.github.io https://maotao-desk.top https://xoyxziwsatmkxpuczyyq.supabase.co; base-uri 'none'; form-action 'none'">
 <title>毛桃桌面宠物 · 快捷卡片</title>
+<link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="menu.css">
+<link rel="stylesheet" href="auth.css">
 </head>
 <body>
 <div class="qc-shell" id="qc-shell">
@@ -13,19 +15,19 @@
   <!-- Row 1: Pet Switcher + Fish Wardrobe + Account Login/Sync -->
   <header class="qc-top" id="qc-drag-handle">
     <div class="qc-pet-wrap">
-      <button type="button" class="qc-pet-btn" id="btn-pet-picker" title="快速切换小猫品种">
-        <span class="qc-pet-dot" id="pet-dot"></span>
+      <button type="button" class="qc-pet-btn" id="btn-pet-picker" aria-controls="pet-dropdown" aria-expanded="false" title="快速切换小猫品种">
+        <img class="mt-portrait" id="pet-dot" alt="" width="34" height="34" src="wardrobe-assets/coat-maotao.webp">
         <span class="qc-pet-name" id="pet-name">毛桃</span>
         <span class="qc-pet-count">16</span>
         <span class="qc-chev">▾</span>
       </button>
       <div class="qc-pet-dropdown" id="pet-dropdown" hidden></div>
     </div>
-    <button type="button" class="qc-fish-btn" id="btn-open-wardrobe" title="打开小鱼干衣柜">
-      <span class="qc-fish-ico">🐟</span>
-      <span id="fish-balance">30</span>
+    <button type="button" class="qc-fish-btn mt-wallet" id="btn-open-wardrobe" title="打开小鱼干衣柜">
+      <i class="mt-token" aria-hidden="true"></i>
+      <span id="fish-balance">0</span><span>衣柜</span>
     </button>
-    <button type="button" class="qc-auth-btn" id="btn-account-login" title="登录账号并同步官网皮肤与版本更新">
+    <button type="button" class="qc-auth-btn" id="btn-account-login" title="登录或注册毛桃账号">
       <span class="qc-auth-dot" id="auth-dot"></span>
       <span id="auth-label">登录</span>
     </button>
@@ -58,45 +60,34 @@
   </div>
 
   <!-- Row 2: Primary Black Focus CTA -->
-  <button type="button" class="qc-focus-cta" id="btn-focus-cta">
+  <button type="button" class="qc-focus-cta" id="btn-focus-cta" title="点击开始或暂停，右击重置">
     <span class="qc-focus-left"><span id="focus-icon">▶</span> <span id="focus-label">开始专注</span></span>
     <span class="qc-focus-pill" id="focus-timer">25:00</span>
   </button>
 
-  <!-- Row 2b: Clock-Out & Daily Recap Strip -->
-  <div class="qc-note-row qc-clockout-row" id="btn-open-clockout" title="查看今日复盘小票并打卡下班">
-    <div class="qc-note-left">
-      <span class="qc-note-ico">🧾</span>
-      <strong>打卡下班 · 今日复盘</strong>
-    </div>
-    <span class="qc-clockout-meta"><span id="clockout-keys">今日 0 敲键</span> <span class="qc-arrow">›</span></span>
-  </div>
-
   <!-- Row 3: 5-Icon Quick Action Grid -->
   <div class="qc-grid5">
     <button type="button" class="qc-tile" id="tile-rest" title="待机休息">
-      <span class="qc-tile-ico">☕</span><span>休息</span>
+      <i data-icon="mug"></i><span>休息</span>
     </button>
     <button type="button" class="qc-tile" id="tile-peek" title="贴边免打扰">
-      <span class="qc-tile-ico">🧲</span><span>贴边</span>
+      <i data-icon="magnet"></i><span>贴边</span>
     </button>
     <button type="button" class="qc-tile" id="tile-nap" title="去打盹">
-      <span class="qc-tile-ico">🌙</span><span>打盹</span>
+      <i data-icon="moon"></i><span>打盹</span>
     </button>
     <button type="button" class="qc-tile" id="tile-show" title="转圈展示搭配">
-      <span class="qc-tile-ico">✨</span><span>展示</span>
+      <i data-icon="camera"></i><span>展示</span>
     </button>
-    <button type="button" class="qc-tile" id="tile-snow" title="全屏飘雪 · 雪花会落在头顶和头饰上">
-      <span class="qc-tile-ico">❄️</span><span>飘雪</span>
+    <button type="button" class="qc-tile" id="tile-snow" title="在积雪上左右移动鼠标滚雪球，长按后甩出">
+      <i data-icon="snow"></i><span>飘雪</span>
     </button>
   </div>
 
   <!-- Row 4: 2-Column Interactive Cards -->
   <div class="qc-grid2">
     <div class="qc-card" id="card-studio">
-      <div class="qc-card-head" id="btn-open-studio">
-        <span>🎨 自由捏猫</span><span class="qc-arrow">›</span>
-      </div>
+      <button type="button" class="qc-card-head" id="btn-open-studio"><i data-icon="paint"></i>自由捏猫<i data-icon="arrow"></i></button>
       <label class="qc-mini-toggle" title="在主猫旁边开启第二只小猫">
         <span>双猫陪伴</span>
         <input type="checkbox" id="chk-companion">
@@ -104,21 +95,23 @@
       </label>
     </div>
     <div class="qc-card" id="card-typing">
-      <div class="qc-card-head" id="btn-open-typing">
-        <span>⌨️ 今日敲键</span><span class="qc-arrow">›</span>
-      </div>
+      <button type="button" class="qc-card-head" id="btn-open-typing"><i data-icon="desk"></i>今日敲键<i data-icon="arrow"></i></button>
       <div class="qc-typing-meta"><span id="today-keys">0 键</span> · <span id="today-clicks">0 点</span></div>
       <div class="qc-bar"><div class="qc-bar-fill" id="fish-progress-bar"></div></div>
     </div>
   </div>
 
-  <!-- Row 5: Quick Notes Strip + Floating Envelope Toggle -->
-  <div class="qc-note-row" id="btn-open-notes">
-    <div class="qc-note-left">
-      <span class="qc-note-ico">✉️</span>
+  <div class="qc-list">
+    <button type="button" class="qc-note-row qc-clockout-row" id="btn-open-clockout" title="查看今日复盘小票并打卡下班">
+      <span class="qc-note-left"><i data-icon="stats"></i><strong>今日复盘</strong></span>
+      <span class="qc-clockout-meta"><span id="clockout-keys">打卡下班</span><i data-icon="arrow"></i></span>
+    </button>
+  <div class="qc-note-row">
+    <button type="button" class="qc-note-left" id="btn-open-notes">
+      <i data-icon="notes"></i>
       <strong>毛桃便签</strong>
-      <span class="qc-note-sub">点击展开/收纳</span>
-    </div>
+      <span class="qc-note-sub">添加或编辑</span>
+    </button>
     <label class="qc-fish-auto" id="lbl-note-envelope" title="在桌宠头顶右上角显示或隐藏便签信封">
       <span id="txt-note-envelope">信封开</span>
       <input type="checkbox" id="chk-note-envelope" checked>
@@ -127,17 +120,19 @@
   </div>
 
   <!-- Row 5b: Pixel Fishing & Aquarium Strip (opens standalone window + inline auto-fishing switch) -->
-  <div class="qc-note-row qc-fish-row" id="btn-open-fishing" title="打开摸鱼钓鱼与动态水族馆">
-    <div class="qc-note-left">
-      <span class="qc-note-ico">🎣</span>
+  <div class="qc-note-row qc-fish-row">
+    <button type="button" class="qc-note-left" id="btn-open-fishing" title="打开摸鱼钓鱼与动态水族馆">
+      <i data-icon="fish"></i>
       <strong>摸鱼钓鱼</strong>
-      <span class="qc-arrow">›</span>
-    </div>
+      <span class="qc-note-sub">水族馆</span>
+    </button>
     <label class="qc-fish-auto" id="lbl-fishing-auto" title="开启或暂停后台自动挂机钓鱼">
       <span id="txt-fishing-auto">挂机中</span>
       <input type="checkbox" id="chk-fishing-auto" checked>
       <span class="qc-switch"></span>
     </label>
+  </div>
+
   </div>
 
   <!-- Row 6: 4-Row Grouped Quick Controls -->
@@ -169,7 +164,7 @@
         <button type="button" class="qc-pill" id="pill-keysound"><i class="dot"></i>键盘</button>
         <button type="button" class="qc-pill" id="pill-mousesound"><i class="dot"></i>鼠标</button>
         <button type="button" class="qc-pill" id="pill-purr"><i class="dot"></i>呼噜</button>
-        <button type="button" class="qc-mute-btn" id="btn-mute" title="一键静音">🔊</button>
+        <button type="button" class="qc-mute-btn" id="btn-mute" title="一键静音"><i data-icon="volume"></i></button>
       </div>
     </div>
     <div class="qc-ctrl-row">
@@ -185,22 +180,22 @@
 
   <!-- Row 7: Footer -->
   <footer class="qc-footer">
-    <button type="button" class="qc-all-btn" id="btn-open-console">⚙ 全部设置…</button>
+    <button type="button" class="qc-all-btn" id="btn-open-console"><i data-icon="settings"></i>全部设置…</button>
     <button type="button" class="qc-update-btn" id="btn-update" title="检查版本更新" aria-label="检查版本更新">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.6-2L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.6 2L4 12"/></svg>
       <i class="qc-update-dot" aria-hidden="true"></i>
     </button>
-    <button type="button" class="qc-donate-btn" id="btn-donate" title="查看赞赏码" aria-label="查看赞赏码">♡</button>
-    <button type="button" class="qc-quit-btn" id="btn-quit">退出</button>
+    <button type="button" class="qc-donate-btn" id="btn-donate" title="查看赞赏码" aria-label="查看赞赏码"><i data-icon="heart"></i></button>
+    <button type="button" class="qc-quit-btn" id="btn-quit" title="收起菜单，保留桌宠">退出</button>
   </footer>
 </div>
 <div class="qc-donate-backdrop" id="clockout-modal" hidden>
   <div class="qc-clockout-dialog" role="dialog" aria-modal="true" aria-labelledby="clockout-title">
     <button type="button" class="qc-donate-close" id="btn-close-clockout" aria-label="关闭">×</button>
     <div class="co-theme-bar" id="co-themes">
-      <button type="button" class="co-theme active" data-ctheme="cream">🍑 暖白潮玩</button>
-      <button type="button" class="co-theme" data-ctheme="ink">🖤 热敏炭黑</button>
-      <button type="button" class="co-theme" data-ctheme="matcha">🍵 抹茶手账</button>
+      <button type="button" class="co-theme active" data-ctheme="cream">暖白潮玩</button>
+      <button type="button" class="co-theme" data-ctheme="ink">热敏炭黑</button>
+      <button type="button" class="co-theme" data-ctheme="matcha">抹茶手账</button>
     </div>
     <!-- Mini Designer-Toy Printer Slot -->
     <div class="co-printer-slot">
@@ -214,7 +209,7 @@
         <div class="co-top-brand">
           <div class="co-cat-sticker"><img id="co-cat-logo-img" alt="毛桃猫头"></div>
           <div class="co-brand-txt">
-            <strong id="clockout-title">MAOTAO · 陪工小票</strong>
+            <strong id="clockout-title">毛桃 · 陪伴小票</strong>
             <span id="clockout-date">2026.12.14 · NO.20261214</span>
           </div>
           <span class="co-mood-pill" id="co-mood-pill">摸鱼冠军</span>
@@ -225,7 +220,7 @@
           <div class="co-row"><span>🖱️ 鼠标点击</span><strong id="co-clicks">0 次</strong></div>
           <div class="co-row"><span>🍅 番茄专注</span><strong id="co-focus">0 轮</strong></div>
           <div class="co-row"><span>🎣 摸鱼上钩</span><strong id="co-caught">0 尾</strong></div>
-          <div class="co-row"><span>🐟 小鱼干余额</span><strong id="co-fish">0 🐟</strong></div>
+          <div class="co-row"><span><i class="mt-token" aria-hidden="true"></i> 小鱼干余额</span><strong id="co-fish">0</strong></div>
         </div>
         <div class="co-divider"></div>
         <div class="co-stamp" id="co-stamp" hidden>OFF DUTY · 已打卡 ✓</div>
@@ -236,55 +231,21 @@
     </div>
     <input type="text" class="co-note-input" id="co-note-input" maxlength="40" placeholder="写一句今日小结印在小票上（可选）…">
     <div class="co-actions">
-      <button type="button" class="co-btn-primary" id="btn-do-clockout">🎉 打卡下班 (+10🐟)</button>
-      <button type="button" class="co-btn-sub" id="btn-save-receipt">📥 存PNG</button>
+      <button type="button" class="co-btn-primary" id="btn-do-clockout">打卡下班 +10</button>
+      <button type="button" class="co-btn-sub" id="btn-save-receipt">保存 PNG</button>
     </div>
   </div>
 </div>
-<div class="qc-donate-backdrop" id="account-modal" hidden>
-  <div class="qc-account-dialog" role="dialog" aria-modal="true" aria-labelledby="acc-title">
-    <button type="button" class="qc-donate-close" id="btn-close-account" aria-label="关闭登录窗口">×</button>
-    <div class="acc-head">
-      <span class="acc-badge">MAOTAO ID</span>
-      <h3 id="acc-title">账号登录 · 云端同步</h3>
-      <p id="acc-sub">登录后自动同步官网下载的皮肤与版本更新</p>
-    </div>
-    <div id="acc-guest-view">
-      <div class="acc-tabs">
-        <button type="button" class="acc-tab active" data-acc-mode="otp">验证码登录</button>
-        <button type="button" class="acc-tab" data-acc-mode="pwd">密码登录</button>
+<details hidden id="mt-device-tools">
+    <summary>本机皮肤与版本</summary>
+    <div class="acc-sync-cards">
+        <div class="acc-sync-item"><span>本地皮肤</span><strong id="acc-skin-count">0 套</strong></div>
+        <div class="acc-sync-item"><span>版本状态</span><strong id="acc-ver-status" aria-live="polite">尚未检查</strong></div>
       </div>
-      <input type="text" class="acc-input" id="acc-email" placeholder="输入手机号或邮箱（与官网账号一致）" autocomplete="username">
-      <div class="acc-otp-row" id="acc-otp-row">
-        <input type="text" class="acc-input" id="acc-otp" maxlength="6" placeholder="6位验证码">
-        <button type="button" class="acc-send-btn" id="btn-acc-send-otp">获取验证码</button>
-      </div>
-      <input type="password" class="acc-input" id="acc-pwd" placeholder="输入登录密码" hidden>
-      <p class="acc-msg" id="acc-msg"></p>
-      <button type="button" class="acc-submit" id="btn-acc-submit">登录并同步皮肤与版本</button>
-    </div>
-    <div id="acc-user-view" hidden>
-      <div class="acc-profile">
-        <span class="acc-avatar" id="acc-avatar">🐱</span>
-        <div class="acc-profile-txt">
-          <strong id="acc-user-name">毛桃小伙伴</strong>
-          <span id="acc-user-email">user@maotao-desk.top</span>
-        </div>
-        <span class="acc-sync-pill" id="acc-sync-pill">已同步</span>
-      </div>
-      <div class="acc-sync-cards">
-        <div class="acc-sync-item"><span>🎨 已同步皮肤</span><strong id="acc-skin-count">0 套</strong></div>
-        <div class="acc-sync-item"><span>🚀 版本状态</span><strong id="acc-ver-status">已是最新</strong></div>
-      </div>
-      <input type="text" class="acc-input" id="acc-skin-code" placeholder="粘贴官网下载的皮肤分享码 (MT1:...) 一键导入">
-      <p class="acc-msg" id="acc-user-msg"></p>
-      <div class="acc-user-actions">
-        <button type="button" class="acc-submit" id="btn-acc-sync-now">🔄 立即同步皮肤与版本</button>
-        <button type="button" class="acc-logout" id="btn-acc-logout">退出登录</button>
-      </div>
-    </div>
-  </div>
-</div>
+      <input aria-label="本机导入皮肤分享码" type="text" class="acc-input" id="acc-skin-code" placeholder="本机导入皮肤分享码（MT1:…）">
+      <p class="acc-msg" id="acc-user-msg" role="status"></p>
+    <button type="button" id="btn-acc-sync-now">导入并检查更新</button>
+</details>
 <div class="qc-donate-backdrop" id="donate-modal" hidden>
   <div class="qc-donate-dialog" role="dialog" aria-modal="true" aria-labelledby="donate-title">
     <button type="button" class="qc-donate-close" id="btn-close-donate" aria-label="关闭赞赏码">×</button>

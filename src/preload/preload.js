@@ -2,11 +2,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 function on(channel, callback) {
   if (typeof callback !== 'function') return;
-  ipcRenderer.on(channel, (_event, value) => callback(value));
+  const listener = (_event, value) => callback(value);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
 }
 
 contextBridge.exposeInMainWorld('maotao', Object.freeze({
   snowScreen: enabled => ipcRenderer.invoke('pet:snow-screen', enabled),
+  snowWindows: () => ipcRenderer.invoke('pet:snow-windows'),
+  snowBall: ball => ipcRenderer.invoke('pet:snow-ball', ball),
   getPreferences: () => ipcRenderer.invoke('pet:preferences'),
   setHitMask: bytes => {
     if (bytes instanceof Uint8Array && bytes.length === 8925) ipcRenderer.send('pet:mask', bytes);
@@ -19,6 +23,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   dragEnd: span => ipcRenderer.send('pet:drag-end', span),
   exitEdgePeek: () => ipcRenderer.send('pet:edge-peek-exit'),
   openMenu: () => ipcRenderer.send('pet:menu'),
+  openNotes: () => ipcRenderer.send('notes:open'),
   claimInputOwner: () => ipcRenderer.send('pet:claim-input-owner'),
   count: kind => {
     if (kind === 'keys' || kind === 'clicks' || kind === 'pets') ipcRenderer.send('pet:count', kind);

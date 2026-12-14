@@ -14,6 +14,8 @@ export function headProfile(model, clip) {
   const cols = 120;
   const roof = new Array(cols).fill(null);
   head.traverseVisible(mesh => {
+    // The six thin whiskers extend past the face but cannot hold a snow bank.
+    if (context.whiskerGroup && mesh.parent === context.whiskerGroup) return;
     const pos = mesh.geometry?.attributes?.position;
     if (!mesh.isMesh || !pos || mesh.material?.visible === false || mesh.material?.opacity < .3) return;
     transform.multiplyMatrices(projection, mesh.matrixWorld);
@@ -50,35 +52,103 @@ export function headSpan(model) {
 }
 
 export function desktopSnow(api, renderer) {
-  let channel, enabled=false, busy=false, bounds, lastSync=-Infinity, lastFrame=-Infinity;
-  let left, top;
+  let channel, display, previousPoint, cursorOff;
+  let enabled = false, busy = false, surveying = false, positioning = false;
+  let lastSync = -Infinity, lastFrame = -Infinity, lastSurvey = -Infinity;
+  let left, top, frames = [], frameId = 0, sentId = -1, sentAt = -Infinity, pendingBall, lastTarget = 0;
   function sync() {
     if (busy || !api.snowScreen) return;
-    const request=enabled;
-    busy=true;
-    api.snowScreen(request).then(result => { bounds=result; })
-      .catch(error => { bounds=null; console.warn('飘雪窗口暂时不可用',error); })
-      .finally(() => {
-        busy=false;
-        if (request!==enabled) sync();
-      });
+    const request = enabled;
+    busy = true;
+    api.snowScreen(request).then(result => {
+      if (request !== enabled) return;
+      display = Array.isArray(result) ? { bounds:result, origin:[screenX,screenY], scale:1 } : result;
+    }).catch(() => { display = null; }).finally(() => {
+      busy = false;
+      if (request !== enabled) sync();
+    });
+  }
+  async function survey() {
+    if (!api.snowWindows || surveying || !display) return;
+    surveying = true;
+    try {
+      const next = await api.snowWindows();
+      if (enabled && Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(frames)) {
+        frames = next; frameId++;
+      }
+    } catch { frames = []; frameId++; }
+    finally { surveying = false; }
+  }
+  async function target(ball) {
+    if (!api.snowBall) return;
+    pendingBall = ball;
+    if (positioning) return;
+    positioning = true;
+    try {
+      while (pendingBall !== undefined) {
+        const next = pendingBall;
+        pendingBall = undefined;
+        await api.snowBall(next);
+      }
+    } catch { lastTarget = 0; }
+    finally { positioning = false; }
+  }
+  function onCursor(point) {
+    if (!enabled || !display || !channel || renderer.state?.dragging) return;
+    if (!Number.isFinite(point.screenX) || !Number.isFinite(point.screenY)) return;
+    const { origin, scale } = display;
+    const x = (point.screenX - origin[0])/scale;
+    const y = (point.screenY - origin[1])/scale;
+    if (previousPoint?.x === x && previousPoint?.y === y) return;
+    previousPoint = { x, y };
+    channel.postMessage({kind:'pointer', x, y});
   }
   function configure(on) {
-    if (enabled===on) return;
-    enabled=on;
-    if (on) channel=new BroadcastChannel('maotao.desktop.snow');
-    else { channel?.close(); channel=null; bounds=null; }
-    lastSync=performance.now();
+    if (enabled === on) return;
+    enabled = on;
+    if (enabled) {
+      channel = new BroadcastChannel('maotao.desktop.snow');
+      const instance = channel;
+      sentId = -1;
+      channel.onmessage = ({data}) => {
+        if (!enabled || instance !== channel) return;
+        if (data?.kind === 'shake') renderer.model?.api?.shakeSnow?.();
+        if (data?.kind === 'target') {
+          lastTarget = data.ball ? performance.now() : 0;
+          target(data.ball);
+        }
+      };
+      Promise.resolve(api.onCursor?.(onCursor)).then(off => {
+        if (typeof off !== 'function') return;
+        if (enabled && instance === channel) cursorOff = off; else off();
+      }).catch(() => {});
+    } else {
+      cursorOff?.(); cursorOff = null;
+      channel?.close(); channel = null; display = null;
+      frames = []; frameId++; previousPoint = null;
+      if (lastTarget) target(null);
+      lastTarget = 0;
+    }
+    lastSync = performance.now();
+    lastSurvey = -Infinity;
     sync();
   }
   function tick(now) {
-    if (!enabled || now-lastFrame<50) return;
-    lastFrame=now;
-    if (left!==window.screenX || top!==window.screenY || now-lastSync>1200) {
-      left=window.screenX; top=window.screenY; lastSync=now;
+    if (!enabled || now-lastFrame < 50) return;
+    lastFrame = now;
+    if (left !== window.screenX || top !== window.screenY || now-lastSync > 1100) {
+      left = window.screenX; top = window.screenY; lastSync = now;
       sync();
     }
-    if (bounds) channel.postMessage({bounds, roof:headProfile(renderer.model, renderer.edgePeekClip())});
+    if (lastTarget && now - lastTarget > 1800) { lastTarget = 0; target(null); }
+    if (!display) return;
+    if (now - lastSurvey > 380) { lastSurvey = now; survey(); }
+    const { bounds, floor } = display;
+    // Send the full window list on change and periodically for late-joining overlays.
+    const withFrames = frameId !== sentId || now - sentAt >= 1000;
+    if (withFrames) { sentId = frameId; sentAt = now; }
+    channel.postMessage({kind:'profile', bounds, floor, frames: withFrames ? frames : undefined, frameId,
+      roof:headProfile(renderer.model, renderer.edgePeekClip())});
   }
   function forceSync() {
     if (!enabled) return;

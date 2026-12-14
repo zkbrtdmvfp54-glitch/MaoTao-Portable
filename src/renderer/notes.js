@@ -1,19 +1,7 @@
-const KEY = 'maotao_quick_notes_v1';
-let tab = 'todo';
-const notesChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('maotao_notes_sync') : null;
+import { loadNotes as load, saveNotes as save, watchNotes } from './notes-store.js';
 
+let tab = 'todo';
 const $ = id => document.getElementById(id);
-function load() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; }
-}
-function save(items) {
-  localStorage.setItem(KEY, JSON.stringify(items));
-  const active = items.filter(it => it && !it.done);
-  const pending = active.length;
-  const title = String(active[0]?.text || '').trim();
-  try { notesChannel?.postMessage({ type: 'notes-updated', pending, title }); } catch {}
-  try { window.__TAURI__?.event?.emit?.('maotao:notes-updated', { pending, title }); } catch {}
-}
 
 function render() {
   const all = load();
@@ -64,7 +52,9 @@ function addNote() {
 }
 
 $('nt-add').addEventListener('click', addNote);
-$('nt-input').addEventListener('keydown', e => { if (e.key === 'Enter') addNote(); });
+$('nt-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) addNote();
+});
 document.querySelectorAll('.nt-tab').forEach(btn => {
   btn.addEventListener('click', () => {
     tab = btn.dataset.tab;
@@ -73,4 +63,8 @@ document.querySelectorAll('.nt-tab').forEach(btn => {
   });
 });
 
+watchNotes(render);
+window.__TAURI__?.event?.listen?.('maotao:notes-focus', () => {
+  $('nt-input').focus();
+})?.catch(() => {});
 render();

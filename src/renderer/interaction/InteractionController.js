@@ -17,6 +17,15 @@ export class InteractionController {
   constructor(canvas, renderer, state, api) {
     Object.assign(this, { canvas, renderer, state, api });
     this.lastKey = -Infinity;
+    this.privateFormUntil = 0;
+    if (typeof window.BroadcastChannel === 'function') {
+      const privacy = new window.BroadcastChannel('maotao.account.privacy.v1');
+      privacy.onmessage = ({data}) => {
+        // A short lease keeps input responsive even if a settings window is destroyed.
+        this.privateFormUntil = performance.now() + (data === true ? 3800 : 160);
+      };
+      window.addEventListener('pagehide', () => privacy.close(), {once:true});
+    }
     this.rubDistance = 0;
     this.edgePeek = null;
     canvas.addEventListener('pointerdown', event => this.down(event));
@@ -194,6 +203,7 @@ export class InteractionController {
     if (this.state.standbyMode) return;
     const kb = this.state.keyboard;
     if (input.kind === 'mouse') return this.state.mouse(true, input.side);
+    if (performance.now() < this.privateFormUntil) return;
     if (input.kind === 'local') return this.state.key(
       kb.resolveKey(input.code, input.key), labelFor(input.key, input.code), false, { ctrl: Boolean(input.ctrl) }
     );
@@ -208,4 +218,3 @@ export class InteractionController {
     this.state.key(kb.resolveKey(code), null, true, { ctrl: false });
   }
 }
-

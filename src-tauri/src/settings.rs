@@ -166,6 +166,14 @@ impl Default for KeyboardCustomConfig {
     }
 }
 
+fn mug_style(value: &str) -> bool {
+    matches!(value, "auto" | "paw" | "matcha" | "ocean" | "berry" | "cocoa" | "night")
+}
+
+fn mug_color(value: &str) -> bool {
+    value == "auto" || (value.starts_with('#') && value.len() == 7 && value[1..].bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
@@ -184,6 +192,8 @@ pub struct Preferences {
     pub keyboard_custom: KeyboardCustomConfig,
     pub keyboard_neon: bool,
     pub show_mug: bool,
+    pub mug_style: String,
+    pub mug_color: String,
     pub show_note_fab: bool,
     pub show_whiskers: bool,
     pub paw_gloves: String,
@@ -193,6 +203,9 @@ pub struct Preferences {
     pub eye_color: String,
     pub eye_highlight: String,
     pub eye_style: String,
+    // Only present while trying on a hat. Never restore a trial from disk.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub preview_head: Option<bool>,
     pub accessory: String,
     pub accessory_color: String,
     pub neck_accessory: String,
@@ -258,6 +271,8 @@ impl Default for Preferences {
             keyboard_custom: KeyboardCustomConfig::default(),
             keyboard_neon: false,
             show_mug: true,
+            mug_style: "auto".into(),
+            mug_color: "auto".into(),
             show_note_fab: true,
             show_whiskers: true,
             paw_gloves: "auto".into(),
@@ -267,6 +282,7 @@ impl Default for Preferences {
             eye_color: "auto".into(),
             eye_highlight: "sparkle".into(),
             eye_style: "auto".into(),
+            preview_head: None,
             accessory: "crown".into(),
             accessory_color: "auto".into(),
             neck_accessory: "none".into(),
@@ -435,6 +451,7 @@ pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTria
             let col = if t.color_id.is_empty() { "auto" } else { t.color_id.as_str() };
             match slot {
                 "head" => {
+                    out.preview_head = Some(true);
                     out.accessory = id.into();
                     out.accessory_color = col.into();
                 }
@@ -647,13 +664,10 @@ impl SettingsStore {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        let should_flush = LAST_COUNT_FLUSH_MS
-            .fetch_update(
-                std::sync::atomic::Ordering::Relaxed,
-                std::sync::atomic::Ordering::Relaxed,
-                |last| (now_ms.saturating_sub(last) >= 5_000).then_some(now_ms),
-            )
-            .is_ok();
+        use std::sync::atomic::Ordering::Relaxed;
+        let last = LAST_COUNT_FLUSH_MS.load(Relaxed);
+        let should_flush = now_ms.saturating_sub(last) >= 5_000
+            && LAST_COUNT_FLUSH_MS.compare_exchange(last, now_ms, Relaxed, Relaxed).is_ok();
         if should_flush {
             self.flush();
         }
@@ -682,7 +696,10 @@ impl SettingsStore {
             match slot {
                 "head" => self.prefs.accessory = id.into(),
                 "neck" => self.prefs.neck_accessory = id.into(),
-                "desk" => self.prefs.keyboard_style = id.into(),
+                "desk" => {
+                    self.prefs.keyboard_style = id.into();
+                    self.prefs.keyboard_neon = false;
+                }
                 _ => return false,
             }
         }
@@ -780,6 +797,10 @@ impl SettingsStore {
                 .map(|v| self.prefs.key_switch = v.into())
                 .is_some(),
             "showMug" => value.as_bool().map(|v| self.prefs.show_mug = v).is_some(),
+            "mugColor" => value.as_str().filter(|s| mug_color(s))
+                .map(|v| self.prefs.mug_color = v.into()).is_some(),
+            "mugStyle" => value.as_str().filter(|s| mug_style(s))
+                .map(|v| self.prefs.mug_style = v.into()).is_some(),
             "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
             "keyboardNeon" => value.as_bool().map(|v| self.prefs.keyboard_neon = v).is_some(),
             "showWhiskers" => value.as_bool().map(|v| self.prefs.show_whiskers = v).is_some(),
@@ -1257,6 +1278,8 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.eye_style.as_str(), "auto" | "cat" | "ring" | "round" | "slit" | "sleepy" | "star") {
         p.eye_style = d.eye_style;
     }
+    if !mug_color(&p.mug_color) { p.mug_color = d.mug_color; }
+    if !mug_style(&p.mug_style) { p.mug_style = d.mug_style; }
     if !matches!(p.mouse_style.as_str(), "classic" | "cheese" | "ladybug" | "orange" | "bone" | "seed" | "gift") {
         p.mouse_style = d.mouse_style;
     }
@@ -1270,4 +1293,42 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
         p.paw_gloves = d.paw_gloves;
     }
     p
+}
+
+#[cfg(test)]
+mod desktop_style_tests {
+    use super::*;
+    #[test]
+    fn trial_hat_only_overrides_the_temporary_desktop_view() {
+        let base = Preferences::default();
+        let trial = WardrobeTrial { item_key: "head:antler".into(), color_id: "auto".into() };
+        let preview = resolve_wardrobe_preview(&base, Some(&trial));
+        assert_eq!(preview.preview_head, Some(true));
+        assert_eq!(preview.accessory, "antler");
+        assert_eq!(resolve_wardrobe_preview(&base, None), base);
+        assert!(serde_json::to_value(&base).unwrap().get("previewHead").is_none());
+        let copy: Preferences = serde_json::from_value(serde_json::to_value(preview).unwrap()).unwrap();
+        assert_eq!(copy.preview_head, None);
+    }
+
+    #[test]
+    fn old_preferences_and_custom_desk_colors_round_trip() {
+        let mut old: Preferences = serde_json::from_str(r#"{"leftMouse":true,"numpad":true}"#).unwrap();
+        assert_eq!((&old.mug_color[..], &old.mug_style[..]), ("auto", "auto"));
+        assert!(old.left_mouse && old.numpad);
+        old.mug_color = "#Be3284".into();
+        old.mug_style = "night".into();
+        let encoded = serde_json::to_value(&old).unwrap();
+        assert_eq!(encoded["mugColor"], "#Be3284");
+        assert_eq!(encoded["mugStyle"], "night");
+        assert_eq!(old, serde_json::from_value(encoded).unwrap());
+    }
+
+    #[test]
+    fn mug_styles_and_colors_are_limited_to_supported_values() {
+        for style in ["auto","paw","matcha","ocean","berry","cocoa","night"] { assert!(mug_style(style)); }
+        for color in ["auto","#261f12","#fFaa99"] { assert!(mug_color(color)); }
+        for color in ["garbage","123456","#ffee33aa","#中文","#BB-444"] { assert!(!mug_color(color)); }
+        assert!(!mug_style("unknown"));
+    }
 }

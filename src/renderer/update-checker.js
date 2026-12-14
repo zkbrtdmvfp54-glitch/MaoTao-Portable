@@ -1,9 +1,8 @@
-export const UPDATE_FEED_URL = 'https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/version.json';
-// The configured GitHub Pages CNAME currently redirects this URL to HTTP, so retain a direct HTTPS source as fallback.
-export const UPDATE_FEED_HTTPS_FALLBACK_URL = 'https://maotao-desk.top/version.json';
-export const OFFICIAL_SITE_URL = 'https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/';
-// Open the canonical HTTPS host directly to avoid following its current HTTP redirect.
 export const OFFICIAL_SITE_HTTPS_URL = 'https://maotao-desk.top/';
+export const OFFICIAL_SITE_URL = 'https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/';
+// Prefer the canonical HTTPS host. Pages can redirect to HTTP, which fetch must reject.
+export const UPDATE_FEED_URL = OFFICIAL_SITE_HTTPS_URL + 'version.json';
+export const UPDATE_FEED_HTTPS_FALLBACK_URL = OFFICIAL_SITE_URL + 'version.json';
 export const UPDATE_TIMEOUT_MS = 5000;
 export const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 export const AUTO_CHECK_DELAY_MS = 4000;

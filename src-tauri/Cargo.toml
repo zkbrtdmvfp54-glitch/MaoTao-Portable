@@ -1,6 +1,6 @@
 [package]
 name = "maotao-desktop-pet"
-version = "2.1.18"
+version = "2.1.19"
 description = "毛桃桌面宠物"
 authors = ["MAOTAO Desktop Pet <maotao@example.com>"]
 license = "MIT"
@@ -22,6 +22,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
+  "Win32_Graphics_Dwm",
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_LibraryLoader"
@@ -29,6 +30,7 @@ windows-sys = { version = "0.59", features = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rdev = "0.5"
+x11rb = { version = "0.13", default-features = false }
 
 [profile.release]
 codegen-units = 1

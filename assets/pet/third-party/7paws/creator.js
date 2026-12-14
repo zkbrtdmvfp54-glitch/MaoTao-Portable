@@ -90,6 +90,17 @@
   }
   function travel(from,to){if(!from.length)return;to.push(JSON.stringify(d));restore(JSON.parse(from.pop()))}
   const kbd=()=>mode==='keyboard';
+  const deskControls=document.createElement('div');
+  deskControls.id='desk-controls';deskControls.hidden=true;
+  $('#preview').append(deskControls);
+  if(desktop)window.addEventListener('message',e=>{
+    if(e.source!==parent || e.origin!==location.origin || e.data?.type!=='maotao:desk')return;
+    const {numpad,leftMouse,mugStyle,mugColor,work}=e.data;
+    d=D.decode(D.encode({...d,layout:numpad?'104':'65',leftMouse,mugStyle,mugColor}),api.coats);
+    if(work?.kind===mode&&work.data){
+      remember();restore(MaoPlaza.merge(d,work.data,mode,api.coats));notify('已载入账号作品，可撤销回原草稿');
+    }else update(true);
+  });
   const pet=()=>engine.coats.find(c=>c.id===d.coat)?.name||'自定义猫咪';
   const title=()=>kbd()?D.themes[d.theme][0]:pet();
   const paths=[
@@ -114,11 +125,17 @@
   const color=(k,text,v=d[k])=>'<label>'+text+'<input type="color" data-field="'+k+'" value="'+v+'"></label>';
   const action=(v,label,cls='wide')=>button('action',v,label,false,cls);
   const pickColor=()=>color('color','画笔颜色',brush.color)+'<div class="palette">'+['#d47872','#f8c59c','#fff0cd','#8db99e','#7eaedd','#bc99db','#856756','#433b44','#ffffff'].map(c=>button('ink',c,'',c===brush.color).replace('<button','<button aria-label="'+c+'" style="background:'+c+'"')).join('')+'</div>';
+  const mugControls=()=>heading('咖啡杯款式')+
+    choices('mugStyle',Object.fromEntries(Object.entries(window.MaoMugs).map(([k,m])=>[k,m.name])),d.mugStyle,'')+
+    heading('杯身颜色',button('mugColor','auto','恢复原色',d.mugColor==='auto'))+
+    '<div class="palette">'+['#86bfe3','#9ac896','#ee9cae','#e4c7fc','#f7bb64','#c69674','#fcf0d8','#41445b'].map(c=>
+    button('mugColor',c,'',d.mugColor===c).replace('<button','<button aria-label="杯身 '+c+'" style="background:'+c+'"')).join('')+'</div>'+
+    color('mugColor','自选杯色',d.mugColor==='auto'?window.MaoMugs[d.mugStyle].color:d.mugColor);
   function tools(){
     const which=tabs()[tab][0];
     switch(which){
       case '模板':return heading('选择起始风格',action('random','随机灵感',''))+'<div class="options">'+D.themes.map(([name,...colors],i)=>button('theme',i,'<div class="swatches">'+colors.slice(0,4).map(c=>'<i style="background:'+c+'"></i>').join('')+'</div>'+name+'<small>'+({round:'圆形',soft:'圆角',square:'方形'})[colors[4]]+'键帽 · '+['彩色涟漪','蒸汽流光','落樱涟漪','茶叶呼吸','水光涟漪','敲击点亮','霓虹流光','微光呼吸'][i]+'</small>',i===d.theme,'sample')).join('')+'</div>';
-      case '底座':return heading('键盘配列')+choices('layout',{65:'紧凑配列',104:'全尺寸配列'},d.layout,'')+color('shell','底座颜色')+color('accent','边缘与强调键')+heading('键帽轮廓')+choices('shape',{round:'圆形',soft:'软圆角',square:'方形'});
+      case '底座':return heading('键盘底座')+color('shell','底座颜色')+color('accent','边缘与强调键')+heading('键帽轮廓')+choices('shape',{round:'圆形',soft:'软圆角',square:'方形'});
       case '按键':return heading('配色模式')+choices('rainbow',{yes:'彩虹渐变',no:'分区配色'},d.rainbow?'yes':'no')+(!d.rainbow?color('main','字母键')+color('mods','功能键'):'')+color('accent','强调键')+heading('点击模型上的按键')+choices('tool',{one:'单键',row:'整行',drop:'吸色',erase:'擦除'},brush.tool)+pickColor()+action('clearKeys','还原逐键配色');
       case '个性键':return heading('选择图案，点击键帽放置')+choices('icon',{heart:'爱心',star:'星星',paw:'肉垫',erase:'移除'},brush.icon)+color('accent','图案与强调色')+action('clearIcons','移除全部图案');
       case '光效':return heading('试试敲击键盘或模拟打字')+choices('light',{ripple:'扩散涟漪',sweep:'流光扫过',pulse:'柔光呼吸',hit:'按键点亮',off:'关闭'},d.light,'')+(d.light!=='off'?color('shine','灯光颜色')+slider('strength','亮度',0,100):'')+
@@ -144,7 +161,7 @@
         slider('hardness','硬度',0,100,brush.hardness)+slider('opacity','不透明度',1,100,brush.opacity)+
         uv.files()+action('clean','清空全部手绘')+
         '<p>在贴图或左侧小猫身上落笔。拖动空白处转动小猫，抓手可平移画板。对称时两条前腿联动，尾巴单独绘制。导出只包含当前部位的透明笔迹。</p>';
-      case '配饰':return kbd()?heading('底座挂件')+choices('charm',{none:'无',prism:'浮光水晶',coffee:'咖啡甜点',dessert:'樱花甜点',bow:'蝴蝶结',paw:'肉垫',matcha:'茶叶',strawberry:'草莓',fish:'小鱼'},d.charm,''):heading('选择头部配饰')+choices('hat',{none:'无',crown:'小皇冠',headphones:'耳机',...d.species==='cat'?{glasses:'金边圆镜',ribbon:'缎带发结',shades:'墨镜',beret:'贝雷帽',wizard:'魔法帽',sprout:'小芽',halo:'光环',star:'星星',fish:'小鱼'}:{}},d.hat,'');
+      case '配饰':return kbd()?mugControls()+heading('底座挂件')+choices('charm',{none:'无',prism:'浮光水晶',coffee:'咖啡甜点',dessert:'樱花甜点',bow:'蝴蝶结',paw:'肉垫',matcha:'茶叶',strawberry:'草莓',fish:'小鱼'},d.charm,''):heading('选择头部配饰')+choices('hat',{none:'无',crown:'小皇冠',headphones:'耳机',...d.species==='cat'?{glasses:'金边圆镜',ribbon:'缎带发结',shades:'墨镜',beret:'贝雷帽',wizard:'魔法帽',sprout:'小芽',halo:'光环',star:'星星',fish:'小鱼'}:{}},d.hat,'');
     }
   }
   function update(redraw=false){
@@ -157,6 +174,10 @@
     const list=tabs();if(tab>=list.length)tab=0;
     $('#rail').innerHTML=list.map(([name,,i],j)=>button('tab',j,'<svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg>'+name,tab===j)).join('');
     $('#title').textContent=list[tab][1];$('#tools').innerHTML=tools();
+    deskControls.hidden=!kbd();
+    if(kbd())deskControls.innerHTML=choices('layout',{65:'紧凑',104:'全键'},d.layout,'')+
+      choices('leftMouse',{yes:'左手',no:'右手'},d.leftMouse?'yes':'no','')+
+      button('tab',4,'<i style="background:'+(d.mugColor==='auto'?window.MaoMugs[d.mugStyle].color:d.mugColor)+'"></i>咖啡杯',tab===4);
     const painting=list[tab][0]==='手绘';
     stage.classList.toggle('paint',painting);
     document.querySelector('main').classList.toggle('painting',painting);
@@ -164,8 +185,8 @@
   }
   function angle(i){
     view.spin=false;$('#rotate').classList.remove('on');
-    view.yaw=[0,-.785,0,Math.PI/2,Math.PI,0][i];
-    view.pitch=i===5?-1.33:i===2?1.56:kbd()?.58:.28;
+    view.yaw=[0,-.785,0,Math.PI/2,Math.PI,0][i]+(kbd()?Math.PI:0);
+    view.pitch=i===5?-1.33:i===2?1.56:kbd()?.76:.28;
     if(i===5)scale(1.55);
     else if(view.soles)scale(1);
     view.soles=i===5;
@@ -173,14 +194,16 @@
   }
   function scale(z){view.zoom=Math.min(2.5,Math.max(.55,z));$('#percent').textContent=Math.round(view.zoom*100)+'%'}
   function select(m){
-    stopPreview();mode=view.mode=m;tab=0;$('[data-angle="5"]').hidden=kbd();api.wakeUp();angle(0);scale(1);
+    stopPreview();mode=view.mode=m;tab=0;
+    document.body.classList.toggle('editing-keyboard',kbd());
+    api.setOptions({showMouse:kbd(),showMug:kbd()});$('[data-angle="5"]').hidden=kbd();api.wakeUp();angle(0);scale(1);
     document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
     update(true);$('#tools').scrollTop=0;
     if(kbd()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)previewKeys();
   }
   function coat(id){
     const c=apiCoats.find(c=>c.id===id);
-    d.coat=id;if(c){d.fur=c.fur;d.bib=c.chest||'#fffaf0';d.stripe=c.stripe||'#907c6c'}
+    d.studio=null;d.coat=id;if(c){d.fur=c.fur;d.bib=c.chest||'#fffaf0';d.stripe=c.stripe||'#907c6c'}
   }
   function command(v){
     if(v==='custom'){tab=3;return}
@@ -223,7 +246,7 @@
       else{
         d[k]=typeof d[k]==='boolean'?v==='yes':v;
         if(k==='furStyle')d.length='long';
-        if(k==='pattern')d.coat='custom';if(k==='charm')d.ambient=true;if(k==='light')previewKeys();
+        if(k==='pattern'){d.coat='custom';d.studio=null}if(k==='charm')d.ambient=true;if(k==='light')previewKeys();
       }
     }
     update(true);
@@ -277,7 +300,7 @@
     e.target.classList.toggle('on',!!auto);e.target.textContent=auto?'停止打字':'模拟打字';
   };
   window.addEventListener('keydown',e=>{
-    if(pointer||e.repeat||e.target.matches?.('input')||$('dialog').open)return;
+    if(pointer||e.repeat||e.target.matches?.('input,textarea,select,[contenteditable]')||$('dialog[open]'))return;
     if(uv.shortcut(e)){e.preventDefault();return}
     if(e.ctrlKey||e.metaKey){if(e.code==='KeyZ'){e.preventDefault();$(e.shiftKey?'#redo':'#undo').click()}return}
     if(!e.altKey){stopPreview();pressed.add(e.code);sync()}
@@ -361,7 +384,13 @@
   }
   $('#exit').onclick=close;
   $('#apply').textContent=desktop?'应用到桌宠':'应用到首屏 ↗';
-  $('#apply').onclick=()=>{d.boardOnly=kbd();if(store(D.key,D.encode(d)))close()};
+  $('#apply').onclick=()=>{
+    const applied=kbd()?D.withKeyboard(read(D.key,null),d,api.coats):{...d,boardOnly:false,nativeHat:false};
+    if(!store(D.key,D.encode(applied)))return;
+    if(desktop&&kbd())parent.postMessage({type:'maotao:keyboardApplied',layout:d.layout,leftMouse:d.leftMouse,
+      mugStyle:d.mugStyle,mugColor:d.mugColor},location.origin==='null'?'*':location.origin);
+    close();
+  };
   function dialog(name){
     $('#dialogtitle').textContent=name;$('#content').replaceChildren();$('dialog').showModal();
   }
@@ -369,16 +398,44 @@
     const el=document.createElement('button');el.textContent=label;el.onclick=fn;parent.append(el);
   }
   $('#close').onclick=()=>$('dialog').close();
+  function publish(kind=mode,source=d){
+    if(!window.MaoAuth){notify('账号功能尚未就绪，请稍后重试');return}
+    if(loading.size||pointer){notify('请等手绘图案加载完成再发布');return}
+    if($('dialog').open)$('dialog').close();
+    if(source===d&&mode!==kind)select(kind);
+    const data=MaoPlaza.part(source,kind);
+    const name=kind==='keyboard'?D.themes[source.theme][0]:engine.coats.find(c=>c.id===source.coat)?.name||'我的小猫';
+    MaoAuth.openPublish({kind,name,data,onSuccess:()=>notify('已发布，可在「我的发布」查看获赞和下载')});
+  }
+  const bindAccount=()=>MaoAuth.configure({
+    currentKind:()=>mode,publish,
+    load:work=>{
+      const next=MaoPlaza.merge(d,work.data,work.kind,api.coats);
+      remember();select(work.kind);restore(next);notify('已载入作品，可撤销回原草稿');
+    }
+  });
+  if(window.MaoAuth)bindAccount();
+  else window.addEventListener('maotao:auth-ready',bindAccount,{once:true});
+  $('#publish').onclick=()=>publish();
   function shelf(){
     dialog('我的作品');
-    const all=read(library,[]);
-    item('＋ 收藏当前方案',()=>{
+    const all=read(library,[]),label=kbd()?'键盘':'小猫';
+    item('发布当前'+label+'到广场',()=>publish());
+    item('我的发布 · 查看获赞与下载',()=>{
+      if(!window.MaoAuth)return;
+      $('dialog').close();MaoAuth.openWorks(mode);
+    });
+    const sub=document.createElement('p');
+    sub.textContent='本机草稿 · 仅发布选中的'+label+'部分';
+    $('#content').append(sub);
+    item('＋ 保存当前方案到本机',()=>{
       const next=[{name:pet()+' · '+D.themes[d.theme][0],design:D.encode(d)},...all];
       if(store(library,next))shelf();
     });
     all.forEach(({name,design},i)=>{
       const row=document.createElement('div');row.className='row';$('#content').append(row);
       item(name,()=>{remember();restore(D.decode(design,api.coats));$('dialog').close()},row);
+      item('发布'+label,()=>{try{publish(mode,D.decode(design,api.coats))}catch{notify('未能载入这份方案')}},row);
       item('删除',()=>{all.splice(i,1);store(library,all);shelf()},row);
     });
   }

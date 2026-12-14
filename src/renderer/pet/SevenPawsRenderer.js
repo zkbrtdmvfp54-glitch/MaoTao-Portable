@@ -55,16 +55,23 @@ export class SevenPawsRenderer {
   }
 
   setPreferences(preferences) {
-    // A direct appearance edit in the native panel takes precedence over a saved design.
-    // When the saved design is keyboard-only (from Keyboard Workshop), headwear/coat changes coexist.
-    const watchedKeys = this.createdLook?.boardOnly
-      ? ['keyboardStyle', 'numpad', 'keyboardNeon', 'keyboardCustom']
-      : ['coat', 'furLength', 'eyeColor', 'eyeStyle', 'accessory', 'keyboardStyle',
-        'numpad', 'keyboardNeon', 'customCat', 'keyboardCustom'];
-    if (this.createdLook?.active && watchedKeys.some(k =>
-        JSON.stringify(preferences[k]) !== JSON.stringify(this.preferences[k]))) {
-      localStorage.removeItem(window.MaoDesign.key);
-      this.createdLook.clear();
+    const look = this.createdLook;
+    if (look?.active) {
+      const changed = keys => keys.some(key =>
+        JSON.stringify(preferences[key]) !== JSON.stringify(this.preferences[key]));
+      if (changed(['keyboardStyle', 'keyboardNeon', 'keyboardCustom'])) {
+        look.patchDesk({ nativeBoard: true });
+      } else if (changed(['numpad', 'leftMouse', 'mugColor', 'mugStyle'])) {
+        const patch = {};
+        if (changed(['numpad'])) patch.layout = preferences.numpad ? '104' : '65';
+        for (const key of ['leftMouse', 'mugColor', 'mugStyle']) {
+          if (changed([key])) patch[key] = preferences[key];
+        }
+        look.patchDesk(patch);
+      }
+      if (look.active && !look.boardOnly && changed(['coat', 'furLength', 'eyeColor', 'eyeStyle', 'customCat'])) {
+        if (!look.keepKeyboard()) look.clear(true);
+      }
     }
     const nextCoat = preferences.coat || 'maotao';
     const coatChanged = this.initialized && nextCoat !== this.currentCoat;
@@ -79,7 +86,8 @@ export class SevenPawsRenderer {
     this.api.setOptions({
       showKeyboard: !!preferences.keyboard,
       showMouse: !!preferences.keyboard,
-      showMug: preferences.showMug !== false,
+      mugStyle: preferences.mugStyle || 'auto',
+      mugColor: preferences.mugColor || 'auto',
       followKeys: !!preferences.keyboard && !this.standbyMode && !this.privacyMode,
       showKeyLabels: false,
       leftMouse: !!preferences.leftMouse,
@@ -118,6 +126,10 @@ export class SevenPawsRenderer {
       deadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
     });
     this.createdLook?.refresh();
+    // Trial headwear sits on top of the DIY look and disappears on cancel.
+    if (preferences.previewHead && look?.active && !look.boardOnly) {
+      this.api.setOptions({accessory: preferences.accessory, accessoryColor: preferences.accessoryColor || 'auto'});
+    }
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
   }

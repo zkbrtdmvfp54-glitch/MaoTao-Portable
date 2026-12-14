@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://maotao-desk.top https://zkbrtdmvfp54-glitch.github.io; base-uri 'none'; form-action 'none'">
 <title>毛桃桌面宠物</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="pet-scene" aria-hidden="true">
+<div id="pet-scene">
   <canvas id="pet" aria-label="毛桃桌面宠物"></canvas>
   <div class="anger-mark" aria-hidden="true">
     <svg viewBox="0 0 100 100" focusable="false">
@@ -21,7 +21,7 @@
     </svg>
   </div>
   <div id="pet-note-cloud" class="pet-note-cloud" aria-label="待办便签提醒"></div>
-  <button id="pet-note-envelope" class="pet-note-envelope" type="button" title="点击展开或收纳毛桃便签" aria-label="便签信封">
+  <button id="pet-note-envelope" class="pet-note-envelope" type="button" title="便签选项" aria-label="便签选项" aria-controls="pet-note-actions pet-note-cloud" aria-expanded="false">
     <svg viewBox="0 0 44 36" focusable="false" aria-hidden="true">
       <rect x="4" y="8" width="36" height="24" rx="5" fill="#fffaf0" stroke="#2a221b" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M5.5 29.5 L17 19.5 M38.5 29.5 L27 19.5" stroke="#cbbba4" stroke-width="1.8" stroke-linecap="round"/>
@@ -31,6 +31,14 @@
     </svg>
     <span class="env-badge" id="pet-env-badge" hidden>1</span>
   </button>
+  <div id="pet-note-actions" class="pet-note-actions" role="group" aria-label="便签选项" hidden>
+    <button id="pet-note-add" type="button" title="添加便签" aria-label="添加便签">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>添加便签</span>
+    </button>
+    <button id="pet-note-expand" type="button" aria-controls="pet-note-cloud">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-3.5 2.4v-2.5A2 2 0 0 1 2 9.5v-5a2 2 0 0 1 2-2ZM5 6h6M5 8.5h3"/></svg><span>展开气泡</span>
+    </button>
+  </div>
 </div>
 <button id="pet-daydream" class="pet-daydream" type="button" title="点击戳破发呆气泡">☁️ 发呆中…</button>
 <div id="status" role="status"></div>

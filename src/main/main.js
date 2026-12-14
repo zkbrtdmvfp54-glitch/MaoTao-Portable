@@ -14,6 +14,7 @@ const pkg = require('../../package.json');
 const ORIGIN = 'maotao://app';
 const PET_URL = ORIGIN + '/src/renderer/index.html';
 const TRY_URL = ORIGIN + '/src/renderer/typing.html';
+const NOTES_URL = ORIGIN + '/src/renderer/notes.html';
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
 const STUDIO_PREVIEW_URL = ORIGIN + '/src/renderer/studio-preview.html';
 const APP_DIR = path.join(__dirname, '../..');
@@ -54,10 +55,10 @@ function serveLocal(request) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let pet, tray, store, hook, typing, menu, menuWin, quitting = false, wardrobeTrial = null;
+  let pet, tray, store, hook, typing, notes, menu, menuWin, quitting = false, wardrobeTrial = null;
   function effectivePetPrefs() {
     const prefs = wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
-    return { ...prefs, petViewport: pet?.viewport };
+    return { ...prefs, petViewport: pet?.viewport, previewHead: !!wardrobeTrial?.itemKey?.startsWith('head:') };
   }
   const pomodoro = { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0, timer: null };
   function clearPomodoroTimer() {
@@ -214,13 +215,13 @@ if (!app.requestSingleInstanceLock()) {
         stopInput();
         if (store.prefs.focusMode) store.set('focusMode', false);
       }
-      const viewportChanged = (key === 'keyboard' && store.prefs.keyboard !== value) || (key === 'numpad' && store.prefs.numpad !== value);
+      const viewportChanged = ['keyboard', 'numpad', 'companionEnabled', 'showNoteFab'].includes(key) && store.prefs[key] !== value;
       if (viewportChanged && !store.prefs.position) store.set('position', pet.sceneOrigin());
       store.set(key, value);
       if (key === 'focusMinutes') syncPomodoroIdleDuration();
       if (key === 'top') pet.setTopmost(value);
       if (key === 'autoEdgeSnap' && !value) pet.exitEdgePeek();
-      if (key === 'size' || key === 'scale' || key === 'keyboard' || key === 'numpad' || key === 'companionEnabled') pet.place(store.prefs.position ? 'restore' : 'dock');
+      if (key === 'size' || key === 'scale' || viewportChanged) pet.place(store.prefs.position ? 'restore' : 'dock');
       if (key === 'passThroughOpacity') {
         pet.passPreviewUntil = Date.now() + 1800;
         pet.pollMouse();
@@ -368,6 +369,10 @@ if (!app.requestSingleInstanceLock()) {
     } catch {
       // Native input is optional and the desktop interactions keep working.
     }
+    ipcMain.handle('pet:snow-windows', event =>
+      fromWindow(event, pet.win, PET_URL) ? pet.snowWindows() : []);
+    ipcMain.handle('pet:snow-ball', (event, ball) =>
+      fromWindow(event, pet.win, PET_URL) ? pet.snowBall(ball) : null);
     ipcMain.handle('pet:snow-screen', (event, enabled) =>
       fromWindow(event, pet.win, PET_URL) ? pet.snowScreen(enabled === true) : null);
     ipcMain.handle('pet:preferences', event =>
@@ -417,6 +422,23 @@ if (!app.requestSingleInstanceLock()) {
       if (canceled || !filePath) return { ok: false, canceled: true };
       await fs.writeFile(filePath, img.toPNG());
       return { ok: true, filePath };
+    });
+    ipcMain.on('notes:open', event => {
+      if (!fromWindow(event, pet?.win, PET_URL) && !fromWindow(event, menuWin?.win, MENU_URL)) return;
+      menuWin?.hide();
+      if (notes && !notes.isDestroyed()) {
+        if (notes.isMinimized()) notes.restore();
+        notes.show();
+        notes.focus();
+        return;
+      }
+      notes = new BrowserWindow({
+        width: 340, height: 440, minWidth: 300, minHeight: 360,
+        title: '毛桃便签', autoHideMenuBar: true, alwaysOnTop: true, webPreferences: webOptions()
+      });
+      notes.removeMenu();
+      restrictContents(notes);
+      notes.loadURL(NOTES_URL);
     });
     ipcMain.on('menu:close', event => {
       if (fromWindow(event, menuWin?.win, MENU_URL)) {

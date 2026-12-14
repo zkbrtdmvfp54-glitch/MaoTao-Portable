@@ -155,9 +155,8 @@ export class PetRenderer {
     if (!sceneEl) return;
     const sRect = sceneEl.getBoundingClientRect();
     if (sRect.width <= 0 || sRect.height <= 0) return;
-    for (const selector of ['#pet-note-cloud.visible', '#pet-note-envelope.visible', '#pet-daydream.visible']) {
-      const el = document.querySelector(selector);
-      if (!el) continue;
+    const overlays = '#pet-note-cloud.visible .pet-note-tag, #pet-note-envelope.visible, #pet-note-actions:not([hidden]), #pet-daydream.visible';
+    for (const el of document.querySelectorAll(overlays)) {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
       const x0 = Math.max(0, Math.floor(((r.left - sRect.left) / sRect.width) * GRID_WIDTH) - 1);

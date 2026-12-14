@@ -6,6 +6,20 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const pkg = require(path.join(root, 'package.json'));
 
+test('Electron, Tauri, Rust and the two lockfiles identify the same application release', () => {
+  const lock = require('../package-lock.json');
+  const tauri = require('../src-tauri/tauri.conf.json');
+  const cargo = fs.readFileSync(path.join(root, 'src-tauri/Cargo.toml'), 'utf8');
+  const cargoLock = fs.readFileSync(path.join(root, 'src-tauri/Cargo.lock'), 'utf8');
+  const ownPackage = cargoLock.split('[[package]]').find(p => p.includes('name = "' + pkg.name + '"'));
+  const versionOf = text => text?.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+  assert.equal(lock.version, pkg.version, 'package-lock.json');
+  assert.equal(lock.packages[''].version, pkg.version, 'package-lock.json root package');
+  assert.equal(tauri.version, pkg.version, 'Tauri runtime version');
+  assert.equal(versionOf(cargo), pkg.version, 'Cargo.toml');
+  assert.equal(versionOf(ownPackage), pkg.version, 'Cargo.lock application package');
+});
+
 test('builder configuration names all supported desktop packages', () => {
   const build = pkg.build;
   assert.deepEqual(build.win.target.map(item => item.target), ['portable', 'nsis']);
@@ -70,9 +84,27 @@ test('focus headset is a minimal two-part flat model with BackSide outline and a
   assert.match(model, /name: '珊瑚粉'/);
   assert.match(model, /iry = er/);
   assert.match(model, /pupilRx, pupilRy/);
-  const renderer = fs.readFileSync(path.join(root, 'src/renderer/pet/PetRenderer.js'), 'utf8');
-  assert.match(renderer, /digitW = 14, digitH = 24, thick = 3/);
-  assert.match(renderer, /const y = 38/);
+});
+
+test('focus time renders four digits and a colon centered under the keyboard without clipping', async () => {
+  const { PetRenderer } = await import('../src/renderer/pet/PetRenderer.js');
+  const boxes = [];
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, stroke() {}, fill() {}, strokeRect() {},
+    roundRect(x, y, w, h) { boxes.push([x, y, w, h]); },
+    fillRect(x, y, w, h) { boxes.push([x, y, w, h]); }
+  };
+  const state = { focusMode: false, focusRemaining: 25 * 60 };
+  const draw = () => PetRenderer.prototype.drawFocusTimer.call({ state }, ctx);
+  draw();
+  assert.equal(boxes.length, 0);
+  state.focusMode = true;
+  draw();
+  assert.equal(boxes.length, 5 + 5 + 2 + 6 + 6, '25:00 segments');
+  const left = Math.min(...boxes.map(([x]) => x));
+  const right = Math.max(...boxes.map(([x, , w]) => x + w));
+  assert.ok(Math.abs((left + right) / 2 - 210) < 3);
+  assert.ok(boxes.every(([x, y, w, h]) => x >= 0 && x + w <= 420 && y >= 280 && y + h < 340));
 });
 
 test('standby is persistent, visible in the common menu, and disables global key animation gates', () => {

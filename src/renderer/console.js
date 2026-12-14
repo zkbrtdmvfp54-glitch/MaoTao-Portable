@@ -1,4 +1,7 @@
+import { balance, decorate, COATS, coatPortrait } from './desk-ui.js';
+import { bindDesk, isNeonUnlocked } from './console-desk.js';
 import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
+import { MaoAuth } from './auth.js';
 import { createCatStudio } from './cat-studio.js';
 
 const api = window.maotao;
@@ -6,25 +9,57 @@ const $ = id => document.getElementById(id);
 function bindCreator() {
   const dialog = $('creator-window');
   const frame = dialog.querySelector('iframe');
+  let pendingWork;
   const key = 'maotao.applied.v1';
   const reset = $('creator-reset');
-  const sync = () => { reset.hidden = !localStorage.getItem(key); };
-  for (const b of document.querySelectorAll('[data-creator]')) {
-    b.addEventListener('click', () => {
-      frame.src = '../../assets/pet/third-party/7paws/creator.html#' + b.dataset.creator;
-      dialog.showModal();
-    });
+  const sync = () => {
+    reset.hidden = !localStorage.getItem(key);
+    desk.readApplied();
+  };
+  frame.addEventListener('load',()=>{
+    if (!dialog.open || !frame.hasAttribute('src')) return;
+    const {numpad,leftMouse,mugStyle,mugColor}=stateCache?.prefs||{};
+    frame.contentWindow.postMessage({type:'maotao:desk',work:pendingWork,numpad:!!numpad,leftMouse:!!leftMouse,
+      mugStyle:mugStyle||'auto',mugColor:mugColor||'auto'},location.origin==='null'?'*':location.origin);
+  });
+  function openCreator(kind,work) {
+    pendingWork=work;
+    frame.src = '../../assets/pet/third-party/7paws/creator.html#' + kind;
+    if (!dialog.open)dialog.showModal();
   }
+  for (const b of document.querySelectorAll('[data-creator]')) {
+    b.addEventListener('click', () => openCreator(b.dataset.creator));
+  }
+  MaoAuth.configure({
+    create:kind=>openCreator(kind),load:work=>openCreator(work.kind,work),
+    currentKind:()=>document.querySelector('.con-panel.active')?.dataset.panel==='keyboard'?'keyboard':'pet'
+  });
+  $('studio-publish').onclick=()=>MaoAuth.openPublish(catStudio.workForPlaza());
+  $('desk-publish').onclick=()=>{
+    const work=desk.workForPlaza();
+    if(work)MaoAuth.openPublish(work);
+    else openCreator('keyboard');
+  };
   $('creator-close').onclick = () => dialog.close();
   reset.onclick = () => { localStorage.removeItem(key); sync(); };
-  dialog.addEventListener('close', () => { frame.removeAttribute('src'); sync(); });
-  window.addEventListener('message', e => {
-    if (e.source === frame.contentWindow && e.origin === location.origin && e.data === 'maotao:close') dialog.close();
+  dialog.addEventListener('close', () => { pendingWork=null;frame.removeAttribute('src'); sync(); });
+  window.addEventListener('message', async e => {
+    if (e.source !== frame.contentWindow || e.origin !== location.origin || !dialog.open) return;
+    if (e.data === 'maotao:close') { dialog.close(); return; }
+    if (e.data?.type!=='maotao:keyboardApplied') return;
+    const {layout,leftMouse,mugColor,mugStyle}=e.data;
+    if (!['104','65'].includes(layout) || typeof leftMouse!=='boolean' ||
+        !Object.hasOwn(window.MaoMugs,mugStyle) || !/^(auto|#[a-f0-9]{6})$/i.test(mugColor)) return;
+    const fields={numpad:layout==='104',leftMouse,mugColor,mugStyle,showMug:true,keyboard:true};
+    if(stateCache?.prefs.gamepadMode==='gamepad') fields.gamepadMode='keyboard';
+    for(const [key,value] of Object.entries(fields)) {
+      if (stateCache?.prefs[key]!==value) await setPref(key,value);
+    }
+    sync();
   });
   window.addEventListener('storage', e => { if (e.key === key) sync(); });
   sync();
 }
-bindCreator();
 
 const BROWSER_PREVIEW_PREFS = 'maotao-console-preview-prefs-v1';
 
@@ -41,37 +76,20 @@ function createBrowserPreviewState() {
     idleFpsThrottle: true, autoEdgeSnap: true
   };
   return {
-    version: '2.1.12', prefs: { ...defaults, ...prefs },
+    prefs: { ...defaults, ...prefs },
     stats: { keys: 0, clicks: 0 },
     wardrobe: { fish: 0, keyProgress: 0 },
     pomodoro: { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0 }
   };
 }
 
-const COATS = [
-  { id: 'maotao', name: '毛桃', color: '#f3b778' },
-  { id: 'silvertabby', name: '银虎斑', color: '#a8b0b8' },
-  { id: 'solidblack', name: '液态黑猫', color: '#1f1f23' },
-  { id: 'black', name: '奶牛猫', color: '#33363c' },
-  { id: 'orange', name: '橘猫', color: '#e89d4c' },
-  { id: 'bluegrey', name: '英短蓝猫', color: '#7a8796' },
-  { id: 'white', name: '小白猫', color: '#f8f6f0' },
-  { id: 'calico', name: '三花猫', color: '#e69b5c' },
-  { id: 'siamese', name: '暹罗猫', color: '#d8c5ae' },
-  { id: 'ragdoll', name: '布偶猫', color: '#ede7dc' },
-  { id: 'devon', name: '德文卷毛', color: '#c4b8a6' },
-  { id: 'lihua', name: '狸花猫', color: '#8f7d65' },
-  { id: 'goldenshaded', name: '金渐层', color: '#deb068' },
-  { id: 'silvershaded', name: '银渐层', color: '#cfd4d9' },
-  { id: 'mainecoon', name: '缅因猫', color: '#9c7e63' },
-  { id: 'custom', name: '我的捏猫', color: '#f2a7b8' }
-];
 
 const pendingSliders = new Set();
 const percentLabel = value => `${value}%`;
 const pitchLabel = value => value === 0 ? '标准' : `${value > 0 ? '+' : ''}${value}%`;
 
 let stateCache = api ? null : createBrowserPreviewState();
+const desk = bindDesk({api,getState:()=>stateCache,setPref});
 const catStudio = createCatStudio({
   api,
   getPrefs: () => stateCache?.prefs || {},
@@ -119,6 +137,11 @@ function fmtTime(sec) {
 }
 
 function switchTab(tab) {
+  if(tab==='creator-pet'||tab==='creator-keyboard'){
+    document.querySelector('[data-creator="'+tab.slice(8)+'"]').click();
+    return;
+  }
+  if(!Array.from(document.querySelectorAll('.con-panel')).some(el=>el.dataset.panel===tab))return;
   document.querySelectorAll('.con-nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
@@ -126,6 +149,7 @@ function switchTab(tab) {
     panel.classList.toggle('active', panel.dataset.panel === tab);
   });
   catStudio.setActive(tab === 'studio');
+  desk.render();
   $('con-scroll').scrollTop = 0;
 }
 
@@ -133,7 +157,7 @@ function buildCoatGrid() {
   const grid = $('coat-grid');
   grid.innerHTML = COATS.map(c =>
     `<button type="button" class="coat-pill" data-coat="${c.id}">` +
-    `<i style="background:${c.color}"></i><span>${c.name}</span></button>`
+    `${coatPortrait(c)}<span>${c.name}</span></button>`
   ).join('');
   grid.querySelectorAll('.coat-pill').forEach(btn => {
     btn.addEventListener('click', () => setPref('coat', btn.dataset.coat));
@@ -154,7 +178,7 @@ function render(state) {
   const prog = (w.keyProgress || 0) % 100;
   $('stat-progress-text').textContent = `${prog}/100`;
   $('stat-progress-fill').style.width = `${Math.max(4, prog)}%`;
-  $('stat-fish').textContent = String(w.fish ?? 0);
+  balance($('stat-fish'),w.fish);
 
   // Coats
   document.querySelectorAll('#coat-grid .coat-pill').forEach(b => {
@@ -177,19 +201,7 @@ function render(state) {
   document.querySelectorAll('#seg-kb-mat button').forEach(b => {
     b.classList.toggle('active', b.dataset.mat === (p.keyboardMaterial || 'matte'));
   });
-  const activeKbStyle = p.keyboardNeon ? 'neon' : (p.keyboardStyle || 'cream');
-  document.querySelectorAll('#kb-theme-grid .kb-theme-card').forEach(b => {
-    b.classList.toggle('active', b.dataset.kbStyle === activeKbStyle);
-  });
-  document.querySelectorAll('#seg-kb-mat2 button').forEach(b => {
-    b.classList.toggle('active', b.dataset.mat2 === (p.keyboardMaterial || 'matte'));
-  });
-  document.querySelectorAll('#seg-kb-layout2 button').forEach(b => {
-    b.classList.toggle('active', b.dataset.layout2 === (p.keyboardLayout || '65'));
-  });
-  document.querySelectorAll('#seg-kb-hand2 button').forEach(b => {
-    b.classList.toggle('active', String(Boolean(p.leftHandedMouse)) === b.dataset.hand2);
-  });
+  desk.render();
 
   // Face / fur
   document.querySelectorAll('#seg-fur button').forEach(b => b.classList.toggle('active', b.dataset.fur === (p.furLength || 'auto')));
@@ -276,9 +288,8 @@ function bindEvents() {
   // Eco shortcuts
   $('btn-top-fish').addEventListener('click', () => api?.openWardrobe?.());
   $('eco-wardrobe').addEventListener('click', () => api?.openWardrobe?.());
-  $('eco-studio').addEventListener('click', () => switchTab('studio'));
   $('eco-notes').addEventListener('click', () => api?.openNotes?.());
-  $('btn-open-presets').addEventListener('click', () => api?.openWardrobe?.());
+  $('btn-open-presets').addEventListener('click', () => api?.openWardrobe?.('presets'));
 
   // Admin banner
   $('btn-relaunch-admin').addEventListener('click', () => api?.relaunchAsAdmin?.());
@@ -310,37 +321,6 @@ function bindEvents() {
   document.querySelectorAll('#seg-kb-mat button').forEach(b => {
     b.addEventListener('click', () => setPref('keyboardMaterial', b.dataset.mat));
   });
-  document.querySelectorAll('#kb-theme-grid .kb-theme-card').forEach(b => {
-    b.addEventListener('click', () => {
-      const style = b.dataset.kbStyle;
-      if (style === 'neon') {
-        if (!isChromaticKeyboardUnlocked()) {
-          alert('🌈 「万象幻彩键盘」需在「摸鱼钓鱼 → 水族馆炫彩图鉴」集齐 126 种炫彩鱼解锁！');
-          return;
-        }
-        setPref('keyboardNeon', true);
-      } else {
-        setPref('keyboardNeon', false);
-        setPref('keyboardStyle', style);
-      }
-    });
-  });
-  document.querySelectorAll('#seg-kb-mat2 button').forEach(b => {
-    b.addEventListener('click', () => setPref('keyboardMaterial', b.dataset.mat2));
-  });
-  document.querySelectorAll('#seg-kb-layout2 button').forEach(b => {
-    b.addEventListener('click', () => setPref('keyboardLayout', b.dataset.layout2));
-  });
-  document.querySelectorAll('#seg-kb-hand2 button').forEach(b => {
-    b.addEventListener('click', () => setPref('leftHandedMouse', b.dataset.hand2 === 'true'));
-  });
-  document.querySelector('.con-nav-item[data-tab="keyboard"]')?.addEventListener('click', () => {
-    const wf = $('kb-workshop-frame');
-    if (wf && !wf.getAttribute('src')) {
-      wf.src = '../../assets/pet/third-party/7paws/creator.html#keyboard';
-    }
-  });
-
   // Face / fur
   document.querySelectorAll('#seg-fur button').forEach(b => b.addEventListener('click', () => setPref('furLength', b.dataset.fur)));
   document.querySelectorAll('#seg-eye-color button').forEach(b => b.addEventListener('click', () => setPref('eyeColor', b.dataset.eye)));
@@ -349,18 +329,6 @@ function bindEvents() {
   document.querySelectorAll('#seg-gloves button').forEach(b => b.addEventListener('click', () => setPref('pawGloves', b.dataset.glove)));
   $('chk-whiskers').addEventListener('change', e => setPref('showWhiskers', e.target.checked));
   $('chk-mug').addEventListener('change', e => setPref('showMug', e.target.checked));
-  const isNeonUnlocked = () => {
-    try {
-      if (localStorage.getItem('maotao.chromaticKeyboardUnlocked') === '1') return true;
-      const raw = localStorage.getItem('maotao.fishing.v2');
-      if (raw) {
-        const d = JSON.parse(raw);
-        const chroma = (d.discovered || []).filter(k => String(k).endsWith(':chromatic')).length;
-        if (chroma >= 126) return true;
-      }
-    } catch {}
-    return false;
-  };
   $('chk-neon').addEventListener('change', e => {
     if (e.target.checked && !isNeonUnlocked()) {
       e.target.checked = false;
@@ -468,7 +436,7 @@ function bindEvents() {
     renderHk();
   });
   window.addEventListener('keydown', e => {
-    if (!recordingKey) return;
+    if (!recordingKey || document.querySelector('dialog[open]') || e.target.closest?.('input,textarea,select')) return;
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
     e.preventDefault();
     const parts = [];
@@ -689,7 +657,13 @@ function initCursorStudio() {
   }, 130);
 }
 
+decorate();
+bindCreator();
 buildCoatGrid();
+for (const input of document.querySelectorAll('.switch input:not([aria-label])')) {
+  const label=input.closest('.row-toggle')?.querySelector('strong')?.textContent;
+  if(label)input.setAttribute('aria-label',label);
+}
 bindEvents();
 const initialTab = new URLSearchParams(location.search).get('tab');
 if (initialTab) switchTab(initialTab);

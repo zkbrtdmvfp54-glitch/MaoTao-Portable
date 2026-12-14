@@ -5,11 +5,24 @@ const {
   NUMPAD_VIEWPORT,
   CAT_VIEWPORT,
   viewportFor,
+  petViewportFor,
   windowPointToScene,
   scenePointToWindow,
   sceneOriginFromWindow
 } = require('../src/main/viewport.js');
 const { visiblePeekWidth } = require('../src/main/edge-peek.js');
+
+test('Electron reserves room for both directions of lift and the note popover', () => {
+  for (const keyboard of [true, false]) {
+    for (const showNoteFab of [true, false]) {
+      const { x, y, width, height } = petViewportFor({ keyboard, showNoteFab });
+      assert.ok(x <= 90 && x + width >= 330 && y <= 59 && y + height >= 286);
+      if (showNoteFab) assert.ok(y === 0 && x <= 58 && x + width >= 414);
+    }
+  }
+  const duo = petViewportFor({ keyboard: false, showNoteFab: false, companionEnabled: true });
+  assert.ok(duo.x + duo.width >= 352);
+});
 
 test('single-cat and desk viewports trim empty margins while keeping numpad clearance', () => {
   assert.deepEqual(viewportFor(false), CAT_VIEWPORT);

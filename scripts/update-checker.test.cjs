@@ -31,7 +31,7 @@ test('更新检测：没有新版本时不显示红点', async () => {
   assert.equal(result.showDot, false);
 });
 
-test('更新检测：主源发生不安全重定向时改读 HTTPS 官网源', async () => {
+test('更新检测：官网源不可用时尝试 GitHub Pages，两次请求均拒绝跳转', async () => {
   const { createUpdateChecker, UPDATE_FEED_URL, UPDATE_FEED_HTTPS_FALLBACK_URL } = await loadChecker();
   const requested = [];
   const checker = createUpdateChecker({
@@ -126,8 +126,8 @@ test('更新检测：仅通过系统浏览器打开 HTTPS 官网或下载地址'
   assert.equal(await checker.openDownload(), true);
   assert.deepEqual(opened, [OFFICIAL_SITE_HTTPS_URL, OFFICIAL_SITE_HTTPS_URL]);
   assert.equal(OFFICIAL_SITE_URL, 'https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/');
-  assert.equal(UPDATE_FEED_URL, 'https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/version.json');
-  assert.equal(UPDATE_FEED_HTTPS_FALLBACK_URL, 'https://maotao-desk.top/version.json');
+  assert.equal(UPDATE_FEED_URL, 'https://maotao-desk.top/version.json');
+  assert.equal(UPDATE_FEED_HTTPS_FALLBACK_URL, 'https://zkbrtdmvfp54-glitch.github.io/MaoTao-Portable/version.json');
 });
 
 test('更新检测：forceNotice 可越过已忽略版本', async () => {

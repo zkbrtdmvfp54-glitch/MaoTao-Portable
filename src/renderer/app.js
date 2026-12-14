@@ -1,3 +1,4 @@
+import { createNoteEnvelope } from './note-envelope.js';
 import { desktopSnow } from './snow-profile.js';
 import { loadAssets } from './pet/AssetLoader.js';
 import { PetRenderer } from './pet/PetRenderer.js';
@@ -26,6 +27,15 @@ const STROKE_PAD = 6;
 let activePreferences = null;
 let renderer = null;
 let contentBounds = null;
+let petBounds = null;
+// The native window cannot resize during a drag. Reserve the upward travel of
+// the scruff pose, the tilted headwear and the swinging feet before pickup.
+function pickupBounds(rect) {
+  return {
+    left: Math.min(rect.left, 96), top: Math.min(rect.top - 34, 66),
+    right: Math.max(rect.right, 324), bottom: Math.max(rect.bottom, 280)
+  };
+}
 let nativeLayout = null;
 function legacyViewportFor(prefs) {
   if (prefs.petViewport) return prefs.petViewport;
@@ -139,7 +149,15 @@ async function start() {
       api.setHitMask(renderer.silhouette());
     }));
   };
-  let notesExpanded = false;
+  const notes = createNoteEnvelope({
+    openEditor: () => api.openNotes(),
+    onComplete: () => model?.petHappy?.(1400),
+    onLayoutChange() {
+      if (model) refreshMask();
+      else api.setHitMask(renderer.silhouette());
+      scheduleBounds();
+    }
+  });
   const configure = next => {
     const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad || next.coat !== state.prefs.coat || next.furLength !== state.prefs.furLength || next.companionEnabled !== state.prefs.companionEnabled || next.accessory !== state.prefs.accessory || next.neckAccessory !== state.prefs.neckAccessory || next.showMug !== state.prefs.showMug;
     activePreferences = next;
@@ -150,164 +168,7 @@ async function start() {
     scene.dataset.stickerOutline = next.stickerOutline === false ? 'off' : 'on';
     document.documentElement.style.setProperty('--sticker-color', next.stickerOutlineColor || '#EFE9DC');
     snow.configure(Boolean(next.snowEnabled));
-    const syncNoteCloud = (overridePending, overrideTitle) => {
-      const cloud = document.querySelector('#pet-note-cloud');
-      if (!cloud) return;
-      let active = [];
-      try {
-        const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
-        active = Array.isArray(items) ? items.filter(it => it && !it.done && String(it.text || '').trim()) : [];
-      } catch {}
-      const pending = active.length || (typeof overridePending === 'number' ? overridePending : 0);
-      const curPrefs = activePreferences || next;
-      const showEnv = curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
-      const shouldShow = notesExpanded && pending > 0 && showEnv;
-      const wasVisible = cloud.classList.contains('visible');
-      cloud.classList.toggle('visible', shouldShow);
-      const topThree = active.slice(0, 3);
-      if (!topThree.length && pending > 0) {
-        topThree.push({ id: 'fallback', text: overrideTitle || '待办提醒' });
-      }
-      const sig = `${shouldShow}|${pending}|${topThree.map(t => `${t.id}:${t.text}`).join('|')}`;
-      if (cloud.dataset.sig !== sig) {
-        cloud.dataset.sig = sig;
-        cloud.innerHTML = '';
-        topThree.forEach((item, idx) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'pet-note-tag';
-          const text = String(item.text || '').trim() || '待办提醒';
-          // Deterministic playful horizontal/tilt scatter while stacked vertically above head
-          let h = 0;
-          const seed = `${item.id || ''}:${text}:${idx}`;
-          for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) | 0;
-          const dx = ((Math.abs(h) % 21) - 10); // -10px .. +10px
-          const rot = (((Math.abs(h >> 4) % 7) - 3) * 0.8).toFixed(1); // -2.4deg .. +2.4deg
-          btn.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
-          btn.style.animationDelay = `${(idx * 0.45).toFixed(2)}s`;
-          btn.title = `${text}（点击查看毛桃便签）`;
-          const ico = document.createElement('span');
-          ico.className = 'cloud-ico';
-          ico.textContent = '📝';
-          const ttl = document.createElement('span');
-          ttl.className = 'cloud-title';
-          ttl.textContent = text;
-          btn.append(ico, ttl);
-          if (idx === topThree.length - 1 && pending > 3) {
-            const extra = document.createElement('span');
-            extra.className = 'cloud-cnt';
-            extra.textContent = `+${pending - 3}`;
-            btn.appendChild(extra);
-          }
-          let holdTimer = 0;
-          let longPressed = false;
-          const clearHold = () => {
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
-            btn.classList.remove('is-holding');
-          };
-          btn.addEventListener('pointerdown', (ev) => {
-            if (ev.button !== 0) return;
-            ev.stopPropagation();
-            longPressed = false;
-            clearHold();
-            btn.classList.add('is-holding');
-            holdTimer = setTimeout(() => {
-              holdTimer = 0;
-              longPressed = true;
-              btn.classList.remove('is-holding');
-              btn.classList.add('is-done-pop');
-              try {
-                const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
-                if (Array.isArray(items)) {
-                  const nextItems = items.map(it => (it && String(it.id) === String(item.id) ? { ...it, done: true } : it));
-                  localStorage.setItem('maotao_quick_notes_v1', JSON.stringify(nextItems));
-                  const rem = nextItems.filter(it => it && !it.done);
-                  const nextTitle = String(rem[0]?.text || '').trim();
-                  try { new BroadcastChannel('maotao_notes_sync').postMessage({ type: 'notes-updated', pending: rem.length, title: nextTitle }); } catch {}
-                  try { window.__TAURI__?.event?.emit?.('maotao:notes-updated', { pending: rem.length, title: nextTitle }); } catch {}
-                }
-              } catch {}
-              model?.petHappy?.(1400);
-              setTimeout(() => syncNoteCloud(), 220);
-            }, 480);
-          });
-          btn.addEventListener('pointerup', clearHold);
-          btn.addEventListener('pointerleave', clearHold);
-          btn.addEventListener('pointercancel', clearHold);
-          btn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            if (longPressed) { longPressed = false; return; }
-            api.openNotes?.();
-          });
-          cloud.appendChild(btn);
-        });
-      }
-      const envBtn = document.querySelector('#pet-note-envelope');
-      const envBadge = document.querySelector('#pet-env-badge');
-      const wasEnvVisible = envBtn ? envBtn.classList.contains('visible') : false;
-      if (envBtn) {
-        envBtn.classList.toggle('visible', showEnv);
-        envBtn.classList.toggle('is-open', notesExpanded);
-        if (envBadge) {
-          envBadge.hidden = pending <= 0;
-          envBadge.textContent = pending > 9 ? '9+' : String(pending);
-        }
-        if (!envBtn.dataset.bound) {
-          envBtn.dataset.bound = '1';
-          envBtn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            notesExpanded = !notesExpanded;
-            syncNoteCloud();
-            scheduleBounds?.();
-            if (typeof api.toggleNotes === 'function') api.toggleNotes();
-            else api.openNotes?.();
-          });
-          try {
-            window.__TAURI__?.event?.listen?.('maotao:notes-open-state', (ev) => {
-              const open = Boolean(ev.payload);
-              if (notesExpanded !== open) {
-                notesExpanded = open;
-                syncNoteCloud();
-                scheduleBounds?.();
-              } else {
-                envBtn.classList.toggle('is-open', open);
-              }
-            });
-          } catch {}
-        }
-      }
-      if (wasVisible !== shouldShow || wasEnvVisible !== showEnv) {
-        if (model) refreshMask();
-        else api.setHitMask(renderer.silhouette());
-      }
-      if (!cloud.dataset.bound) {
-        cloud.dataset.bound = '1';
-        window.addEventListener('storage', (ev) => {
-          if (!ev.key || ev.key === 'maotao_quick_notes_v1') syncNoteCloud();
-        });
-        if (typeof BroadcastChannel !== 'undefined') {
-          try {
-            const ch = new BroadcastChannel('maotao_notes_sync');
-            ch.addEventListener('message', (ev) => {
-              syncNoteCloud(
-                typeof ev.data?.pending === 'number' ? ev.data.pending : undefined,
-                typeof ev.data?.title === 'string' ? ev.data.title : undefined
-              );
-            });
-          } catch {}
-        }
-        try {
-          window.__TAURI__?.event?.listen?.('maotao:notes-updated', (ev) => {
-            syncNoteCloud(
-              typeof ev.payload?.pending === 'number' ? ev.payload.pending : undefined,
-              typeof ev.payload?.title === 'string' ? ev.payload.title : undefined
-            );
-          });
-        } catch {}
-        setInterval(() => syncNoteCloud(), 1200);
-      }
-    };
-    syncNoteCloud();
+    notes.configure(next);
     const daydream = document.querySelector('#pet-daydream');
     if (daydream && !daydream.dataset.bound) {
       daydream.dataset.bound = '1';
@@ -362,7 +223,7 @@ async function start() {
     const sceneRect = scene.getBoundingClientRect();
     if (sceneRect.width <= 0 || sceneRect.height <= 0) return null;
     let rect = null;
-    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible, .pet-note-envelope.visible')) {
+    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible .pet-note-tag, .pet-note-envelope.visible, .pet-note-actions:not([hidden])')) {
       const box = element.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) continue;
       const next = {
@@ -383,20 +244,22 @@ async function start() {
     if (document.hidden) return;
     const prefs = activePreferences;
     if (!prefs || !renderer || !api.reportViewport || reporting) return;
-    if (state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
-    const epochKey = `${compositionKey(prefs)}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
+    if (state.dragging || state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
+    const epochKey = `${compositionKey(prefs)}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
     if (epochKey !== boundsEpochKey) {
       boundsEpochKey = epochKey;
-      contentBounds = null;
+      petBounds = null;
     }
-    const parts = [measureCanvasBounds(), measureOverlayBounds()];
+    const silhouette = measureCanvasBounds();
+    if (silhouette) petBounds = petBounds ? unionRect(petBounds, silhouette) : silhouette;
+    // Transient notes must not enlarge the pet window after they are closed.
+    const parts = [model && petBounds ? pickupBounds(petBounds) : petBounds, measureOverlayBounds()];
     if (state.focusMode) {
       parts.push({ left: 170, top: 288, right: 250, bottom: 316 });
     }
     const validParts = parts.filter(Boolean);
     if (!validParts.length) return;
-    const measured = validParts.reduce(unionRect);
-    contentBounds = contentBounds ? unionRect(contentBounds, measured) : measured;
+    contentBounds = validParts.reduce(unionRect);
     applyViewport(prefs);
     const next = desiredViewport(prefs);
     const key = compositionKey(prefs);
@@ -412,9 +275,12 @@ async function start() {
       if (!applied) lastReported = '';
     }).finally(() => { reporting = false; });
   };
+  const boundsTimers = [];
   function scheduleBounds() {
+    for (const timer of boundsTimers) clearTimeout(timer);
+    boundsTimers.length = 0;
     for (const delay of [0, 350, 1200, 2600]) {
-      setTimeout(() => refreshBounds(delay === 0), delay);
+      boundsTimers.push(setTimeout(() => refreshBounds(delay === 0), delay));
     }
   }
   setInterval(() => refreshBounds(), 2000);
@@ -428,7 +294,8 @@ async function start() {
     }
   });
   new InteractionController(canvas, renderer, state, api);
-  api.onEdgePeek?.(() => {
+  api.onEdgePeek?.(side => {
+    notes.tuck(side);
     refreshMask();
     setTimeout(() => {
       if (model) {

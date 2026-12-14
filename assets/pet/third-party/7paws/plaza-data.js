@@ -51,12 +51,15 @@
     }))
   };
   // Only copy the part displayed on the selected square, including after import.
-  const keys=new Set(['layout','strength',...Object.keys(D.theme(0))]);
+  const keys=new Set(D.keyboardFields);
   function part(data,type){
-    return Object.fromEntries(Object.keys(D.defaults()).filter(k=>keys.has(k)===(type==='keyboard')).map(k=>[k,data[k]]));
+    return Object.fromEntries(Object.keys(D.defaults()).filter(k=>k!=='boardOnly' && k!=='nativeBoard' && (k!=='studio'||data.coat==='custom'&&data.studio) && keys.has(k)===(type==='keyboard')).map(k=>[k,data[k]]));
   }
   function merge(base,data,type,coats){
-    return D.decode(D.encode({...base,...part(data,type)}),coats);
+    const next={...base,...part(data,type),boardOnly:type==='keyboard' && base.boardOnly===true};
+    if(type==='pet'){next.studio=data.studio||null;next.nativeHat=false}
+    else next.nativeBoard=false;
+    return D.decode(D.encode(next),coats);
   }
   window.MaoPlaza={items,catStyles,capStyles,part,merge};
 })();

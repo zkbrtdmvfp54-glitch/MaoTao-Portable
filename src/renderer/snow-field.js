@@ -1,0 +1,238 @@
+// Snow depths are measured in display CSS pixels, independent of native DPI.
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const STEP = 5;
+export const HOLD_MS = 320;
+
+// Frames arrive in front-to-back order. Split lower ledges where another
+// window covers them. A maximised window can occlude without collecting snow.
+export function visibleLedges(frames, width, floor) {
+  const front = [], lines = [];
+  for (const rect of frames) {
+    if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite)) continue;
+    const [x, y, r, b] = rect;
+    if (r <= 0 || b <= 0 || x >= width || y >= floor || r <= x || b <= y) continue;
+    let spans = [[Math.max(0, x), Math.min(width, r)]];
+    if (y > 4 && y < floor - 6) {
+      for (const [left, top, right, bottom] of front) {
+        if (top > y || bottom <= y - 3) continue;
+        const next = [];
+        for (const [a, z] of spans) {
+          if (a < left) next.push([a, Math.min(z, left)]);
+          if (z > right) next.push([Math.max(a, right), z]);
+        }
+        spans = next;
+        if (!spans.length) break;
+      }
+      for (const [a, z] of spans) if (z - a >= 26) lines.push([a + 2, z - 2, y]);
+    }
+    front.push(rect);
+    if (front.length >= 96 || lines.length >= 56) break;
+  }
+  return [[0, width, floor], ...lines];
+}
+
+function bank(left, right, top, floor, old) {
+  const n = Math.max(2, Math.ceil((right - left) / STEP));
+  const step = (right - left) / n;
+  const depth = new Float32Array(n);
+  for (let i = 0; old && i < n; i++) {
+    // Keep overlapping portions when another window covers part of an edge.
+    const at = Math.abs(old.width - (right - left)) <= 3
+      ? i : Math.floor((left + (i + .5) * step - old.left) / old.step);
+    depth[i] = old.depth[at] || 0;
+  }
+  return { left, right, top, width:right - left, floor, depth, step };
+}
+
+function deposit(row, at, amount, limit) {
+  const n = row.length;
+  for (let i = Math.max(0, at - 3); i <= Math.min(n - 1, at + 3); i++) {
+    const distance = Math.abs(i - at);
+    row[i] = Math.min(limit, row[i] + amount * (1 - distance / 4));
+  }
+}
+
+export class SnowField {
+  constructor({ shake, random = Math.random, reduced = false } = {}) {
+    this.random = random;
+    this.shake = shake;
+    this.reduced = reduced;
+    this.rows = [];
+    this.head = { surface:[], depth:[], age:0 };
+    this.fragments = [];
+    this.ball = null;
+    this.cursor = null;
+    this.nextShake = 0;
+  }
+
+  setWindows(frames, width, floor) {
+    const old = this.rows;
+    const changed = visibleLedges(frames, width, floor);
+    this.rows = changed.map(([left,right,y], i) => {
+      const prev = i === 0 ? old[0] : old.find(row => !row.floor &&
+        ((Math.abs(row.top - y) < 2 && left < row.right && right > row.left) ||
+         (Math.abs(row.width - (right - left)) < 3 && Math.abs(row.left - left) + Math.abs(row.top - y) < 240)));
+      return bank(left, right, y, i === 0, prev);
+    });
+    const b = this.ball;
+    if (b?.phase === 'ready' && b.row) {
+      const row = this.rows.find(r => r.left <= b.x && b.x <= r.right && Math.abs(r.top - b.row.top) < 3);
+      if (row) b.row = row;
+      else { b.phase = 'flying'; b.vx = 0; b.vy = 0; }
+    }
+  }
+
+  setHead(bounds, roof) {
+    const [x,y,w,h] = bounds;
+    const first = roof.findIndex(Number.isFinite);
+    if (first < 0) { this.head = { surface:[], depth:[], age:0 }; return; }
+    let end = roof.length;
+    while (!Number.isFinite(roof[end - 1])) end--;
+    const n = end - first;
+    const previous = this.head;
+    const depth = new Float32Array(n);
+    const surface = [];
+    for (let i = 0; i < n; i++) {
+      const z = roof[first + i];
+      surface.push(Number.isFinite(z) ? y + z * h : null);
+      if (surface[i] !== null) depth[i] = previous.depth[Math.floor((i + .5) / n * previous.depth.length)] || 0;
+    }
+    this.head = {left:x + w * first / roof.length, step:w / roof.length, surface, depth, age:previous.age};
+  }
+
+  hit(x, before, after, size) {
+    const h = this.head;
+    const bin = Math.floor((x - h.left) / h.step);
+    if (h.surface[bin] != null) {
+      const y = h.surface[bin] - h.depth[bin];
+      if (before <= y && after >= y) {
+        deposit(h.depth, bin, size * .67, 9);
+        return true;
+      }
+    }
+    for (const row of this.rows) {
+      if (x < row.left || x >= row.right || before > row.top || after < row.top - 13) continue;
+      const at = Math.floor((x - row.left) / row.step);
+      const y = row.top - row.depth[at];
+      if (before <= y && after >= y) {
+        deposit(row.depth, at, .48 * size, row.floor ? 12 : 8);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  pointer(x, y, now) {
+    const prev = this.cursor;
+    this.cursor = {x, y, now};
+    const b = this.ball;
+    if (b?.phase === 'held') {
+      if (now - b.down >= HOLD_MS) this.aim(x, y, now);
+      return;
+    }
+    if ((b && b.phase !== 'ready') || !prev || now - prev.now > 420) return;
+    const dx = x - prev.x;
+    if (Math.abs(dx) < 1.6 || Math.abs(dx) > 165 || Math.abs(dx) < Math.abs(y - prev.y) * .8) return;
+    // The ball and its small input window stay above the title bar / taskbar.
+    const row = this.rows.find(r => x > r.left && x < r.right && y <= r.top && y >= r.top - 17 && Math.abs(prev.y - r.top + 4) < 21);
+    if (!row || row.top < 14) return;
+    const rolling = b && row === b.row && Math.abs(b.x - prev.x) <= b.r + 20;
+    const lo = Math.max(0, Math.floor((Math.min(prev.x,x) - row.left - 5) / row.step));
+    const hi = Math.min(row.depth.length - 1, Math.floor((Math.max(prev.x,x) - row.left + 5) / row.step));
+    let picked = 0;
+    for (let i = lo; i <= hi; i++) picked += row.depth[i] * row.step;
+    if (!rolling && picked < 8) return;
+    // Start a fresh roll immediately on another ledge instead of locking it for 16 s.
+    if (b && !rolling) this.burst(b.x,b.y,8,56);
+    for (let i = lo; i <= hi; i++) row.depth[i] *= .07;
+    const r = Math.min(21, row.width/2, row.top/2, Math.sqrt((rolling ? b.r ** 2 : 42) + picked * .28));
+    const cx = clamp(x, row.left + r, row.right - r);
+    this.ball = {x:cx, y:row.top - r, r, row, phase:'ready', age:0, turn:(rolling ? b.turn : 0) + dx / r};
+  }
+
+  press(now) {
+    const b = this.ball;
+    if (!b || b.phase !== 'ready') return;
+    Object.assign(b, { phase:'held', down:now, homeX:b.x, homeY:b.y, vx:0, vy:0, moved:now });
+  }
+
+  aim(x, y, now) {
+    const b = this.ball;
+    const dt = Math.max(.012, (now - b.moved) / 1000);
+    b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt;
+    b.x = x; b.y = y; b.moved = now;
+  }
+
+  release(now, cancel = false) {
+    const b = this.ball;
+    if (b?.phase !== 'held') return;
+    if (cancel || now - b.down < HOLD_MS) {
+      Object.assign(b, {x:b.homeX, y:b.homeY, phase:'ready', age:0});
+      return;
+    }
+    const recent = now - b.moved < 115;
+    const dx = b.x - b.homeX, dy = b.y - b.homeY;
+    b.vx = clamp(dx*2.6 + (recent ? b.vx*.46 : 0), -950, 950);
+    b.vy = clamp(dy*2.7 + (recent ? b.vy*.44 : 0) - 335, -1000, -160);
+    if (Math.abs(b.vx) < 35) b.vx = Math.cos(b.turn) * 145;
+    b.phase = 'flying'; b.age = 0;
+  }
+
+  burst(x, y, n, power) {
+    for (let i=0; i<n && this.fragments.length<110; i++) {
+      this.fragments.push({x,y,vx:(this.random()-.5)*power*2.6,vy:-(.1+this.random())*power,
+        age:0,life:.42+this.random()*.66,r:1+this.random()*2.4});
+    }
+  }
+
+  update(dt, now, width, height) {
+    const h = this.head;
+    if (h.depth.length) {
+      h.age += dt;
+      let snow = 0, count = 0;
+      for (let i=0; i<h.depth.length; i++) {
+        if (h.surface[i] == null) continue;
+        // Fine powder fills the gaps between visible flakes.
+        h.depth[i] = Math.min(9, h.depth[i] + dt * (.29 + .09 * Math.sin(i * .59)));
+        snow += h.depth[i]; count++;
+      }
+      if (!this.releaseAt && h.age > 8 && snow > count * 4.7 && now >= this.nextShake) {
+        this.shake?.();
+        this.nextShake = now + 9500;
+        this.releaseAt = now + 145;
+      }
+      if (this.releaseAt && now >= this.releaseAt) {
+        for (let i=0; i<h.depth.length; i += Math.max(1,Math.ceil(h.depth.length / 34))) {
+          if (h.surface[i] != null) this.burst(h.left + i*h.step, h.surface[i] - h.depth[i], 1, this.reduced ? 56 : 140);
+        }
+        h.depth.fill(0); h.age = 0; this.releaseAt = 0;
+      }
+    }
+    for (const row of this.rows) {
+      const max = row.floor ? 12 : 8;
+      for (let i=0;i<row.depth.length;i++) {
+        row.depth[i] = Math.min(max, row.depth[i] + dt * (.54 + .12 * Math.cos(i*.29 + row.left) + .09 * Math.sin(i*.77 + row.top) + .06 * Math.sin(i*1.79)));
+      }
+    }
+    for (let i=this.fragments.length-1;i>=0;i--) {
+      const f=this.fragments[i];
+      f.age+=dt; f.vy+=440*dt; f.x+=f.vx*dt; f.y+=f.vy*dt;
+      if (f.age>=f.life || f.y>height+5) this.fragments.splice(i,1);
+    }
+    const b=this.ball;
+    if (!b) return;
+    b.age+=dt;
+    if (b.phase==='held' && now-b.down>14000) this.release(now,true);
+    if (b.phase==='ready' && b.age>16) { this.burst(b.x,b.y,8,56); this.ball=null; }
+    if (b.phase!=='flying') return;
+    const y=b.y;
+    b.vy+=830*dt;
+    b.x+=b.vx*dt; b.y+=b.vy*dt; b.turn+=b.vx*dt/b.r;
+    if (b.x<b.r || b.x>width-b.r) { b.x=clamp(b.x,b.r,width-b.r); b.vx*=-.64; }
+    if (b.y<b.r) { b.y=b.r; b.vy=Math.abs(b.vy)*.42; }
+    if ((b.vy>0 && this.hit(b.x,y+b.r,b.y+b.r,b.r)) || b.y+b.r>=height || b.age>4) {
+      this.burst(b.x,b.y,Math.ceil(b.r*1.8),175);
+      this.ball=null;
+    }
+  }
+}

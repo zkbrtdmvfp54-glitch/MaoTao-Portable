@@ -3,6 +3,7 @@
 mod cursor_skin;
 mod input_hook;
 mod settings;
+mod snow;
 mod tray;
 
 use serde::{Deserialize, Serialize};
@@ -30,18 +31,7 @@ const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
 const MENU_W: f64 = 316.0;
-const MENU_H: f64 = 718.0;
-
-#[allow(dead_code)]
-fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {
-    if !keyboard_visible {
-        (150.0, 20.0, 124.0, 262.0)
-    } else if numpad {
-        (20.0, 18.0, 380.0, 294.0)
-    } else {
-        (40.0, 18.0, 340.0, 294.0)
-    }
-}
+const MENU_H: f64 = 656.0;
 
 static REPORTED_VIEWPORT: Mutex<Option<(String, (f64, f64, f64, f64))>> = Mutex::new(None);
 
@@ -131,7 +121,6 @@ struct InnerState {
     edge_peek: Option<EdgePeek>,
     edge_peek_press_held: bool,
     menu_drag: Option<MenuDrag>,
-    menu_positioned: bool,
     studio_preview_payload: Value,
     studio_preview_hide_fur: bool,
     last_cursor: Option<(f64, f64)>,
@@ -436,7 +425,7 @@ fn monitor_work_area_at(win: &WebviewWindow, cursor_x: f64, cursor_y: f64) -> (i
 
 #[cfg(test)]
 mod monitor_tests {
-    use super::{pet_viewport, rect_overlap_area, scaled_peek_visible_width, work_area_distance_squared};
+    use super::{base_viewport_for, rect_overlap_area, scaled_peek_visible_width, work_area_distance_squared, Preferences};
 
     #[test]
     fn cursor_prefers_the_portrait_display_and_supports_negative_coordinates() {
@@ -453,14 +442,32 @@ mod monitor_tests {
 
     #[test]
     fn tucked_width_tracks_window_scale_and_stays_clamped() {
-        let full = pet_viewport(true, false);
+        // The two head clipping planes stay 12 scene units apart at any scale.
+        for (keyboard, numpad, companion_enabled) in [
+            (true, false, false), (true, true, false), (false, false, false), (false, false, true),
+        ] {
+            let viewport = base_viewport_for(&Preferences {
+                keyboard, numpad, companion_enabled, ..Preferences::default()
+            });
+            for width in [174, 620, 930] {
+                let scale = width as f64 / viewport.2;
+                let right = scaled_peek_visible_width(width, "right", viewport) as f64;
+                let left = scaled_peek_visible_width(width, "left", viewport) as f64;
+                assert!(((216.0 - viewport.0) * scale - right).abs() <= 0.50001);
+                assert!(((viewport.0 + viewport.2 - 204.0) * scale - left).abs() <= 0.50001);
+            }
+        }
+        // Legacy viewports and reported bounds extending to only one side of the head.
+        let full = (10.0, 38.0, 400.0, 260.0);
+        let pet = (126.0, 38.0, 174.0, 228.0);
         assert_eq!(scaled_peek_visible_width(620, "right", full), 319);
         assert_eq!(scaled_peek_visible_width(620, "left", full), 319);
         assert_eq!(scaled_peek_visible_width(930, "right", full), 479);
-        let numpad = pet_viewport(true, true);
-        assert_eq!(scaled_peek_visible_width(620, "right", numpad), 319);
-        assert_eq!(scaled_peek_visible_width(174, "right", pet_viewport(false, false)), 90);
-        assert_eq!(scaled_peek_visible_width(174, "left", pet_viewport(false, false)), 96);
+        assert_eq!(scaled_peek_visible_width(174, "right", pet), 90);
+        assert_eq!(scaled_peek_visible_width(174, "left", pet), 96);
+        assert_eq!(scaled_peek_visible_width(250, "right", (220.0, 0.0, 98.0, 200.0)), 3);
+        assert_eq!(scaled_peek_visible_width(25, "right", (220.0, 0.0, 98.0, 200.0)), 1);
+        assert_eq!(scaled_peek_visible_width(250, "left", (220.0, 0.0, 98.0, 200.0)), 250);
     }
 
     #[test]
@@ -830,6 +837,7 @@ fn show_pet(app: &AppHandle) {
 
 fn hide_pet(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("snow") { let _ = win.hide(); }
+    if let Some(win) = app.get_webview_window("snowball") { let _ = win.hide(); }
     restore_edge_peek(app);
     if let Some(win) = app.get_webview_window("pet") {
         let _ = win.hide();
@@ -893,8 +901,12 @@ fn position_menu_near_cursor(app: &AppHandle, win: &WebviewWindow) {
         .unwrap_or(PhysicalPosition::new(600.0, 400.0));
     let (wx, wy, ww, wh, dpr) = monitor_work_area(win, "current", None);
     let mw = (MENU_W * dpr).round() as i32;
-    let mh = (MENU_H * dpr).round() as i32;
     let pad = (8.0 * dpr).round() as i32;
+    let mh = ((MENU_H * dpr).round() as i32).min((wh - 2 * pad).max(1));
+    let size = tauri::PhysicalSize::new(mw as u32, mh as u32);
+    if win.inner_size().ok() != Some(size) {
+        let _ = win.set_size(size);
+    }
     let mut x = (cursor.x - mw as f64 * 0.5).round() as i32;
     let mut y = (cursor.y - mh as f64 + 30.0 * dpr).round() as i32;
     if y < wy + pad {
@@ -1269,6 +1281,7 @@ fn run_command(
         }
         "typing" => open_typing_window(app),
         "quit" => {
+            if let Some(win) = app.get_webview_window("snowball") { let _ = win.destroy(); }
             if let Some(snow) = app.get_webview_window("snow") {
                 let _ = snow.destroy();
             }
@@ -1318,14 +1331,16 @@ fn pet_get_preferences(app: AppHandle) -> Preferences {
 // This command is async because creating a WebView2 window in a synchronous
 // command can deadlock the Windows event loop.
 #[tauri::command]
-async fn pet_snow_screen(app: AppHandle, window: WebviewWindow, enabled: bool) -> Result<Option<[f64; 4]>, String> {
+async fn pet_snow_screen(app: AppHandle, window: WebviewWindow, enabled: bool) -> Result<Option<Value>, String> {
     if window.label() != "pet" { return Err("Unexpected window".into()); }
     let existing = app.get_webview_window("snow");
     if !enabled {
+        if let Some(win) = app.get_webview_window("snowball") { let _ = win.destroy(); }
         if let Some(snow) = existing { snow.destroy().map_err(|e| e.to_string())?; }
         return Ok(None);
     }
     if !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+        if let Some(win) = app.get_webview_window("snowball") { let _ = win.hide(); }
         if let Some(snow) = existing { let _ = snow.hide(); }
         return Ok(None);
     }
@@ -1357,8 +1372,14 @@ async fn pet_snow_screen(app: AppHandle, window: WebviewWindow, enabled: bool) -
     let pos = window.inner_position().map_err(|e| e.to_string())?;
     let pet = window.inner_size().map_err(|e| e.to_string())?;
     let dpr = monitor.scale_factor();
-    Ok(Some([(pos.x - origin.x) as f64 / dpr, (pos.y - origin.y) as f64 / dpr,
-        pet.width as f64 / dpr, pet.height as f64 / dpr]))
+    let work = monitor.work_area();
+    let floor = (work.position.y - origin.y) as f64 + work.size.height as f64;
+    Ok(Some(serde_json::json!({
+        "bounds": [(pos.x - origin.x) as f64 / dpr, (pos.y - origin.y) as f64 / dpr,
+                   pet.width as f64 / dpr, pet.height as f64 / dpr],
+        "origin": [origin.x, origin.y], "scale": dpr,
+        "floor": floor.min(size.height as f64) / dpr
+    })))
 }
 
 #[tauri::command]
@@ -1781,7 +1802,9 @@ async fn open_console_window(app: AppHandle, tab: Option<String>) {
 }
 
 #[tauri::command]
-async fn open_wardrobe_window(app: AppHandle) {
+async fn open_wardrobe_window(app: AppHandle, target: Option<String>) {
+    let target = target.filter(|key| key == "presets" || key == "mug"
+        || key.starts_with("desk:") && wardrobe_price(key).is_some());
     if let Some(menu) = app.get_webview_window("menu") {
         let _ = menu.hide();
     }
@@ -1789,13 +1812,21 @@ async fn open_wardrobe_window(app: AppHandle) {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+        if let Some(target) = target {
+            let _ = app.emit_to("wardrobe", "wardrobe:target", target);
+        }
         push_menu_state(&app);
         return;
+    }
+    let mut url = "/src/renderer/wardrobe.html".to_string();
+    if let Some(target) = target {
+        url.push_str("?target=");
+        url.push_str(&target);
     }
     if let Ok(win) = WebviewWindowBuilder::new(
         &app,
         "wardrobe",
-        WebviewUrl::App("/src/renderer/wardrobe.html".into()),
+        WebviewUrl::App(url.into()),
     )
     .title("毛桃 · 小鱼干衣柜")
     .inner_size(900.0, 640.0)
@@ -1819,7 +1850,7 @@ async fn open_notes_window(app: AppHandle) {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
-        let _ = app.emit_to("pet", "maotao:notes-open-state", true);
+        let _ = win.emit("maotao:notes-focus", ());
         push_menu_state(&app);
         return;
     }
@@ -1837,28 +1868,9 @@ async fn open_notes_window(app: AppHandle) {
     .center()
     .build()
     {
-        let ev_app = app.clone();
-        win.on_window_event(move |event| {
-            if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
-                let _ = ev_app.emit_to("pet", "maotao:notes-open-state", false);
-            }
-        });
         let _ = win.set_focus();
-        let _ = app.emit_to("pet", "maotao:notes-open-state", true);
         push_menu_state(&app);
     }
-}
-
-#[tauri::command]
-async fn toggle_notes_window(app: AppHandle) {
-    if let Some(win) = app.get_webview_window("notes") {
-        if win.is_visible().unwrap_or(false) {
-            let _ = win.hide();
-            let _ = app.emit_to("pet", "maotao:notes-open-state", false);
-            return;
-        }
-    }
-    open_notes_window(app).await;
 }
 
 #[tauri::command]
@@ -2185,7 +2197,7 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
             }
             "openWardrobe" => {
                 let h = app.clone();
-                tauri::async_runtime::spawn(async move { open_wardrobe_window(h).await; });
+                tauri::async_runtime::spawn(async move { open_wardrobe_window(h, None).await; });
             }
             "openNotes" => {
                 let h = app.clone();
@@ -2425,6 +2437,8 @@ fn main() {
             pet_get_preferences,
             pet_get_layout,
             pet_snow_screen,
+            snow::pet_snow_windows,
+            snow::pet_snow_ball,
             pet_set_mask,
             pet_report_viewport,
             pet_drag_start,
@@ -2447,7 +2461,6 @@ fn main() {
             open_console_window,
             open_wardrobe_window,
             open_notes_window,
-            toggle_notes_window,
             open_fishing_window,
             studio_preview_open,
             studio_preview_close,
@@ -2490,7 +2503,6 @@ fn main() {
                 edge_peek: None,
                 edge_peek_press_held: false,
                 menu_drag: None,
-                menu_positioned: false,
                 studio_preview_payload: Value::Null,
                 studio_preview_hide_fur: false,
                 last_cursor: None,

@@ -153,3 +153,52 @@ h3{margin:11px 0 8px}
   #uv .uv-pills button{padding-inline:3px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+#desk-controls:not([hidden]){position:absolute;top:55px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:12px}
+#desk-controls .options,#desk-controls>button{padding:3px;border:1px solid #dfd6c8;border-radius:12px;display:flex;gap:2px;background:#fffcf6ec;box-shadow:0 4px 14px #4829080a}
+#desk-controls button{border:0;box-shadow:none;background:transparent;border-radius:9px;padding:6px 11px;font-size:12px}
+#desk-controls>button{padding:9px 12px;align-items:center;gap:5px}
+#desk-controls i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px #4029091f}
+#desk-controls button.on{background:#211e1b;color:#fffbf5}
+#desk-controls button:hover:not(.on){background:#f3e8d6}
+@media(max-width:820px){
+ #desk-controls:not([hidden]){top:37px;gap:4px}
+ #desk-controls button{padding:4px 9px;font-size:11px}
+ #desk-controls>button{padding:7px 9px}
+ .editing-keyboard #stage{inset:66px 0 44px;height:auto!important}
+ .editing-keyboard main{grid-template-rows:46% auto minmax(0,1fr)}
+ .editing-keyboard #tools{scroll-padding-block:12px}
+ .editing-keyboard #dock{max-width:98%;width:max-content}
+}
+@media(min-width:500px) and (max-width:820px){
+ .editing-keyboard main{grid-template-rows:49% auto minmax(0,1fr)}
+ .editing-keyboard #tools .options:not(.mini){grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:395px){.editing-keyboard [data-angle="1"]{display:none} #desk-controls button{padding-inline:7px}}
+
+#publish{border:1px solid #e2c69d;color:#8f4d1c;background:#fff3df;padding-inline:15px}
+#publish:hover{background:#ffe6c1}
+#content p{font-size:12px;margin:12px 0 0;color:#746b60}
+#content .row>button:first-child{min-width:0;flex:1;text-overflow:ellipsis}
+#content .row>button:not(:first-child){flex:none;padding-inline:7px}
+@media(max-width:990px){
+ header{gap:4px;padding-inline:10px}
+ header button,header nav button{padding-inline:8px}
+ #exit b{display:none}
+ header .mt-auth-name:not(:only-child){display:none}
+ header .mt-auth-btn.is-signed-in{padding:4px}
+}
+@media(max-width:590px){
+ header{display:grid;grid-template-columns:auto 1fr auto auto;gap:5px 8px;padding:6px 10px}
+ header>.space{display:none}
+ header nav{justify-self:start}
+ header #exit{grid-column:1;grid-row:1}
+ header [data-auth-slot]{grid-column:3;grid-row:1;justify-self:end}
+ header #apply{grid-column:4;grid-row:1;justify-content:center}
+ header #plaza{grid-column:1/3;grid-row:2}
+ header #plaza[hidden]+#library{grid-column:1/3}
+ header #library{grid-column:3;grid-row:2}
+ header #files{grid-column:4;grid-row:2;justify-content:center}
+ header #publish{grid-column:2;grid-row:2;justify-self:end;padding:5px 12px}
+ header button#library,header button#plaza{justify-self:start;padding:5px 3px}
+ header #apply{padding-block:6px}
+}

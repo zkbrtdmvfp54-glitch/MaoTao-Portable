@@ -1,7 +1,7 @@
 const path = require('node:path');
 const { BrowserWindow, screen } = require('electron');
 const { edgeSide, peekBounds, interpolateBounds, visiblePeekWidth } = require('./edge-peek');
-const { SCENE_WIDTH, SCENE_HEIGHT, KEYBOARD_WINDOW_SCALE, viewportFor, windowPointToScene, scenePointToWindow, sceneOriginFromWindow } = require('./viewport');
+const { SCENE_WIDTH, SCENE_HEIGHT, KEYBOARD_WINDOW_SCALE, viewportFor, petViewportFor, windowPointToScene, scenePointToWindow, sceneOriginFromWindow } = require('./viewport');
 
 const WIDTH = SCENE_WIDTH;
 const HEIGHT = SCENE_HEIGHT;
@@ -54,7 +54,7 @@ class PetWindow {
       else onQuit();
     });
     this.win.on('blur', () => this.endDrag());
-    this.win.on('hide', () => { this.snow?.hide(); this.endDrag(); });
+    this.win.on('hide', () => { this.snow?.hide(); this.ball?.hide(); this.endDrag(); });
     this.win.on('closed', () => this.snowScreen(false));
     this.win.on('closed', () => clearInterval(this.timer));
     this.win.loadURL('maotao://app/src/renderer/index.html');
@@ -67,9 +67,7 @@ class PetWindow {
   place(mode) {
     if (this.edgePeek) this.exitEdgePeek();
     const saved = this.store.prefs.position;
-    const viewport = !this.store.prefs.keyboard && this.store.prefs.companionEnabled
-      ? { x: 126, y: 38, width: 226, height: 228 }
-      : viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
+    const viewport = petViewportFor(this.store.prefs);
     this.viewport = viewport;
     const rawScale = Number.isFinite(this.store.prefs.scale) ? this.store.prefs.scale : (sizes[this.store.prefs.size] || 1);
     const requestedScale = rawScale * (this.store.prefs.keyboard ? KEYBOARD_WINDOW_SCALE : 1);
@@ -134,12 +132,15 @@ class PetWindow {
   }
   snowScreen(enabled) {
     if (!enabled) {
+      this.ball?.destroy();
+      this.ball = null;
       this.snow?.destroy();
       this.snow = null;
       return null;
     }
     if (!this.win.isVisible() || this.win.isMinimized()) {
       this.snow?.hide();
+      this.ball?.hide();
       return null;
     }
     const pet = this.win.getContentBounds();
@@ -160,7 +161,42 @@ class PetWindow {
     const current = this.snow.getBounds();
     if (Object.keys(area).some(k => current[k] !== area[k])) this.snow.setBounds(area);
     if (!this.snow.isVisible()) this.snow.showInactive();
-    return [pet.x-area.x, pet.y-area.y, pet.width, pet.height];
+    const work = screen.getDisplayMatching(pet).workArea;
+    return {
+      bounds: [pet.x-area.x, pet.y-area.y, pet.width, pet.height],
+      origin: [area.x, area.y], scale: 1, floor: work.y-area.y+work.height
+    };
+  }
+  snowWindows() {
+    if (!this.snow?.isVisible()) return [];
+    const area = this.snow.getBounds();
+    return BrowserWindow.getAllWindows().filter(win =>
+      win !== this.win && win !== this.snow && win !== this.ball && win.isVisible() && !win.isMinimized()
+    ).map(win => {
+      const b = win.getBounds();
+      return [b.x-area.x,b.y-area.y,b.x+b.width-area.x,b.y+b.height-area.y];
+    });
+  }
+  snowBall(ball) {
+    if (!ball || !this.snow?.isVisible()) { this.ball?.hide(); return; }
+    if (!Array.isArray(ball) || ball.length !== 3 || !ball.every(Number.isFinite)) return;
+    const [x,y,r] = ball;
+    const area = this.snow.getBounds();
+    if (r<5 || r>24 || x<0 || x>area.width || y<0 || y>area.height) return;
+    const bounds = {x:Math.round(area.x+x-r), y:Math.round(area.y+y-r), width:Math.round(2*r), height:Math.round(2*r)};
+    if (!this.ball || this.ball.isDestroyed()) {
+      const win = new BrowserWindow({
+        ...bounds, show:false, transparent:true, frame:false, hasShadow:false, resizable:false,
+        focusable:false, skipTaskbar:true, alwaysOnTop:true, backgroundColor:'#00000000',
+        webPreferences: {sandbox:true, contextIsolation:true, nodeIntegration:false}
+      });
+      this.ball = win;
+      restrictContents(win);
+      win.once('closed', () => { if (this.ball === win) this.ball = null; });
+      win.loadURL('maotao://app/src/renderer/snowball.html');
+    }
+    this.ball.setBounds(bounds);
+    if (!this.ball.isVisible()) this.ball.showInactive();
   }
   startDrag(point) {
     if (!this.win.isVisible() || this.drag || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)

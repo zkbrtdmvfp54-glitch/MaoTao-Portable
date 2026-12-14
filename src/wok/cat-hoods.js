@@ -1667,10 +1667,15 @@
     return g;
   });
 
-  // 圣诞树衣服：手部静止时完整遮住手臂不穿模 + 两层绿分色衔接细致 + 立体描边装饰
-  neckDef('xmas_tree', '圣诞树衣服', function (T) {
+  // 衣身、裙摆和灯带共用躯干截面。猫的背部比前胸深，不能绕世界原点画等腰圆锥。
+  neckDef('xmas_tree', '圣诞树衣服', function (T, tint, bodySection) {
     var g = new T.Group();
-    g.position.set(0, 1.72, -0.02);
+    g.position.set(0, 1.72, 0);
+    function section(dy) {
+      if (bodySection) return bodySection(g.position.y + dy);
+      var k = Math.min(1, Math.max(0, -dy));
+      return { x:.80+.32*k, z:.66+.25*k, center:-.16-.20*k };
+    }
     var green1 = new T.MeshBasicMaterial({ color: '#1c5230', side: T.DoubleSide });
     var green2 = new T.MeshBasicMaterial({ color: '#287344', side: T.DoubleSide });
     var rimMat = new T.MeshBasicMaterial({ color: '#122d1b', side: T.BackSide });
@@ -1686,9 +1691,9 @@
     // 上半身贴身背心（平滑包覆，静止时完全遮住手臂不穿模）
     var bodiceGeo = new T.ParametricGeometry(function (u, v, out) {
       var ang = u * Math.PI * 2;
-      var rx = 0.74 + v * 0.16;
-      var rz = 0.68 + v * 0.10;
-      out.set(Math.cos(ang) * rx, 0.02 - v * 0.34, Math.sin(ang) * rz);
+      var y = .02 - v * .36;
+      var ring = section(y);
+      out.set(Math.cos(ang) * (ring.x + .052), y, ring.center + Math.sin(ang) * (ring.z + .058));
     }, 40, 8);
     bodiceGeo.computeVertexNormals();
     var bodice = new T.Mesh(bodiceGeo, green2); bodice.renderOrder = 4;
@@ -1697,7 +1702,11 @@
 
     // 绿色双层贴颈领口（细致描边衔接，无黄色颈圈）
     var neckEdge = new T.Mesh(new T.TorusGeometry(0.73, 0.036, 10, 34), green2);
-    neckEdge.rotation.x = Math.PI * 0.52; neckEdge.scale.set(1.02, 0.93, 1); neckEdge.position.y = 0.02; neckEdge.renderOrder = 5;
+    var collar = section(.02);
+    neckEdge.rotation.x = Math.PI * .5;
+    neckEdge.scale.set((collar.x + .054) / .73, (collar.z + .059) / .73, 1);
+    neckEdge.position.set(0, .02, collar.center);
+    neckEdge.renderOrder = 5;
     var neckEdgeR = new T.Mesh(new T.TorusGeometry(0.73, 0.050, 8, 34), rimMat);
     neckEdgeR.rotation.copy(neckEdge.rotation); neckEdgeR.scale.copy(neckEdge.scale); neckEdgeR.position.copy(neckEdge.position); neckEdgeR.renderOrder = 4;
     g.add(neckEdge, neckEdgeR);
@@ -1705,10 +1714,11 @@
     function tierPoint(rTop, rBot, height, yPos, u, v, extraR) {
       var ang = u * Math.PI * 2;
       var scallop = Math.sin(u * Math.PI * 16) * 0.034 * v;
-      var rad = (rTop + (rBot - rTop) * v) + scallop + (extraR || 0);
-      var x = Math.cos(ang) * rad * 1.02;
       var y = yPos - v * height;
-      var z = Math.sin(ang) * rad * 0.78;
+      var ring = section(y);
+      var flare = .068 + (rBot - rTop) * .55 * v + scallop + (extraR || 0);
+      var x = Math.cos(ang) * (ring.x + flare);
+      var z = ring.center + Math.sin(ang) * (ring.z + .87 * flare);
       return [x, y, z];
     }
 
@@ -1737,12 +1747,14 @@
     g.add(tierSeam);
 
     // 与头顶星星同风格：带深色描边的立体金色灯串彩带（错开分色缝隙，贴合各层中部）
+    function garlandHeight(u, vAt) {
+      return vAt + Math.sin(u * Math.PI * 10) * .018;
+    }
     function addGarland(rTop, rBot, height, yPos, vAt) {
       var pts = [];
-      for (var s = 0; s <= 40; s++) {
-        var u = s / 40;
-        var wave = Math.sin(u * Math.PI * 10) * 0.018;
-        var p = tierPoint(rTop, rBot, height, yPos, u, vAt + wave, 0.050);
+      for (var s = 0; s < 80; s++) {
+        var u = s / 80;
+        var p = tierPoint(rTop, rBot, height, yPos, u, garlandHeight(u, vAt), .050);
         pts.push(new T.Vector3(p[0], p[1], p[2]));
       }
       var curve = new T.CatmullRomCurve3(pts, true);
@@ -1757,7 +1769,7 @@
     var xmasLights = [];
     var bulbPalette = ['#ffe45c', '#ff4757', '#48dbfb', '#4ade80', '#fff8d6'];
     function addBauble(rTop, rBot, height, yPos, u, v, isGold, idx) {
-      var p = tierPoint(rTop, rBot, height, yPos, u, v, 0.080);
+      var p = tierPoint(rTop, rBot, height, yPos, u, garlandHeight(u, v), .084);
       var r = isGold ? 0.052 : 0.044;
       var colHex = bulbPalette[idx % bulbPalette.length];
       var bMat = new T.MeshBasicMaterial({ color: colHex });
@@ -1775,13 +1787,18 @@
       });
       if (isGold) {
         var sh = new T.Mesh(new T.SphereGeometry(0.015, 8, 6), shineMat);
-        sh.position.set(p[0] - 0.016, p[1] + 0.018, p[2] + r * 0.85); sh.renderOrder = 8;
+        var angle = Math.PI * 2 * u + .31;
+        sh.position.set(p[0] + Math.cos(angle) * r * .86, p[1] + .021, p[2] + Math.sin(angle) * r * .86);
+        sh.renderOrder = 8;
         g.add(sh);
       }
     }
-    for (var i = 0; i < 7; i++) {
-      addBauble(0.86, 1.12, 0.44, -0.26, 0.10 + (i / 6) * 0.30, 0.68, i % 2 === 0, i);
-      addBauble(1.00, 1.24, 0.50, -0.60, 0.08 + (i / 6) * 0.34, 0.78, i % 2 === 1, i + 7);
+    // Sample each closed loop once. Stagger the two rows, with no duplicated end bulb.
+    for (var i = 0; i < 18; i++) {
+      addBauble(.86, 1.12, .44, -.26, (i + .5) / 18, .62, i % 2 === 0, i);
+    }
+    for (var j = 0; j < 22; j++) {
+      addBauble(1.00, 1.24, .50, -.60, j / 22, .72, j % 2 === 1, j + 18);
     }
     g.userData.xmasLights = xmasLights;
 
@@ -1808,7 +1825,8 @@
       bg.add(knot, knotR, sh);
       g.add(bg);
     }
-    addBow(0, -0.18, 0.80, 1.06);
+    var chest = section(-.18);
+    addBow(0, -.18, chest.center + chest.z + .11, 1.06);
     var bowL = tierPoint(1.00, 1.24, 0.50, -0.60, 0.34, 0.56, 0.085);
     var bowR = tierPoint(1.00, 1.24, 0.50, -0.60, 0.16, 0.56, 0.085);
     addBow(bowL[0], bowL[1], bowL[2], 0.88);
@@ -1937,18 +1955,22 @@
     var def = want ? NECK_DEFS[want] : null;
     // 只有可染色的颈饰才吃配色；换色和换款式一样重建一次
     var tint = def && def.tintable ? neckTintHex(st.neckColorRequested) : null;
-    if (want === st.neckId && tint === st.neckTint) return;
+    var profile = def && def.onTorso ? ctx.bodyProfile : null;
+    if (want === st.neckId && tint === st.neckTint && profile === st.neckProfile) return;
+    st.neckProfile = profile;
     if (st.neckGroup) {
+      if (ctx.torso && ctx.torso.userData.treeMantle === st.neckGroup) delete ctx.torso.userData.treeMantle;
       if (st.neckGroup.parent) st.neckGroup.parent.remove(st.neckGroup);
       disposeGroup(st.neckGroup);
       st.neckGroup = null;
     }
     st.neckId = null; st.neckTint = null;
     if (!want || !ctx.head) return;
-    var g = def.build(ctx.THREE, tint);
+    var g = def.build(ctx.THREE, tint, ctx.bodySection);
     g.name = 'cat-hood:neck:' + want;
     if (def.onTorso && (ctx.torso || ctx.cat)) {
       (ctx.torso || ctx.cat).add(g);
+      if (ctx.torso && want === 'xmas_tree') ctx.torso.userData.treeMantle = g;
     } else {
       // 挂在头上，猫头怎么动颈饰就怎么动；头部是非等比缩放，这里反向抵消掉
       var hs = ctx.head.scale;

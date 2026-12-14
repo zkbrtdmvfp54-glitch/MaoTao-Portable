@@ -1,25 +1,8 @@
+import { balance, decorate, COATS, coatPortrait, icon, token } from './desk-ui.js';
+import { MaoAuth } from './auth.js';
 import { createUpdateChecker } from './update-checker.js';
 
 const api = window.maotao;
-
-const COATS = [
-  { id: 'maotao', name: '毛桃', color: '#f3b778' },
-  { id: 'silvertabby', name: '银虎斑', color: '#a8b0b8' },
-  { id: 'solidblack', name: '液态黑猫', color: '#1f1f23' },
-  { id: 'black', name: '奶牛猫', color: '#33363c' },
-  { id: 'orange', name: '橘猫', color: '#e89d4c' },
-  { id: 'bluegrey', name: '英短蓝猫', color: '#7a8796' },
-  { id: 'white', name: '小白猫', color: '#f8f6f0' },
-  { id: 'calico', name: '三花猫', color: '#e69b5c' },
-  { id: 'siamese', name: '暹罗猫', color: '#d8c5ae' },
-  { id: 'ragdoll', name: '布偶猫', color: '#ede7dc' },
-  { id: 'devon', name: '德文卷毛', color: '#c4b8a6' },
-  { id: 'lihua', name: '狸花猫', color: '#8f7d65' },
-  { id: 'goldenshaded', name: '金渐层', color: '#deb068' },
-  { id: 'silvershaded', name: '银渐层', color: '#cfd4d9' },
-  { id: 'mainecoon', name: '缅因猫', color: '#9c7e63' },
-  { id: 'custom', name: '我的捏猫', color: '#f2a7b8' }
-];
 
 let currentState = null;
 let draggingScale = false;
@@ -54,17 +37,23 @@ function fmtTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
+function setDropdown(open) {
+  $('pet-dropdown').hidden=!open;
+  $('btn-pet-picker').setAttribute('aria-expanded',String(open));
+}
 function renderCoatDropdown(activeCoat) {
   const dd = $('pet-dropdown');
-  if (!dd) return;
+  if (!dd || dd.dataset.coat===(activeCoat||'maotao')) return;
+  dd.dataset.coat=activeCoat||'maotao';
   dd.innerHTML = COATS.map(c =>
     `<button type="button" class="qc-pet-opt${c.id === activeCoat ? ' active' : ''}" data-coat="${c.id}">` +
-    `<i style="background:${c.color}"></i><span>${c.name}</span></button>`
+    `${coatPortrait(c)}<span>${c.name}</span></button>`
   ).join('');
   dd.querySelectorAll('.qc-pet-opt').forEach(btn => {
     btn.addEventListener('click', () => {
       setPref('coat', btn.dataset.coat);
-      dd.hidden = true;
+      setDropdown(false);
+      $('btn-pet-picker').focus();
     });
   });
 }
@@ -91,8 +80,12 @@ function render(state) {
 
   const coatInfo = COATS.find(c => c.id === p.coat) || COATS[0];
   $('pet-name').textContent = coatInfo.name;
-  $('pet-dot').style.background = coatInfo.color;
-  $('fish-balance').textContent = String(w.fish ?? 0);
+  if ($('pet-dot').dataset.coat!==coatInfo.id) {
+    $('pet-dot').src='wardrobe-assets/coat-'+coatInfo.id+'.webp';
+    $('pet-dot').dataset.coat=coatInfo.id;
+  }
+  balance($('fish-balance'),w.fish);
+  $('btn-open-wardrobe').toggleAttribute('data-long',w.fish>=10000);
   $('sel-eye-style').value = p.eyeStyle || 'auto';
   $('sel-eye-color').value = p.eyeColor || 'auto';
   $('sel-fur-length').value = p.furLength || 'auto';
@@ -129,8 +122,9 @@ function render(state) {
     const todayStr = getLocalTodayKey();
     let doneToday = false;
     try { doneToday = localStorage.getItem('maotao.clockOutDate') === todayStr; } catch {}
-    clockKeys.textContent = doneToday ? `✓ 已打卡 · ${kCount.toLocaleString()} 敲键` : `今日 ${kCount.toLocaleString()} 敲键`;
+    clockKeys.textContent = doneToday ? '已打卡' : '打卡下班';
     $('btn-open-clockout')?.classList.toggle('done', doneToday);
+    if(!$('clockout-modal').hidden)$('co-fish').innerHTML = Number(w.fish||0)+' '+token;
   }
   const pct = Math.min(100, Math.round(((w.keyProgress || 0) % 100)));
   $('fish-progress-bar').style.width = `${Math.max(8, pct)}%`;
@@ -149,13 +143,18 @@ function render(state) {
   $('pill-purr').classList.toggle('active', Boolean(p.sound && p.purrSound));
   const muteBtn = $('btn-mute');
   muteBtn.classList.toggle('muted', !p.sound);
-  muteBtn.textContent = p.sound ? '🔊' : '🔇';
+  muteBtn.innerHTML=icon(p.sound?'volume':'mute');
+  muteBtn.setAttribute('aria-label',p.sound?'全局静音':'开启声音');
+  muteBtn.title=muteBtn.getAttribute('aria-label');
 
   // Status pills
   $('pill-top').classList.toggle('active', Boolean(p.top));
   $('pill-through').classList.toggle('active', Boolean(p.clickThrough));
   $('pill-privacy').classList.toggle('active', Boolean(p.privacyMode));
   $('pill-auto-edge-snap').classList.toggle('active', p.autoEdgeSnap !== false);
+  for(const b of document.querySelectorAll('.qc-pill,.qc-seg button,#tile-snow,#tile-rest')) {
+    b.setAttribute('aria-pressed',String(b.classList.contains('active')));
+  }
 }
 
 function setText(id, value) {
@@ -166,6 +165,19 @@ function setText(id, value) {
 function formatCheckedAt(value) {
   const date = new Date(value || '');
   return Number.isNaN(date.getTime()) ? '' : `上次检查：${date.toLocaleString('zh-CN', { hour12: false })}`;
+}
+
+function renderAccountVersion(snapshot = updateChecker?.snapshot()) {
+  let label = '尚未检查';
+  if (snapshot) {
+    const current = 'v' + snapshot.localVersion;
+    if (snapshot.checking) label = '正在检查…';
+    else if (snapshot.status === 'offline') label = current + ' · 离线';
+    else if (snapshot.updateAvailable) label = '新版本 v' + snapshot.latest.version;
+    else if (snapshot.status === 'current') label = current + ' · 已是最新';
+    else label = '当前 ' + current;
+  }
+  setText('acc-ver-status', label);
 }
 
 function renderUpdateNotice(snapshot = updateChecker?.snapshot()) {
@@ -179,6 +191,9 @@ function renderUpdateNotice(snapshot = updateChecker?.snapshot()) {
     : `当前版本 v${snapshot.localVersion} · 点击检查更新`;
   button.setAttribute('aria-label', button.title);
 
+  renderAccountVersion(snapshot);
+  const syncButton = $('btn-acc-sync-now');
+  if (syncButton) syncButton.disabled = snapshot.checking;
   if (!updateModalOpen) return;
   const release = snapshot.latest;
   const hasNewer = Boolean(snapshot.updateAvailable && release);
@@ -283,20 +298,17 @@ function bindEvents() {
   // Coat dropdown
   $('btn-pet-picker').addEventListener('click', e => {
     e.stopPropagation();
-    $('pet-dropdown').hidden = !$('pet-dropdown').hidden;
+    setDropdown($('pet-dropdown').hidden);
   });
   document.addEventListener('click', e => {
-    if (!e.target.closest('.qc-pet-wrap')) $('pet-dropdown').hidden = true;
+    if (!e.target.closest('.qc-pet-wrap')) setDropdown(false);
   });
 
   // Open independent windows
   $('btn-open-wardrobe').addEventListener('click', () => api?.openWardrobe?.());
   $('btn-open-console').addEventListener('click', () => api?.openConsole?.('appearance'));
   $('btn-open-studio').addEventListener('click', () => api?.openConsole?.('studio'));
-  $('btn-open-notes').addEventListener('click', e => {
-  if (e.target.closest('#lbl-note-envelope')) return;
-  api?.openNotes?.();
-});
+  $('btn-open-notes').addEventListener('click',()=>api?.openNotes?.());
 $('chk-note-envelope')?.addEventListener('change', e => {
   const on = Boolean(e.target.checked);
   const txt = $('txt-note-envelope');
@@ -541,17 +553,17 @@ $('chk-note-envelope')?.addEventListener('change', e => {
     const h = now.getHours();
     const mood = h >= 22 || h < 5 ? '深夜守望' : h < 10 ? '早鸟达人' : keys >= 2000 ? '键盘战神' : '摸鱼冠军';
     $('co-mood-pill').textContent = mood;
-    renderReceiptCatLogoPng(s.preferences?.coat || 'silvertabby', s.preferences?.customCat, receiptTheme);
+    renderReceiptCatLogoPng(s.prefs?.coat || 'silvertabby', s.prefs?.customCat, receiptTheme);
     $('clockout-date').textContent = `${todayStr.replace(/-/g, '.')} · NO.${todayStr.replace(/-/g, '')}`;
     $('co-keys').textContent = `${keys.toLocaleString()} 次`;
     $('co-clicks').textContent = `${clicks.toLocaleString()} 次`;
     $('co-focus').textContent = `${focus} 轮`;
     $('co-caught').textContent = `${caught} 尾`;
-    $('co-fish').textContent = `${fish} 🐟`;
+    $('co-fish').innerHTML = Number(fish)+' '+token;
     $('co-stamp').hidden = !done;
     const btnDo = $('btn-do-clockout');
     btnDo.disabled = done;
-    btnDo.textContent = done ? '✓ 今日已打卡下班' : '🎉 打卡下班 (+10🐟)';
+    btnDo.innerHTML = done ? '✓ 今日已打卡下班' : '打卡下班 +10 '+token;
     const customNote = (noteInput?.value || '').trim();
     $('co-msg').textContent = customNote
       ? `“${customNote}”`
@@ -563,7 +575,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
       receiptTheme = btn.dataset.ctheme || 'cream';
       document.querySelectorAll('#co-themes .co-theme').forEach(b => b.classList.toggle('active', b === btn));
       if (receiptEl) receiptEl.className = `co-receipt theme-${receiptTheme}`;
-      renderReceiptCatLogoPng(currentState?.preferences?.coat || 'silvertabby', currentState?.preferences?.customCat, receiptTheme);
+      renderReceiptCatLogoPng(currentState?.prefs?.coat || 'silvertabby', currentState?.prefs?.customCat, receiptTheme);
       playPrintAnim();
     });
   });
@@ -576,6 +588,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   clockModal?.addEventListener('click', e => { if (e.target === clockModal) clockModal.hidden = true; });
   $('btn-do-clockout')?.addEventListener('click', () => {
     const todayStr = getTodayKey();
+    if($('btn-do-clockout').disabled)return;
     try { localStorage.setItem('maotao.clockOutDate', todayStr); } catch {}
     api?.menuCommand?.({ type: 'fishingAdjustFish', value: 10 });
     api?.menuCommand?.({ type: 'perform', value: 'happy' });
@@ -599,7 +612,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
     for (let x = 36; x < 524; x += 24) {
       g.beginPath(); g.moveTo(x, 662); g.lineTo(x + 12, 648); g.lineTo(x + 24, 662); g.fill();
     }
-    drawReceiptCatHeadLogo(g, 88, 80, 48, s.preferences?.coat || 'silvertabby', s.preferences?.customCat, receiptTheme === 'ink');
+    drawReceiptCatHeadLogo(g, 88, 80, 48, s.prefs?.coat || 'silvertabby', s.prefs?.customCat, receiptTheme === 'ink');
     g.fillStyle = fgMap[receiptTheme];
     g.font = 'bold 26px "Segoe UI","Microsoft YaHei",sans-serif';
     g.fillText('MAOTAO · 陪工小票', 124, 88);
@@ -632,8 +645,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
     a.download = `maotao-receipt-${todayStr}.png`;
     a.click();
   });
-  $('btn-open-fishing')?.addEventListener('click', e => {
-    if (e.target.closest('#lbl-fishing-auto')) return;
+  $('btn-open-fishing')?.addEventListener('click', () => {
     api?.openFishing?.();
   });
   const chkFishAuto = $('chk-fishing-auto');
@@ -651,6 +663,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
       lblFishAuto?.classList.toggle('is-on', enabled);
     };
     syncFishAutoUi();
+    window.addEventListener('storage',e=>{if(e.key==='maotao.fishing.v2')syncFishAutoUi()});
     chkFishAuto.addEventListener('change', () => {
       const enabled = chkFishAuto.checked;
       if (txtFishAuto) txtFishAuto.textContent = enabled ? '挂机中' : '已暂停';
@@ -730,19 +743,17 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   });
 
   // Audio pills
-  $('pill-keysound').addEventListener('click', () => {
-    if (!currentState?.prefs?.sound) setPref('sound', true);
-    setPref('keySound', !currentState?.prefs?.keySound);
-  });
-  $('pill-mousesound').addEventListener('click', () => {
-    if (!currentState?.prefs?.sound) setPref('sound', true);
-    const cur = currentState?.prefs?.mouseSound || 'off';
-    setPref('mouseSound', cur === 'off' ? 'crisp' : 'off');
-  });
-  $('pill-purr').addEventListener('click', () => {
-    if (!currentState?.prefs?.sound) setPref('sound', true);
-    setPref('purrSound', !currentState?.prefs?.purrSound);
-  });
+  // An unlit control always turns sound on, including after global mute.
+  function toggleSound(key) {
+    const p=currentState?.prefs || {};
+    const on=Boolean(p.sound && p[key] && p[key]!=='off');
+    if (!p.sound) setPref('sound',true);
+    const tone=p.mouseSound && p.mouseSound!=='off' ? p.mouseSound : 'crisp';
+    setPref(key,key==='mouseSound'?(on?'off':tone):!on);
+  }
+  $('pill-keysound').addEventListener('click',()=>toggleSound('keySound'));
+  $('pill-mousesound').addEventListener('click',()=>toggleSound('mouseSound'));
+  $('pill-purr').addEventListener('click',()=>toggleSound('purrSound'));
   $('btn-mute').addEventListener('click', () => setPref('sound', !currentState?.prefs?.sound));
 
   // Status pills
@@ -774,7 +785,9 @@ $('chk-note-envelope')?.addEventListener('change', e => {
 
   // Escape closes popover
   window.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (!$('pet-dropdown').hidden) { setDropdown(false); $('btn-pet-picker').focus(); return; }
+    if (!$('clockout-modal').hidden) { $('btn-close-clockout').click(); return; }
     if (!$('update-modal').hidden) {
       closeUpdateModal();
       return;
@@ -787,82 +800,50 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   });
 }
 
+decorate();
 bindEvents();
 
-/* ---------------- Account Login & Cloud Skin/Version Sync ---------------- */
-const AUTH_KEY = 'maotao.auth.v1';
 const SKINS_KEY = 'maotao.syncedSkins.v1';
-let accMode = 'otp';
-let accPendingOtp = null;
-
-function loadAccount() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-    return raw && raw.email ? raw : null;
-  } catch { return null; }
-}
 function loadSyncedSkins() {
   try {
     const arr = JSON.parse(localStorage.getItem(SKINS_KEY) || '[]');
     return Array.isArray(arr) ? arr : [];
   } catch { return []; }
 }
-function updateAccountBadge() {
-  const acc = loadAccount();
-  const btn = document.getElementById('btn-account-login');
-  const label = document.getElementById('auth-label');
-  if (!btn || !label) return;
-  if (acc) {
-    btn.classList.add('signed');
-    const shortName = (acc.nickname || acc.email.split('@')[0] || '已登录').slice(0, 5);
-    label.textContent = shortName;
-    btn.title = `已登录：${acc.email}（点击查看同步皮肤与版本）`;
-  } else {
-    btn.classList.remove('signed');
-    label.textContent = '登录';
-    btn.title = '登录账号并同步官网皮肤与版本更新';
-  }
+function updateAccountBadge(acc) {
+  const btn = $('btn-account-login');
+  btn.classList.toggle('signed',!!acc);
+  btn.title = acc ? '我的账户 · ' + acc.nickname : '登录或注册毛桃账号';
+  setText('auth-label',acc?.nickname || '登录');
+  if(!acc){$('acc-skin-code').value='';setText('acc-user-msg','')}
 }
 function renderAccountModal() {
-  const acc = loadAccount();
-  const guest = document.getElementById('acc-guest-view');
-  const user = document.getElementById('acc-user-view');
-  if (!guest || !user) return;
-  guest.hidden = Boolean(acc);
-  user.hidden = !acc;
-  if (acc) {
-    const skins = loadSyncedSkins();
-    document.getElementById('acc-user-name').textContent = acc.nickname || acc.email.split('@')[0];
-    document.getElementById('acc-user-email').textContent = acc.email;
-    document.getElementById('acc-skin-count').textContent = `${skins.length} 套`;
-    const upd = lastState?.update;
-    document.getElementById('acc-ver-status').textContent = upd?.hasUpdate
-      ? `新版本 v${upd.latestVersion}`
-      : `v${upd?.currentVersion || '2.1.14'} 最新`;
-  }
-  updateAccountBadge();
+  setText('acc-skin-count',loadSyncedSkins().length+' 套');
+  renderAccountVersion();
 }
-async function syncAccountCloud(showStatus = true) {
+async function importSkinAndCheck() {
   const msgEl = document.getElementById('acc-user-msg');
   const setMsg = (txt, ok = false) => {
-    if (!msgEl || !showStatus) return;
+    if (!msgEl) return;
     msgEl.textContent = txt;
     msgEl.classList.toggle('ok', ok);
   };
-  setMsg('正在同步官网皮肤与版本信息…');
+  setMsg('正在检查官网版本…');
   // 1. Optional MT1 share code import
   const codeInput = document.getElementById('acc-skin-code');
   const codeVal = (codeInput?.value || '').trim();
   let skins = loadSyncedSkins();
-  if (codeVal && codeVal.startsWith('MT1:')) {
+  if (codeVal && !codeVal.startsWith('MT1:')) return setMsg('请输入 MT1: 开头的皮肤分享码。');
+  if (codeVal) {
     try {
       const payload = JSON.parse(decodeURIComponent(escape(atob(codeVal.slice(4)))));
+      if (!payload?.customCat && !COATS.some(c => c.id === payload?.coat)) return setMsg('未识别到有效花色。');
       if (payload && typeof payload === 'object') {
         const entry = { id: `mt_${Date.now()}`, name: payload.name || '官网导入皮肤', data: payload, syncedAt: Date.now() };
         skins.unshift(entry);
         localStorage.setItem(SKINS_KEY, JSON.stringify(skins.slice(0, 32)));
-        if (payload.customCat) await api?.setPrefs?.({ coat: 'custom', customCat: payload.customCat });
-        else if (payload.coat) await api?.setPrefs?.({ coat: payload.coat });
+        if (payload.customCat) await api?.menuCommand?.({ type: 'set', key: 'customCat', value: payload.customCat });
+        setPref('coat', payload.customCat ? 'custom' : payload.coat);
         if (codeInput) codeInput.value = '';
       }
     } catch {
@@ -870,105 +851,21 @@ async function syncAccountCloud(showStatus = true) {
       return;
     }
   }
-  // 2. Sync latest version info from maotao-desk.top/version.json & trigger native update check
-  let remoteVer = null;
-  try {
-    const resp = await fetch('https://maotao-desk.top/version.json', { cache: 'no-store' });
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data?.version) remoteVer = data.version;
-    }
-  } catch {}
-  try { await api?.checkForUpdates?.(); } catch {}
+  // Automatic checks run once in the pet window. Explicit sync uses the menu checker.
+  const result = await updateChecker?.check({ manual: true });
   renderAccountModal();
-  const verHint = remoteVer ? ` · 官网最新 v${remoteVer}` : '';
-  setMsg(`同步完成！已同步 ${skins.length} 套皮肤${verHint}`, true);
+  const hint = result?.status === 'offline' ? ' · 暂时无法连接官网' : '';
+  setMsg(`本地已保存 ${loadSyncedSkins().length} 套皮肤${hint}`, !hint);
 }
 
-function bindAccountEvents() {
-  const modal = document.getElementById('account-modal');
-  const openBtn = document.getElementById('btn-account-login');
-  const closeBtn = document.getElementById('btn-close-account');
-  if (!modal || !openBtn) return;
-
-  openBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    modal.hidden = false;
-    renderAccountModal();
-  });
-  closeBtn?.addEventListener('click', () => { modal.hidden = true; });
-  modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
-
-  modal.querySelectorAll('.acc-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      accMode = tab.dataset.accMode || 'otp';
-      modal.querySelectorAll('.acc-tab').forEach(t => t.classList.toggle('active', t === tab));
-      document.getElementById('acc-otp-row').hidden = accMode !== 'otp';
-      document.getElementById('acc-pwd').hidden = accMode !== 'pwd';
-    });
-  });
-
-  const isValidAccount = v => /^1[3-9]\d{9}$/.test(v) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-  const formatAccountNick = v => (/^1[3-9]\d{9}$/.test(v) ? `${v.slice(0, 3)}****${v.slice(7)}` : v.split('@')[0]);
-
-  document.getElementById('btn-acc-send-otp')?.addEventListener('click', (e) => {
-    const account = (document.getElementById('acc-email')?.value || '').trim();
-    const msg = document.getElementById('acc-msg');
-    if (!isValidAccount(account)) {
-      if (msg) { msg.textContent = '请输入有效的手机号或邮箱地址'; msg.classList.remove('ok'); }
-      return;
-    }
-    accPendingOtp = String(Math.floor(100000 + Math.random() * 900000));
-    const otpInput = document.getElementById('acc-otp');
-    if (otpInput) otpInput.value = accPendingOtp;
-    if (msg) { msg.textContent = `演示验证码已生成：${accPendingOtp}（已自动填入）`; msg.classList.add('ok'); }
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    let left = 30;
-    btn.textContent = `${left}s`;
-    const timer = setInterval(() => {
-      left -= 1;
-      if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = '获取验证码'; }
-      else btn.textContent = `${left}s`;
-    }, 1000);
-  });
-
-  document.getElementById('btn-acc-submit')?.addEventListener('click', async () => {
-    const account = (document.getElementById('acc-email')?.value || '').trim();
-    const msg = document.getElementById('acc-msg');
-    if (!isValidAccount(account)) {
-      if (msg) { msg.textContent = '请输入有效的手机号或邮箱地址'; msg.classList.remove('ok'); }
-      return;
-    }
-    if (accMode === 'otp') {
-      const code = (document.getElementById('acc-otp')?.value || '').trim();
-      if (!/^\d{6}$/.test(code)) {
-        if (msg) { msg.textContent = '请输入 6 位数字验证码'; msg.classList.remove('ok'); }
-        return;
-      }
-    } else {
-      const pwd = (document.getElementById('acc-pwd')?.value || '').trim();
-      if (pwd.length < 6) {
-        if (msg) { msg.textContent = '请输入至少 6 位登录密码'; msg.classList.remove('ok'); }
-        return;
-      }
-    }
-    const profile = { email: account, nickname: formatAccountNick(account), signedInAt: Date.now() };
-    localStorage.setItem(AUTH_KEY, JSON.stringify(profile));
-    renderAccountModal();
-    await syncAccountCloud(true);
-  });
-
-  document.getElementById('btn-acc-sync-now')?.addEventListener('click', () => syncAccountCloud(true));
-  document.getElementById('btn-acc-logout')?.addEventListener('click', () => {
-    localStorage.removeItem(AUTH_KEY);
-    renderAccountModal();
-  });
-
-  updateAccountBadge();
-  if (loadAccount()) syncAccountCloud(false);
-}
-bindAccountEvents();
+MaoAuth.configure({
+  device: renderAccountModal,
+  create: kind => api?.openConsole?.('creator-'+kind)
+});
+MaoAuth.onChange(updateAccountBadge);
+updateAccountBadge(MaoAuth.getUser());
+$('btn-account-login').onclick = () => MaoAuth.openAccount();
+$('btn-acc-sync-now').onclick = importSkinAndCheck;
 
 api?.getMenuState?.().then(render).catch(() => {});
 api?.onMenuState?.(render);
