@@ -6817,10 +6817,10 @@ function frame() {
 
   // head
   const happy = t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
-  // Soft Q-bounce squash & stretch when petted on the head
-  const petAge = S.petAt ? (t - S.petAt) / 680 : 2;
+  // Soft single Q-bounce squash & stretch when petted on the head
+  const petAge = S.petAt ? (t - S.petAt) / 480 : 2;
   const petSquash = !reduceMotion && petAge >= 0 && petAge < 1
-    ? Math.sin(petAge * Math.PI * 2.2) * Math.exp(-petAge * 2.5) * 0.115
+    ? Math.sin(petAge * Math.PI) * Math.exp(-petAge * 1.4) * 0.085
     : 0;
   head.scale.set(
     P.headSize * P.headW * (1 + petSquash * 0.46),
