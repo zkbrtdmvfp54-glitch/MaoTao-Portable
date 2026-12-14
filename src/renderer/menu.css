@@ -2,16 +2,17 @@
 html, body {
   width: 100%; height: 100%; overflow: hidden;
   background: transparent;
-  font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+  font-family: "MiSans", "MiSans VF", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
   color: #1f1c18; user-select: none; -webkit-font-smoothing: antialiased;
 }
 .qc-shell {
-  width: 306px; margin: 5px auto; padding: 8px 11px 11px;
+  width: 100%; height: 100%; margin: 0; padding: 7px 10px 9px;
   background: #faf7f0;
-  border: 1px solid #e7dfd0;
+  border: 1.5px solid #dfd6c6;
   border-radius: 18px;
-  box-shadow: 0 12px 32px rgba(24, 20, 14, 0.22);
-  display: flex; flex-direction: column; gap: 8px;
+  box-shadow: none;
+  display: flex; flex-direction: column; gap: 6px;
+  overflow: hidden;
   cursor: grab;
 }
 .qc-shell:active { cursor: grabbing; }
@@ -542,4 +543,85 @@ html, body {
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* Account Login & Cloud Sync Button + Modal */
+.qc-auth-btn {
+  height: 34px; padding: 0 9px; flex-shrink: 0;
+  background: #fffdf9; border: 1px solid #e6decb; border-radius: 12px;
+  display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font: 700 11.5px/1 "MiSans", "MiSans VF", "Microsoft YaHei UI", system-ui, sans-serif; color: #362f26;
+  transition: border-color .15s, background .15s;
+}
+.qc-auth-btn:hover { background: #fff; border-color: #cbbba1; }
+.qc-auth-btn.signed { background: #edf8f1; border-color: #b7e4c7; color: #1f6b43; }
+.qc-auth-dot { width: 7px; height: 7px; border-radius: 50%; background: #c9b89c; flex-shrink: 0; }
+.qc-auth-btn.signed .qc-auth-dot { background: #22c55e; }
+.qc-account-dialog {
+  position: relative; width: 286px; padding: 16px 14px 14px;
+  background: #faf7f0; border: 1px solid #e2d8c5; border-radius: 18px;
+  box-shadow: 0 18px 40px rgba(24, 20, 14, 0.28);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.acc-head { display: flex; flex-direction: column; gap: 3px; padding-right: 24px; }
+.acc-badge {
+  align-self: flex-start; padding: 2px 7px; border-radius: 999px;
+  background: #fdf0d8; color: #9c5b18; font-size: 9.5px; font-weight: 800; letter-spacing: .04em;
+}
+.acc-head h3 { font-size: 14.5px; font-weight: 800; color: #1c1916; }
+.acc-head p { font-size: 11px; color: #786e60; line-height: 1.45; }
+.acc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #eee8dc; padding: 3px; border-radius: 10px; margin-bottom: 8px; }
+.acc-tab {
+  border: none; border-radius: 8px; padding: 5px 0; background: transparent;
+  font-size: 11.5px; font-weight: 700; color: #6e6558; cursor: pointer;
+}
+.acc-tab.active { background: #fffdf9; color: #1c1916; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.acc-input {
+  width: 100%; height: 34px; padding: 0 10px; margin-bottom: 7px;
+  border: 1px solid #dfd6c5; border-radius: 10px; background: #fffdf9;
+  font: 500 12px/1 "MiSans", "Microsoft YaHei UI", system-ui, sans-serif; color: #1f1c18;
+}
+.acc-input:focus { outline: 2px solid #d99b52; border-color: #d99b52; }
+.acc-otp-row { display: flex; gap: 6px; align-items: stretch; }
+.acc-otp-row .acc-input { flex: 1; margin-bottom: 7px; }
+.acc-send-btn {
+  height: 34px; padding: 0 10px; flex-shrink: 0; border-radius: 10px;
+  border: 1px solid #dfd6c5; background: #f3ede1; color: #3a3228;
+  font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.acc-send-btn:disabled { opacity: 0.55; cursor: default; }
+.acc-msg { min-height: 14px; font-size: 11px; color: #b45309; margin-bottom: 6px; line-height: 1.4; }
+.acc-msg.ok { color: #1f7a4c; }
+.acc-submit {
+  width: 100%; height: 36px; border: none; border-radius: 11px;
+  background: #191816; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.acc-submit:hover { background: #2c2925; }
+.acc-profile {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 8px;
+  background: #fffdf9; border: 1px solid #e6decb; border-radius: 12px;
+}
+.acc-avatar {
+  width: 32px; height: 32px; border-radius: 10px; background: #fdf0d8;
+  display: grid; place-items: center; font-size: 16px; flex-shrink: 0;
+}
+.acc-profile-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-profile-txt strong { font-size: 12.5px; color: #1c1916; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-profile-txt span { font-size: 10.5px; color: #7c7264; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-sync-pill {
+  padding: 2px 7px; border-radius: 999px; background: #e8f7ee; color: #1f7a4c;
+  font-size: 10px; font-weight: 700; flex-shrink: 0;
+}
+.acc-sync-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.acc-sync-item {
+  background: #fffdf9; border: 1px solid #e6decb; border-radius: 10px; padding: 7px 9px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.acc-sync-item span { font-size: 10.5px; color: #7a7062; }
+.acc-sync-item strong { font-size: 12.5px; color: #1c1916; }
+.acc-user-actions { display: flex; gap: 6px; }
+.acc-user-actions .acc-submit { flex: 1; }
+.acc-logout {
+  height: 36px; padding: 0 11px; border: 1px solid #dfd6c5; border-radius: 11px;
+  background: #fffdf9; color: #6e6456; font-size: 11.5px; font-weight: 700; cursor: pointer;
 }

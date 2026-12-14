@@ -29,8 +29,8 @@ const PET_H: f64 = 340.0;
 const KEYBOARD_WINDOW_SCALE: f64 = 1.28;
 const MASK_W: usize = 105;
 const MASK_H: usize = 85;
-const MENU_W: f64 = 318.0;
-const MENU_H: f64 = 650.0;
+const MENU_W: f64 = 316.0;
+const MENU_H: f64 = 718.0;
 
 #[allow(dead_code)]
 fn pet_viewport(keyboard_visible: bool, numpad: bool) -> (f64, f64, f64, f64) {

@@ -10,7 +10,7 @@
 <body>
 <div class="qc-shell" id="qc-shell">
   <div class="qc-grabber" id="qc-grabber" title="按住此处或卡片空白处可拖动"></div>
-  <!-- Row 1: Pet Switcher + Fish Wardrobe -->
+  <!-- Row 1: Pet Switcher + Fish Wardrobe + Account Login/Sync -->
   <header class="qc-top" id="qc-drag-handle">
     <div class="qc-pet-wrap">
       <button type="button" class="qc-pet-btn" id="btn-pet-picker" title="快速切换小猫品种">
@@ -24,7 +24,10 @@
     <button type="button" class="qc-fish-btn" id="btn-open-wardrobe" title="打开小鱼干衣柜">
       <span class="qc-fish-ico">🐟</span>
       <span id="fish-balance">30</span>
-      <span>衣柜</span>
+    </button>
+    <button type="button" class="qc-auth-btn" id="btn-account-login" title="登录账号并同步官网皮肤与版本更新">
+      <span class="qc-auth-dot" id="auth-dot"></span>
+      <span id="auth-label">登录</span>
     </button>
   </header>
   <div class="qc-appearance" aria-label="快速调整猫咪外观">
@@ -231,6 +234,50 @@
     <div class="co-actions">
       <button type="button" class="co-btn-primary" id="btn-do-clockout">🎉 打卡下班 (+10🐟)</button>
       <button type="button" class="co-btn-sub" id="btn-save-receipt">📥 存PNG</button>
+    </div>
+  </div>
+</div>
+<div class="qc-donate-backdrop" id="account-modal" hidden>
+  <div class="qc-account-dialog" role="dialog" aria-modal="true" aria-labelledby="acc-title">
+    <button type="button" class="qc-donate-close" id="btn-close-account" aria-label="关闭登录窗口">×</button>
+    <div class="acc-head">
+      <span class="acc-badge">MAOTAO ID</span>
+      <h3 id="acc-title">账号登录 · 云端同步</h3>
+      <p id="acc-sub">登录后自动同步官网下载的皮肤与版本更新</p>
+    </div>
+    <div id="acc-guest-view">
+      <div class="acc-tabs">
+        <button type="button" class="acc-tab active" data-acc-mode="otp">验证码登录</button>
+        <button type="button" class="acc-tab" data-acc-mode="pwd">密码登录</button>
+      </div>
+      <input type="email" class="acc-input" id="acc-email" placeholder="输入邮箱地址（与官网账号一致）" autocomplete="email">
+      <div class="acc-otp-row" id="acc-otp-row">
+        <input type="text" class="acc-input" id="acc-otp" maxlength="6" placeholder="6位验证码">
+        <button type="button" class="acc-send-btn" id="btn-acc-send-otp">获取验证码</button>
+      </div>
+      <input type="password" class="acc-input" id="acc-pwd" placeholder="输入登录密码" hidden>
+      <p class="acc-msg" id="acc-msg"></p>
+      <button type="button" class="acc-submit" id="btn-acc-submit">登录并同步皮肤与版本</button>
+    </div>
+    <div id="acc-user-view" hidden>
+      <div class="acc-profile">
+        <span class="acc-avatar" id="acc-avatar">🐱</span>
+        <div class="acc-profile-txt">
+          <strong id="acc-user-name">毛桃小伙伴</strong>
+          <span id="acc-user-email">user@maotao-desk.top</span>
+        </div>
+        <span class="acc-sync-pill" id="acc-sync-pill">已同步</span>
+      </div>
+      <div class="acc-sync-cards">
+        <div class="acc-sync-item"><span>🎨 已同步皮肤</span><strong id="acc-skin-count">0 套</strong></div>
+        <div class="acc-sync-item"><span>🚀 版本状态</span><strong id="acc-ver-status">已是最新</strong></div>
+      </div>
+      <input type="text" class="acc-input" id="acc-skin-code" placeholder="粘贴官网下载的皮肤分享码 (MT1:...) 一键导入">
+      <p class="acc-msg" id="acc-user-msg"></p>
+      <div class="acc-user-actions">
+        <button type="button" class="acc-submit" id="btn-acc-sync-now">🔄 立即同步皮肤与版本</button>
+        <button type="button" class="acc-logout" id="btn-acc-logout">退出登录</button>
+      </div>
     </div>
   </div>
 </div>

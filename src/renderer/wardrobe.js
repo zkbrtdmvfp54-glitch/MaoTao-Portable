@@ -295,16 +295,31 @@ function itemOptions() {
     options.neckAccessory = p.neckAccessory || 'none';
     options.neckColor = p.neckColor || 'auto';
     options.showKeyboard = true;
-    options.keyboardStyle = item.id;
+    options.showMouse = true;
+    options.keyboardStyle = item.id === 'neon' ? (p.keyboardStyle || 'cream') : item.id;
+    options.keyboardNeon = item.id === 'neon';
   }
   return options;
 }
 
+let previewModeDesk = false;
 function updatePreviewCat() {
   const stage = $('wd-preview-stage');
+  const wantDesk = previewItem?.slot === 'desk';
+  const hint = document.querySelector('.wd-preview-hint');
+  if (hint) hint.textContent = wantDesk ? '3D 键盘预览 · 拖动可调整角度' : '小猫会自动旋转，拖动可调整角度';
+  if (previewCat && previewModeDesk !== wantDesk) {
+    previewCat.destroy?.();
+    previewCat = null;
+  }
   if (!previewCat && typeof window.createCat === 'function') {
-    previewCat = window.createCat(stage, { previewOnly: true, ...itemOptions() });
-    previewCat?.setOrbitYaw?.(previewYaw);
+    previewModeDesk = wantDesk;
+    previewCat = window.createCat(stage, {
+      previewOnly: true,
+      showDeskInPreview: wantDesk,
+      ...itemOptions()
+    });
+    previewCat?.setOrbitYaw?.(wantDesk ? 0 : previewYaw);
   } else {
     previewCat?.setOptions?.(itemOptions());
   }

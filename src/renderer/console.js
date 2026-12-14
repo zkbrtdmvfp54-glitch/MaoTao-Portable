@@ -177,6 +177,19 @@ function render(state) {
   document.querySelectorAll('#seg-kb-mat button').forEach(b => {
     b.classList.toggle('active', b.dataset.mat === (p.keyboardMaterial || 'matte'));
   });
+  const activeKbStyle = p.keyboardNeon ? 'neon' : (p.keyboardStyle || 'cream');
+  document.querySelectorAll('#kb-theme-grid .kb-theme-card').forEach(b => {
+    b.classList.toggle('active', b.dataset.kbStyle === activeKbStyle);
+  });
+  document.querySelectorAll('#seg-kb-mat2 button').forEach(b => {
+    b.classList.toggle('active', b.dataset.mat2 === (p.keyboardMaterial || 'matte'));
+  });
+  document.querySelectorAll('#seg-kb-layout2 button').forEach(b => {
+    b.classList.toggle('active', b.dataset.layout2 === (p.keyboardLayout || '65'));
+  });
+  document.querySelectorAll('#seg-kb-hand2 button').forEach(b => {
+    b.classList.toggle('active', String(Boolean(p.leftHandedMouse)) === b.dataset.hand2);
+  });
 
   // Face / fur
   document.querySelectorAll('#seg-fur button').forEach(b => b.classList.toggle('active', b.dataset.fur === (p.furLength || 'auto')));
@@ -296,6 +309,36 @@ function bindEvents() {
   });
   document.querySelectorAll('#seg-kb-mat button').forEach(b => {
     b.addEventListener('click', () => setPref('keyboardMaterial', b.dataset.mat));
+  });
+  document.querySelectorAll('#kb-theme-grid .kb-theme-card').forEach(b => {
+    b.addEventListener('click', () => {
+      const style = b.dataset.kbStyle;
+      if (style === 'neon') {
+        if (!isChromaticKeyboardUnlocked()) {
+          alert('🌈 「万象幻彩键盘」需在「摸鱼钓鱼 → 水族馆炫彩图鉴」集齐 126 种炫彩鱼解锁！');
+          return;
+        }
+        setPref('keyboardNeon', true);
+      } else {
+        setPref('keyboardNeon', false);
+        setPref('keyboardStyle', style);
+      }
+    });
+  });
+  document.querySelectorAll('#seg-kb-mat2 button').forEach(b => {
+    b.addEventListener('click', () => setPref('keyboardMaterial', b.dataset.mat2));
+  });
+  document.querySelectorAll('#seg-kb-layout2 button').forEach(b => {
+    b.addEventListener('click', () => setPref('keyboardLayout', b.dataset.layout2));
+  });
+  document.querySelectorAll('#seg-kb-hand2 button').forEach(b => {
+    b.addEventListener('click', () => setPref('leftHandedMouse', b.dataset.hand2 === 'true'));
+  });
+  document.querySelector('.con-nav-item[data-tab="keyboard"]')?.addEventListener('click', () => {
+    const wf = $('kb-workshop-frame');
+    if (wf && !wf.getAttribute('src')) {
+      wf.src = '../../assets/pet/third-party/7paws/creator.html#keyboard';
+    }
   });
 
   // Face / fur

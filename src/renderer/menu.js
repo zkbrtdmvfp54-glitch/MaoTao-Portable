@@ -558,5 +558,184 @@ function bindEvents() {
 }
 
 bindEvents();
+
+/* ---------------- Account Login & Cloud Skin/Version Sync ---------------- */
+const AUTH_KEY = 'maotao.auth.v1';
+const SKINS_KEY = 'maotao.syncedSkins.v1';
+let accMode = 'otp';
+let accPendingOtp = null;
+
+function loadAccount() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+    return raw && raw.email ? raw : null;
+  } catch { return null; }
+}
+function loadSyncedSkins() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SKINS_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+function updateAccountBadge() {
+  const acc = loadAccount();
+  const btn = document.getElementById('btn-account-login');
+  const label = document.getElementById('auth-label');
+  if (!btn || !label) return;
+  if (acc) {
+    btn.classList.add('signed');
+    const shortName = (acc.nickname || acc.email.split('@')[0] || '已登录').slice(0, 5);
+    label.textContent = shortName;
+    btn.title = `已登录：${acc.email}（点击查看同步皮肤与版本）`;
+  } else {
+    btn.classList.remove('signed');
+    label.textContent = '登录';
+    btn.title = '登录账号并同步官网皮肤与版本更新';
+  }
+}
+function renderAccountModal() {
+  const acc = loadAccount();
+  const guest = document.getElementById('acc-guest-view');
+  const user = document.getElementById('acc-user-view');
+  if (!guest || !user) return;
+  guest.hidden = Boolean(acc);
+  user.hidden = !acc;
+  if (acc) {
+    const skins = loadSyncedSkins();
+    document.getElementById('acc-user-name').textContent = acc.nickname || acc.email.split('@')[0];
+    document.getElementById('acc-user-email').textContent = acc.email;
+    document.getElementById('acc-skin-count').textContent = `${skins.length} 套`;
+    const upd = lastState?.update;
+    document.getElementById('acc-ver-status').textContent = upd?.hasUpdate
+      ? `新版本 v${upd.latestVersion}`
+      : `v${upd?.currentVersion || '2.1.14'} 最新`;
+  }
+  updateAccountBadge();
+}
+async function syncAccountCloud(showStatus = true) {
+  const msgEl = document.getElementById('acc-user-msg');
+  const setMsg = (txt, ok = false) => {
+    if (!msgEl || !showStatus) return;
+    msgEl.textContent = txt;
+    msgEl.classList.toggle('ok', ok);
+  };
+  setMsg('正在同步官网皮肤与版本信息…');
+  // 1. Optional MT1 share code import
+  const codeInput = document.getElementById('acc-skin-code');
+  const codeVal = (codeInput?.value || '').trim();
+  let skins = loadSyncedSkins();
+  if (codeVal && codeVal.startsWith('MT1:')) {
+    try {
+      const payload = JSON.parse(decodeURIComponent(escape(atob(codeVal.slice(4)))));
+      if (payload && typeof payload === 'object') {
+        const entry = { id: `mt_${Date.now()}`, name: payload.name || '官网导入皮肤', data: payload, syncedAt: Date.now() };
+        skins.unshift(entry);
+        localStorage.setItem(SKINS_KEY, JSON.stringify(skins.slice(0, 32)));
+        if (payload.customCat) await api?.setPrefs?.({ coat: 'custom', customCat: payload.customCat });
+        else if (payload.coat) await api?.setPrefs?.({ coat: payload.coat });
+        if (codeInput) codeInput.value = '';
+      }
+    } catch {
+      setMsg('皮肤分享码格式无效，请检查 MT1: 前缀');
+      return;
+    }
+  }
+  // 2. Sync latest version info from maotao-desk.top/version.json & trigger native update check
+  let remoteVer = null;
+  try {
+    const resp = await fetch('https://maotao-desk.top/version.json', { cache: 'no-store' });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data?.version) remoteVer = data.version;
+    }
+  } catch {}
+  try { await api?.checkForUpdates?.(); } catch {}
+  renderAccountModal();
+  const verHint = remoteVer ? ` · 官网最新 v${remoteVer}` : '';
+  setMsg(`同步完成！已同步 ${skins.length} 套皮肤${verHint}`, true);
+}
+
+function bindAccountEvents() {
+  const modal = document.getElementById('account-modal');
+  const openBtn = document.getElementById('btn-account-login');
+  const closeBtn = document.getElementById('btn-close-account');
+  if (!modal || !openBtn) return;
+
+  openBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    modal.hidden = false;
+    renderAccountModal();
+  });
+  closeBtn?.addEventListener('click', () => { modal.hidden = true; });
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+
+  modal.querySelectorAll('.acc-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      accMode = tab.dataset.accMode || 'otp';
+      modal.querySelectorAll('.acc-tab').forEach(t => t.classList.toggle('active', t === tab));
+      document.getElementById('acc-otp-row').hidden = accMode !== 'otp';
+      document.getElementById('acc-pwd').hidden = accMode !== 'pwd';
+    });
+  });
+
+  document.getElementById('btn-acc-send-otp')?.addEventListener('click', (e) => {
+    const email = (document.getElementById('acc-email')?.value || '').trim();
+    const msg = document.getElementById('acc-msg');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (msg) { msg.textContent = '请输入有效的邮箱地址'; msg.classList.remove('ok'); }
+      return;
+    }
+    accPendingOtp = String(Math.floor(100000 + Math.random() * 900000));
+    const otpInput = document.getElementById('acc-otp');
+    if (otpInput) otpInput.value = accPendingOtp;
+    if (msg) { msg.textContent = `演示验证码已生成：${accPendingOtp}（已自动填入）`; msg.classList.add('ok'); }
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    let left = 30;
+    btn.textContent = `${left}s`;
+    const timer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = '获取验证码'; }
+      else btn.textContent = `${left}s`;
+    }, 1000);
+  });
+
+  document.getElementById('btn-acc-submit')?.addEventListener('click', async () => {
+    const email = (document.getElementById('acc-email')?.value || '').trim();
+    const msg = document.getElementById('acc-msg');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (msg) { msg.textContent = '请输入有效的邮箱地址'; msg.classList.remove('ok'); }
+      return;
+    }
+    if (accMode === 'otp') {
+      const code = (document.getElementById('acc-otp')?.value || '').trim();
+      if (!/^\d{6}$/.test(code)) {
+        if (msg) { msg.textContent = '请输入 6 位数字验证码'; msg.classList.remove('ok'); }
+        return;
+      }
+    } else {
+      const pwd = (document.getElementById('acc-pwd')?.value || '').trim();
+      if (pwd.length < 6) {
+        if (msg) { msg.textContent = '请输入至少 6 位登录密码'; msg.classList.remove('ok'); }
+        return;
+      }
+    }
+    const profile = { email, nickname: email.split('@')[0], signedInAt: Date.now() };
+    localStorage.setItem(AUTH_KEY, JSON.stringify(profile));
+    renderAccountModal();
+    await syncAccountCloud(true);
+  });
+
+  document.getElementById('btn-acc-sync-now')?.addEventListener('click', () => syncAccountCloud(true));
+  document.getElementById('btn-acc-logout')?.addEventListener('click', () => {
+    localStorage.removeItem(AUTH_KEY);
+    renderAccountModal();
+  });
+
+  updateAccountBadge();
+  if (loadAccount()) syncAccountCloud(false);
+}
+bindAccountEvents();
+
 api?.getMenuState?.().then(render).catch(() => {});
 api?.onMenuState?.(render);

@@ -65,10 +65,11 @@ export class Effects {
 
   spawnHeadBubble(type, x, y, opts = {}) {
     const lifeSeconds = 1.58;
-    return this.spawnParticle(type, x, y, {
+    const safeY = Math.max(28, y);
+    return this.spawnParticle(type, x, safeY, {
       decay: 1 / lifeSeconds,
       vx: (Math.random() - 0.5) * 4,
-      vy: -29 - Math.random() * 3,
+      vy: -14 - Math.random() * 2,
       ...opts
     });
   }
@@ -88,23 +89,24 @@ export class Effects {
 
   /** 触发星光奖励时绽放纯粹的柔暖光晕 + 四角星光飞散特效（无文字气泡） */
   spawnStarlightReward(x, y, { bonus = false } = {}) {
+    const safeY = Math.max(30, y);
     // 1. 中心柔和暖金光晕扩散
-    this.spawnParticle('starglow', x, y + 2, {
-      vx: 0, vy: -4, size: bonus ? 36 : 28, decay: 1.8,
+    this.spawnParticle('starglow', x, safeY + 2, {
+      vx: 0, vy: -3, size: bonus ? 34 : 26, decay: 1.8,
       color: bonus ? '#f7c95c' : '#fde293'
     });
     // 2. 7~10 颗轻盈四角星光沿弧线向四周自然飘散闪烁
     const count = bonus ? 10 : 7;
     const palette = ['#fff7d6', '#ffd873', '#ffbe86', '#f7b2c4', '#ffffff'];
     for (let i = 0; i < count; i++) {
-      const spread = -Math.PI * 0.94 + (Math.PI * 0.88) * ((i + 0.5) / count) + (Math.random() - 0.5) * 0.24;
-      const speed = (bonus ? 50 : 38) + Math.random() * 28;
-      this.spawnParticle('starburst', x + (Math.random() - 0.5) * 16, y + (Math.random() - 0.5) * 8, {
+      const spread = -Math.PI * 0.85 + (Math.PI * 0.70) * ((i + 0.5) / count) + (Math.random() - 0.5) * 0.22;
+      const speed = (bonus ? 40 : 32) + Math.random() * 20;
+      this.spawnParticle('starburst', x + (Math.random() - 0.5) * 16, safeY + (Math.random() - 0.5) * 6, {
         delay: i * 0.022,
         vx: Math.cos(spread) * speed,
-        vy: Math.sin(spread) * speed - 14,
-        size: (bonus ? 4.8 : 3.8) + Math.random() * 3.4,
-        decay: 0.92 + Math.random() * 0.42,
+        vy: Math.sin(spread) * speed - 6,
+        size: (bonus ? 4.6 : 3.6) + Math.random() * 3.0,
+        decay: 0.95 + Math.random() * 0.40,
         color: palette[i % palette.length]
       });
     }
@@ -252,18 +254,19 @@ export class Effects {
         pt.delay = Math.max(0, pt.delay - dt);
         continue;
       }
-      const sharedFloat = pt.type === 'heart' || pt.type === 'purr' || pt.type === 'face';
+      const sharedFloat = pt.type === 'heart' || pt.type === 'purr' || pt.type === 'face' || pt.type === 'badge';
       if (pt.type === 'starburst') {
-        const drag = Math.exp(-dt * 2.6);
+        const drag = Math.exp(-dt * 2.8);
         pt.vx *= drag;
-        pt.vy = pt.vy * drag - 6 * dt;
+        pt.vy = pt.vy * drag - 3 * dt;
         pt.x += pt.vx * dt;
-        pt.y += pt.vy * dt;
+        pt.y = Math.max(14, pt.y + pt.vy * dt);
         pt.rot += dt * 1.8 * (pt.phase > Math.PI ? 1 : -1);
       } else {
         const floatDrift = sharedFloat ? 5 : 12;
         pt.x += pt.vx * dt + Math.sin(now * 0.005 + pt.phase) * floatDrift * dt;
-        pt.y += pt.vy * dt;
+        const nextY = pt.y + pt.vy * dt;
+        pt.y = (sharedFloat || pt.type === 'starglow') ? Math.max(18, nextY) : nextY;
       }
       pt.life -= pt.decay * dt;
       if (pt.life <= 0) {

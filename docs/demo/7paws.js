@@ -6760,10 +6760,10 @@ function frame() {
 
   // head
   const happy = t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
-  // Soft Q-bounce squash & stretch when petted on the head
-  const petAge = S.petAt ? (t - S.petAt) / 680 : 2;
+  // Soft single Q-bounce squash & stretch when petted on the head
+  const petAge = S.petAt ? (t - S.petAt) / 480 : 2;
   const petSquash = !reduceMotion && petAge >= 0 && petAge < 1
-    ? Math.sin(petAge * Math.PI * 2.2) * Math.exp(-petAge * 2.5) * 0.115
+    ? Math.sin(petAge * Math.PI) * Math.exp(-petAge * 1.4) * 0.085
     : 0;
   head.scale.set(
     P.headSize * P.headW * (1 + petSquash * 0.46),
@@ -6871,14 +6871,14 @@ function frame() {
   [S.nod, S.nodV] = springStep(S.nod, S.nodV, nodT, 52, 11.8);
   [S.tilt, S.tiltV] = springStep(S.tilt, S.tiltV, tiltT, 44, 10.6);
   { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
-  // Lively 3D head-pet choreography: cozy nuzzle tilt + joyful nod & spring bounce (not just eye expression!)
+  // Gentle single cozy head-pet nuzzle (1 smooth tilt + 1 soft nod, no rapid shaking)
   const petSec = (t - (S.petAt || -1e9)) / 1000;
-  const petActive = petSec >= 0 && petSec < 1.25 && !asleep;
-  const petEnv = petActive ? Math.exp(-petSec * 2.0) : 0;
-  const petNod = petActive ? (Math.sin(petSec * 14.5) * 0.24 * petEnv) : 0;
-  const petNuzzleZ = petActive ? ((S.petSide || 1) * Math.sin(petSec * 10.5) * 0.28 * petEnv) : 0;
-  const petYaw = petActive ? ((S.petSide || 1) * Math.sin(petSec * 8.5) * 0.18 * petEnv) : 0;
-  const petDipY = petActive ? (-Math.sin(Math.min(1, petSec / 0.22) * Math.PI) * 0.17 + Math.sin(petSec * 13) * 0.06 * petEnv) : 0;
+  const petActive = petSec >= 0 && petSec < 0.85 && !asleep;
+  const petCurve = petActive ? Math.sin((petSec / 0.85) * Math.PI) : 0;
+  const petNod = petActive ? (petCurve * 0.14) : 0;
+  const petNuzzleZ = petActive ? ((S.petSide || 1) * petCurve * 0.19) : 0;
+  const petYaw = petActive ? ((S.petSide || 1) * petCurve * 0.10) : 0;
+  const petDipY = petActive ? (-Math.sin(Math.min(1, petSec / 0.36) * Math.PI) * 0.11) : 0;
   head.rotation.set(S.nod + petNod + S.thump * (0.05 + 0.05 * fast), S.turn + petYaw + S.shake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend, S.tilt + petNuzzleZ + peekDirection * 0.18 * edgePeekBlend);
   head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend + petNuzzleZ * 0.14;
   head.position.z = 0.1 - fwd * 0.5 + 0.58 * loaf + 0.34 * hl;
