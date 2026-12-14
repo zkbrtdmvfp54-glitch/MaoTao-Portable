@@ -501,6 +501,11 @@
     if(!location.hash)return
     try{
       const id=location.hash.slice(1)
+      if(id==='publish'){
+        history.replaceState(null,'',baseURL())
+        change('mine','local')
+        return
+      }
       if(id.length>6000)throw Error()
       if(id.startsWith('cloud-')&&cloudID.test(id.slice(6))){
         openWork({id:id.slice(6),cloud:true})
@@ -515,6 +520,13 @@
   function start(){
     if(started)return
     started=true
+    auth()?.configure({
+      currentKind:()=>type,
+      publish(kind){
+        if(kind===type)change('mine','local')
+        else location.href=$('[data-type='+kind+']').href+'#publish'
+      }
+    })
     let handle=auth()?.getUser()?.handle
     auth()?.onChange(user=>{
       const next=user?.handle
