@@ -28,6 +28,13 @@ let updateModalOpen = false;
 
 const $ = id => document.getElementById(id);
 
+function getLocalTodayKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function setPref(key, value) {
   api?.menuCommand?.({ type: 'set', key, value });
 }
@@ -112,7 +119,7 @@ function render(state) {
   $('today-clicks').textContent = `${Number(stats.clicks || 0).toLocaleString()} 点`;
   const clockKeys = $('clockout-keys');
   if (clockKeys) {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalTodayKey();
     let doneToday = false;
     try { doneToday = localStorage.getItem('maotao.clockOutDate') === todayStr; } catch {}
     clockKeys.textContent = doneToday ? `✓ 已打卡 · ${kCount.toLocaleString()} 敲键` : `今日 ${kCount.toLocaleString()} 敲键`;
@@ -490,7 +497,7 @@ function bindEvents() {
   const receiptEl = $('co-receipt');
   const noteInput = $('co-note-input');
   let receiptTheme = 'cream';
-  const getTodayKey = () => new Date().toISOString().slice(0, 10);
+  const getTodayKey = () => getLocalTodayKey();
   const getFishingCaught = () => {
     try {
       const raw = localStorage.getItem('maotao.fishing.v2');
