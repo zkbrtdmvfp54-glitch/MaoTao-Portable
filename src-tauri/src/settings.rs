@@ -184,6 +184,7 @@ pub struct Preferences {
     pub keyboard_custom: KeyboardCustomConfig,
     pub keyboard_neon: bool,
     pub show_mug: bool,
+    pub show_note_fab: bool,
     pub show_whiskers: bool,
     pub paw_gloves: String,
     pub theme: String,
@@ -258,6 +259,7 @@ impl Default for Preferences {
             keyboard_custom: KeyboardCustomConfig::default(),
             keyboard_neon: false,
             show_mug: true,
+            show_note_fab: true,
             show_whiskers: true,
             paw_gloves: "auto".into(),
             theme: "cream".into(),
@@ -780,6 +782,7 @@ impl SettingsStore {
                 .map(|v| self.prefs.key_switch = v.into())
                 .is_some(),
             "showMug" => value.as_bool().map(|v| self.prefs.show_mug = v).is_some(),
+            "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
             "keyboardNeon" => value.as_bool().map(|v| self.prefs.keyboard_neon = v).is_some(),
             "showWhiskers" => value.as_bool().map(|v| self.prefs.show_whiskers = v).is_some(),
             "pawGloves" => value

@@ -1819,6 +1819,7 @@ async fn open_notes_window(app: AppHandle) {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
+        let _ = app.emit_to("pet", "maotao:notes-open-state", true);
         push_menu_state(&app);
         return;
     }
@@ -1836,9 +1837,28 @@ async fn open_notes_window(app: AppHandle) {
     .center()
     .build()
     {
+        let ev_app = app.clone();
+        win.on_window_event(move |event| {
+            if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
+                let _ = ev_app.emit_to("pet", "maotao:notes-open-state", false);
+            }
+        });
         let _ = win.set_focus();
+        let _ = app.emit_to("pet", "maotao:notes-open-state", true);
         push_menu_state(&app);
     }
+}
+
+#[tauri::command]
+async fn toggle_notes_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("notes") {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.hide();
+            let _ = app.emit_to("pet", "maotao:notes-open-state", false);
+            return;
+        }
+    }
+    open_notes_window(app).await;
 }
 
 #[tauri::command]
@@ -2427,6 +2447,7 @@ fn main() {
             open_console_window,
             open_wardrobe_window,
             open_notes_window,
+            toggle_notes_window,
             open_fishing_window,
             studio_preview_open,
             studio_preview_close,
