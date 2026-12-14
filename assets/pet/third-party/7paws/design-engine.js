@@ -23,7 +23,7 @@
   const paintSlots=Object.keys(paintFields);
   const hasPaint=data=>Object.values(paintFields).some(field=>data[field]);
   function defaults(){
-    return {species:'cat',coat:'silvertabby',length:'long',volume:100,ruff:100,tail:100,chest:100,crownFur:100,groom:'soft',furStyle:'fluffy',
+    return {species:'cat',boardOnly:false,coat:'silvertabby',length:'long',volume:100,ruff:100,tail:100,chest:100,crownFur:100,groom:'soft',furStyle:'fluffy',
       headSize:100,eyeSize:100,earSize:100,bodyW:100,eyeStyle:'auto',eyeColor:'auto',hat:'none',
       fur:'#d2d7dd',bib:'#fffaf0',stripe:'#72798b',pattern:'tabby',eye:'#261e20',
       head:'',body:'',tailPaint:'',armL:'',armR:'',layout:'65',...theme(0),strength:80};
@@ -69,10 +69,10 @@
   }
   function bind(api,reset,onApply){
     if(!api?.design)return;
-    let active=false;
+    let active=false,boardOnly=false;
     function preview(d){
       api.design.apply(api,d,true);
-      active=true;
+      active=true;boardOnly=Boolean(d?.boardOnly);
       onApply?.(d);
     }
     function read(){
@@ -82,14 +82,14 @@
           const d=decode(JSON.parse(data),api.coats);
           preview(d);
         }else if(active){
-          active=false;api.design.clear(api);reset?.();
+          active=false;boardOnly=false;api.design.clear(api);reset?.();
         }
       }catch(e){console.warn('无法读取本地创作方案',e)}
     }
     const change=e=>{if(e.key===key||e.key===null)read()};
     window.addEventListener('storage',change);read();
     api.design.unbind=()=>window.removeEventListener('storage',change);
-    return {preview,get active(){return active},refresh(){if(active)read()},clear(){active=false;api.design.clear(api)}};
+    return {preview,get active(){return active},get boardOnly(){return boardOnly},refresh(){if(active)read()},clear(){active=false;boardOnly=false;api.design.clear(api)}};
   }
   window.MaoDesign={paintFields,hasPaint,key,themes,theme,defaults,decode,bind,encode:data=>({format:'maotao/1',data})};
 
@@ -424,35 +424,37 @@
     }
     function apply(api,d,force=false,live=false){
       if(force)for(const k of Object.keys(cache))delete cache[k];
-      const customCat={fur:d.fur,patternColor:d.stripe,chestColor:d.bib,tabby:false,longHair:d.length==='long'};
-      if(Object.hasOwn(finishes,d.pattern)){
-        const [ear,inner,iris,nose]=finishes[d.pattern];
-        Object.assign(customCat,{finish:d.pattern,ear,innerColor:inner,noseColor:nose,
-          eyeLeft:iris,eyeRight:iris,pupil:d.eye,lineColor:d.stripe,whiteSocks:true,
-          lightBib:true,lightMuzzle:true,blushEnabled:false,sockHeight:22});
-      }else if(d.pattern!=='plain')customCat[d.pattern]=true;
-      const skin={coat:d.coat,furLength:d.length,furStyle:d.furStyle,eyeColor:d.eyeColor,eyeStyle:d.eyeStyle,accessory:d.species==='cat'?d.hat:'none'};
-      if(d.coat==='custom')skin.customCat=customCat;
-      const newSkin=changed('skin',skin);
-      if(newSkin){
-        api.setOptions(skin);baseShape={...P};
-      }
-      // The editor owns live canvases. Only external previews decode saved PNGs.
-      if(!live){
-        const painted=changed('paint',paintSlots.map(slot=>d[paintFields[slot]]));
-        if(newSkin||painted)paint(api,d);
-      }
-      const shaped=changed('shape',[d.headSize,d.eyeSize,d.earSize,d.bodyW,d.volume,d.ruff,d.tail,d.chest,d.crownFur,d.groom]);
-      if(newSkin||shaped){
-        for(const k of ['headSize','earSize','eyeSize','bodyW'])P[k]=baseShape[k]*d[k]/100;
-        const length=(stack,n)=>stack.mats.forEach(m=>m.uniforms.uMaxLen.value=n);
-        ctx.headGroom.volume=d.volume/100;length(ctx.bodyFurStack,.238*d.ruff/100);
-        ctx.plume.volume=d.tail/100;
-        ctx.headGroom.fringe=({smooth:.38,soft:1,plush:1.32})[d.groom]??1;
-        ctx.headGroom.chest=d.chest/100;
-        ctx.headGroom.crown=d.crownFur/100;
-        applyShape();
-        ctx.earFluffDecks.forEach(stack=>length(stack,.116*d.volume/100));
+      if(!d.boardOnly||live){
+        const customCat={fur:d.fur,patternColor:d.stripe,chestColor:d.bib,tabby:false,longHair:d.length==='long'};
+        if(Object.hasOwn(finishes,d.pattern)){
+          const [ear,inner,iris,nose]=finishes[d.pattern];
+          Object.assign(customCat,{finish:d.pattern,ear,innerColor:inner,noseColor:nose,
+            eyeLeft:iris,eyeRight:iris,pupil:d.eye,lineColor:d.stripe,whiteSocks:true,
+            lightBib:true,lightMuzzle:true,blushEnabled:false,sockHeight:22});
+        }else if(d.pattern!=='plain')customCat[d.pattern]=true;
+        const skin={coat:d.coat,furLength:d.length,furStyle:d.furStyle,eyeColor:d.eyeColor,eyeStyle:d.eyeStyle,accessory:d.species==='cat'?d.hat:'none'};
+        if(d.coat==='custom')skin.customCat=customCat;
+        const newSkin=changed('skin',skin);
+        if(newSkin){
+          api.setOptions(skin);baseShape={...P};
+        }
+        // The editor owns live canvases. Only external previews decode saved PNGs.
+        if(!live){
+          const painted=changed('paint',paintSlots.map(slot=>d[paintFields[slot]]));
+          if(newSkin||painted)paint(api,d);
+        }
+        const shaped=changed('shape',[d.headSize,d.eyeSize,d.earSize,d.bodyW,d.volume,d.ruff,d.tail,d.chest,d.crownFur,d.groom]);
+        if(newSkin||shaped){
+          for(const k of ['headSize','earSize','eyeSize','bodyW'])P[k]=baseShape[k]*d[k]/100;
+          const length=(stack,n)=>stack.mats.forEach(m=>m.uniforms.uMaxLen.value=n);
+          ctx.headGroom.volume=d.volume/100;length(ctx.bodyFurStack,.238*d.ruff/100);
+          ctx.plume.volume=d.tail/100;
+          ctx.headGroom.fringe=({smooth:.38,soft:1,plush:1.32})[d.groom]??1;
+          ctx.headGroom.chest=d.chest/100;
+          ctx.headGroom.crown=d.crownFur/100;
+          applyShape();
+          ctx.earFluffDecks.forEach(stack=>length(stack,.116*d.volume/100));
+        }
       }
       if(changed('board',[d.theme,d.ambient,d.layout,d.shell,d.main,d.mods,d.accent,d.shape,d.rainbow,d.keys,d.icons,d.charm])){
         api.setLayout(d.layout);api.setOptions({keyboardNeon:false});

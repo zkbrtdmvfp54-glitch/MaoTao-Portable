@@ -361,7 +361,7 @@
   }
   $('#exit').onclick=close;
   $('#apply').textContent=desktop?'应用到桌宠':'应用到首屏 ↗';
-  $('#apply').onclick=()=>{if(store(D.key,D.encode(d)))close()};
+  $('#apply').onclick=()=>{d.boardOnly=kbd();if(store(D.key,D.encode(d)))close()};
   function dialog(name){
     $('#dialogtitle').textContent=name;$('#content').replaceChildren();$('dialog').showModal();
   }
