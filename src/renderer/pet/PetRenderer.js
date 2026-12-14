@@ -468,10 +468,10 @@ export class PetRenderer {
     const digitW = 11, digitH = 19, thick = 2.5, gap = 2.5, colonW = 4;
     const width = digitW * 4 + gap * 3 + colonW + 6;
     const x = (420 - width) / 2;
-    const y = 295;
+    const y = 291;
     ctx.save();
     ctx.shadowColor = 'rgba(18, 20, 18, 0.85)';
-    ctx.shadowBlur = 4;
+    ctx.shadowBlur = 2.5;
     ctx.strokeStyle = 'rgba(18, 20, 18, 0.82)';
     ctx.lineWidth = 1.4;
     ctx.fillStyle = '#76efba';
