@@ -46,8 +46,8 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
 stageEl.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
-const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
-const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.35, 0.45);
+const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.18, 10.95);
+const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.62, 0.45);
 // Balanced warm studio fill lighting for 2.5D jewelry & layered accessories; cat fur keeps its signature vector-flat coat.
 scene.add(new THREE.AmbientLight(0xffffff, 0.56));
 scene.add(new THREE.HemisphereLight(0xffffff, 0x9b928d, 0.36));
@@ -6332,7 +6332,7 @@ function frame() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
   const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
   if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
-  if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);
+  if (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 33);
     if (previewOnly && !showDeskInPreview && !manualPreviewView) camera.zoom = Math.min(.71, camera.aspect*.75);
     camera.updateProjectionMatrix();
   }
