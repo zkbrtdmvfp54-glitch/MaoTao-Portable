@@ -332,6 +332,21 @@ export function mountStudio({ coats, onSync }) {
     }
     event.target.value = '';
   };
+  $('studio-publish').onclick = () => {
+    const {MaoDesign:D,MaoPlaza:P,MaoAuth:auth}=window;
+    if(!auth){note.textContent='账号尚未就绪，请稍后重试';return}
+    const data={...D.defaults(),coat:appearance.coat,length:appearance.furLength,
+      furStyle:appearance.furStyle,eyeColor:appearance.eyeColor,eyeStyle:appearance.eyeStyle,hat:appearance.accessory};
+    for(const [key,layer] of Object.entries(paint)){
+      const pixels=layer.ctx.getImageData(0,0,SIZE,SIZE).data;
+      for(let i=3;i<pixels.length;i+=4){
+        if(pixels[i]){data[key]=layer.canvas.toDataURL('image/png');break}
+      }
+    }
+    auth.openPublish({kind:'pet',name:$('studio-coat-name').value,data:P.part(data,'pet'),
+      notice:'将公开毛色、瞳色、瞳形、头饰及脸部和身体的手绘。网页预览的腮红强度不会上传。',
+      onSuccess:()=>{note.textContent='已发布，可在「我的发布」查看。'}});
+  };
   $('studio-sync').onclick = () => {
     const layers = {};
     for (const [key, layer] of Object.entries(paint)) {

@@ -1,0 +1,3 @@
+# Registration runs before the user has a session. All data RPCs validate the caller separately.
+[functions.maotao-signup]
+verify_jwt = false

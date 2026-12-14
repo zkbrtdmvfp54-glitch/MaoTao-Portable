@@ -23,10 +23,10 @@
   const paintSlots=Object.keys(paintFields);
   const hasPaint=data=>Object.values(paintFields).some(field=>data[field]);
   function defaults(){
-    return {species:'cat',coat:'silvertabby',length:'long',volume:100,ruff:100,tail:100,chest:100,crownFur:100,groom:'soft',furStyle:'fluffy',
+    return {species:'cat',studio:null,boardOnly:false,nativeHat:false,coat:'silvertabby',length:'long',volume:100,ruff:100,tail:100,chest:100,crownFur:100,groom:'soft',furStyle:'fluffy',
       headSize:100,eyeSize:100,earSize:100,bodyW:100,eyeStyle:'auto',eyeColor:'auto',hat:'none',
       fur:'#d2d7dd',bib:'#fffaf0',stripe:'#72798b',pattern:'tabby',eye:'#261e20',
-      head:'',body:'',tailPaint:'',armL:'',armR:'',layout:'65',...theme(0),strength:80};
+      head:'',body:'',tailPaint:'',armL:'',armR:'',layout:'65',leftMouse:false,mugStyle:'auto',mugColor:'auto',nativeBoard:false,...theme(0),strength:80};
   }
   // Decode plain data only. No HTML, remote textures or arbitrary object merges.
   const finishes={
@@ -42,16 +42,48 @@
     eyeColor:['auto','gold','amber','emerald','blue','odd','violet','rose'],
     hat:['none','crown','headphones','shades','beret','wizard','fish','halo','sprout','star','retro','glasses','ribbon'],
     pattern:[...Object.keys(finishes),'plain','tabby','spots','points','tuxedo','calicoPatches','shaded','vanCap'],
+    mugStyle:['auto','paw','berry','matcha','ocean','cocoa','night'],
     layout:['65','104'],shape:['round','soft','square'],charm:['none','paw','matcha','fish','strawberry','bow','prism','dessert','coffee'],
     light:['off','ripple','pulse','hit','sweep']
   };
   const hex=v=>typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v);
+  // The original desktop paint editor has separate iris, pattern and morphology controls.
+  // Copy a closed set of visual fields. Account labels, filenames and preferences never cross over.
+  const studioColors=['calicoColor','innerColor','noseColor','eyeLeft','eyeRight','blushColor','lineColor'];
+  const studioFlags=['tabby','spots','vanCap','lightMuzzle','lightBib','tuxedo','whiteSocks','calicoPatches','points','showInnerEar','showNoseMouth','blushEnabled','shaded','earTufts'];
+  const studioRanges={blushStrength:[0,1],furScale:[0,1.4],faceSpread:[0,100],sockHeight:[0,100],
+    patternIntensity:[0,100],headW:[.82,1.25],earSpread:[.8,1.3],eyeSpread:[.8,1.25],eyeTilt:[-.35,.45],tailThick:[.65,1.45]};
+  const studioEnums={facePattern:['auto','none','bicolor_v','colorpoint','bangs_center','bangs_side','calico_face','cow_patch','tabby_mask'],
+    bodyPattern:['auto','none','saddle','shaded_back','tuxedo_bib','tabby_mackerel','calico','tortie'],
+    tailPattern:['auto','none','tip','rings','bicolor']};
+  const shapeRanges={headSize:[80,130],bodyW:[78,125],earSize:[75,145],eyeSize:[80,135]};
+  function studioDetails(source){
+    if(!source||typeof source!=='object')return null;
+    const out={};
+    for(const k of studioColors)if(hex(source[k]))out[k]=source[k];
+    for(const k of studioFlags)if(typeof source[k]==='boolean')out[k]=source[k];
+    for(const [k,[lo,hi]] of Object.entries(studioRanges)){
+      if(Number.isFinite(source[k]))out[k]=Math.max(lo,Math.min(hi,source[k]));
+    }
+    for(const [k,list] of Object.entries(studioEnums))if(list.includes(source[k]))out[k]=source[k];
+    return Object.keys(out).length?out:null;
+  }
+  function fromStudio(source,prefs={}){
+    const data={...defaults(),coat:'custom',length:source.longHair?'long':'short',furStyle:source.furStyle,
+      eyeStyle:prefs.eyeStyle,hat:prefs.accessory,fur:source.fur,bib:source.chestColor,stripe:source.patternColor,
+      pattern:'plain',studio:studioDetails(source)};
+    for(const k of Object.keys(shapeRanges))data[k]=Math.round(100*(source[k]||1));
+    for(const [slot,k] of Object.entries(paintFields))data[k]=source.paintLayers?.[slot]||'';
+    return decode({format:'maotao/1',data},['custom']);
+  }
   function decode(raw,coats){
     if(!raw || raw.format!=='maotao/1' || !raw.data || typeof raw.data!=='object')throw Error('请选择毛桃创作台导出的方案');
     const d=defaults(), o=raw.data;
     for(const k of Object.keys(d)){
       const v=o[k];
-      if(enumerations[k]){if(enumerations[k].includes(v))d[k]=v}
+      if(k==='studio'){if(o.coat==='custom')d.studio=studioDetails(v)}
+      else if(enumerations[k]){if(enumerations[k].includes(v))d[k]=v}
+      else if(k==='mugColor'){if(hex(v))d[k]=v}
       else if(k==='coat'){if(coats.includes(v))d[k]=v}
       else if(k==='theme'){if(Number.isInteger(v)&&themes[v])d[k]=v}
       else if(Object.values(paintFields).includes(k)){
@@ -61,37 +93,97 @@
           if(/^[A-Z][A-Za-z0-9]{0,22}$/.test(code)&&(k==='keys'?hex(c):['paw','heart','star'].includes(c)))d[k][code]=c;
         }
       }else if(typeof d[k]==='number' && Number.isFinite(v)){
-        const [min,max]=k==='strength'?[0,100]:['volume','ruff','tail','chest','crownFur'].includes(k)?[50,150]:[80,120];
+        const [min,max]=k==='strength'?[0,100]:['volume','ruff','tail','chest','crownFur'].includes(k)?[50,150]:shapeRanges[k]||[80,120];
         d[k]=Math.min(max,Math.max(min,v));
       }else if(hex(d[k])&&hex(v)||typeof d[k]==='boolean'&&typeof v==='boolean')d[k]=v;
     }
     return d;
   }
+  // Keep keyboard settings separate from the editor's unsaved pet draft.
+  const keyboardFields=['layout','leftMouse','mugStyle','mugColor','strength',...Object.keys(theme(0))];
+  function withKeyboard(previous,source,coats){
+    let pet;
+    if(previous?.format==='maotao/1' && previous.data && !previous.data.boardOnly){
+      pet=decode(previous,coats);
+    }
+    const data=pet||{...defaults(),boardOnly:true};
+    data.nativeBoard=false;
+    for(const field of keyboardFields)data[field]=source[field];
+    return decode({format:'maotao/1',data},coats);
+  }
+  function useNativeHat(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(!saved?.data||saved.data.boardOnly||saved.data.nativeHat)return;
+      saved.data.nativeHat=true;
+      localStorage.setItem(key,JSON.stringify(saved));
+    }catch{}
+  }
+  function useNativeBoard(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(!saved?.data||saved.data.nativeBoard)return;
+      if(saved.data.boardOnly)localStorage.removeItem(key);
+      else{
+        saved.data.nativeBoard=true;
+        localStorage.setItem(key,JSON.stringify(saved));
+      }
+    }catch{}
+  }
   function bind(api,reset,onApply){
     if(!api?.design)return;
-    let active=false;
-    function preview(d){
+    let active=null,saved=false;
+    function preview(d,fromStorage=false){
       api.design.apply(api,d,true);
-      active=true;
+      active=d;saved=fromStorage;
       onApply?.(d);
+    }
+    function clear(forget=false){
+      if(forget && saved)try{localStorage.removeItem(key)}catch{}
+      active=null;saved=false;api.design.clear(api);
+    }
+    // A user-selected native coat replaces the applied pet, not its keyboard.
+    // Gallery previews are temporary and never overwrite the saved design.
+    function keepKeyboard(){
+      if(!active||!saved||active.nativeBoard)return false;
+      if(active.boardOnly)return true;
+      const board=withKeyboard(null,active,api.coats);
+      try{localStorage.setItem(key,JSON.stringify(window.MaoDesign.encode(board)))}
+      catch{return false}
+      clear();preview(board,true);return true;
+    }
+    function patchDesk(patch){
+      if(!active||!saved)return;
+      if(patch.nativeBoard&&active.boardOnly){clear(true);return}
+      const next={...active,...patch};
+      try{localStorage.setItem(key,JSON.stringify(window.MaoDesign.encode(next)))}catch{return}
+      if(patch.nativeBoard)clear();
+      active=next;saved=true;
     }
     function read(){
       try{
         const data=localStorage.getItem(key);
         if(data){
           const d=decode(JSON.parse(data),api.coats);
-          preview(d);
+          if(active && ((d.nativeBoard&&!active.nativeBoard)||(d.nativeHat&&!active.nativeHat))){clear();reset?.()}
+          preview(d,true);
         }else if(active){
-          active=false;api.design.clear(api);reset?.();
+          clear();reset?.();
         }
       }catch(e){console.warn('无法读取本地创作方案',e)}
     }
     const change=e=>{if(e.key===key||e.key===null)read()};
     window.addEventListener('storage',change);read();
     api.design.unbind=()=>window.removeEventListener('storage',change);
-    return {preview,get active(){return active},refresh(){if(active)read()},clear(){active=false;api.design.clear(api)}};
+    return {
+      preview,clear,keepKeyboard,patchDesk,
+      get active(){return Boolean(active)},
+      get boardOnly(){return Boolean(active?.boardOnly)},
+      get data(){return active},
+      refresh(){if(saved)read()}
+    };
   }
-  window.MaoDesign={paintFields,hasPaint,key,themes,theme,defaults,decode,bind,encode:data=>({format:'maotao/1',data})};
+  window.MaoDesign={fromStudio,paintFields,hasPaint,key,themes,theme,defaults,decode,bind,keyboardFields,withKeyboard,useNativeBoard,useNativeHat,encode:data=>({format:'maotao/1',data})};
 
   window.makeMaoDesign=ctx=>{
     const {T,cat,headMesh,bodyMesh,camera,renderer,layout,P,applyShape,unit,roundedSlab}=ctx;
@@ -424,37 +516,45 @@
     }
     function apply(api,d,force=false,live=false){
       if(force)for(const k of Object.keys(cache))delete cache[k];
-      const customCat={fur:d.fur,patternColor:d.stripe,chestColor:d.bib,tabby:false,longHair:d.length==='long'};
-      if(Object.hasOwn(finishes,d.pattern)){
-        const [ear,inner,iris,nose]=finishes[d.pattern];
-        Object.assign(customCat,{finish:d.pattern,ear,innerColor:inner,noseColor:nose,
-          eyeLeft:iris,eyeRight:iris,pupil:d.eye,lineColor:d.stripe,whiteSocks:true,
-          lightBib:true,lightMuzzle:true,blushEnabled:false,sockHeight:22});
-      }else if(d.pattern!=='plain')customCat[d.pattern]=true;
-      const skin={coat:d.coat,furLength:d.length,furStyle:d.furStyle,eyeColor:d.eyeColor,eyeStyle:d.eyeStyle,accessory:d.species==='cat'?d.hat:'none'};
-      if(d.coat==='custom')skin.customCat=customCat;
-      const newSkin=changed('skin',skin);
-      if(newSkin){
-        api.setOptions(skin);baseShape={...P};
+      if(!d.boardOnly||live){
+        const customCat={fur:d.fur,patternColor:d.stripe,chestColor:d.bib,tabby:false,longHair:d.length==='long'};
+        if(d.studio)Object.assign(customCat,studioDetails(d.studio));
+        if(Object.hasOwn(finishes,d.pattern)){
+          const [ear,inner,iris,nose]=finishes[d.pattern];
+          Object.assign(customCat,{finish:d.pattern,ear,innerColor:inner,noseColor:nose,
+            eyeLeft:iris,eyeRight:iris,pupil:d.eye,lineColor:d.stripe,whiteSocks:true,
+            lightBib:true,lightMuzzle:true,blushEnabled:false,sockHeight:22});
+        }else if(d.pattern!=='plain')customCat[d.pattern]=true;
+        const skin={coat:d.coat,furLength:d.length,furStyle:d.furStyle,eyeColor:d.eyeColor,eyeStyle:d.eyeStyle};
+        if(!d.nativeHat||live)skin.accessory=d.species==='cat'?d.hat:'none';
+        if(d.coat==='custom')skin.customCat=customCat;
+        const newSkin=changed('skin',skin);
+        if(newSkin){
+          api.setOptions(skin);baseShape={...P};
+        }
+        // The editor owns live canvases. Only external previews decode saved PNGs.
+        if(!live){
+          const painted=changed('paint',paintSlots.map(slot=>d[paintFields[slot]]));
+          if(newSkin||painted)paint(api,d);
+        }
+        const shaped=changed('shape',[d.headSize,d.eyeSize,d.earSize,d.bodyW,d.volume,d.ruff,d.tail,d.chest,d.crownFur,d.groom]);
+        if(newSkin||shaped){
+          for(const k of ['headSize','earSize','eyeSize','bodyW'])P[k]=baseShape[k]*d[k]/100;
+          const length=(stack,n)=>stack.mats.forEach(m=>m.uniforms.uMaxLen.value=n);
+          ctx.headGroom.volume=d.volume/100;length(ctx.bodyFurStack,.238*d.ruff/100);
+          ctx.plume.volume=d.tail/100;
+          ctx.headGroom.fringe=({smooth:.38,soft:1,plush:1.32})[d.groom]??1;
+          ctx.headGroom.chest=d.chest/100;
+          ctx.headGroom.crown=d.crownFur/100;
+          applyShape();
+          ctx.earFluffDecks.forEach(stack=>length(stack,.116*d.volume/100));
+        }
       }
-      // The editor owns live canvases. Only external previews decode saved PNGs.
-      if(!live){
-        const painted=changed('paint',paintSlots.map(slot=>d[paintFields[slot]]));
-        if(newSkin||painted)paint(api,d);
+      if(d.nativeBoard&&!live){style=null;return}
+      if(changed('setup',[d.leftMouse,d.mugStyle,d.mugColor,d.shell])){
+        api.setOptions({leftMouse:!!d.leftMouse,mugStyle:d.mugStyle,mugColor:d.mugColor});
       }
-      const shaped=changed('shape',[d.headSize,d.eyeSize,d.earSize,d.bodyW,d.volume,d.ruff,d.tail,d.chest,d.crownFur,d.groom]);
-      if(newSkin||shaped){
-        for(const k of ['headSize','earSize','eyeSize','bodyW'])P[k]=baseShape[k]*d[k]/100;
-        const length=(stack,n)=>stack.mats.forEach(m=>m.uniforms.uMaxLen.value=n);
-        ctx.headGroom.volume=d.volume/100;length(ctx.bodyFurStack,.238*d.ruff/100);
-        ctx.plume.volume=d.tail/100;
-        ctx.headGroom.fringe=({smooth:.38,soft:1,plush:1.32})[d.groom]??1;
-        ctx.headGroom.chest=d.chest/100;
-        ctx.headGroom.crown=d.crownFur/100;
-        applyShape();
-        ctx.earFluffDecks.forEach(stack=>length(stack,.116*d.volume/100));
-      }
-      if(changed('board',[d.theme,d.ambient,d.layout,d.shell,d.main,d.mods,d.accent,d.shape,d.rainbow,d.keys,d.icons,d.charm])){
+      if(changed('board',[d.theme,d.ambient,d.layout,d.leftMouse,d.shell,d.main,d.mods,d.accent,d.shape,d.rainbow,d.keys,d.icons,d.charm])){
         api.setLayout(d.layout);api.setOptions({keyboardNeon:false});
         board(d);
       }
@@ -470,9 +570,9 @@
       if(!kb&&view.pitch<-.15)l.group.visible=false;
       if(view.spin)view.yaw+=Math.min(60,t-prevTime)*.00044;
       prevTime=t;
-      const x=kb?l.base.position.x:l.base.position.x*.62,y=kb?.12:view.soles?.18:1.08,z=kb?l.base.position.z:view.soles?.32:.56;
+      const x=kb?(l.base.position.x+ctx.mouseGroup.position.x*.13)*.86:l.base.position.x*.62,y=kb?.12:view.soles?.18:1.08,z=kb?l.base.position.z-.26:view.soles?.32:.56;
       const width=l.totalUnits*unit, compact=renderer.domElement.clientHeight<400;
-      const fit=kb?Math.max(2.85+Math.abs(Math.sin(view.yaw))*(width-1.8),(width+1.08)/camera.aspect)
+      const fit=kb?Math.max((compact?2.36:2.95)+Math.abs(Math.sin(view.yaw))*(width-.98),(width+1.77)/camera.aspect,Math.abs(Math.cos(view.pitch))*(compact?.68:1.05)+2.02)
         :Math.max(compact?5.55:4.85,(width+1.72)/camera.aspect);
       const r=fit/(2*Math.tan(camera.fov*Math.PI/360))/view.zoom;
       camera.zoom=1;camera.position.set(x+r*Math.cos(view.pitch)*Math.sin(view.yaw),y+r*Math.sin(view.pitch),z+r*Math.cos(view.pitch)*Math.cos(view.yaw));

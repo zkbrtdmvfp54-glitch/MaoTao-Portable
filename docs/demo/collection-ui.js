@@ -49,18 +49,18 @@ export function mountCollection({COATS,switchCoat,stageViewport,catApi,showToast
   function edit(data){
     try{
       sessionStorage.setItem('maotao.pair',JSON.stringify(MaoDesign.encode(data)));
-      location.href='./demo/creator.html?from=pair';
+      location.href='./demo/creator.html?from=pair'+(data.boardOnly?'#keyboard':'');
     }catch{showToast('请允许浏览器保存本地方案后重试')}
   }
   function applied(data){
-    select(null);
+    select(data.boardOnly ? data.coat : null);
     selection=data;
     const pick=picks.find(p=>p.data.pattern===data.pattern && data.coat==='custom');
     $('#try-name').textContent=(pick?.name||COATS.find(c=>c.id===data.coat&&!c.plus)?.name||'我的小猫')+' × '+(pick?.data.theme===data.theme?pick.board:MaoDesign.themes[data.theme][0]);
     state.hidden=false;
   }
   $('#try-edit').onclick=()=>{if(selection)edit(selection)};
-  $('#try-clear').onclick=()=>switchCoat('silvertabby');
+  $('#try-clear').onclick=()=>switchCoat('silvertabby',false,true);
   for(const item of picks){
     const box=element('article'),button=element('button'),art=element('span'),row=element('div');
     box.style.setProperty('--pair-bg',item.bg);
