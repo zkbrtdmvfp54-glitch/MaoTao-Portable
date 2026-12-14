@@ -350,7 +350,7 @@ async function start() {
     const sceneRect = scene.getBoundingClientRect();
     if (sceneRect.width <= 0 || sceneRect.height <= 0) return null;
     let rect = null;
-    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible')) {
+    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible, .pet-note-envelope.visible')) {
       const box = element.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) continue;
       const next = {
@@ -377,9 +377,13 @@ async function start() {
       boundsEpochKey = epochKey;
       contentBounds = null;
     }
-    const parts = [measureCanvasBounds(), measureOverlayBounds()].filter(Boolean);
-    if (!parts.length) return;
-    const measured = parts.reduce(unionRect);
+    const parts = [measureCanvasBounds(), measureOverlayBounds()];
+    if (state.focusMode) {
+      parts.push({ left: 170, top: 288, right: 250, bottom: 316 });
+    }
+    const validParts = parts.filter(Boolean);
+    if (!validParts.length) return;
+    const measured = validParts.reduce(unionRect);
     contentBounds = contentBounds ? unionRect(contentBounds, measured) : measured;
     applyViewport(prefs);
     const next = desiredViewport(prefs);

@@ -20,19 +20,19 @@
       <path d="M50 7 L50 28 M17 22 L31 38 M83 22 L69 38 M13 69 L34 62 M87 69 L66 62" />
     </svg>
   </div>
+  <div id="pet-note-cloud" class="pet-note-cloud" aria-label="待办便签提醒"></div>
+  <button id="pet-note-envelope" class="pet-note-envelope" type="button" title="点击展开或收纳毛桃便签" aria-label="便签信封">
+    <svg viewBox="0 0 44 36" focusable="false" aria-hidden="true">
+      <rect x="4" y="8" width="36" height="24" rx="5" fill="#fffaf0" stroke="#2a221b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M5.5 29.5 L17 19.5 M38.5 29.5 L27 19.5" stroke="#cbbba4" stroke-width="1.8" stroke-linecap="round"/>
+      <path class="env-flap-closed" d="M5 10 L22 22.5 L39 10" fill="#f3ead8" stroke="#2a221b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="env-flap-open" d="M5 9 L22 1.8 L39 9" fill="#fffdf8" stroke="#2a221b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="19.5" r="4" fill="#ee8476" stroke="#2a221b" stroke-width="1.6"/>
+    </svg>
+    <span class="env-badge" id="pet-env-badge" hidden>1</span>
+  </button>
 </div>
 <button id="pet-daydream" class="pet-daydream" type="button" title="点击戳破发呆气泡">☁️ 发呆中…</button>
-<div id="pet-note-cloud" class="pet-note-cloud" aria-label="待办便签提醒"></div>
-<button id="pet-note-envelope" class="pet-note-envelope" type="button" title="点击展开或收纳毛桃便签" aria-label="便签信封">
-  <svg viewBox="0 0 44 36" focusable="false" aria-hidden="true">
-    <rect x="4" y="8" width="36" height="24" rx="5" fill="#fffaf0" stroke="#2a221b" stroke-width="2.4" stroke-linejoin="round"/>
-    <path d="M5.5 29.5 L17 19.5 M38.5 29.5 L27 19.5" stroke="#cbbba4" stroke-width="1.8" stroke-linecap="round"/>
-    <path class="env-flap-closed" d="M5 10 L22 22.5 L39 10" fill="#f3ead8" stroke="#2a221b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path class="env-flap-open" d="M5 9 L22 1.8 L39 9" fill="#fffdf8" stroke="#2a221b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="22" cy="19.5" r="4" fill="#ee8476" stroke="#2a221b" stroke-width="1.6"/>
-  </svg>
-  <span class="env-badge" id="pet-env-badge" hidden>1</span>
-</button>
 <div id="status" role="status"></div>
 <script src="tauri-bridge.js"></script>
 <script src="/assets/pet/third-party/7paws/three.min.js"></script>
