@@ -40,12 +40,44 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   pointer-events: none;
 }
 .pet-note-tag:hover { animation-play-state: paused; filter: brightness(1.03); }
+.pet-note-tag.is-holding { animation-play-state: paused; border-color: #e2953a; background: #fff0d1; box-shadow: 0 0 0 2.5px rgba(243, 156, 43, 0.35); filter: brightness(0.98); }
+.pet-note-tag.is-done-pop { opacity: 0; transform: translateY(-12px) scale(0.72) !important; transition: opacity 220ms ease, transform 220ms ease; pointer-events: none; }
 .pet-note-tag .cloud-ico { font-size: 11px; line-height: 1; flex-shrink: 0; }
 .pet-note-tag .cloud-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pet-note-tag .cloud-cnt { font-size: 9.5px; background: #fef0d5; color: #a15208; padding: 1px 5px; border-radius: 999px; flex-shrink: 0; }
 @keyframes maotao-cloud-float {
   0%, 100% { margin-top: 0; }
   50% { margin-top: -3px; }
+}
+/* Floating Hand-Drawn Note Envelope on Top-Right of Cat Head */
+.pet-note-envelope {
+  position: fixed; bottom: 59%; left: calc(50% + clamp(36px, 11vw, 56px)); z-index: 21;
+  width: clamp(28px, 6.2vw, 38px); height: clamp(23px, 5.1vw, 31px);
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  display: none; align-items: center; justify-content: center;
+  filter:
+    drop-shadow(1.2px 0 0 var(--sticker-color))
+    drop-shadow(-1.2px 0 0 var(--sticker-color))
+    drop-shadow(0 1.2px 0 var(--sticker-color))
+    drop-shadow(0 -1.2px 0 var(--sticker-color))
+    drop-shadow(0 3px 6px rgba(24, 20, 16, 0.22));
+  animation: maotao-env-float 2.8s ease-in-out infinite;
+}
+.pet-note-envelope.visible { display: inline-flex; }
+.pet-note-envelope:hover { animation-play-state: paused; transform: scale(1.08) translateY(-2px); }
+.pet-note-envelope svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.pet-note-envelope .env-flap-open { opacity: 0; }
+.pet-note-envelope.is-open .env-flap-closed { opacity: 0; }
+.pet-note-envelope.is-open .env-flap-open { opacity: 1; }
+.pet-note-envelope .env-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px;
+  background: #ee8476; color: #ffffff; border: 1.5px solid #2a221b;
+  font: 800 9px/11px "Microsoft YaHei UI", sans-serif; text-align: center;
+}
+@keyframes maotao-env-float {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
 }
 /* Poppable Daydream Bubble */
 .pet-daydream {

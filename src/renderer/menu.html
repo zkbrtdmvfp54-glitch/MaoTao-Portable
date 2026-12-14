@@ -112,14 +112,18 @@
     </div>
   </div>
 
-  <!-- Row 5: Quick Notes Strip -->
+  <!-- Row 5: Quick Notes Strip + Floating Envelope Toggle -->
   <div class="qc-note-row" id="btn-open-notes">
     <div class="qc-note-left">
-      <span class="qc-note-ico">📝</span>
+      <span class="qc-note-ico">✉️</span>
       <strong>毛桃便签</strong>
-      <span class="qc-note-sub">随手记一笔</span>
+      <span class="qc-note-sub">点击展开/收纳</span>
     </div>
-    <span class="qc-note-cta">+ 记一笔</span>
+    <label class="qc-fish-auto" id="lbl-note-envelope" title="在桌宠头顶右上角显示或隐藏便签信封">
+      <span id="txt-note-envelope">信封开</span>
+      <input type="checkbox" id="chk-note-envelope" checked>
+      <span class="qc-switch"></span>
+    </label>
   </div>
 
   <!-- Row 5b: Pixel Fishing & Aquarium Strip (opens standalone window + inline auto-fishing switch) -->

@@ -197,14 +197,74 @@ async function start() {
             extra.textContent = `+${pending - 3}`;
             btn.appendChild(extra);
           }
+          let holdTimer = 0;
+          let longPressed = false;
+          const clearHold = () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+            btn.classList.remove('is-holding');
+          };
+          btn.addEventListener('pointerdown', (ev) => {
+            if (ev.button !== 0) return;
+            ev.stopPropagation();
+            longPressed = false;
+            clearHold();
+            btn.classList.add('is-holding');
+            holdTimer = setTimeout(() => {
+              holdTimer = 0;
+              longPressed = true;
+              btn.classList.remove('is-holding');
+              btn.classList.add('is-done-pop');
+              try {
+                const items = JSON.parse(localStorage.getItem('maotao_quick_notes_v1') || '[]');
+                if (Array.isArray(items)) {
+                  const nextItems = items.map(it => (it && String(it.id) === String(item.id) ? { ...it, done: true } : it));
+                  localStorage.setItem('maotao_quick_notes_v1', JSON.stringify(nextItems));
+                  const rem = nextItems.filter(it => it && !it.done);
+                  const nextTitle = String(rem[0]?.text || '').trim();
+                  try { new BroadcastChannel('maotao_notes_sync').postMessage({ type: 'notes-updated', pending: rem.length, title: nextTitle }); } catch {}
+                  try { window.__TAURI__?.event?.emit?.('maotao:notes-updated', { pending: rem.length, title: nextTitle }); } catch {}
+                }
+              } catch {}
+              model?.petHappy?.(1400);
+              setTimeout(() => syncNoteCloud(), 220);
+            }, 480);
+          });
+          btn.addEventListener('pointerup', clearHold);
+          btn.addEventListener('pointerleave', clearHold);
+          btn.addEventListener('pointercancel', clearHold);
           btn.addEventListener('click', (ev) => {
             ev.stopPropagation();
+            if (longPressed) { longPressed = false; return; }
             api.openNotes?.();
           });
           cloud.appendChild(btn);
         });
       }
-      if (wasVisible !== shouldShow) {
+      const envBtn = document.querySelector('#pet-note-envelope');
+      const envBadge = document.querySelector('#pet-env-badge');
+      const showEnv = curPrefs.showNoteFab !== false && !curPrefs.clickThrough;
+      const wasEnvVisible = envBtn ? envBtn.classList.contains('visible') : false;
+      if (envBtn) {
+        envBtn.classList.toggle('visible', showEnv);
+        if (envBadge) {
+          envBadge.hidden = pending <= 0;
+          envBadge.textContent = pending > 9 ? '9+' : String(pending);
+        }
+        if (!envBtn.dataset.bound) {
+          envBtn.dataset.bound = '1';
+          envBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (typeof api.toggleNotes === 'function') api.toggleNotes();
+            else api.openNotes?.();
+          });
+          try {
+            window.__TAURI__?.event?.listen?.('maotao:notes-open-state', (ev) => {
+              envBtn.classList.toggle('is-open', Boolean(ev.payload));
+            });
+          } catch {}
+        }
+      }
+      if (wasVisible !== shouldShow || wasEnvVisible !== showEnv) {
         if (model) refreshMask();
         else api.setHitMask(renderer.silhouette());
       }

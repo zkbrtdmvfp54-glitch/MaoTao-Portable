@@ -112,7 +112,14 @@ function render(state) {
   $('tile-rest').classList.toggle('active', Boolean(p.standbyMode));
   $('tile-snow').classList.toggle('active', Boolean(p.snowEnabled));
 
-  // Cards
+  // Quick notes row + envelope visibility switch
+  const chkNoteEnv = $('chk-note-envelope');
+  const txtNoteEnv = $('txt-note-envelope');
+  if (chkNoteEnv) {
+    const showEnv = p.showNoteFab !== false;
+    chkNoteEnv.checked = showEnv;
+    if (txtNoteEnv) txtNoteEnv.textContent = showEnv ? '信封开' : '信封关';
+  }
   $('chk-companion').checked = Boolean(p.companionEnabled);
   const kCount = Number(stats.keys || 0);
   $('today-keys').textContent = `${kCount.toLocaleString()} 键`;
@@ -286,7 +293,16 @@ function bindEvents() {
   $('btn-open-wardrobe').addEventListener('click', () => api?.openWardrobe?.());
   $('btn-open-console').addEventListener('click', () => api?.openConsole?.('appearance'));
   $('btn-open-studio').addEventListener('click', () => api?.openConsole?.('studio'));
-  $('btn-open-notes').addEventListener('click', () => api?.openNotes?.());
+  $('btn-open-notes').addEventListener('click', e => {
+  if (e.target.closest('#lbl-note-envelope')) return;
+  api?.openNotes?.();
+});
+$('chk-note-envelope')?.addEventListener('change', e => {
+  const on = Boolean(e.target.checked);
+  const txt = $('txt-note-envelope');
+  if (txt) txt.textContent = on ? '信封开' : '信封关';
+  setPref('showNoteFab', on);
+});
 
   const COAT_LOGO_PALETTES = {
     silvertabby:  { fur: '#d2d7dd', mark: '#464d57', muzzle: '#f7f9fb', ear: '#efb3be', eye: '#c49d31', tabby: true },
