@@ -885,11 +885,14 @@ function bindAccountEvents() {
     });
   });
 
+  const isValidAccount = v => /^1[3-9]\d{9}$/.test(v) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  const formatAccountNick = v => (/^1[3-9]\d{9}$/.test(v) ? `${v.slice(0, 3)}****${v.slice(7)}` : v.split('@')[0]);
+
   document.getElementById('btn-acc-send-otp')?.addEventListener('click', (e) => {
-    const email = (document.getElementById('acc-email')?.value || '').trim();
+    const account = (document.getElementById('acc-email')?.value || '').trim();
     const msg = document.getElementById('acc-msg');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      if (msg) { msg.textContent = '请输入有效的邮箱地址'; msg.classList.remove('ok'); }
+    if (!isValidAccount(account)) {
+      if (msg) { msg.textContent = '请输入有效的手机号或邮箱地址'; msg.classList.remove('ok'); }
       return;
     }
     accPendingOtp = String(Math.floor(100000 + Math.random() * 900000));
@@ -908,10 +911,10 @@ function bindAccountEvents() {
   });
 
   document.getElementById('btn-acc-submit')?.addEventListener('click', async () => {
-    const email = (document.getElementById('acc-email')?.value || '').trim();
+    const account = (document.getElementById('acc-email')?.value || '').trim();
     const msg = document.getElementById('acc-msg');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      if (msg) { msg.textContent = '请输入有效的邮箱地址'; msg.classList.remove('ok'); }
+    if (!isValidAccount(account)) {
+      if (msg) { msg.textContent = '请输入有效的手机号或邮箱地址'; msg.classList.remove('ok'); }
       return;
     }
     if (accMode === 'otp') {
@@ -927,7 +930,7 @@ function bindAccountEvents() {
         return;
       }
     }
-    const profile = { email, nickname: email.split('@')[0], signedInAt: Date.now() };
+    const profile = { email: account, nickname: formatAccountNick(account), signedInAt: Date.now() };
     localStorage.setItem(AUTH_KEY, JSON.stringify(profile));
     renderAccountModal();
     await syncAccountCloud(true);
