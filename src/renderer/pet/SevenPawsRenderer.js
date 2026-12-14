@@ -56,8 +56,12 @@ export class SevenPawsRenderer {
 
   setPreferences(preferences) {
     // A direct appearance edit in the native panel takes precedence over a saved design.
-    if (this.createdLook?.active && ['coat', 'furLength', 'eyeColor', 'eyeStyle', 'accessory', 'keyboardStyle',
-      'numpad', 'keyboardNeon', 'customCat', 'keyboardCustom'].some(k =>
+    // When the saved design is keyboard-only (from Keyboard Workshop), headwear/coat changes coexist.
+    const watchedKeys = this.createdLook?.boardOnly
+      ? ['keyboardStyle', 'numpad', 'keyboardNeon', 'keyboardCustom']
+      : ['coat', 'furLength', 'eyeColor', 'eyeStyle', 'accessory', 'keyboardStyle',
+        'numpad', 'keyboardNeon', 'customCat', 'keyboardCustom'];
+    if (this.createdLook?.active && watchedKeys.some(k =>
         JSON.stringify(preferences[k]) !== JSON.stringify(this.preferences[k]))) {
       localStorage.removeItem(window.MaoDesign.key);
       this.createdLook.clear();
