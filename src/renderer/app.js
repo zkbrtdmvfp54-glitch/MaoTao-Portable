@@ -159,7 +159,9 @@ async function start() {
     }
   });
   const configure = next => {
-    const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad || next.coat !== state.prefs.coat || next.furLength !== state.prefs.furLength || next.companionEnabled !== state.prefs.companionEnabled || next.accessory !== state.prefs.accessory || next.neckAccessory !== state.prefs.neckAccessory || next.showMug !== state.prefs.showMug;
+    const companionChanged = next.companionEnabled !== state.prefs.companionEnabled ||
+      (next.companionEnabled && next.companionCoat !== state.prefs.companionCoat);
+    const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad || next.coat !== state.prefs.coat || next.furLength !== state.prefs.furLength || companionChanged || next.accessory !== state.prefs.accessory || next.neckAccessory !== state.prefs.neckAccessory || next.showMug !== state.prefs.showMug;
     activePreferences = next;
     status.dataset.theme = next.theme;
     const baseOp = Math.max(0.2, Math.min(1, Number(next.petOpacity ?? 1)));
@@ -245,7 +247,7 @@ async function start() {
     const prefs = activePreferences;
     if (!prefs || !renderer || !api.reportViewport || reporting) return;
     if (state.dragging || state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
-    const epochKey = `${compositionKey(prefs)}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
+    const epochKey = `${compositionKey(prefs)}|${prefs.companionEnabled ? prefs.companionCoat : ''}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
     if (epochKey !== boundsEpochKey) {
       boundsEpochKey = epochKey;
       petBounds = null;

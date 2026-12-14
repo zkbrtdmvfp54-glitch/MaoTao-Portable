@@ -1,4 +1,4 @@
-import { balance, decorate, COATS, coatPortrait, icon, token } from './desk-ui.js';
+import { balance, decorate, COATS, coatPortrait, companionCoatInfo, icon, token } from './desk-ui.js';
 import { MaoAuth } from './auth.js';
 import { createUpdateChecker } from './update-checker.js';
 
@@ -37,25 +37,90 @@ function fmtTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-function setDropdown(open) {
-  $('pet-dropdown').hidden=!open;
-  $('btn-pet-picker').setAttribute('aria-expanded',String(open));
+// Both cats share a portrait grid. Only the trigger that opened it decides which preference to set.
+const coatGrid = $('pet-dropdown');
+const mainPicker = $('btn-pet-picker');
+const companionPicker = $('btn-companion-picker');
+let openPicker = null;
+
+function closeCoats(restoreFocus = false) {
+  if (!openPicker) return;
+  openPicker.setAttribute('aria-expanded', 'false');
+  coatGrid.hidden = true;
+  if (restoreFocus) openPicker.focus({ preventScroll: true });
+  openPicker = null;
 }
-function renderCoatDropdown(activeCoat) {
-  const dd = $('pet-dropdown');
-  if (!dd || dd.dataset.coat===(activeCoat||'maotao')) return;
-  dd.dataset.coat=activeCoat||'maotao';
-  dd.innerHTML = COATS.map(c =>
-    `<button type="button" class="qc-pet-opt${c.id === activeCoat ? ' active' : ''}" data-coat="${c.id}">` +
-    `${coatPortrait(c)}<span>${c.name}</span></button>`
+
+function renderCoats(p) {
+  const main = COATS.find(c => c.id === p.coat) || COATS[0];
+  const companion = companionCoatInfo(p.companionCoat);
+  for (const [prefix, info] of [['pet', main], ['companion', companion]]) {
+    const portrait = $(prefix + '-dot');
+    if (portrait.dataset.portrait === info.id) continue;
+    portrait.dataset.portrait = info.id;
+    portrait.src = 'wardrobe-assets/coat-' + info.id + '.webp';
+    $(prefix + '-name').textContent = info.name;
+  }
+  mainPicker.setAttribute('aria-label', '主猫花色，' + main.name);
+  companionPicker.setAttribute('aria-label', '陪伴小猫花色，' + companion.name);
+  companionPicker.title = p.companionEnabled ? '切换陪伴小猫的花色' : '预选花色，开启双猫陪伴后显示';
+  if (!openPicker) return;
+  const current = openPicker === companionPicker ? companion : main;
+  const caption = p.companionEnabled ? '陪伴小猫花色' : '陪伴小猫花色 · 开启双猫陪伴后显示';
+  if ($('coat-caption').textContent !== caption) $('coat-caption').textContent = caption;
+  if (coatGrid.dataset.active === current.id) return;
+  coatGrid.dataset.active = current.id;
+  for (const option of coatGrid.querySelectorAll('button')) {
+    const active = option.dataset.coat === current.id;
+    option.classList.toggle('active', active);
+    option.setAttribute('aria-pressed', String(active));
+  }
+}
+
+function bindCoatGrid() {
+  coatGrid.innerHTML = '<span id="coat-caption"></span>' + COATS.map(c =>
+    `<button type="button" class="qc-pet-opt" data-coat="${c.id}">${coatPortrait(c)}<span>${c.name}</span></button>`
   ).join('');
-  dd.querySelectorAll('.qc-pet-opt').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setPref('coat', btn.dataset.coat);
-      setDropdown(false);
-      $('btn-pet-picker').focus();
+  for (const trigger of [mainPicker, companionPicker]) {
+    trigger.addEventListener('click', () => {
+      const wasOpen = openPicker === trigger;
+      closeCoats();
+      if (wasOpen) return;
+      openPicker = trigger;
+      const second = trigger === companionPicker;
+      trigger.setAttribute('aria-expanded', 'true');
+      trigger.after(coatGrid);
+      coatGrid.classList.toggle('for-companion', second);
+      coatGrid.setAttribute('aria-label', second ? '陪伴小猫花色' : '主猫花色');
+      renderCoats(currentState?.prefs || {});
+      // Open toward the larger free area on short screens, without changing the menu height.
+      const rect = trigger.getBoundingClientRect();
+      const below = innerHeight - rect.bottom;
+      const above = below < 292 && rect.top > below;
+      coatGrid.style.maxHeight = Math.max(0, (above ? rect.top : below) - 15) + 'px';
+      coatGrid.style.top = above ? 'auto' : rect.bottom + 5 + 'px';
+      coatGrid.style.bottom = above ? innerHeight - rect.top + 5 + 'px' : 'auto';
+      coatGrid.hidden = false;
+      const selected = coatGrid.querySelector('.active');
+      selected.focus({ preventScroll: true });
+      selected.scrollIntoView({ block: 'nearest' });
     });
+  }
+  coatGrid.addEventListener('click', e => {
+    const option = e.target.closest('button[data-coat]');
+    if (!option || !openPicker) return;
+    const key = openPicker === companionPicker ? 'companionCoat' : 'coat';
+    closeCoats(true);
+    if (currentState?.prefs[key] !== option.dataset.coat) setPref(key, option.dataset.coat);
   });
+  const dismiss = e => {
+    if (openPicker && !e.target.closest('[aria-controls="pet-dropdown"], #pet-dropdown')) closeCoats();
+  };
+  document.addEventListener('click', dismiss);
+  document.addEventListener('focusin', dismiss);
+  window.addEventListener('blur', () => closeCoats());
+  window.addEventListener('resize', () => closeCoats());
+  $('qc-shell').addEventListener('scroll', () => closeCoats());
 }
 
 function render(state) {
@@ -78,18 +143,12 @@ function render(state) {
     updateChecker.updateStoredState(state.updateNotice);
   }
 
-  const coatInfo = COATS.find(c => c.id === p.coat) || COATS[0];
-  $('pet-name').textContent = coatInfo.name;
-  if ($('pet-dot').dataset.coat!==coatInfo.id) {
-    $('pet-dot').src='wardrobe-assets/coat-'+coatInfo.id+'.webp';
-    $('pet-dot').dataset.coat=coatInfo.id;
-  }
+  renderCoats(p);
   balance($('fish-balance'),w.fish);
   $('btn-open-wardrobe').toggleAttribute('data-long',w.fish>=10000);
   $('sel-eye-style').value = p.eyeStyle || 'auto';
   $('sel-eye-color').value = p.eyeColor || 'auto';
   $('sel-fur-length').value = p.furLength || 'auto';
-  renderCoatDropdown(p.coat);
 
   // Focus CTA
   const focusBtn = $('btn-focus-cta');
@@ -115,8 +174,11 @@ function render(state) {
   }
   $('chk-companion').checked = Boolean(p.companionEnabled);
   const kCount = Number(stats.keys || 0);
-  $('today-keys').textContent = `${kCount.toLocaleString()} 键`;
-  $('today-clicks').textContent = `${Number(stats.clicks || 0).toLocaleString()} 点`;
+  const clicks = Number(stats.clicks || 0);
+  const count = n => n >= 10000 ? (n / 10000).toFixed(1) + '万' : n.toLocaleString();
+  $('today-keys').textContent = `${count(kCount)}键`;
+  $('today-clicks').textContent = `${count(clicks)}点`;
+  $('btn-open-typing').title = `今日敲键 ${kCount.toLocaleString()} 次，点击 ${clicks.toLocaleString()} 次`;
   const clockKeys = $('clockout-keys');
   if (clockKeys) {
     const todayStr = getLocalTodayKey();
@@ -295,14 +357,7 @@ function bindEvents() {
   window.addEventListener('mouseup', () => api?.menuDragEnd?.());
   window.addEventListener('blur', () => api?.menuDragEnd?.());
 
-  // Coat dropdown
-  $('btn-pet-picker').addEventListener('click', e => {
-    e.stopPropagation();
-    setDropdown($('pet-dropdown').hidden);
-  });
-  document.addEventListener('click', e => {
-    if (!e.target.closest('.qc-pet-wrap')) setDropdown(false);
-  });
+  bindCoatGrid();
 
   // Open independent windows
   $('btn-open-wardrobe').addEventListener('click', () => api?.openWardrobe?.());
@@ -786,7 +841,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   // Escape closes popover
   window.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-    if (!$('pet-dropdown').hidden) { setDropdown(false); $('btn-pet-picker').focus(); return; }
+    if (openPicker) { closeCoats(true); return; }
     if (!$('clockout-modal').hidden) { $('btn-close-clockout').click(); return; }
     if (!$('update-modal').hidden) {
       closeUpdateModal();

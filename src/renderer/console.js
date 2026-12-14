@@ -1,4 +1,4 @@
-import { balance, decorate, COATS, coatPortrait } from './desk-ui.js';
+import { balance, decorate, COATS, coatPortrait, companionCoatInfo } from './desk-ui.js';
 import { bindDesk, isNeonUnlocked } from './console-desk.js';
 import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
 import { MaoAuth } from './auth.js';
@@ -154,6 +154,9 @@ function switchTab(tab) {
 }
 
 function buildCoatGrid() {
+  const companion = $('sel-companion-coat');
+  for (const coat of COATS) companion.add(new Option(coat.name, coat.id));
+  companion.addEventListener('change', () => setPref('companionCoat', companion.value));
   const grid = $('coat-grid');
   grid.innerHTML = COATS.map(c =>
     `<button type="button" class="coat-pill" data-coat="${c.id}">` +
@@ -214,6 +217,10 @@ function render(state) {
   $('chk-neon').checked = Boolean(p.keyboardNeon);
   document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.classList.toggle('active', b.dataset.rgb === (p.keyboardRgbMode || 'wave')));
   $('chk-companion-2').checked = Boolean(p.companionEnabled);
+  const companion = companionCoatInfo(p.companionCoat);
+  $('sel-companion-coat').value = companion.id;
+  const portrait = 'wardrobe-assets/coat-' + companion.id + '.webp';
+  if ($('companion-dot').getAttribute('src') !== portrait) $('companion-dot').src = portrait;
 
   catStudio.render(state);
 

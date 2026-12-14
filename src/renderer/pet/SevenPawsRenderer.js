@@ -1,6 +1,15 @@
 const WIDTH = 420;
 const HEIGHT = 340;
 
+const companionKeys = ['companionEnabled', 'companionCoat', 'companionFurLength'];
+function companionOptions(prefs) {
+  return {
+    companionEnabled: Boolean(prefs.companionEnabled),
+    companionCoat: prefs.companionCoat || 'calico',
+    companionFurLength: prefs.companionFurLength || 'auto'
+  };
+}
+
 export class SevenPawsRenderer {
   constructor(host, preferences) {
     if (typeof window.createCat !== 'function' || !window.THREE) {
@@ -24,9 +33,7 @@ export class SevenPawsRenderer {
       showMug: preferences.showMug !== false,
       showWhiskers: preferences.showWhiskers !== false,
       pawGloves: preferences.pawGloves || 'auto',
-      companionEnabled: Boolean(preferences.companionEnabled),
-      companionCoat: preferences.companionCoat || 'calico',
-      companionFurLength: preferences.companionFurLength || 'auto',
+      ...companionOptions(preferences),
       customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes,
       focusMode: !!preferences.focusMode,
@@ -55,10 +62,18 @@ export class SevenPawsRenderer {
   }
 
   setPreferences(preferences) {
+    const changed = keys => keys.some(key => preferences[key] !== this.preferences[key] &&
+      JSON.stringify(preferences[key]) !== JSON.stringify(this.preferences[key]));
+    // A companion change should not repaint the main cat or interrupt its handover.
+    if (this.initialized && changed(companionKeys) &&
+        !changed(Object.keys({ ...this.preferences, ...preferences }).filter(key => !companionKeys.includes(key)))) {
+      this.preferences = preferences;
+      this.api.setOptions(companionOptions(preferences));
+      this.api.notifyActivity?.();
+      return;
+    }
     const look = this.createdLook;
     if (look?.active) {
-      const changed = keys => keys.some(key =>
-        JSON.stringify(preferences[key]) !== JSON.stringify(this.preferences[key]));
       if (changed(['keyboardStyle', 'keyboardNeon', 'keyboardCustom'])) {
         look.patchDesk({ nativeBoard: true });
       } else if (changed(['numpad', 'leftMouse', 'mugColor', 'mugStyle'])) {
@@ -107,9 +122,7 @@ export class SevenPawsRenderer {
       showMug: preferences.showMug !== false,
       showWhiskers: preferences.showWhiskers !== false,
       pawGloves: preferences.pawGloves || 'auto',
-      companionEnabled: Boolean(preferences.companionEnabled),
-      companionCoat: preferences.companionCoat || 'calico',
-      companionFurLength: preferences.companionFurLength || 'auto',
+      ...companionOptions(preferences),
       customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes
     });

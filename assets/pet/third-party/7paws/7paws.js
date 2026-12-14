@@ -7515,12 +7515,16 @@ let studioZoom = 1;
 const previewView = { yaw: 0, pitch: 0, zoom: 1, spin: false };
 let wokHook = null;
 const wokTargets = { L: null, R: null };
-const companion = { enabled: Boolean(options.companionEnabled), coatId: options.companionCoat || 'calico', furLength: options.companionFurLength || 'auto', walker: null };
+const companion = {
+  enabled: Boolean(options.companionEnabled), coatId: options.companionCoat || 'calico',
+  furLength: options.companionFurLength || 'auto', customCat: options.customCat || null, walker: null
+};
 function rebuildCompanion() {
   if (companion.walker) { companion.walker.dispose(); companion.walker = null; }
   if (!companion.enabled) return;
-  syncCustomCoatEntry();
-  const baseC = COATS[coatIndex(companion.coatId)] || COATS[0];
+  // The main cat can be trying on an unsaved design. Use the companion's saved coat.
+  const baseC = companion.coatId === 'custom' ? customCoatToPreset(companion.customCat)
+    : COATS.find(c => c.id === companion.coatId) || COATS[coatIndex('calico')];
   const c = companion.furLength && companion.furLength !== 'auto'
     ? { ...baseC, _furLengthOverride: companion.furLength }
     : { ...baseC, _furLengthOverride: 'auto' };
@@ -7786,11 +7790,16 @@ return {
     } else if (repaintNeeded) {
       setCoat(coatIndex(currentCoat?.id || COATS[0].id));
     }
-    if ('companionEnabled' in o || 'companionCoat' in o || 'companionFurLength' in o || (repaintNeeded && companion.coatId === 'custom')) {
+    if ('companionEnabled' in o || 'companionCoat' in o || 'companionFurLength' in o) {
       const nextComp = 'companionEnabled' in o ? Boolean(o.companionEnabled) : companion.enabled;
       const nextCompCoat = 'companionCoat' in o ? (o.companionCoat || 'calico') : companion.coatId;
       const nextCompFur = 'companionFurLength' in o ? (o.companionFurLength || 'auto') : companion.furLength;
-      const compChanged = companion.enabled !== nextComp || companion.coatId !== nextCompCoat || companion.furLength !== nextCompFur || (repaintNeeded && companion.enabled);
+      const nextCustom = 'customCat' in o ? o.customCat : companion.customCat;
+      const customChanged = nextComp && nextCompCoat === 'custom' && nextCustom !== companion.customCat &&
+        JSON.stringify(nextCustom) !== JSON.stringify(companion.customCat);
+      const compChanged = companion.enabled !== nextComp || companion.coatId !== nextCompCoat ||
+        companion.furLength !== nextCompFur || customChanged;
+      companion.customCat = nextCustom;
       companion.enabled = nextComp;
       companion.coatId = nextCompCoat;
       companion.furLength = nextCompFur;

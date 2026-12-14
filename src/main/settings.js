@@ -152,7 +152,7 @@ const defaults = Object.freeze({
 });
 const COAT_LIST = [
   'silvertabby', 'solidblack', 'black', 'orange', 'bluegrey', 'white', 'calico', 'siamese', 'ragdoll',
-  'lihua', 'goldenshaded', 'silvershaded', 'custom'
+  'lihua', 'goldenshaded', 'silvershaded', 'mainecoon', 'devon', 'maotao', 'custom'
 ];
 const choices = {
   size: ['small', 'medium', 'large'],
@@ -251,6 +251,10 @@ class SettingsStore {
       } else if (validate(key, data.prefs?.[key])) {
         this.prefs[key] = data.prefs[key];
       }
+    }
+    // Before dual cats, "maotao" was the legacy name for the default silver tabby.
+    if (data.prefs?.coat === 'maotao' && !Object.hasOwn(data.prefs, 'companionCoat')) {
+      this.prefs.coat = defaults.coat;
     }
     // Migrate legacy single-slot neckwear ('bell' | 'scarf') stored under prefs.accessory
     if ((data.prefs?.accessory === 'bell' || data.prefs?.accessory === 'scarf') && !data.prefs?.neckAccessory) {

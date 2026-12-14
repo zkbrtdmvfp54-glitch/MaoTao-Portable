@@ -85,3 +85,7 @@ export const COATS = [
 export function coatPortrait(coat) {
   return '<img class="mt-portrait" width="32" height="32" src="wardrobe-assets/coat-'+coat.id+'.webp" alt="">';
 }
+
+export function companionCoatInfo(id) {
+  return COATS.find(coat => coat.id === id) || COATS.find(coat => coat.id === 'calico');
+}

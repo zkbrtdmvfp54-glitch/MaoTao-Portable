@@ -21,7 +21,7 @@
         <span class="qc-pet-count">16</span>
         <span class="qc-chev">▾</span>
       </button>
-      <div class="qc-pet-dropdown" id="pet-dropdown" hidden></div>
+      <div class="qc-pet-dropdown" id="pet-dropdown" role="group" hidden></div>
     </div>
     <button type="button" class="qc-fish-btn mt-wallet" id="btn-open-wardrobe" title="打开小鱼干衣柜">
       <i class="mt-token" aria-hidden="true"></i>
@@ -88,20 +88,30 @@
   <div class="qc-grid2">
     <div class="qc-card" id="card-studio">
       <button type="button" class="qc-card-head" id="btn-open-studio"><i data-icon="paint"></i>自由捏猫<i data-icon="arrow"></i></button>
-      <label class="qc-mini-toggle" title="在主猫旁边开启第二只小猫">
-        <span>双猫陪伴</span>
-        <input type="checkbox" id="chk-companion">
-        <span class="qc-switch"></span>
-      </label>
     </div>
     <div class="qc-card" id="card-typing">
-      <button type="button" class="qc-card-head" id="btn-open-typing"><i data-icon="desk"></i>今日敲键<i data-icon="arrow"></i></button>
-      <div class="qc-typing-meta"><span id="today-keys">0 键</span> · <span id="today-clicks">0 点</span></div>
-      <div class="qc-bar"><div class="qc-bar-fill" id="fish-progress-bar"></div></div>
+      <button type="button" class="qc-card-head" id="btn-open-typing">
+        <i data-icon="desk"></i>今日敲键
+        <span class="qc-typing-meta"><span id="today-keys">0 键</span> · <span id="today-clicks">0 点</span>
+          <span class="qc-bar"><span class="qc-bar-fill" id="fish-progress-bar"></span></span>
+        </span>
+      </button>
     </div>
   </div>
 
   <div class="qc-list">
+    <div class="qc-note-row qc-companion">
+      <label for="chk-companion" class="qc-note-left"><i data-icon="cat"></i><strong>双猫陪伴</strong></label>
+      <button type="button" class="qc-coat-chip" id="btn-companion-picker" aria-controls="pet-dropdown" aria-expanded="false">
+        <span>花色</span>
+        <img class="mt-portrait" id="companion-dot" alt="" width="24" height="24" src="wardrobe-assets/coat-calico.webp">
+        <span id="companion-name">三花猫</span><span class="qc-chev" aria-hidden="true">▾</span>
+      </button>
+      <label class="qc-mini-toggle" title="显示或隐藏陪伴小猫">
+        <input type="checkbox" id="chk-companion">
+        <span class="qc-switch"></span>
+      </label>
+    </div>
     <button type="button" class="qc-note-row qc-clockout-row" id="btn-open-clockout" title="查看今日复盘小票并打卡下班">
       <span class="qc-note-left"><i data-icon="stats"></i><strong>今日复盘</strong></span>
       <span class="qc-clockout-meta"><span id="clockout-keys">打卡下班</span><i data-icon="arrow"></i></span>

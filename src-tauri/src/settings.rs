@@ -912,14 +912,7 @@ impl SettingsStore {
                 .is_some(),
             "companionCoat" => value
                 .as_str()
-                .filter(|v| {
-                    matches!(
-                        *v,
-                        "solidblack" | "black" | "orange" | "bluegrey" | "white" | "calico"
-                            | "siamese" | "ragdoll" | "devon" | "silvertabby" | "lihua"
-                            | "goldenshaded" | "silvershaded" | "mainecoon" | "maotao" | "custom"
-                    )
-                })
+                .filter(|v| valid_coat(v))
                 .map(|v| self.prefs.companion_coat = v.into())
                 .is_some(),
             "customCat" => serde_json::from_value::<CustomCatConfig>(value)
@@ -992,27 +985,7 @@ impl SettingsStore {
                 .is_some(),
             "coat" => value
                 .as_str()
-                .filter(|v| {
-                    matches!(
-                        *v,
-                        "solidblack"
-                            | "black"
-                            | "orange"
-                            | "bluegrey"
-                            | "white"
-                            | "calico"
-                            | "siamese"
-                            | "ragdoll"
-                            | "devon"
-                            | "silvertabby"
-                            | "lihua"
-                            | "goldenshaded"
-                            | "silvershaded"
-                            | "mainecoon"
-                            | "maotao"
-                            | "custom"
-                    )
-                })
+                .filter(|v| valid_coat(v))
                 .map(|v| self.prefs.coat = v.into())
                 .is_some(),
             "eyeColor" => value
@@ -1222,8 +1195,20 @@ fn valid_semver_core(value: &str) -> bool {
     })
 }
 
+fn valid_coat(id: &str) -> bool {
+    matches!(
+        id,
+        "maotao" | "silvertabby" | "solidblack" | "black" | "orange" | "bluegrey"
+            | "white" | "calico" | "siamese" | "ragdoll" | "devon" | "lihua"
+            | "goldenshaded" | "silvershaded" | "mainecoon" | "custom"
+    )
+}
+
 fn sanitize_prefs(mut p: Preferences) -> Preferences {
     let d = Preferences::default();
+    if !valid_coat(&p.companion_coat) {
+        p.companion_coat = d.companion_coat;
+    }
     if (p.accessory == "bell" || p.accessory == "scarf") && p.neck_accessory == "none" {
         p.neck_accessory = p.accessory.clone();
         p.accessory = "none".into();
@@ -1298,6 +1283,24 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
 #[cfg(test)]
 mod desktop_style_tests {
     use super::*;
+    #[test]
+    fn companion_coat_survives_disabled_mode_and_reload() {
+        let mut prefs: Preferences = serde_json::from_str(r#"{"coat":"orange"}"#).unwrap();
+        assert_eq!(prefs.companion_coat, "calico");
+        assert!(!prefs.companion_enabled);
+        for id in ["maotao", "devon", "mainecoon", "custom"] {
+            prefs.companion_coat = id.into();
+            let json = serde_json::to_value(&prefs).unwrap();
+            assert_eq!(json["companionCoat"], id);
+            let saved = sanitize_prefs(serde_json::from_value(json).unwrap());
+            assert_eq!(saved.coat, "orange");
+            assert_eq!(saved.companion_coat, id);
+            assert!(!saved.companion_enabled);
+        }
+        prefs.companion_coat = "invalid".into();
+        assert_eq!(sanitize_prefs(prefs).companion_coat, "calico");
+    }
+
     #[test]
     fn trial_hat_only_overrides_the_temporary_desktop_view() {
         let base = Preferences::default();

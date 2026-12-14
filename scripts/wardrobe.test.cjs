@@ -192,6 +192,38 @@ test('Desktop 7paws.js and docs/demo/7paws.js stay byte-for-byte identical', () 
   assert.equal(Buffer.compare(desktopModel, webModel), 0);
 });
 
+test('All menu coats can be preselected for the companion and survive a restart independently', async () => {
+  const { COATS, companionCoatInfo } = await import('../src/renderer/desk-ui.js');
+  const dir = makeTempDir();
+  try {
+    const store = new SettingsStore(dir);
+    assert.equal(companionCoatInfo('unknown').id, store.prefs.companionCoat);
+    for (const { id } of COATS) {
+      store.set('companionCoat', id);
+      assert.equal(store.prefs.companionCoat, id);
+      assert.equal(store.prefs.coat, 'silvertabby');
+      assert.equal(store.prefs.companionEnabled, false);
+    }
+    store.set('companionCoat', 'mainecoon');
+    store.set('companionCoat', 'unknown');
+    store.set('companionEnabled', true);
+    store.set('coat', 'orange');
+    store.flush();
+    const saved = new SettingsStore(dir);
+    assert.equal(saved.prefs.coat, 'orange');
+    assert.equal(saved.prefs.companionEnabled, true);
+    assert.equal(saved.prefs.companionCoat, 'mainecoon');
+    saved.set('coat', 'maotao');
+    saved.set('companionCoat', 'maotao');
+    saved.flush();
+    const both = new SettingsStore(dir).prefs;
+    assert.equal(both.coat, 'maotao');
+    assert.equal(both.companionCoat, 'maotao');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('SettingsStore validates all active breeds, customCat flags, paintLayers, furLength, eyeHighlight, passThroughOpacity, and sound switches', () => {
   const dir = makeTempDir();
   try {
