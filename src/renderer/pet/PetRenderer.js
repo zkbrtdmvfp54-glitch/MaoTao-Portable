@@ -155,7 +155,7 @@ export class PetRenderer {
     if (!sceneEl) return;
     const sRect = sceneEl.getBoundingClientRect();
     if (sRect.width <= 0 || sRect.height <= 0) return;
-    for (const selector of ['#pet-note-cloud.visible', '#pet-daydream.visible']) {
+    for (const selector of ['#pet-note-cloud.visible', '#pet-note-envelope.visible', '#pet-daydream.visible']) {
       const el = document.querySelector(selector);
       if (!el) continue;
       const r = el.getBoundingClientRect();
@@ -465,11 +465,20 @@ export class PetRenderer {
       [1, 0, 1, 1, 1, 1, 1], [1, 1, 1, 0, 0, 0, 0],
       [1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 1, 1]
     ];
-    const digitW = 14, digitH = 24, thick = 3, gap = 3, colonW = 5;
-    const width = digitW * 4 + gap * 3 + colonW + 8;
-    let x = (420 - width) / 2;
-    const y = 38;
+    const digitW = 11, digitH = 19, thick = 2.5, gap = 2.5, colonW = 4;
+    const width = digitW * 4 + gap * 3 + colonW + 6;
+    const padX = 11, padY = 6;
+    const hasNotes = typeof document !== 'undefined' && document.querySelector('#pet-note-cloud.visible');
+    const x = hasNotes ? 58 : (420 - width) / 2;
+    const y = hasNotes ? 92 : 24;
     ctx.save();
+    ctx.fillStyle = 'rgba(21, 20, 18, 0.84)';
+    ctx.strokeStyle = 'rgba(118, 239, 186, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(x - padX, y - padY, width + padX * 2, digitH + padY * 2, 999);
+    ctx.fill();
+    ctx.stroke();
     ctx.shadowColor = 'rgba(71, 223, 170, .55)';
     ctx.shadowBlur = 3;
     ctx.fillStyle = '#76efba';
@@ -482,21 +491,22 @@ export class PetRenderer {
       [0, thick, thick, digitH / 2 - thick],
       [thick, digitH / 2 - thick / 2, digitW - thick * 2, thick]
     ];
+    let cx = x;
     for (const char of digits) {
       if (char === ':') {
-        ctx.fillRect(x + 1, y + 6, 2, 2);
-        ctx.fillRect(x + 1, y + 15, 2, 2);
-        x += colonW + 5;
+        ctx.fillRect(cx + 1, y + 5, 2, 2);
+        ctx.fillRect(cx + 1, y + 12, 2, 2);
+        cx += colonW + 4;
         continue;
       }
       for (let i = 0; i < 7; i++) {
         if (!patterns[Number(char)][i]) continue;
         const [sx, sy, sw, sh] = segments[i];
         ctx.beginPath();
-        ctx.roundRect(x + sx, y + sy, sw, sh, Math.min(thick / 2, 1.2));
+        ctx.roundRect(cx + sx, y + sy, sw, sh, Math.min(thick / 2, 1.2));
         ctx.fill();
       }
-      x += digitW + gap;
+      cx += digitW + gap;
     }
     ctx.restore();
   }
