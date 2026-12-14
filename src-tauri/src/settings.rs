@@ -232,7 +232,6 @@ pub struct Preferences {
     pub gamepad_style: String,
     pub gamepad_deadzone: f64,
     pub snow_enabled: bool,
-    pub show_note_fab: bool,
     pub key_bubble_style: String,
     pub cursor_enabled: bool,
     pub cursor_style: String,
@@ -307,7 +306,6 @@ impl Default for Preferences {
             gamepad_style: "cream".into(),
             gamepad_deadzone: 0.15,
             snow_enabled: false,
-            show_note_fab: true,
             key_bubble_style: "classic".into(),
             cursor_enabled: false,
             cursor_style: "mochi".into(),
@@ -828,7 +826,6 @@ impl SettingsStore {
                 .map(|v| self.prefs.gamepad_deadzone = v)
                 .is_some(),
             "snowEnabled" => value.as_bool().map(|v| self.prefs.snow_enabled = v).is_some(),
-            "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
             "keyBubbleStyle" => value
                 .as_str()
                 .filter(|v| matches!(*v, "classic" | "xmas" | "iridescent"))
