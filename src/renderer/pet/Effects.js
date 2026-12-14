@@ -133,6 +133,7 @@ export class Effects {
     if (this.lastLetterX !== null && now - this.lastLetterAt < 220 && Math.abs(spawnX - this.lastLetterX) < 16) {
       spawnX += (spawnX >= this.lastLetterX ? 1 : -1) * (14 + Math.random() * 8);
     }
+    spawnX = clamp(spawnX, 34, 386);
     this.lastLetterAt = now;
     this.lastLetterX = spawnX;
 
@@ -399,18 +400,20 @@ export class Effects {
       const tf = this.evaluateLetterTransform(fl);
       if (tf.alpha <= 0.01) continue;
 
-      ctx.save();
-      ctx.translate(tf.x, tf.y);
-      ctx.rotate(tf.rot);
-      ctx.scale(tf.scale, tf.scale);
-      ctx.globalAlpha = tf.alpha;
-
       const isLong = fl.label.length > 2;
       ctx.font = `700 ${isLong ? 11 : 14}px "Segoe UI", "Microsoft YaHei UI", sans-serif`;
       const textW = ctx.measureText(fl.label).width;
       const style = fl.bubbleStyle || 'classic';
       const pillW = Math.max(28, textW + (style === 'xmas' ? 18 : style === 'iridescent' ? 20 : 14));
       const pillH = style === 'xmas' ? 25 : style === 'iridescent' ? 26 : 21;
+      const safeMarginX = pillW * 0.5 * tf.scale + 10;
+      const drawX = clamp(tf.x, safeMarginX, 420 - safeMarginX);
+
+      ctx.save();
+      ctx.translate(drawX, tf.y);
+      ctx.rotate(tf.rot);
+      ctx.scale(tf.scale, tf.scale);
+      ctx.globalAlpha = tf.alpha;
 
       if (tf.glowAlpha > 0.02) {
         const haloRadius = pillW * (style === 'iridescent' ? 1.05 : style === 'xmas' ? 0.96 : 0.78);
