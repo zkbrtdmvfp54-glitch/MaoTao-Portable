@@ -178,7 +178,8 @@
   }
   async function record(item,action,on=true){
     const service=auth().service
-    const stats=item.official?await service.curatedActivity(type,item.id,action,on):await service.activity(item.id,action,on)
+    const stats=action==='download'?await service.download(type,item.id,!!item.official):
+      item.official?await service.curatedActivity(type,item.id,action,on):await service.activity(item.id,action,on)
     if(item.official)curatedRequest?.add(item.id)
     // A simultaneous like and download can return out of order.
     repaint(item,action==='like'?{likes:stats.likes,liked:stats.liked}:{downloads:stats.downloads})
@@ -344,6 +345,10 @@
   }
   function readyDetail(loaded){
     for(const id of ['apply','export','share','remix','send'])$('#'+id).disabled=!loaded
+    $('#sync-download').hidden=true
+    const sync=loaded&&publicWork(current)&&current.live&&(current.cloud||auth()?.getUser())
+    $('#export').textContent=sync?'下载并同步':'下载方案'
+    $('#export').title=sync?'保存 JSON 文件，并同步到同账号桌面端的'+destination:'保存 JSON 文件'
   }
   async function openWork(item){
     const ticket=++openRevision
@@ -450,6 +455,27 @@
       const url=new URL(creator);url.searchParams.set('from','plaza');location.href=url;
     }catch{fail('无法转入创作台，请下载方案后导入。')}
   };
+  const destination=kb?'键盘工坊 → 官网键盘':'自由捏猫 → 官网皮肤'
+  async function syncDownload(item){
+    if(!item||item!==current||!detail.open||!publicWork(item)||!item.live)return
+    $('#sync-download').hidden=true
+    $('#export').disabled=true
+    fail('正在同步到毛桃账号…')
+    try{
+      await record(item,'download')
+      if(current===item)fail('已保存到账号。在新版桌面端登录同一账号，打开「'+destination+'」即可查看。')
+    }catch{
+      if(current===item){
+        fail('已发起文件下载，账号同步暂未完成。')
+        $('#sync-download').textContent='重试同步'
+        $('#sync-download').hidden=false
+      }
+    }finally{if(current===item)$('#export').disabled=false}
+  }
+  $('#sync-download').onclick=()=>{
+    const item=current
+    auth()?.requireAuth('登录后可同步到同账号的桌面端。',()=>syncDownload(item))
+  }
   async function download(item) {
     if(!item||current!==item||!detail.open)return
     const a=document.createElement('a')
@@ -458,21 +484,18 @@
     a.href=URL.createObjectURL(new Blob([JSON.stringify(D.encode(data))],{type:'application/json'}))
     a.download='毛桃-'+item.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_')+'.json'
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
-    if(!publicWork(item)||item.mine||!item.live)return
+    if(!publicWork(item)||!item.live)return
     if(item.official&&!auth()?.getUser()){
-      fail('已发起下载。下载量只统计每个登录账号的首次下载。')
+      fail('已发起文件下载。登录后可同步到同账号的桌面端。')
+      $('#sync-download').textContent='登录并同步到桌宠'
+      $('#sync-download').hidden=!auth()
       return
     }
-    $('#export').disabled=true
-    try{
-      await record(item,'download')
-      if(current===item)fail('已发起下载，同一账号只计一次。')
-    }catch(e){if(current===item)fail('已发起下载，暂时未能同步下载量。')}
-    finally{if(current===item)$('#export').disabled=false}
+    await syncDownload(item)
   }
   $('#export').onclick=()=>{
     const item=current
-    if(item.cloud)auth().requireAuth('登录后可下载社区作品，同一账号只计一次。',()=>download(item))
+    if(item.cloud)auth().requireAuth('登录后可下载并同步到桌面端，同一账号只计一次。',()=>download(item))
     else download(item)
   }
   $('#share').onclick=async()=>{
@@ -584,6 +607,7 @@
       if(switched){
         for(const item of catalog)repaint(item,{liked:false})
         refreshCurated()
+        if(current&&detail.open)readyDetail(true)
       }
       if(current?.cloud&&detail.open){
         if(wasSignedIn)detail.close()
