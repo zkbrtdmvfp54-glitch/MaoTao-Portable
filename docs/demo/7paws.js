@@ -5308,6 +5308,7 @@ $('btnCopy').onclick = () => { const out = $('shapeOut'), note = $('copied'); ou
 const RISE = 30, FALL = 46, STRIKE = RISE + FALL;
 const S = { last: performance.now(), lastKey: -1e9, lastMouse: -1e9, lastInput: performance.now(), sleepAt: 0, down: new Map(), thump: 0, thumpSide: 0, jolt: -1e9, rate: 0, anger: 0, angerUntil: 0, tailStrike: false,
   turn: 0, nod: 0, tilt: 0, lid: 0, blinkAt: performance.now() + 2500, blinkUntil: 0, happyUntil: 0, bounceAt: -1e9, act: null, actStartedAt: 0, actDuration: 0, actUntil: 0, nextAct: performance.now() + 4000, postYawnStretch: 0,
+  pet: false, petAt: -1e9, lastPet: -1e9, petSide: 0,
   curiousUntil: 0, curious: 0, idleTiltSide: 1, idleLookSide: 1, twitchAt: performance.now() + 3400, twitchUntil: 0, twitchSide: 1, twitchAmp: 0.22,
   edgePeek: null, edgePeekSide: null, edgePeekBlend: 0, edgePeekTransition: null,
   gazeX: 0, gazeY: 0, pointer: null, lastPointerMove: -1e9, lastPtrTime: 0, autoIdleTriggered: false, keyAim: V(0, KEY_TOP + 0.12, KB.z0), hasKeyAim: false,
@@ -5437,7 +5438,24 @@ on('pointermove', e => {
   if (lastPointer) { const dx = e.clientX - lastPointer.x, dy = e.clientY - lastPointer.y; if (Math.abs(dx) + Math.abs(dy) > 2) { const t = performance.now(); S.lastPointerMove = t; if (!S.manualSleep) { wake(t); S.lastMouse = t; } S.wigX = clamp(S.wigX + dx * 0.004, -0.16, 0.16); S.wigZ = clamp(S.wigZ + dy * 0.004, -0.12, 0.12); } }
   lastPointer = { x: e.clientX, y: e.clientY }; });
 let previewDrag = null;
-// Only a press on the head is a pet: the eyes arch shut and the head leans into the hand for as long as it is held.
+// A press, its release and the desktop's repeated long-press events are one stroke.
+// Keep the contact point across release and only start a fresh dip after resting.
+function startStroke(t, pointerX) {
+  if (!S.pet && (t - S.lastPet > 900 || t >= S.happyUntil)) {
+    S.petAt = t;
+    if (!reduceMotion) {
+      S.earAct = 'perk';
+      S.earStart = t;
+      S.earNextAt = t + 2100;
+    }
+  }
+  S.lastPet = t;
+  S.curiousUntil = 0;
+  if (Number.isFinite(pointerX)) {
+    proj.setFromMatrixPosition(head.matrixWorld).project(camera);
+    S.petSide = clamp((proj.x - pointerX) / .16, -1, 1);
+  } else S.petSide = 0;
+}
 const petRay = new THREE.Raycaster(), petAt = new THREE.Vector2();
 const noseProjectionCenter = V(0, 0, 0), noseProjectionEdge = V(0, 0, 0);
 function projectNose() {
@@ -5460,11 +5478,23 @@ on('pointerdown', e => {
     if (!manualPreviewView && stageEl.contains(e.target)) previewDrag = { x: e.clientX };
     return;
   }
-  const t = performance.now(), side = onHeadAt(e); if (side) { wake(t); S.pet = true; S.petSide = side; S.happyUntil = 1e15; return; }
+  if (onHeadAt(e)) {
+    const t = performance.now();
+    wake(t);
+    startStroke(t, petAt.x);
+    S.pet = true;
+    S.happyUntil = Math.max(S.happyUntil, t + 900);
+  }
 });
 on('pointerout', e => { /* keep the last global cursor position for gaze tracking */ });
-const endPet = () => { previewDrag = null; if (S.pet) { S.pet = false; S.happyUntil = performance.now() + 900; } };
-on('pointerup', endPet); on('pointercancel', endPet);
+const endPet = () => {
+  previewDrag = null;
+  if (!S.pet) return;
+  S.pet = false;
+  S.lastPet = performance.now();
+  S.happyUntil = Math.max(S.happyUntil, S.lastPet + 900);
+};
+on('pointerup', endPet); on('pointercancel', endPet); on('blur', endPet);
 $('btnDemo').onclick = () => { if (demo) stopDemo(); else { demo = true; demoI = 0; demoNext = performance.now() + 300; $('btnDemo').textContent = '停止演示'; hintEl.textContent = '演示中，敲任意键接管'; } };
 $('btnSleep').onclick = () => { stopDemo(); S.sleepAt = performance.now() + 300; S.lastKey = S.lastMouse = -1e9; };
 $('btnSpin').onclick = () => { S.spinning = true; S.spin = 0; };
@@ -6867,12 +6897,14 @@ function frame() {
   }
 
   // head
-  const happy = t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
-  // Soft single Q-bounce squash & stretch when petted on the head
-  const petAge = S.petAt ? (t - S.petAt) / 480 : 2;
-  const petSquash = !reduceMotion && petAge >= 0 && petAge < 1
-    ? Math.sin(petAge * Math.PI) * Math.exp(-petAge * 1.4) * 0.085
-    : 0;
+  const happy = S.pet || t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
+  // Yield to the touch, then lean into the hand. Both ends have zero velocity.
+  const petAge = t - S.petAt;
+  const touching = happy && !asleep && !S.dragging && !reduceMotion;
+  const press = touching ? smooth(0, 170, petAge) * (1 - smooth(170, 560, petAge)) : 0;
+  const release = S.pet ? 1 : 1 - smooth(290, 900, t - S.lastPet);
+  const nuzzle = touching ? smooth(40, 340, petAge) * release : 0;
+  const petSquash = press * .014;
   head.scale.set(
     P.headSize * P.headW * (1 + petSquash * 0.46),
     P.headSize * P.headH * (1 - petSquash),
@@ -6967,7 +6999,7 @@ function frame() {
     : curiousTilt ? curiousTilt
     : licking ? (washRub ? -0.20 + Math.cos(t / 170) * 0.09 : -0.10)
     : watchButterfly ? clamp(pdx * 0.35, -0.24, 0.24)
-    : happy ? (S.petSide || -1) * 0.1 + Math.sin(t / 330) * 0.06
+    : happy ? 0
     : passiveTilt;
   S.turnV = S.turnV || 0; S.nodV = S.nodV || 0; S.tiltV = S.tiltV || 0;
   const springStep = (val, vel, target, stiffness, damping) => {
@@ -6975,26 +7007,21 @@ function frame() {
     const nv = vel + acc * dt;
     return [val + nv * dt, nv];
   };
-  [S.turn, S.turnV] = springStep(S.turn, S.turnV, turnT, 58, 12.5);
+  // Drive the existing neck springs so direction changes never snap the pose.
+  [S.turn, S.turnV] = springStep(S.turn, S.turnV, mix(turnT, -S.petSide * .085, nuzzle), 58, 12.5);
   [S.nod, S.nodV] = springStep(S.nod, S.nodV, nodT, 52, 11.8);
-  [S.tilt, S.tiltV] = springStep(S.tilt, S.tiltV, tiltT, 44, 10.6);
-  { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
-  // Gentle single cozy head-pet nuzzle (1 smooth tilt + 1 soft nod, no rapid shaking)
-  const petSec = (t - (S.petAt || -1e9)) / 1000;
-  const petActive = petSec >= 0 && petSec < 0.85 && !asleep;
-  const petCurve = petActive ? Math.sin((petSec / 0.85) * Math.PI) : 0;
-  const petNod = petActive ? (petCurve * 0.14) : 0;
-  const petNuzzleZ = petActive ? ((S.petSide || 1) * petCurve * 0.19) : 0;
-  const petYaw = petActive ? ((S.petSide || 1) * petCurve * 0.10) : 0;
-  const petDipY = petActive ? (-Math.sin(Math.min(1, petSec / 0.36) * Math.PI) * 0.11) : 0;
+  [S.tilt, S.tiltV] = springStep(S.tilt, S.tiltV, mix(tiltT, S.petSide * .135, nuzzle), 44, 10.6);
+  { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = !happy && w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
+  const petNod = .085 * press;
+  const petDipY = -.052 * press + .014 * nuzzle;
   // A brief shake with a damped finish, applied to the head and all its accessories.
   const shakePhase = clamp(1 - ((S.snowShakeUntil || 0) - t) / 720, 0, 1);
   const snowShake = shakePhase < 1 ? Math.sin(shakePhase * Math.PI * 6) *
     Math.sin(Math.PI * shakePhase ** .7) * (reduceMotion ? .075 : .34) : 0;
   head.rotation.set(S.nod + petNod + S.thump * (0.05 + 0.05 * fast) + Math.abs(snowShake) * .19,
-    S.turn + petYaw + S.shake + snowShake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend,
-    S.tilt + petNuzzleZ + snowShake * .52 + peekDirection * 0.18 * edgePeekBlend);
-  head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend + petNuzzleZ * 0.14;
+    S.turn + S.shake + snowShake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend,
+    S.tilt + snowShake * .52 + peekDirection * 0.18 * edgePeekBlend);
+  head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend - S.tilt * .18 * nuzzle;
   head.position.z = 0.1 - fwd * 0.5 + 0.58 * loaf + 0.34 * hl;
   head.position.y = (2.3 * P.bodyH + P.neck) * (1 - 0.6 * loaf - 0.16 * S.low - 0.275 * hl) + breath * (0.018 + 0.016 * loaf) + bounce * 0.09 + petDipY - 0.18 * loaf - S.thump * 0.02 - 0.04 * S.anger;
   { const py = head.position.y; headFix.matrix.set(1, -sx, 0, sx * py,  0, 1, 0, 0,  0, -fwd, 1, fwd * py,  0, 0, 0, 1); }
@@ -7612,12 +7639,12 @@ function renderProduct(kind, width, height, yaw, pitch, zoom = 1, reuseFrame = f
     animateKeyboard(t, Math.min(.08, (t - (productView.lastFrame || t)) / 1000));
     productView.lastFrame = t;
   }
-  if (setup) design?.before(t);
+  if (setup || kind === 'desk') design?.before(t);
   // Steam and moving light rings never drive the product's framing. The
   // turntable requests a fresh fit on a new product, zoom, orbit or resize.
   if (reuseFrame && productView.framed) {
     renderer.render(scene,cam);
-    if (setup) design?.after();
+    if (setup || kind === 'desk') design?.after();
     return renderer.domElement;
   }
   cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(16);
@@ -7645,7 +7672,7 @@ function renderProduct(kind, width, height, yaw, pitch, zoom = 1, reuseFrame = f
   cam.updateProjectionMatrix();
   productView.framed = true;
   renderer.render(scene,cam);
-  if (setup) design?.after();
+  if (setup || kind === 'desk') design?.after();
   return renderer.domElement;
 }
 
@@ -7814,7 +7841,12 @@ return {
     if ('keyboardStyle' in o || 'keyboardCustom' in o) applyKeyboardStyle(o.keyboardStyle || currentKeyboardStyle || 'cream', customKeyboardColors);
     if ('keyboardNeon' in o) {
       keyboardNeon = Boolean(o.keyboardNeon);
-      if (!keyboardNeon) applyKeyboardStyle(currentKeyboardStyle || 'cream', customKeyboardColors);
+      // Clear the outgoing RGB frame before the workshop paints its new case.
+      // A deferred reset in the next frame would paint the old native case over it.
+      if (!keyboardNeon && S._wasKeyboardNeon) animateKeyboard(performance.now(), 0);
+      else if (!keyboardNeon && !('keyboardStyle' in o || 'keyboardCustom' in o)) {
+        applyKeyboardStyle(currentKeyboardStyle || 'cream', customKeyboardColors);
+      }
     }
     if ('mouseStyle' in o) setMouseStyle(o.mouseStyle || 'classic');
     if ('sleepMinutes' in o && !VIEW.get('sleep')) SLEEP_AFTER = (+o.sleepMinutes > 0 ? clamp(+o.sleepMinutes, 1, 120) : 1e12) * 60000;
@@ -7985,6 +8017,7 @@ return {
     if (S.dragging === next) return;
     S.dragging = next;
     if (next) {
+      if (S.pet) { S.pet = false; S.happyUntil = 0; }
       cancelHandover(true);
       S.dragStartedAt = performance.now();
       this.clear();
@@ -8048,11 +8081,7 @@ return {
     wake(t);
     S.anger = 0;
     S.angerUntil = 0;
-    S.petAt = t;
-    S.petSide = Math.random() < 0.5 ? -1 : 1;
-    S.earSide = Math.random() < 0.5 ? 0 : 1;
-    S.earAct = 'double';
-    S.earStart = t;
+    if (!S.pet) startStroke(t, S.pointer?.x);
     S.happyUntil = Math.max(S.happyUntil, t + durationMs);
   },
   setStandbyMode(enabled) {

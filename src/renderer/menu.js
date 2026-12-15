@@ -1,6 +1,7 @@
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo, icon, token } from './desk-ui.js';
 import { MaoAuth } from './auth.js';
 import { createUpdateChecker } from './update-checker.js';
+import { downloadIndex, syncDownloads } from './download-store.js';
 
 const api = window.maotao;
 
@@ -163,6 +164,11 @@ function render(state) {
   // 5-icon grid
   $('tile-rest').classList.toggle('active', Boolean(p.standbyMode));
   $('tile-snow').classList.toggle('active', Boolean(p.snowEnabled));
+  $('tile-snow').title=p.snowMode==='local'?'仅在小猫周围飘雪':'全屏飘雪，移动鼠标滚雪球，长按后甩出';
+  $('snow-scope').hidden=!p.snowEnabled;
+  for(const b of document.querySelectorAll('[data-snow-mode]')){
+    b.classList.toggle('active',b.dataset.snowMode===(p.snowMode||'screen'));
+  }
 
   // Quick notes row + envelope visibility switch
   const chkNoteEnv = $('chk-note-envelope');
@@ -755,6 +761,9 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   $('tile-nap').addEventListener('click', () => api?.menuCommand?.({ type: 'perform', value: 'sleep' }));
   $('tile-show').addEventListener('click', () => api?.menuCommand?.({ type: 'perform', value: 'spin' }));
   $('tile-snow').addEventListener('click', () => setPref('snowEnabled', !currentState?.prefs?.snowEnabled));
+  for(const b of document.querySelectorAll('[data-snow-mode]')){
+    b.onclick=()=>setPref('snowMode',b.dataset.snowMode);
+  }
 
   // Companion toggle
   $('chk-companion').addEventListener('change', e => setPref('companionEnabled', e.target.checked));
@@ -874,8 +883,59 @@ function updateAccountBadge(acc) {
 }
 function renderAccountModal() {
   setText('acc-skin-count',loadSyncedSkins().length+' 套');
+  updateDownloadedCount();
   renderAccountVersion();
 }
+async function updateDownloadedCount() {
+  const user=MaoAuth.getUser();
+  if (!user || !api?.openConsole) return;
+  try {
+    const account=await MaoAuth.service.deviceAccount();
+    const all=account ? await downloadIndex(account) : [];
+    if (user!==MaoAuth.getUser()) return;
+    const saved=all.filter(row=>!row.removed);
+    setText('acc-skin-count',(loadSyncedSkins().length+saved.length)+' 套');
+    for (const type of ['pet','keyboard']) {
+      const label=type==='pet'?'官网皮肤':'官网键盘';
+      setText('acc-download-'+type,label+' '+saved.filter(row=>row.kind===type).length);
+    }
+  } catch { /* A storage failure must not interrupt sign-in or update checks. */ }
+}
+
+// Preload on sign-in, startup and returning to the menu. Never poll on a keypress.
+let lastDownloadCheck=0, checkingAccount=null;
+async function receiveDownloads() {
+  const user=MaoAuth.getUser();
+  if (!api?.openConsole || !user?.publicId || checkingAccount===user ||
+      Date.now()-lastDownloadCheck<15000) return;
+  checkingAccount=user;
+  const valid=()=>user===MaoAuth.getUser();
+  try {
+    const owner=await MaoAuth.service.deviceAccount();
+    if (!owner || !valid()) return;
+    const rows=await downloadIndex(owner);
+    if (!window.MaoDesign) await import('../../assets/pet/third-party/7paws/design-engine.js');
+    if (!window.MaoPlaza) await import('../../assets/pet/third-party/7paws/plaza-data.js');
+    const P=window.MaoPlaza, coats=COATS.map(c=>c.id);
+    await syncDownloads({
+      service:MaoAuth.service,owner,publicId:user.publicId,valid,
+      cursor:rows.reduce((max,row)=>Math.max(max,row.revision),0),
+      decode:(kind,data)=>P.part(P.merge(window.MaoDesign.defaults(),data,kind,coats),kind),
+      onSaved:()=>{}
+    });
+    if(valid()) updateDownloadedCount();
+  } catch { /* Retry on focus. The workshop also checks on open and offers manual retry. */ }
+  finally {
+    if(checkingAccount===user) checkingAccount=null;
+    if(valid()) lastDownloadCheck=Date.now();
+  }
+}
+$('acc-downloads').hidden=!api?.openConsole;
+for(const kind of ['pet','keyboard']) $('acc-download-'+kind).onclick=()=>api?.openConsole?.('downloads-'+kind);
+window.addEventListener('focus',receiveDownloads);
+window.addEventListener('online',()=>{lastDownloadCheck=0;receiveDownloads()});
+MaoAuth.onChange(()=>{ lastDownloadCheck=0;receiveDownloads(); });
+MaoAuth.ready.then(receiveDownloads);
 async function importSkinAndCheck() {
   const msgEl = document.getElementById('acc-user-msg');
   const setMsg = (txt, ok = false) => {
@@ -910,7 +970,7 @@ async function importSkinAndCheck() {
   const result = await updateChecker?.check({ manual: true });
   renderAccountModal();
   const hint = result?.status === 'offline' ? ' · 暂时无法连接官网' : '';
-  setMsg(`本地已保存 ${loadSyncedSkins().length} 套皮肤${hint}`, !hint);
+  setMsg(`分享码导入 ${loadSyncedSkins().length} 套${hint}`, !hint);
 }
 
 MaoAuth.configure({

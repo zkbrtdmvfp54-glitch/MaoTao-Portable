@@ -2,6 +2,43 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const snow = () => import('../src/renderer/snow-field.js');
 
+test('Local snow uses the legacy area, ignores UI padding and stays centered on the pet', async () => {
+  const {localSnowRect}=await import('../src/renderer/snow-profile.js');
+  const prefs={snowEnabled:true,snowMode:'local'};
+  const visible={left:158,right:302};
+  assert.deepEqual(localSnowRect(prefs,visible),{left:168,right:292,top:20,bottom:282});
+  for (const scale of [.5,1,1.5,2]) {
+    const rect=localSnowRect({...prefs,keyboard:true,numpad:true,scale},visible);
+    assert.equal(rect.right-rect.left,340);
+    assert.equal(rect.bottom-rect.top,294);
+    assert.equal((rect.left+rect.right)/2,230);
+  }
+  assert.equal(localSnowRect({...prefs,snowMode:'screen'}),null);
+  assert.equal(localSnowRect({...prefs,snowEnabled:false}),null);
+});
+
+test('Snow tapers on rounded windows, rests on the taskbar and stays uneven after settling', async () => {
+  const {SnowField}=await snow();
+  const field=new SnowField();
+  field.setWindows([[80,100,546,330]],960,480);
+  const [floor,row]=field.rows;
+  assert.equal(row.left,96);
+  assert.equal(row.right,530);
+  assert.equal(field.hit(85,92,106,2),false);
+  assert.equal(field.hit(130,92,106,2),true);
+  field.update(90,90000,960,530);
+  assert.ok(row.depth[0]<row.depth[5] && row.depth.at(-1)<row.depth.at(-6));
+  assert.equal(floor.top,480);
+  assert.ok(Math.max(...floor.depth)-Math.min(...floor.depth)>4);
+  const settled=Array.from(floor.depth);
+  field.setWindows([[110,128,576,358]],960,480);
+  field.update(5,95000,960,530);
+  assert.deepEqual(Array.from(field.rows[0].depth),settled);
+  assert.equal(field.rows[1].top,128);
+  assert.equal(field.hit(150,89,101,2),false);
+  assert.ok(field.rows[1].depth.some(n=>n>3));
+});
+
 test('Snow clips window ledges by z-order and keeps the work-area floor', async () => {
   const {visibleLedges} = await snow();
   assert.deepEqual(visibleLedges([[120,30,240,390],[40,80,350,430],[-10,150,89,220]],400,440),

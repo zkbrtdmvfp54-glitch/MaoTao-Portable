@@ -88,9 +88,7 @@ export function createNoteEnvelope({ openEditor, onComplete, onLayoutChange }) {
     envelope.setAttribute('aria-label', envelope.title);
     badge.hidden = !count;
     badge.textContent = count > 9 ? '9+' : String(count);
-    actions.hidden = !choosing && !expanded;
-    actions.classList.toggle('quick-add', expanded);
-    expand.hidden = !choosing;
+    actions.hidden = !choosing;
     cloud.classList.toggle('visible', expanded);
     cloud.setAttribute('aria-hidden', String(!expanded));
     if (items !== lastItems) {

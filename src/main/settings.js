@@ -145,7 +145,7 @@ const defaults = Object.freeze({
   keyPitch: 0, mouseSound: 'crisp', purrSound: true, mirrorMouse: false, fullscreenHide: false,
   stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
   keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
-  autoEdgeSnap: true, snowEnabled: false, showNoteFab: true, keyBubbleStyle: 'classic',
+  autoEdgeSnap: true, snowEnabled: false, snowMode: 'screen', showNoteFab: true, keyBubbleStyle: 'classic',
   cursorEnabled: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
@@ -165,6 +165,7 @@ const choices = {
   companionCoat: COAT_LIST,
   furLength: ['auto', 'short', 'long'],
   companionFurLength: ['auto', 'short', 'long'],
+  snowMode: ['local', 'screen'],
   pawGloves: ['auto', 'white', 'black', 'pink'],
   eyeColor: ['auto', 'gold', 'emerald', 'blue', 'amber', 'odd', 'violet', 'rose'],
   eyeHighlight: ['none', 'classic', 'sparkle'],

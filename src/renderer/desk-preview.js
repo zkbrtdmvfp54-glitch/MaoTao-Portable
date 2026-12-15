@@ -1,14 +1,17 @@
+import { studioDesign } from './keyboard-designs.js';
+
 // Product turntable backed by the same meshes and materials as the live desktop.
 // Keep it paused so the cat animation loop cannot overwrite a product frame.
 export const poses = {
   desk: [Math.PI - .31, .93], gamepad: [Math.PI - .28, 1.04],
   mouse: [-.56, .65], mug: [-.43, .42], setup: [Math.PI, .88]
 };
-export function setProduct(api, kind, id, p) {
+export function setProduct(api, kind, id, p, applied = null) {
+  const design = kind === 'desk' ? studioDesign(id, p) : kind === 'setup' && !applied?.nativeBoard ? applied : null;
   api.setOptions({
-    keyboardStyle: kind === 'desk' && id !== 'neon' ? id : p.keyboardStyle || 'cream',
+    keyboardStyle: design ? 'cream' : kind === 'desk' && id !== 'neon' ? id : p.keyboardStyle || 'cream',
     keyboardCustom: p.keyboardCustom || null,
-    keyboardNeon: kind === 'setup' ? !!p.keyboardNeon : kind === 'desk' && id === 'neon',
+    keyboardNeon: kind === 'setup' ? !design && !!p.keyboardNeon : kind === 'desk' && id === 'neon',
     mouseStyle: kind === 'mouse' ? id : p.mouseStyle || 'classic',
     mugStyle: kind === 'mug' ? id : p.mugStyle || 'auto',
     mugColor: kind === 'mug' ? 'auto' : p.mugColor || 'auto',
@@ -18,6 +21,9 @@ export function setProduct(api, kind, id, p) {
   api.setLayout(p.numpad ? '104' : '65');
   api.setKeyboardMaterial?.(p.keyboardMaterial || 'matte');
   if (kind === 'gamepad') api.setGamepadOptions({mode:'gamepad', style:id});
+  if (design) api.design.apply(api,{...design,boardOnly:true,layout:p.numpad?'104':'65',
+    leftMouse:!!p.leftMouse,mugColor:p.mugColor||'auto',mugStyle:p.mugStyle||'auto'},true);
+  return design;
 }
 
 export function createTurntable(host) {
@@ -61,12 +67,10 @@ export function createTurntable(host) {
       if (!api) { host.textContent='暂时无法加载 3D 预览，请检查图形加速设置'; return; }
     }
     if (design) api.design.clear(api);
-    design = applied && !applied.nativeBoard && api.design ? applied : null;
+    design = setProduct(api,next,id,p,applied);
     signature=key; kind=next; host.dataset.product=kind;
-    animated = kind === 'mug' || (kind === 'setup' && (design || p.keyboardNeon || p.showMug !== false));
-    setProduct(api,kind,id,design ? {...p, keyboardNeon:false} : p);
-    if (design) api.design.apply(api,{...design,boardOnly:true,layout:p.numpad?'104':'65',
-      leftMouse:!!p.leftMouse,mugColor:p.mugColor||'auto',mugStyle:p.mugStyle||'auto'},true);
+    animated = !!design || kind === 'mug' || (kind === 'desk' && id === 'neon')
+      || (kind === 'setup' && (p.keyboardNeon || p.showMug !== false));
     if (reframe) { stop(); reset(); } else draw();
     resume();
   }

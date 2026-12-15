@@ -115,6 +115,10 @@ button.qc-note-row{cursor:pointer}
 .qc-all-btn:hover,.qc-donate-btn:hover{border-color:#e3c194;background:#fff3dc}
 .qc-quit-btn{height:34px;padding:0 5px;color:var(--sub)}
 .qc-quit-btn:hover{color:var(--ink)}
+@media (max-height:685px){
+ .qc-shell:has(#snow-scope:not([hidden])){gap:5px;padding-block:6px 8px}
+ .qc-shell:has(#snow-scope:not([hidden])) .qc-controls{gap:5px;padding-block:8px}
+}
 @media (max-height:645px){
  .qc-shell{gap:5px;padding-block:6px 9px}
  .qc-note-row{height:34px}

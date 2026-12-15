@@ -4,7 +4,8 @@ body { font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; user-select: n
 #pet-scene { container-type: size; position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 :root { --sticker-color: #EFE9DC; }
-#pet-scene > canvas:not(#pet) {
+#local-snow { position:absolute; pointer-events:none; z-index:4; }
+#pet-scene > canvas:not(#pet):not(#local-snow) {
   position: absolute; inset: 0; z-index: 0; opacity: 1; pointer-events: none;
   filter:
     drop-shadow(1.5px 0 0 var(--sticker-color))
@@ -87,7 +88,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   0%, 100% { transform: translateY(0) rotate(-4deg); }
   50% { transform: translateY(-4px) rotate(3deg); }
 }
-/* The options and quick-add control are part of the pet's native hit area. */
+/* Only the open envelope menu participates in the pet's native hit area. */
 .pet-note-actions {
   position: absolute; z-index: 22; left: calc(60.5% + clamp(26px, 8.6%, 38px) + 8px);
   top: calc(41% - 43px); padding: 3px;
@@ -106,13 +107,9 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 }
 .pet-note-actions button:hover, .pet-note-actions button:focus-visible { background: #faeedb; }
 .pet-note-actions button:active { background: #f5e4ca; transform: translateY(1px); }
-.pet-note-actions.quick-add {
-  top: calc(41% - clamp(21px, 7.1%, 31px)); padding: 0; border-radius: 50%;
-}
-.pet-note-actions.quick-add button { padding: 4px; border-radius: 50%; }
-.pet-note-actions.quick-add span, .pet-note-actions [hidden], .pet-note-actions[hidden] { display: none; }
+.pet-note-actions[hidden] { display: none; }
 @container (max-width: 354px) {
-  .pet-note-actions:not(.quick-add) { top: calc(41% + 6px); left: min(60.5%, calc(100% - 100px)); }
+  .pet-note-actions { top: calc(41% + 6px); left: min(60.5%, calc(100% - 100px)); }
 }
 @container (max-height: 228px) {
   .pet-note-cloud { bottom: 70%; gap: 1px; }

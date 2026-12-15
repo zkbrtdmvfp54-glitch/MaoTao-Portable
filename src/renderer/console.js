@@ -1,11 +1,13 @@
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo } from './desk-ui.js';
-import { bindDesk, isNeonUnlocked } from './console-desk.js';
+import { bindDesk } from './console-desk.js';
 import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
 import { MaoAuth } from './auth.js';
 import { createCatStudio } from './cat-studio.js';
+import { bindDownloads } from './download-library.js';
 
 const api = window.maotao;
 const $ = id => document.getElementById(id);
+let downloads;
 function bindCreator() {
   const dialog = $('creator-window');
   const frame = dialog.querySelector('iframe');
@@ -16,17 +18,46 @@ function bindCreator() {
     reset.hidden = !localStorage.getItem(key);
     desk.readApplied();
   };
-  frame.addEventListener('load',()=>{
+  function sendToCreator(work) {
     if (!dialog.open || !frame.hasAttribute('src')) return;
     const {numpad,leftMouse,mugStyle,mugColor}=stateCache?.prefs||{};
-    frame.contentWindow.postMessage({type:'maotao:desk',work:pendingWork,numpad:!!numpad,leftMouse:!!leftMouse,
+    frame.contentWindow.postMessage({type:'maotao:desk',work,numpad:!!numpad,leftMouse:!!leftMouse,
       mugStyle:mugStyle||'auto',mugColor:mugColor||'auto'},location.origin==='null'?'*':location.origin);
-  });
+  }
+  frame.addEventListener('load',()=>sendToCreator(pendingWork));
   function openCreator(kind,work) {
     pendingWork=work;
     frame.src = '../../assets/pet/third-party/7paws/creator.html#' + kind;
     if (!dialog.open)dialog.showModal();
   }
+  async function applyBoard({layout,leftMouse,mugColor,mugStyle}) {
+    if (!['104','65'].includes(layout) || typeof leftMouse!=='boolean' ||
+        !Object.hasOwn(window.MaoMugs,mugStyle) || !/^(auto|#[a-f0-9]{6})$/i.test(mugColor)) return;
+    const fields={numpad:layout==='104',leftMouse,mugColor,mugStyle,showMug:true,keyboard:true};
+    if (stateCache?.prefs.keyboardNeon) fields.keyboardNeon=false;
+    if (stateCache?.prefs.gamepadMode==='gamepad') fields.gamepadMode='keyboard';
+    for (const [key,value] of Object.entries(fields)) {
+      if (stateCache?.prefs[key]!==value) await setPref(key,value);
+    }
+    sync();
+  }
+  downloads=bindDownloads({
+    auth:MaoAuth,
+    edit(work) {
+      if (dialog.open) sendToCreator(work);
+      else openCreator(work.kind,work);
+    },
+    async apply(work) {
+      const D=window.MaoDesign, coats=COATS.map(coat=>coat.id);
+      const saved=JSON.parse(localStorage.getItem(key));
+      const board=work.kind==='keyboard';
+      const next=board ? D.withKeyboard(saved,work.data,coats) : window.MaoPlaza.merge(
+        saved ? D.decode(saved,coats) : {...D.defaults(),nativeBoard:true}, work.data,'pet',coats);
+      localStorage.setItem(key,JSON.stringify(D.encode(next)));
+      if(board) await applyBoard(next);
+      else sync();
+    }
+  });
   for (const b of document.querySelectorAll('[data-creator]')) {
     b.addEventListener('click', () => openCreator(b.dataset.creator));
   }
@@ -46,16 +77,9 @@ function bindCreator() {
   window.addEventListener('message', async e => {
     if (e.source !== frame.contentWindow || e.origin !== location.origin || !dialog.open) return;
     if (e.data === 'maotao:close') { dialog.close(); return; }
+    if (e.data?.type==='maotao:downloads') { downloads.open(e.data.kind); return; }
     if (e.data?.type!=='maotao:keyboardApplied') return;
-    const {layout,leftMouse,mugColor,mugStyle}=e.data;
-    if (!['104','65'].includes(layout) || typeof leftMouse!=='boolean' ||
-        !Object.hasOwn(window.MaoMugs,mugStyle) || !/^(auto|#[a-f0-9]{6})$/i.test(mugColor)) return;
-    const fields={numpad:layout==='104',leftMouse,mugColor,mugStyle,showMug:true,keyboard:true};
-    if(stateCache?.prefs.gamepadMode==='gamepad') fields.gamepadMode='keyboard';
-    for(const [key,value] of Object.entries(fields)) {
-      if (stateCache?.prefs[key]!==value) await setPref(key,value);
-    }
-    sync();
+    await applyBoard(e.data);
   });
   window.addEventListener('storage', e => { if (e.key === key) sync(); });
   sync();
@@ -137,6 +161,12 @@ function fmtTime(sec) {
 }
 
 function switchTab(tab) {
+  if (tab==='downloads-pet'||tab==='downloads-keyboard') {
+    const kind=tab.slice(10);
+    switchTab(kind==='pet'?'studio':'keyboard');
+    downloads.open(kind);
+    return;
+  }
   if(tab==='creator-pet'||tab==='creator-keyboard'){
     document.querySelector('[data-creator="'+tab.slice(8)+'"]').click();
     return;
@@ -150,6 +180,7 @@ function switchTab(tab) {
   });
   catStudio.setActive(tab === 'studio');
   desk.render();
+  downloads?.wake();
   $('con-scroll').scrollTop = 0;
 }
 
@@ -214,7 +245,6 @@ function render(state) {
   document.querySelectorAll('#seg-gloves button').forEach(b => b.classList.toggle('active', b.dataset.glove === (p.pawGloves || 'auto')));
   $('chk-whiskers').checked = p.showWhiskers !== false;
   $('chk-mug').checked = p.showMug !== false;
-  $('chk-neon').checked = Boolean(p.keyboardNeon);
   document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.classList.toggle('active', b.dataset.rgb === (p.keyboardRgbMode || 'wave')));
   $('chk-companion-2').checked = Boolean(p.companionEnabled);
   const companion = companionCoatInfo(p.companionCoat);
@@ -260,6 +290,12 @@ function render(state) {
   $('chk-privacy').checked = Boolean(p.privacyMode);
   $('chk-note-fab').checked = p.showNoteFab !== false;
   $('chk-snow').checked = Boolean(p.snowEnabled);
+  for (const b of document.querySelectorAll('[data-snow-mode]')) {
+    const active=b.dataset.snowMode===(p.snowMode||'screen');
+    b.classList.toggle('active',active);
+    b.setAttribute('aria-pressed',String(active));
+  }
+  $('snow-hint').textContent=p.snowMode==='local'?'跟随小猫移动，不覆盖其他区域':'覆盖小猫所在屏幕，可在积雪上滚雪球';
   $('chk-easter').checked = p.easterEggsEnabled !== false;
   $('chk-mirror-mouse').checked = Boolean(p.mirrorMouse);
   document.querySelectorAll('#seg-gp-mode button').forEach(b => b.classList.toggle('active', b.dataset.gpmode === (p.gamepadMode || 'auto')));
@@ -336,24 +372,6 @@ function bindEvents() {
   document.querySelectorAll('#seg-gloves button').forEach(b => b.addEventListener('click', () => setPref('pawGloves', b.dataset.glove)));
   $('chk-whiskers').addEventListener('change', e => setPref('showWhiskers', e.target.checked));
   $('chk-mug').addEventListener('change', e => setPref('showMug', e.target.checked));
-  $('chk-neon').addEventListener('change', e => {
-    if (e.target.checked && !isNeonUnlocked()) {
-      e.target.checked = false;
-      alert('🌈 「万象幻彩闪光键盘」需集齐水族馆 126/126 炫彩图鉴解锁！\n点击确定立即前往「摸鱼钓鱼」收集炫彩鱼吧～');
-      api?.openFishing?.();
-      return;
-    }
-    setPref('keyboardNeon', e.target.checked);
-  });
-  document.querySelectorAll('#seg-rgb-mode button').forEach(b => b.addEventListener('click', () => {
-    if (!isNeonUnlocked()) {
-      alert('🌈 「万象幻彩闪光键盘」需集齐水族馆 126/126 炫彩图鉴解锁！\n点击确定立即前往「摸鱼钓鱼」收集炫彩鱼吧～');
-      api?.openFishing?.();
-      return;
-    }
-    setPref('keyboardNeon', true);
-    setPref('keyboardRgbMode', b.dataset.rgb);
-  }));
   $('chk-companion-2').addEventListener('change', e => setPref('companionEnabled', e.target.checked));
 
   catStudio.bindEvents();
@@ -403,6 +421,9 @@ function bindEvents() {
   $('chk-privacy').addEventListener('change', e => setPref('privacyMode', e.target.checked));
   $('chk-note-fab').addEventListener('change', e => setPref('showNoteFab', e.target.checked));
   $('chk-snow').addEventListener('change', e => setPref('snowEnabled', e.target.checked));
+  for(const b of document.querySelectorAll('[data-snow-mode]')){
+    b.onclick=()=>setPref('snowMode',b.dataset.snowMode);
+  }
   $('chk-easter').addEventListener('change', e => setPref('easterEggsEnabled', e.target.checked));
   $('chk-mirror-mouse').addEventListener('change', e => setPref('mirrorMouse', e.target.checked));
   document.querySelectorAll('#seg-gp-mode button').forEach(b => b.addEventListener('click', () => setPref('gamepadMode', b.dataset.gpmode)));

@@ -1,5 +1,5 @@
 import { createNoteEnvelope } from './note-envelope.js';
-import { desktopSnow } from './snow-profile.js';
+import { petSnow } from './snow-profile.js';
 import { loadAssets } from './pet/AssetLoader.js';
 import { PetRenderer } from './pet/PetRenderer.js';
 import { PetStateMachine } from './pet/PetStateMachine.js';
@@ -138,7 +138,7 @@ async function start() {
   window.addEventListener('maotao:gamepad-input', onGamepadInput);
   state.onFocusComplete = () => api.finishFocus();
   renderer = new PetRenderer(canvas, assets, state, model);
-  const snow = desktopSnow(api, renderer);
+  const snow = petSnow(api, renderer, scene);
   let maskRevision = 0;
   const refreshMask = () => {
     const revision = ++maskRevision;
@@ -161,7 +161,7 @@ async function start() {
   const configure = next => {
     const companionChanged = next.companionEnabled !== state.prefs.companionEnabled ||
       (next.companionEnabled && next.companionCoat !== state.prefs.companionCoat);
-    const updateMask = !renderer.mask || next.keyboard !== state.prefs.keyboard || next.view !== state.prefs.view || next.leftMouse !== state.prefs.leftMouse || next.numpad !== state.prefs.numpad || next.coat !== state.prefs.coat || next.furLength !== state.prefs.furLength || companionChanged || next.accessory !== state.prefs.accessory || next.neckAccessory !== state.prefs.neckAccessory || next.showMug !== state.prefs.showMug;
+    const updateMask = !renderer.mask || companionChanged || ['keyboard','keyboardStyle','keyboardNeon','view','leftMouse','numpad','coat','furLength','accessory','neckAccessory','showMug','mugStyle'].some(key => next[key] !== state.prefs[key]);
     activePreferences = next;
     status.dataset.theme = next.theme;
     const baseOp = Math.max(0.2, Math.min(1, Number(next.petOpacity ?? 1)));
@@ -169,7 +169,7 @@ async function start() {
     document.body.style.opacity = String(baseOp);
     scene.dataset.stickerOutline = next.stickerOutline === false ? 'off' : 'on';
     document.documentElement.style.setProperty('--sticker-color', next.stickerOutlineColor || '#EFE9DC');
-    snow.configure(Boolean(next.snowEnabled));
+    snow.configure(next,petBounds);
     notes.configure(next);
     const daydream = document.querySelector('#pet-daydream');
     if (daydream && !daydream.dataset.bound) {
@@ -247,7 +247,7 @@ async function start() {
     const prefs = activePreferences;
     if (!prefs || !renderer || !api.reportViewport || reporting) return;
     if (state.dragging || state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
-    const epochKey = `${compositionKey(prefs)}|${prefs.companionEnabled ? prefs.companionCoat : ''}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
+    const epochKey = `${compositionKey(prefs)}|${prefs.companionEnabled ? prefs.companionCoat : ''}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.keyboardStyle}|${prefs.keyboardNeon}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
     if (epochKey !== boundsEpochKey) {
       boundsEpochKey = epochKey;
       petBounds = null;
@@ -255,7 +255,8 @@ async function start() {
     const silhouette = measureCanvasBounds();
     if (silhouette) petBounds = petBounds ? unionRect(petBounds, silhouette) : silhouette;
     // Transient notes must not enlarge the pet window after they are closed.
-    const parts = [model && petBounds ? pickupBounds(petBounds) : petBounds, measureOverlayBounds()];
+    const parts = [model && petBounds ? pickupBounds(petBounds) : petBounds, measureOverlayBounds(),
+      snow.configure(prefs,petBounds)];
     if (state.focusMode) {
       parts.push({ left: 170, top: 288, right: 250, bottom: 316 });
     }
@@ -285,6 +286,14 @@ async function start() {
       boundsTimers.push(setTimeout(() => refreshBounds(delay === 0), delay));
     }
   }
+  // The gallery and the keyboard workshop apply designs through a shared
+  // storage entry. Those changes can move the silhouette without a prefs event.
+  window.addEventListener('storage', event => {
+    if (!model || (event.key !== null && event.key !== window.MaoDesign?.key)) return;
+    boundsEpochKey = '';
+    refreshMask();
+    scheduleBounds();
+  });
   setInterval(() => refreshBounds(), 2000);
   configure(prefs);
   startBackgroundUpdateCheck();
@@ -309,7 +318,7 @@ async function start() {
   });
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('maotao:gamepad-input', onGamepadInput);
-    snow.configure(false);
+    snow.configure({snowEnabled:false});
     model?.destroy();
   }, { once: true });
   let previous = performance.now();

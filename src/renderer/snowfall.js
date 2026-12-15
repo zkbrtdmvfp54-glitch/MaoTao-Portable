@@ -1,68 +1,23 @@
+import { snowPainter } from './snow-paint.js';
 import { SnowField, HOLD_MS } from './snow-field.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const channel = new BroadcastChannel('maotao.desktop.snow');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const particles = [], field = new SnowField({shake:() => channel.postMessage({kind:'shake'})});
+const field = new SnowField({shake:() => channel.postMessage({kind:'shake'})});
 let running = false, latest = 0, last = 0, surfaceKey, lastBall = '', lastTarget = 0;
 let windows = [], frameId = -1;
-function reset(f, initial = false) {
-  f.x = Math.random() * innerWidth;
-  f.y = initial ? Math.random() * innerHeight : -9;
-  f.r = .9 + Math.random()**2 * 2.45;
-  f.phase = Math.random() * 6.28;
-  f.speed = 24 + f.r * 18;
-}
+const {paint,dot,resize:resizeLayer}=snowPainter(ctx, field);
 function resize() {
-  const dpr = Math.min(1.5, devicePixelRatio || 1);
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  particles.length = 0;
   field.reduced = reduced.matches;
   surfaceKey = '';
   const count = Math.min(395, Math.max(66,innerWidth*innerHeight/6600)) * (field.reduced ? .42:1);
-  for (let i = 0; i < count; i++) { const f = {}; reset(f,true); particles.push(f); }
+  resizeLayer(innerWidth,innerHeight,count,Math.min(1.5,devicePixelRatio||1));
 }
 resize();
 addEventListener('resize',resize);
 reduced.addEventListener('change',resize);
-function dot(x,y,r,alpha) {
-  ctx.globalAlpha = alpha;
-  ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
-}
-
-function paintBank(row) {
-  const {step, left, depth, surface, top} = row;
-  const at = i => surface ? surface[i] : top;
-  ctx.beginPath();
-  for (let i=0; i<depth.length;) {
-    if (at(i) == null || depth[i] < .16) { i++; continue; }
-    const first = i;
-    ctx.moveTo(left + first*step, at(first)+.5);
-    for (; i<depth.length && at(i)!=null && depth[i]>=.16; i++) {
-      const x = left + (i+.5)*step;
-      const d = depth[i];
-      ctx.quadraticCurveTo(x-step*.27, at(i)-d-.32, x, at(i)-d);
-      if (surface && Math.abs(at(i+1)-at(i)) > 6) { i++; break; }
-    }
-    for (let j=i-1; j>=first; j--) ctx.lineTo(left + (j+1)*step, at(j)+.55);
-    ctx.closePath();
-  }
-  ctx.globalAlpha=.86;
-  ctx.lineWidth=1.35;
-  ctx.strokeStyle='#9ec4e1';
-  ctx.stroke();
-  ctx.fillStyle='#f6fbff';
-  ctx.fill();
-  ctx.fillStyle='#fff';
-  for (let i=0; i<depth.length; i+=2) {
-    if (at(i) == null || depth[i]<1.45) continue;
-    dot(left + (i+.5)*step, at(i) - depth[i] * .72, Math.min(depth[i]*.4,2.7),.95);
-  }
-}
-
 function paintBall(now) {
   const b = field.ball;
   const active = b && b.phase !== 'flying';
@@ -119,19 +74,7 @@ function frame(now) {
   // substep moving snowballs so a slow frame cannot skip a narrow ledge.
   const steps = field.ball || field.fragments.length ? Math.ceil(elapsed/.04) : 1;
   for (let i=0;i<steps;i++) field.update(elapsed/steps,now-elapsed*1000*(1-(i+1)/steps),innerWidth,innerHeight);
-  ctx.fillStyle='#fcfdff';
-  for (const f of particles) {
-    const before = f.y;
-    f.y += f.speed * dt * (field.reduced ? .52:1);
-    f.x += Math.sin(f.phase+now*.0009)*dt*14;
-    if (f.x<0) f.x+=innerWidth;
-    if (f.x>innerWidth) f.x-=innerWidth;
-    if (field.hit(f.x,before+f.r,f.y+f.r,f.r) || f.y>innerHeight+5) { reset(f); continue; }
-    dot(f.x,f.y,f.r,.28+.18*f.r);
-  }
-  for (const row of field.rows) paintBank(row);
-  if (field.head.depth.length) paintBank(field.head);
-  for (const f of field.fragments) dot(f.x,f.y,f.r,1-f.age/f.life);
+  paint(dt,now);
   paintBall(now);
 }
 

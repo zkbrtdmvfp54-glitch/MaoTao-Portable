@@ -66,6 +66,9 @@ test('account UI is backed by a confirmed server profile and resets on logout',a
   await service.logout();
   await assert.rejects(service.gallery({kind:'pet',mine:true}));
   await assert.rejects(service.post('pet','未登录',{}));
+  await assert.rejects(service.download('pet','ribbon',true));
+  await assert.rejects(service.downloads());
+  assert.equal(await service.deviceAccount(),null);
   assert.deepEqual(states,['小桃','桃桃',null]);
   assert.deepEqual(calls,['/functions/v1/maotao-signup','/rest/v1/rpc/mt_me','/rest/v1/rpc/mt_profile']);
 });
