@@ -17,7 +17,7 @@
       <button type="button" class="wd-slot active" data-slot="head"><i data-icon="crown"></i><span>头饰</span><em id="cnt-head"></em></button>
       <button type="button" class="wd-slot" data-slot="neck"><i data-icon="neck"></i><span>颈部与翅膀</span><em id="cnt-neck"></em></button>
       <small>桌面</small>
-      <button type="button" class="wd-slot" data-slot="desk"><i data-icon="desk"></i><span>桌面键盘</span><em id="cnt-desk"></em></button>
+      <button type="button" class="wd-slot" data-slot="desk"><i data-icon="desk"></i><span>键盘市场</span><em id="cnt-desk"></em></button>
       <button type="button" class="wd-slot" data-slot="mouse"><i data-icon="mouse"></i><span>鼠标款式</span><em id="cnt-mouse"></em></button>
       <button type="button" class="wd-slot" data-slot="gamepad"><i data-icon="gamepad"></i><span>手柄配色</span><em id="cnt-gamepad"></em></button>
       <button type="button" class="wd-slot" data-slot="mug"><i data-icon="mug"></i><span>桌面配件</span><em id="cnt-mug"></em></button>
@@ -88,7 +88,7 @@
     </div>
   </main>
 </div>
-<section class="wd-preview" id="wd-preview" role="dialog" aria-modal="true" aria-labelledby="wd-preview-name" hidden>
+<section class="wd-preview" id="wd-preview" role="dialog" aria-modal="true" aria-labelledby="wd-preview-name" aria-describedby="wd-preview-cost wd-preview-balance wd-requirement" hidden>
   <div class="wd-preview-card">
     <div class="wd-preview-head">
       <div><small id="wd-preview-type"></small><strong id="wd-preview-name"></strong></div>
@@ -102,10 +102,19 @@
       </div>
       <span class="wd-preview-hint">拖动旋转 · 滚轮缩放</span>
     </div>
-    <div class="wd-preview-foot">
-      <div><strong id="wd-preview-cost"></strong><small id="wd-preview-balance"></small></div>
-      <button class="wd-btn-outline" id="wd-preview-cancel" type="button">取消</button>
-      <button class="wd-btn-black" id="wd-preview-buy" type="button">确认使用</button>
+    <div class="wd-checkout">
+      <div class="wd-condition" id="wd-condition" hidden>
+        <div>
+          <strong id="wd-requirement" role="status"></strong>
+          <progress id="wd-dex-progress" aria-label="炫彩鱼图鉴进度" hidden></progress>
+        </div>
+        <button class="wd-btn-outline" id="wd-go-fishing" type="button">去钓鱼</button>
+      </div>
+      <div class="wd-preview-foot">
+        <div><strong id="wd-preview-cost"></strong><small id="wd-preview-balance"></small></div>
+        <button class="wd-btn-outline" id="wd-preview-cancel" type="button">取消</button>
+        <button class="wd-btn-black" id="wd-preview-buy" type="button">确认使用</button>
+      </div>
     </div>
   </div>
 </section>

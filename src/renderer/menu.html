@@ -83,6 +83,13 @@
       <i data-icon="snow"></i><span>飘雪</span>
     </button>
   </div>
+  <div class="qc-ctrl-row" id="snow-scope" hidden>
+    <span class="qc-ctrl-lbl">范围</span>
+    <div class="qc-seg" role="group" aria-label="飘雪范围">
+      <button type="button" data-snow-mode="local">小猫周围</button>
+      <button type="button" data-snow-mode="screen">全屏飘雪</button>
+    </div>
+  </div>
 
   <!-- Row 4: 2-Column Interactive Cards -->
   <div class="qc-grid2">
@@ -251,6 +258,10 @@
     <div class="acc-sync-cards">
         <div class="acc-sync-item"><span>本地皮肤</span><strong id="acc-skin-count">0 套</strong></div>
         <div class="acc-sync-item"><span>版本状态</span><strong id="acc-ver-status" aria-live="polite">尚未检查</strong></div>
+      </div>
+      <div class="acc-sync-cards" id="acc-downloads" hidden>
+        <button type="button" id="acc-download-pet">官网皮肤</button>
+        <button type="button" id="acc-download-keyboard">官网键盘</button>
       </div>
       <input aria-label="本机导入皮肤分享码" type="text" class="acc-input" id="acc-skin-code" placeholder="本机导入皮肤分享码（MT1:…）">
       <p class="acc-msg" id="acc-user-msg" role="status"></p>

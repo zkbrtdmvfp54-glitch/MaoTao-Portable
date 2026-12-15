@@ -65,6 +65,7 @@ h1{font-size:22px;letter-spacing:-.04em;font-weight:720}
 .wd-badge.price{background:#fff4df;color:#924914;border-color:#f4ddb5;font-weight:700;font-size:11px}
 .wd-badge .mt-token{--fish-size:18px}
 .wd-badge.owned{color:#43785f;background:#edf6eeed;border:0}
+.wd-badge.reward{background:#f2ebfe;color:#654292;border-color:#e4d5f6;font-weight:650}
 .wd-sub,.wd-ptip{font-size:12px;color:var(--sub)}
 .wd-tryon-dock{gap:7px;position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:4;padding:7px 7px 7px 14px;border:1px solid var(--edge);background:#fffdf7;box-shadow:0 6px 18px #46372218;border-radius:15px;font-size:12px;white-space:nowrap}
 .wd-stage:has(.wd-tryon-dock:not([hidden])) .wd-grid-wrap{padding-bottom:76px}
@@ -91,10 +92,21 @@ h1{font-size:22px;letter-spacing:-.04em;font-weight:720}
 .wd-preview-stage[data-wear=true] canvas:not(.wear-model),.wd-preview-stage[data-wear=false] .wear-model,.wd-preview-stage>:not(canvas){display:none!important}
 .wd-preview-well .mt-turn-actions{position:absolute;bottom:10px;right:11px}
 .wd-preview-hint{position:absolute;bottom:17px;left:14px;color:var(--sub);font-size:11px}
+.wd-checkout{display:grid;gap:13px}
+.wd-condition{display:flex;gap:12px;align-items:center;padding:11px 13px;border-radius:13px;background:#f7f0e3;color:#864a19;font-size:12px;line-height:1.55}
+.wd-condition[data-reward=true]{background:#f4effb;color:#644391}
+.wd-condition>div{min-width:0;flex:1}
+.wd-condition strong{font-weight:600}
+.wd-condition progress{display:block;width:100%;height:6px;margin-top:7px;border:0;border-radius:6px;overflow:hidden;appearance:none;background:#e5d9f5;accent-color:#8d61c5}
+.wd-condition progress::-webkit-progress-bar{background:#e5d9f5}
+.wd-condition progress::-webkit-progress-value{background:#8d61c5;border-radius:6px}
+#wd-go-fishing{height:32px;color:inherit}
 .wd-preview-foot{gap:8px;padding:0 3px}
 .wd-preview-foot>div{margin-right:auto}
-#wd-preview-cost{display:block;font-size:14px;margin-bottom:3px}
+#wd-preview-cost{display:flex;align-items:center;gap:4px;font-size:14px;margin-bottom:3px}
+#wd-preview-cost .mt-token{--fish-size:21px}
 .wd-preview-foot button{height:39px;padding:0 19px;font-size:13px}
+.wd-preview-foot button:disabled{cursor:not-allowed}
 @media(max-height:590px){.wd-brand{height:61px}.wd-slot{height:34px}#wd-slots small{margin-top:9px}.wd-fish-card{padding:6px}.wd-header{min-height:61px}.wd-picture{height:101px}}
 @media(max-width:849px){.wd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wd-filter button{padding-inline:9px}.wd-side{padding-inline:9px}.wd-header h1{font-size:19px}.wd-header>div:first-child{gap:6px}.wd-slot{padding-inline:8px}.wd-equipped-bar>span{display:none}.wd-fish-card .mt-token{--fish-size:40px}}
 @media(prefers-reduced-motion:reduce){.wd-card,.wd-picture img{transition:none}.wd-card:hover,.wd-card:hover img{transform:none}}

@@ -1,5 +1,5 @@
 // Optional asset build: Node + playwright-core + Chrome. No runtime network or browser dependency.
-// node scripts/render-wardrobe.cjs [head|neck|desk|mouse|gamepad|mug|fish|coat]
+// node scripts/render-wardrobe.cjs [head|neck|desk|studio|mouse|gamepad|mug|fish|coat]
 const { chromium } = require('playwright-core');
 const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
@@ -25,6 +25,7 @@ async function main() {
         const cv=document.createElement('canvas');cv.width=330;cv.height=198;
         const ctx=cv.getContext('2d');
         if (poses[slot]) {
+          product.design.clear(product);
           setProduct(product,slot,id,{numpad:full});
           const [yaw,pitch]=poses[slot];
           const canvas=product.renderProduct(slot,cv.width,cv.height,yaw,pitch,slot==='desk'?1.04:1.01);
@@ -48,20 +49,21 @@ async function main() {
       };
       return {...Object.fromEntries(Object.entries(CATALOG).map(([k,items])=>[k,items.map(it=>it.id)])),coat:cat.coats};
     });
-    kinds.desk.push('neon');
     const selected=process.argv.slice(2);
     if (!selected.length || selected.includes('fish')) {
       const data=await page.evaluate(require('./fish-token.cjs'));
       fs.writeFileSync(path.join(folder,'fish-token.webp'),Buffer.from(data,'base64'));
     }
     for (const [slot,ids] of Object.entries(kinds)) {
-      if(selected.length && !selected.includes(slot)) continue;
-      for(const id of ids) for(const full of slot==='desk'?[false,true]:[false]){
+      const subset=selected.length && !selected.includes(slot)
+        ? ids.filter(id=>slot==='desk' && selected.includes('studio') && id.startsWith('studio-')) : ids;
+      if (!subset.length) continue;
+      for(const id of subset) for(const full of slot==='desk'?[false,true]:[false]){
         const data=await page.evaluate(args=>window.thumbnail(...args),[slot,id,full]);
         const file=path.join(folder,slot+'-'+id+(full?'-104':'')+'.webp');
         fs.writeFileSync(file,Buffer.from(data,'base64'));
       }
-      console.log(slot,ids.length);
+      console.log(slot,subset.length);
     }
   } finally { await browser.close(); }
 }

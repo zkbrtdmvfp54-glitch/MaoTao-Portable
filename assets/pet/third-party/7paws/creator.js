@@ -420,6 +420,10 @@
   function shelf(){
     dialog('我的作品');
     const all=read(library,[]),label=kbd()?'键盘':'小猫';
+    if(desktop)item(kbd()?'官网键盘 · 查看下载':'官网皮肤 · 查看下载',()=>{
+      $('dialog').close();
+      parent.postMessage({type:'maotao:downloads',kind:kbd()?'keyboard':'pet'},location.origin==='null'?'*':location.origin);
+    });
     item('发布当前'+label+'到广场',()=>publish());
     item('我的发布 · 查看获赞与下载',()=>{
       if(!window.MaoAuth)return;

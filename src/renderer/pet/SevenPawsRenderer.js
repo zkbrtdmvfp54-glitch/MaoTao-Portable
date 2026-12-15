@@ -74,7 +74,9 @@ export class SevenPawsRenderer {
     }
     const look = this.createdLook;
     if (look?.active) {
-      if (changed(['keyboardStyle', 'keyboardNeon', 'keyboardCustom'])) {
+      // Switching off RGB may arrive after a freshly applied workshop board.
+      // Only enabling RGB actually replaces that board.
+      if (changed(['keyboardStyle', 'keyboardCustom']) || (preferences.keyboardNeon && changed(['keyboardNeon']))) {
         look.patchDesk({ nativeBoard: true });
       } else if (changed(['numpad', 'leftMouse', 'mugColor', 'mugStyle'])) {
         const patch = {};

@@ -5,7 +5,7 @@ export const HOLD_MS = 320;
 
 // Frames arrive in front-to-back order. Split lower ledges where another
 // window covers them. A maximised window can occlude without collecting snow.
-export function visibleLedges(frames, width, floor) {
+export function visibleLedges(frames, width, floor, cornerInset = 2) {
   const front = [], lines = [];
   for (const rect of frames) {
     if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite)) continue;
@@ -23,7 +23,13 @@ export function visibleLedges(frames, width, floor) {
         spans = next;
         if (!spans.length) break;
       }
-      for (const [a, z] of spans) if (z - a >= 26) lines.push([a + 2, z - 2, y]);
+      // Only the original window ends can be rounded. Cuts made by an
+      // overlapping window or monitor boundary need no extra corner margin.
+      const margin = Math.min(cornerInset, (r-x)*.2);
+      for (const [a, z] of spans) {
+        const left=Math.max(a+2, x+margin), right=Math.min(z-2, r-margin);
+        if (right-left>=22) lines.push([left,right,y]);
+      }
     }
     front.push(rect);
     if (front.length >= 96 || lines.length >= 56) break;
@@ -31,24 +37,44 @@ export function visibleLedges(frames, width, floor) {
   return [[0, width, floor], ...lines];
 }
 
+// Stable, smoothly interpolated noise. Repainting the snow or updating the
+// window list must not make its surface shimmer or grow a repeating scallop.
+function drift(x, interval, seed) {
+  const t=x/interval, i=Math.floor(t), f=t-i, k=f*f*(3-2*f);
+  const random=n=>{
+    const a=Math.sin(n*127.1+seed)*43758.5453;
+    return a-Math.floor(a);
+  };
+  return random(i)*(1-k)+random(i+1)*k;
+}
+
 function bank(left, right, top, floor, old) {
   const n = Math.max(2, Math.ceil((right - left) / STEP));
   const step = (right - left) / n;
+  if (old && old.left===left && old.right===right && old.top===top) return old;
   const depth = new Float32Array(n);
-  for (let i = 0; old && i < n; i++) {
+  const cap=new Float32Array(n), rate=new Float32Array(n);
+  for (let i=0; i<n; i++) {
+    const x=(i+.5)*step;
+    const edge=floor ? 1 : Math.min(1,Math.min(x,right-left-x)/17);
+    const taper=edge*edge*(3-2*edge);
+    const wind=.55*drift(x,86,7)+.31*drift(x,29,19)+.14*drift(x,9,47);
+    cap[i]=taper*(floor ? 6+15*wind : 3+8*wind);
+    rate[i]=taper*(.24+.61*wind+.10*drift(x,18,23));
+    if (!old) continue;
     // Keep overlapping portions when another window covers part of an edge.
     const at = Math.abs(old.width - (right - left)) <= 3
       ? i : Math.floor((left + (i + .5) * step - old.left) / old.step);
-    depth[i] = old.depth[at] || 0;
+    depth[i] = Math.min(cap[i],old.depth[at] || 0);
   }
-  return { left, right, top, width:right - left, floor, depth, step };
+  return { left, right, top, width:right - left, floor, depth, step, cap, rate, dirty:true };
 }
 
 function deposit(row, at, amount, limit) {
   const n = row.length;
   for (let i = Math.max(0, at - 3); i <= Math.min(n - 1, at + 3); i++) {
     const distance = Math.abs(i - at);
-    row[i] = Math.min(limit, row[i] + amount * (1 - distance / 4));
+    row[i] = Math.min(typeof limit==='number'?limit:limit[i], row[i] + amount * (1 - distance / 4));
   }
 }
 
@@ -67,7 +93,7 @@ export class SnowField {
 
   setWindows(frames, width, floor) {
     const old = this.rows;
-    const changed = visibleLedges(frames, width, floor);
+    const changed = visibleLedges(frames, width, floor, 16);
     this.rows = changed.map(([left,right,y], i) => {
       const prev = i === 0 ? old[0] : old.find(row => !row.floor &&
         ((Math.abs(row.top - y) < 2 && left < row.right && right > row.left) ||
@@ -77,7 +103,12 @@ export class SnowField {
     const b = this.ball;
     if (b?.phase === 'ready' && b.row) {
       const row = this.rows.find(r => r.left <= b.x && b.x <= r.right && Math.abs(r.top - b.row.top) < 3);
-      if (row) b.row = row;
+      if (row) {
+        b.row = row;
+        b.r=Math.min(b.r,row.width/2);
+        b.x=clamp(b.x,row.left+b.r,row.right-b.r);
+        b.y=row.top-b.r;
+      }
       else { b.phase = 'flying'; b.vx = 0; b.vy = 0; }
     }
   }
@@ -111,11 +142,12 @@ export class SnowField {
       }
     }
     for (const row of this.rows) {
-      if (x < row.left || x >= row.right || before > row.top || after < row.top - 13) continue;
+      if (x < row.left || x >= row.right || before > row.top || after < row.top - 22) continue;
       const at = Math.floor((x - row.left) / row.step);
       const y = row.top - row.depth[at];
       if (before <= y && after >= y) {
-        deposit(row.depth, at, .48 * size, row.floor ? 12 : 8);
+        deposit(row.depth, at, .48 * size, row.cap);
+        row.dirty=true;
         return true;
       }
     }
@@ -134,7 +166,7 @@ export class SnowField {
     const dx = x - prev.x;
     if (Math.abs(dx) < 1.6 || Math.abs(dx) > 165 || Math.abs(dx) < Math.abs(y - prev.y) * .8) return;
     // The ball and its small input window stay above the title bar / taskbar.
-    const row = this.rows.find(r => x > r.left && x < r.right && y <= r.top && y >= r.top - 17 && Math.abs(prev.y - r.top + 4) < 21);
+    const row = this.rows.find(r => x > r.left && x < r.right && y <= r.top && y >= r.top - (r.floor ? 23 : 17) && Math.abs(prev.y - r.top + 4) < 23);
     if (!row || row.top < 14) return;
     const rolling = b && row === b.row && Math.abs(b.x - prev.x) <= b.r + 20;
     const lo = Math.max(0, Math.floor((Math.min(prev.x,x) - row.left - 5) / row.step));
@@ -145,6 +177,7 @@ export class SnowField {
     // Start a fresh roll immediately on another ledge instead of locking it for 16 s.
     if (b && !rolling) this.burst(b.x,b.y,8,56);
     for (let i = lo; i <= hi; i++) row.depth[i] *= .07;
+    row.dirty = row.rolled = true;
     const r = Math.min(21, row.width/2, row.top/2, Math.sqrt((rolling ? b.r ** 2 : 42) + picked * .28));
     const cx = clamp(x, row.left + r, row.right - r);
     this.ball = {x:cx, y:row.top - r, r, row, phase:'ready', age:0, turn:(rolling ? b.turn : 0) + dx / r};
@@ -209,9 +242,10 @@ export class SnowField {
       }
     }
     for (const row of this.rows) {
-      const max = row.floor ? 12 : 8;
       for (let i=0;i<row.depth.length;i++) {
-        row.depth[i] = Math.min(max, row.depth[i] + dt * (.54 + .12 * Math.cos(i*.29 + row.left) + .09 * Math.sin(i*.77 + row.top) + .06 * Math.sin(i*1.79)));
+        if (row.depth[i]>=row.cap[i]) continue;
+        row.depth[i] = Math.min(row.cap[i], row.depth[i]+dt*row.rate[i]);
+        row.dirty=true;
       }
     }
     for (let i=this.fragments.length-1;i>=0;i--) {

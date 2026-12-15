@@ -1,3 +1,11 @@
+// These indices are the theme IDs saved by the workshop in maotao/1 designs.
+// Keep the two sakura styles and the two neon styles distinct.
+export const STUDIO_KEYBOARDS = [
+  'rainbow', 'latte', 'sakura', 'mint', 'deep', 'retro', 'blackberry', 'blueberry'
+].map((slug, theme) => ({
+  id: 'studio-' + slug, name: window.MaoDesign.themes[theme][0], theme, price: 0
+}));
+
 export const CATALOG = {
   head: [
     { id: 'none', name: '不戴头饰', price: 0 },
@@ -71,6 +79,8 @@ export const CATALOG = {
     { id: 'cream', name: '经典奶白', price: 0 },
     { id: 'xmas', name: '圣诞雪夜键盘', price: 0, limitedUntil: '2026-12-31' },
     { id: 'matcha', name: '抹茶团子', price: 0 },
+    { id: 'neon', name: '万象幻彩', price: 0, achievement: 'chromatic' },
+    ...STUDIO_KEYBOARDS,
     { id: 'custom', name: '自定义配色', price: 0 },
     { id: 'paw', name: '猫爪奶茶', price: 15 },
     { id: 'strawberry', name: '草莓牛奶', price: 15 },

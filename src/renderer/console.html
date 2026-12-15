@@ -7,6 +7,7 @@
 <title>毛桃 · 桌面控制台</title>
 <link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="download-library.css">
 <link rel="stylesheet" href="auth.css">
 </head>
 <body>
@@ -186,7 +187,7 @@
             <label class="switch"><input type="checkbox" id="chk-whiskers"><i></i></label>
           </div>
           <div class="row-toggle">
-            <div><strong>键盘 RGB 炫光灯效</strong><small>支持 4 套流光与按键涟漪扩散光效</small></div>
+            <div><strong>万象幻彩 · RGB 灯效</strong><small id="kb-neon-hint">集齐炫彩鱼图鉴后免费领取</small></div>
             <label class="switch"><input type="checkbox" id="chk-neon"><i></i></label>
           </div>
           <div class="row-inline">
@@ -264,7 +265,7 @@
 
       <!-- TAB 2: 自由捏猫 -->
       <section class="con-panel" data-panel="studio">
-        <div class="panel-head"><h2>自由捏猫工作室</h2><span>自动保存到本机</span><button type="button" class="btn-black" id="studio-publish">发布小猫</button></div>
+        <div class="panel-head library-head"><h2>自由捏猫工作室</h2><span>自动保存到本机</span><button type="button" class="btn-outline sm" data-downloads="pet">官网皮肤 <b hidden></b></button><button type="button" class="btn-black" id="studio-publish">发布小猫</button></div>
         <div class="card studio-hero-card">
           <div id="studio-preview" class="studio-preview-inline" aria-label="当前小猫 3D 预览"></div>
           <div class="studio-hero-side">
@@ -334,7 +335,7 @@
 
       <!-- TAB 2.5: 键盘外观与键盘工坊 -->
       <section class="con-panel" data-panel="keyboard">
-        <div class="panel-head"><h2>键盘工坊</h2><button type="button" id="desk-publish" class="btn-outline sm" hidden>发布当前键盘</button><button type="button" class="btn-black" data-creator="keyboard"><i data-icon="paint"></i>逐键 DIY 与发布</button></div>
+        <div class="panel-head library-head"><h2>键盘工坊</h2><button type="button" class="btn-outline sm" data-downloads="keyboard">官网键盘 <b hidden></b></button><button type="button" id="desk-publish" class="btn-outline sm" hidden>发布当前键盘</button><button type="button" class="btn-black" data-creator="keyboard"><i data-icon="paint"></i>逐键 DIY 与发布</button></div>
         <div class="kb-setup">
           <div id="kb-desk-preview" class="mt-turntable" aria-label="键盘、鼠标和咖啡杯 3D 预览，可拖动旋转"></div>
           <div class="kb-hint"><span id="kb-setup-name"></span><small>拖动旋转</small></div>
@@ -381,7 +382,8 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-head"><strong>键盘主题</strong><span class="muted" id="kb-status" role="status">已拥有的款式可直接切换</span></div>
+          <div class="card-head"><strong>键盘主题</strong><button type="button" class="con-link" id="kb-market"><i data-icon="shop"></i>键盘市场</button></div>
+          <span class="muted" id="kb-status" role="status">已拥有的款式可直接切换，其他款式可先预览</span>
           <div class="kb-theme-grid" id="kb-theme-grid"></div>
         </div>
       </section>
@@ -566,8 +568,15 @@
             <label class="switch"><input type="checkbox" id="chk-note-fab"><i></i></label>
           </div>
           <div class="row-toggle">
-            <div><strong>冬日飘雪氛围</strong><small>全屏飘雪，雪花会停在猫头和头饰上</small></div>
+            <div><strong>冬日飘雪</strong><small>雪花会停在猫头和头饰上</small></div>
             <label class="switch"><input type="checkbox" id="chk-snow"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>飘雪范围</strong><small id="snow-hint"></small></div>
+            <div class="seg-inline" role="group" aria-label="飘雪范围">
+              <button type="button" data-snow-mode="local">小猫周围</button>
+              <button type="button" data-snow-mode="screen">全屏飘雪</button>
+            </div>
           </div>
           <div class="row-toggle">
             <div><strong>快捷彩蛋互动</strong><small>Ctrl+C/V/S/Z 与连击退格触发专属动作与表情</small></div>
@@ -681,6 +690,29 @@
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <dialog id="creator-window"><iframe title="毛桃创作台"></iframe><button id="creator-close" type="button" aria-label="关闭创作台">×</button></dialog>
+<dialog id="downloads" aria-labelledby="downloads-title">
+  <header><h2 id="downloads-title">官网皮肤</h2><span id="downloads-count"></span>
+    <button type="button" class="btn-outline sm" id="downloads-sync">立即同步</button>
+    <button type="button" id="downloads-close" aria-label="关闭">×</button>
+  </header>
+  <div id="downloads-empty" hidden>
+    <strong></strong><p></p><button type="button" id="downloads-login" class="btn-black">登录毛桃</button>
+  </div>
+  <div id="downloads-body" hidden>
+    <div id="downloads-list" aria-label="已下载的作品"></div>
+    <div class="download-selection">
+      <div id="downloads-model" aria-label="作品 3D 预览，可拖动旋转"></div>
+      <div class="download-info"><div><strong id="downloads-name"></strong><p id="downloads-by"></p></div>
+        <button type="button" id="downloads-remove">移出本机</button>
+      </div>
+      <div class="download-actions">
+        <button type="button" class="btn-outline" id="downloads-edit">在创作台编辑</button>
+        <button type="button" class="btn-black" id="downloads-apply">穿上这只猫</button>
+      </div>
+    </div>
+  </div>
+  <p id="downloads-status" role="status" aria-live="polite"></p>
+</dialog>
 <script src="tauri-bridge.js"></script>
 <script type="module" src="console.js"></script>
 </body>

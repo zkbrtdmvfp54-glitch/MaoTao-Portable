@@ -1,11 +1,16 @@
+import { SnowField } from './snow-field.js';
+import { snowPainter } from './snow-paint.js';
+
 // The roof is a one-dimensional, normalised projection of the visible head
 // and anything parented to it. No screenshots or GPU readbacks are needed.
-export function headProfile(model, clip) {
+export function headProfile(model, clip, area) {
   const context = model?.api?.getWokContext?.();
   if (!context || !innerWidth || !innerHeight) return [];
   const { head, camera, THREE } = context;
   for (let parent = head; parent; parent = parent.parent) if (!parent.visible) return [];
   const box = model.canvas.getBoundingClientRect();
+  const view=area || {left:0,top:0,width:innerWidth,height:innerHeight};
+  if (!view.width || !view.height) return [];
   // Keep the outline local to the pet viewport. The overlay places it once
   // using the native window bounds, including on secondary displays.
   const projection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -24,8 +29,8 @@ export function headProfile(model, clip) {
       point.fromBufferAttribute(pos, i).applyMatrix4(transform);
       const u = (point.x+1)*.5;
       if (clip && (u*420 < clip.left || u*420 > clip.right)) continue;
-      const x = Math.floor((box.left + box.width*u) / innerWidth * cols);
-      const y = (box.top + box.height*(1-point.y)*.5) / innerHeight;
+      const x = Math.floor((box.left - view.left + box.width*u) / view.width * cols);
+      const y = (box.top - view.top + box.height*(1-point.y)*.5) / view.height;
       if (x<0 || x>=cols || y<0 || y>1) continue;
       if (roof[x]===null || y<roof[x]) roof[x]=y;
     }
@@ -51,10 +56,71 @@ export function headSpan(model) {
   return [first / roof.length, (last + 1) / roof.length];
 }
 
+// Fixed scene units keep the amount of local snow independent of window
+// padding, notes, scale, and the extra clearance reserved for dragging.
+export function localSnowRect(prefs, silhouette) {
+  if (!prefs.snowEnabled || prefs.snowMode !== 'local') return null;
+  const [width,height,top]=prefs.keyboard ? [340,294,18] : [124,262,20];
+  const middle=silhouette ? (silhouette.left+silhouette.right)/2 : 210;
+  const left=Math.round(Math.max(0,Math.min(420-width,middle-width/2)));
+  return {left, top, right:left+width, bottom:top+height};
+}
+
+export function petSnow(api, renderer, scene) {
+  const screenSnow=desktopSnow(api,renderer);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let local=null;
+  function configure(prefs, silhouette) {
+    const rect=localSnowRect(prefs,silhouette);
+    screenSnow.configure(!!prefs.snowEnabled && !rect);
+    if (!rect) {
+      local?.canvas.remove();
+      local=null;
+      return null;
+    }
+    if (!local) {
+      const canvas=document.createElement('canvas');
+      canvas.id='local-snow';
+      canvas.setAttribute('aria-hidden','true');
+      const ctx=canvas.getContext('2d');
+      const field=new SnowField({shake:()=>renderer.model?.api?.shakeSnow?.()});
+      local={canvas,ctx,field,painter:snowPainter(ctx,field),last:0};
+      scene.append(canvas);
+    }
+    const {left,top,right,bottom}=rect, width=right-left, height=bottom-top;
+    const dpr=Math.min(2, (devicePixelRatio||1)*(prefs.scale||1)*(prefs.keyboard?1.28:1));
+    const key=[left,top,width,height,dpr,reduced.matches].join('/');
+    if (key!==local.key) {
+      const resize=local.width!==width || local.dpr!==dpr || local.field.reduced!==reduced.matches;
+      Object.assign(local,{key,width,height,dpr});
+      Object.assign(local.canvas.style,{left:left/420*100+'%',top:top/340*100+'%',
+        width:width/420*100+'%',height:height/340*100+'%'});
+      if (resize) {
+        local.field.reduced=reduced.matches;
+        local.painter.resize(width,height,(width===124?20:46)*(reduced.matches ? .45 : 1),dpr);
+      }
+    }
+    return rect;
+  }
+  function tick(now) {
+    if (!local) return screenSnow.tick(now);
+    const {field,width,height,ctx,canvas,last,painter}=local;
+    if (now-last < 1000/(field.reduced?15:30)-1) return;
+    const dt=last ? Math.min(.11,(now-last)/1000) : 1/30;
+    local.last=now;
+    const roof=headProfile(renderer.model,renderer.edgePeekClip(),canvas.getBoundingClientRect());
+    field.setHead([0,0,width,height],roof);
+    field.update(dt,now,width,height);
+    ctx.clearRect(0,0,width,height);
+    painter.paint(dt,now);
+  }
+  return {configure,tick};
+}
+
 export function desktopSnow(api, renderer) {
   let channel, display, previousPoint, cursorOff;
   let enabled = false, busy = false, surveying = false, positioning = false;
-  let lastSync = -Infinity, lastFrame = -Infinity, lastSurvey = -Infinity;
+  let lastSync = -Infinity, lastFrame = -Infinity, lastSurvey = -Infinity, movedAt = -Infinity;
   let left, top, frames = [], frameId = 0, sentId = -1, sentAt = -Infinity, pendingBall, lastTarget = 0;
   function sync() {
     if (busy || !api.snowScreen) return;
@@ -74,7 +140,7 @@ export function desktopSnow(api, renderer) {
     try {
       const next = await api.snowWindows();
       if (enabled && Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(frames)) {
-        frames = next; frameId++;
+        frames = next; frameId++; movedAt=performance.now();
       }
     } catch { frames = []; frameId++; }
     finally { surveying = false; }
@@ -142,7 +208,8 @@ export function desktopSnow(api, renderer) {
     }
     if (lastTarget && now - lastTarget > 1800) { lastTarget = 0; target(null); }
     if (!display) return;
-    if (now - lastSurvey > 380) { lastSurvey = now; survey(); }
+    // Track moving windows more closely, returning to idle cadence once settled.
+    if (now-lastSurvey >= (now-movedAt<800 ? 95 : 380)) { lastSurvey=now; survey(); }
     const { bounds, floor } = display;
     // Send the full window list on change and periodically for late-joining overlays.
     const withFrames = frameId !== sentId || now - sentAt >= 1000;

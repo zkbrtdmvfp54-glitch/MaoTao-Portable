@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "fishing",
+  "description": "Receive the desktop wallet and fishing activity events.",
+  "windows": ["fishing"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

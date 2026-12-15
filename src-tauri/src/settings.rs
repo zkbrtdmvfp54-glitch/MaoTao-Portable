@@ -245,6 +245,7 @@ pub struct Preferences {
     pub gamepad_style: String,
     pub gamepad_deadzone: f64,
     pub snow_enabled: bool,
+    pub snow_mode: String,
     pub key_bubble_style: String,
     pub cursor_enabled: bool,
     pub cursor_style: String,
@@ -322,6 +323,7 @@ impl Default for Preferences {
             gamepad_style: "cream".into(),
             gamepad_deadzone: 0.15,
             snow_enabled: false,
+            snow_mode: "screen".into(),
             key_bubble_style: "classic".into(),
             cursor_enabled: false,
             cursor_style: "mochi".into(),
@@ -394,6 +396,10 @@ const STARTER_UNLOCKED: &[&str] = &[
     "desk:matcha",
     "desk:custom",
 ];
+
+// Achievement rewards cannot go through the generic zero-price purchase path.
+pub const CHROMATIC_KEYBOARD: &str = "desk:neon";
+const CHROMATIC_SPECIES: u64 = 126;
 
 pub fn wardrobe_price(item_key: &str) -> Option<u64> {
     match item_key {
@@ -591,9 +597,14 @@ impl SettingsStore {
             }
         }
         for k in &wardrobe.unlocked {
-            if wardrobe_price(k).is_some() && !clean_unlocked.iter().any(|existing| existing == k) {
+            if (k == CHROMATIC_KEYBOARD || wardrobe_price(k).is_some())
+                && !clean_unlocked.iter().any(|existing| existing == k)
+            {
                 clean_unlocked.push(k.clone());
             }
+        }
+        if prefs.keyboard_neon && !clean_unlocked.iter().any(|key| key == CHROMATIC_KEYBOARD) {
+            clean_unlocked.push(CHROMATIC_KEYBOARD.into());
         }
         for equipped in [
             format!("head:{}", prefs.accessory),
@@ -679,6 +690,24 @@ impl SettingsStore {
         }
         self.wardrobe.fish = self.wardrobe.fish.saturating_add(amount);
         self.flush();
+    }
+
+    pub fn equip_chromatic_keyboard(&mut self, claim: Option<&Value>) -> bool {
+        if !self.wardrobe.unlocked.iter().any(|key| key == CHROMATIC_KEYBOARD) {
+            // The aquarium owns the local collection and counts canonical species.
+            // v2.1.20 stored its permanent reward in WebView storage only.
+            let legacy = claim.and_then(|v| v.get("legacyClaimed")).and_then(Value::as_bool);
+            let count = claim.and_then(|v| v.get("chromaticCount")).and_then(Value::as_u64);
+            if !self.prefs.keyboard_neon && legacy != Some(true) && count != Some(CHROMATIC_SPECIES) {
+                return false;
+            }
+            self.wardrobe.unlocked.push(CHROMATIC_KEYBOARD.into());
+        }
+        // This is a lighting mode on the player's current keyboard. Keep its
+        // base style intact, and never debit the wallet for the achievement.
+        self.prefs.keyboard_neon = true;
+        self.flush();
+        true
     }
 
     pub fn unlock_or_equip(&mut self, item_key: &str) -> bool {
@@ -768,6 +797,9 @@ impl SettingsStore {
         self.push_undo_snapshot(before);
         self.stats = parsed.stats;
         self.wardrobe = parsed.inventory;
+        if self.prefs.keyboard_neon && !self.wardrobe.unlocked.iter().any(|k| k == CHROMATIC_KEYBOARD) {
+            self.wardrobe.unlocked.push(CHROMATIC_KEYBOARD.into());
+        }
         self.presets = parsed.presets;
         self.rollover();
         self.flush();
@@ -802,7 +834,9 @@ impl SettingsStore {
             "mugStyle" => value.as_str().filter(|s| mug_style(s))
                 .map(|v| self.prefs.mug_style = v.into()).is_some(),
             "showNoteFab" => value.as_bool().map(|v| self.prefs.show_note_fab = v).is_some(),
-            "keyboardNeon" => value.as_bool().map(|v| self.prefs.keyboard_neon = v).is_some(),
+            "keyboardNeon" => value.as_bool()
+                .filter(|enabled| !*enabled || self.wardrobe.unlocked.iter().any(|k| k == CHROMATIC_KEYBOARD))
+                .map(|enabled| self.prefs.keyboard_neon = enabled).is_some(),
             "showWhiskers" => value.as_bool().map(|v| self.prefs.show_whiskers = v).is_some(),
             "pawGloves" => value
                 .as_str()
@@ -847,6 +881,9 @@ impl SettingsStore {
                 .map(|v| self.prefs.gamepad_deadzone = v)
                 .is_some(),
             "snowEnabled" => value.as_bool().map(|v| self.prefs.snow_enabled = v).is_some(),
+            "snowMode" => value.as_str()
+                .filter(|v| matches!(*v, "local" | "screen"))
+                .map(|v| self.prefs.snow_mode = v.into()).is_some(),
             "keyBubbleStyle" => value
                 .as_str()
                 .filter(|v| matches!(*v, "classic" | "xmas" | "iridescent"))
@@ -1206,6 +1243,9 @@ fn valid_coat(id: &str) -> bool {
 
 fn sanitize_prefs(mut p: Preferences) -> Preferences {
     let d = Preferences::default();
+    if !matches!(p.snow_mode.as_str(), "local" | "screen") {
+        p.snow_mode = d.snow_mode;
+    }
     if !valid_coat(&p.companion_coat) {
         p.companion_coat = d.companion_coat;
     }
@@ -1283,6 +1323,44 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
 #[cfg(test)]
 mod desktop_style_tests {
     use super::*;
+    #[test]
+    fn snow_scope_is_independent_of_scale_and_defaults_to_the_previous_behavior() {
+        let old: Preferences = serde_json::from_str(r#"{"snowEnabled":true,"scale":1.25}"#).unwrap();
+        assert_eq!(old.snow_mode, "screen");
+        let mut local = old.clone();
+        local.snow_mode = "local".into();
+        let persisted = serde_json::to_string(&local).unwrap();
+        let restored = sanitize_prefs(serde_json::from_str(&persisted).unwrap());
+        assert_eq!(restored, local);
+        assert_eq!(restored.scale, old.scale);
+        local.snow_mode = "unknown".into();
+        assert_eq!(sanitize_prefs(local), old);
+    }
+
+    #[test]
+    fn chromatic_keyboard_is_free_only_after_earning_and_survives_restart() {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("maotao-reward-{}-{stamp}",std::process::id()));
+        let mut store = SettingsStore::load(&dir);
+        store.wardrobe.fish = 17;
+        store.prefs.keyboard_style = "matcha".into();
+        assert!(!store.set_value("keyboardNeon",Value::Bool(true)));
+        assert!(!store.equip_chromatic_keyboard(None));
+        assert!(!store.equip_chromatic_keyboard(Some(&serde_json::json!({"chromaticCount":125}))));
+        let mut legacy = SettingsStore::load(&dir);
+        assert!(legacy.equip_chromatic_keyboard(Some(&serde_json::json!({"legacyClaimed":true}))));
+        assert!(store.equip_chromatic_keyboard(Some(&serde_json::json!({"chromaticCount":126}))));
+        assert!(store.set_value("keyboardNeon",Value::Bool(false)));
+        let mut restored = SettingsStore::load(&dir);
+        assert!(restored.equip_chromatic_keyboard(None));
+        assert!(restored.prefs.keyboard_neon);
+        assert_eq!(restored.prefs.keyboard_style,"matcha");
+        assert_eq!(restored.wardrobe.fish,17);
+        assert_eq!(restored.wardrobe.unlocked.iter().filter(|k| *k==CHROMATIC_KEYBOARD).count(),1);
+        fs::remove_file(dir.join("preferences.json")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
     #[test]
     fn companion_coat_survives_disabled_mode_and_reload() {
         let mut prefs: Preferences = serde_json::from_str(r#"{"coat":"orange"}"#).unwrap();

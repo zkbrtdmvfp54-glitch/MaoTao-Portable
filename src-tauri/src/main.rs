@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use settings::{
     resolve_wardrobe_preview, wardrobe_price, MenuStateSnapshot, PomodoroState, Position,
-    Preferences, SettingsStore, UpdateNoticeState, WardrobeTrial,
+    Preferences, SettingsStore, UpdateNoticeState, WardrobeTrial, CHROMATIC_KEYBOARD,
 };
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -1237,7 +1237,11 @@ fn run_command(
                 let ok = {
                     let st = app.state::<AppState>();
                     let mut g = st.0.lock().unwrap();
-                    let unlocked = g.store.unlock_or_equip(item_key);
+                    let unlocked = if item_key == CHROMATIC_KEYBOARD {
+                        g.store.equip_chromatic_keyboard(value.as_ref())
+                    } else {
+                        g.store.unlock_or_equip(item_key)
+                    };
                     if unlocked {
                         g.wardrobe_trial = None;
                         if let Some(cid) = color_id {
@@ -1270,13 +1274,14 @@ fn run_command(
                 if delta > 0 {
                     g.store.earn_fish(delta.min(100_000) as u64);
                 } else if delta < 0 {
-                    let cost = (-delta).min(100_000) as u64;
+                    let cost = delta.unsigned_abs().min(100_000);
                     if g.store.wardrobe.fish >= cost {
                         g.store.wardrobe.fish -= cost;
                         g.store.flush();
                     }
                 }
-                return true;
+                // Let menu_command publish the updated wallet after releasing the lock.
+                return false;
             }
         }
         "typing" => open_typing_window(app),
@@ -1803,8 +1808,16 @@ async fn open_console_window(app: AppHandle, tab: Option<String>) {
 
 #[tauri::command]
 async fn open_wardrobe_window(app: AppHandle, target: Option<String>) {
-    let target = target.filter(|key| key == "presets" || key == "mug"
+    let target = target.filter(|key| matches!(key.as_str(), "presets" | "mug" | "desk" | CHROMATIC_KEYBOARD)
         || key.starts_with("desk:") && wardrobe_price(key).is_some());
+    // The always-on-top aquarium would otherwise cover the reward dialog.
+    if target.as_deref() == Some(CHROMATIC_KEYBOARD) {
+        if let Some(win) = app.get_webview_window("fishing") {
+            if win.is_focused().unwrap_or(false) {
+                let _ = win.minimize();
+            }
+        }
+    }
     if let Some(menu) = app.get_webview_window("menu") {
         let _ = menu.hide();
     }

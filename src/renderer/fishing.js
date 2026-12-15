@@ -1,8 +1,7 @@
 import { FISH_CATALOG, SPECIES_IDS, SPECIES_BY_RARITY, TOTAL_SPECIES_COUNT } from './fishing-catalog.js';
+import { FISHING_KEY as STORAGE_KEY, NEON_UNLOCK_KEY, hasKeyboardReward, keyboardReward } from './chromatic-keyboard.js';
 
 const api = window.maotao || null;
-const STORAGE_KEY = 'maotao.fishing.v2';
-const NEON_UNLOCK_KEY = 'maotao.chromaticKeyboardUnlocked';
 
 /**
  * 1. 精品 16-bit 像素美术资源与 126 种海洋生物图集映射
@@ -288,12 +287,6 @@ class FishingEngine {
     this.discovered.add(`${fish.speciesId}:${fish.variant}`);
     this.totalCaught++;
     if (fish.jumbo) this.jumboCount++;
-
-    // 检查是否集齐全部 126 种炫彩图鉴 -> 解锁「万象幻彩闪光键盘」
-    const chromaCount = SPECIES_IDS.filter(id => this.discovered.has(`${id}:chromatic`)).length;
-    if (chromaCount >= TOTAL_SPECIES_COUNT) {
-      try { localStorage.setItem(NEON_UNLOCK_KEY, '1'); } catch {}
-    }
 
     if (this.aquarium.length < this.maxTankCapacity && (fish.variant !== 'normal' || fish.jumbo || fish.rarity !== 'common')) {
       this.aquarium.push(fish);
@@ -757,14 +750,6 @@ const $ = id => document.getElementById(id);
 const canvas = $('pixelCanvas');
 const RARITY_LABELS = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
 
-function getChromaticDexCount() {
-  let n = 0;
-  for (const id of SPECIES_IDS) {
-    if (engine.discovered.has(`${id}:chromatic`)) n++;
-  }
-  return n;
-}
-
 function getDiscoveredSpeciesCount() {
   let n = 0;
   for (const id of SPECIES_IDS) {
@@ -773,10 +758,11 @@ function getDiscoveredSpeciesCount() {
   return n;
 }
 
+let wardrobeReward = false;
 function syncHud() {
   const discoveredSpecies = getDiscoveredSpeciesCount();
-  const chromaCount = getChromaticDexCount();
-  const unlocked = chromaCount >= TOTAL_SPECIES_COUNT || localStorage.getItem(NEON_UNLOCK_KEY) === '1';
+  const {count:chromaCount, remaining, complete, owned:legacyReward} = keyboardReward(engine.discovered);
+  const owned = wardrobeReward || legacyReward;
   $('fishCoins').textContent = engine.coins;
   $('dexCount').textContent = `${discoveredSpecies}/${TOTAL_SPECIES_COUNT}`;
   $('footDex').textContent = `${discoveredSpecies}/${TOTAL_SPECIES_COUNT}`;
@@ -794,14 +780,13 @@ function syncHud() {
   if (fill) fill.style.width = `${Math.min(100, (chromaCount / TOTAL_SPECIES_COUNT) * 100).toFixed(1)}%`;
   const sub = $('chromaticSub');
   if (sub) {
-    sub.textContent = unlocked
-      ? `🎉 已集齐 ${TOTAL_SPECIES_COUNT}/${TOTAL_SPECIES_COUNT} 炫彩鱼！已解锁「万象幻彩闪光键盘」`
-      : `已收集 ${chromaCount}/${TOTAL_SPECIES_COUNT} 种炫彩鱼 · 集齐全部即可永久解锁`;
+    const progress = `炫彩鱼 ${chromaCount}/${TOTAL_SPECIES_COUNT} · `;
+    sub.textContent = progress + (owned ? '已永久拥有' : complete
+      ? '已集齐，领取需 0 小鱼干' : `还差 ${remaining} 种，集齐后免费领取`);
   }
   const eqBtn = $('btnEquipNeon');
   if (eqBtn) {
-    eqBtn.disabled = !unlocked;
-    eqBtn.textContent = unlocked ? '✨ 装备幻彩键盘' : `${chromaCount}/${TOTAL_SPECIES_COUNT}`;
+    eqBtn.textContent = owned ? '查看键盘' : complete ? '去领取' : '预览奖励';
   }
 }
 
@@ -916,8 +901,11 @@ $('btnOpenBag').addEventListener('click', () => openDrawer('bag'));
 $('btnAqBag').addEventListener('click', () => openDrawer('bag'));
 $('btnCloseDrawer').addEventListener('click', () => { $('drawerBackdrop').hidden = true; });
 $('btnEquipNeon')?.addEventListener('click', () => {
-  api?.menuCommand?.({ type: 'set', key: 'keyboardNeon', value: true });
-  renderer.addFloatText('🌈 已装备幻彩键盘!', 320, 120, '#F5D0FE');
+  if (api?.openWardrobe) api.openWardrobe('desk:neon');
+  else $('chromaticSub').textContent = '请在毛桃桌面端打开键盘市场查看奖励';
+});
+window.addEventListener('storage', event => {
+  if (event.key === NEON_UNLOCK_KEY || event.key === null) syncHud();
 });
 $('drawerBackdrop').addEventListener('click', e => { if (e.target === $('drawerBackdrop')) $('drawerBackdrop').hidden = true; });
 
@@ -986,6 +974,7 @@ window.addEventListener('keyup', e => {
 let lastFocusDone = null;
 function applyDesktopState(st) {
   if (!st) return;
+  wardrobeReward = hasKeyboardReward(st);
   if (typeof st.prefs?.coat === 'string' && st.prefs.coat) engine.coat = st.prefs.coat;
   if (Number.isFinite(st.wardrobe?.fish)) engine.coins = st.wardrobe.fish;
   if (Number.isFinite(st.stats?.todayKeys)) {
