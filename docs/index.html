@@ -1311,7 +1311,7 @@
 <script src="./demo/soft-brush.js?v=uv1"></script>
 <script src="./demo/uv-board.js?v=uv1"></script>
 <script src="./demo/collection.js"></script>
-<script src="./demo/7paws.js?v=219a"></script>
+<script src="./demo/7paws.js?v=2121"></script>
 <script src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js';
@@ -1926,7 +1926,7 @@ function insideRegion(region, x, y) {
   const [left, top, width, height] = region;
   return x >= left && x <= left + width && y >= top && y <= top + height;
 }
-function petCat() {
+function petCat(pointerX) {
   if (!catApi || performance.now() - lastPet < 700) return;
   lastPet = performance.now();
   if (sleepingOn) {
@@ -1934,11 +1934,8 @@ function petCat() {
     syncSleepUI();
     catApi.wakeUp?.();
   }
-  catApi.petHappy?.(1900);
+  catApi.petHappy?.(1900, pointerX);
   spawnPetHearts();
-  if (!reducedMotion.matches) {
-    stageEl.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)', offset: .4 }, { transform: 'translateY(0)' }], { duration: 330, easing: 'ease-out' });
-  }
   earnWeb('pet');
   if (soundOn && navigator.userActivation?.hasBeenActive) sound.playPurr?.();
   showToast('呼噜～');
@@ -1979,7 +1976,7 @@ stageShell.addEventListener('pointermove', event => {
   const [x, y] = pointOnCat(event);
   catApi.setPointerNdc?.(x * 2 - 1, 1 - y * 2);
   catApi.setStageParallax((x - .5) * .8, (.5 - y) * .45);
-  if (lastGazeX !== null && Math.abs(lastGazeX - event.clientX) >= 3 && catApi.headSideAt?.(event.clientX, event.clientY)) petCat();
+  if (lastGazeX !== null && Math.abs(lastGazeX - event.clientX) >= 3 && catApi.headSideAt?.(event.clientX, event.clientY)) petCat(x * 2 - 1);
   lastGazeX = event.clientX;
 });
 stageShell.addEventListener('pointerleave', () => {
@@ -2008,7 +2005,7 @@ stageShell.addEventListener('click', event => {
     earnWeb('pet');
     showToast('追毛线球！');
   } else if (catApi.headSideAt?.(event.clientX, event.clientY)) {
-    petCat();
+    petCat(x * 2 - 1);
   } else if (catApi.tailAt?.(x * 420, y * 340)) {
     triggerAnger();
   }
