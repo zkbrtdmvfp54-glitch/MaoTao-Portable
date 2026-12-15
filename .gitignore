@@ -11,6 +11,7 @@ src-tauri-wok/target/
 src-tauri-pizza/target/
 artifacts/review/
 src-tauri/target/
+supabase/.temp/
 scripts/.viewport-check-profile/
 __pycache__/
 *.pyc

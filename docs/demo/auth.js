@@ -1,4 +1,4 @@
-import { createAccountService } from './account-service.js'
+import { createAccountService } from './account-service.js?v=gallery3'
 
 const service=createAccountService()
 const {getUser,ready}=service
@@ -146,14 +146,15 @@ function requireAuth(reason,next){
 function renderProfile(u){
   avatar($('.mt-face'),u.nickname,u.avatar)
   $('.mt-nick').textContent=u.nickname
-  $('.mt-id').textContent='@'+u.handle
+  $('.mt-id').textContent=u.publicId?'公开编号 '+u.publicId:'公开编号待同步'
+  $('.mt-login').textContent='登录账号 @'+u.handle
   $('.mt-bio').textContent=u.bio||'还没写简介'
   for(const el of modal.querySelectorAll('[data-metric]'))el.textContent=Number(u[el.dataset.metric]||0).toLocaleString('zh-CN')
 }
 function openAccount(message=''){
   if(!getUser())return openModal()
   const active=frame('我的账户',`
-    <div class="mt-owner"><span class="mt-face"></span><div><strong class="mt-nick"></strong><span class="mt-id"></span></div><button id="mt-edit">编辑资料</button></div>
+    <div class="mt-owner"><span class="mt-face"></span><div><strong class="mt-nick"></strong><span class="mt-id"></span><span class="mt-id mt-login"></span></div><button id="mt-edit">编辑资料</button></div>
     <p class="mt-bio"></p>
     <div class="mt-totals">
       <span><b data-metric="pets"></b>小猫</span><span><b data-metric="keyboards"></b>键盘</span>
@@ -190,7 +191,7 @@ function editProfile(first=false){
   if(!u)return openModal()
   let index=u.avatar
   frame(first?'设置你的创作者资料':'编辑资料',`
-    <p class="mt-blurb">广场会展示昵称和头像，账号名和简介仅自己可见。</p>
+    <p class="mt-blurb">两个广场共用一个公开编号，改昵称后编号不变。头像、昵称和编号会随作品展示，登录账号和简介仅自己可见。</p>
     <form class="mt-form">
       <div class="mt-palette" aria-label="头像颜色" role="group"></div>
       <label class="mt-field">昵称<input id="mt-nickname" required maxlength="20" autocomplete="nickname" autofocus placeholder="最多 20 个字"></label>
@@ -243,13 +244,14 @@ function openPublish({kind,name='',data,notice,onSuccess}){
   if(!['pet','keyboard'].includes(kind)||!data)return
   requireAuth('登录后可以发布到'+label(kind)+'广场。',u=>{
     frame('发布到'+label(kind)+'广场',`
-      <div class="mt-owner"><span class="mt-face"></span><div><strong class="mt-nick"></strong><span class="mt-id">以此昵称公开发布</span></div></div>
+      <div class="mt-owner"><span class="mt-face"></span><div><strong class="mt-nick"></strong><span class="mt-id"></span></div></div>
       <form class="mt-form">
         <label class="mt-field">作品名称<input id="mt-work-name" required maxlength="24" autofocus placeholder="给作品取个名字"></label>
         <p class="mt-note">只上传这${kind==='pet'?'只小猫的造型、配饰和手绘贴图':'把键盘的布局、配色、键帽和杯子设置'}。其他人可以预览、下载和改编。请确认你有权分享，勿包含个人信息。</p>
         <button type="submit" class="mt-primary">确认公开发布</button>
       </form>`)
     $('.mt-nick').textContent=u.nickname
+    $('.mt-id').textContent=u.publicId?'公开编号 '+u.publicId:'发布后显示昵称和公开编号'
     avatar($('.mt-face'),u.nickname,u.avatar)
     if(notice)$('.mt-note').textContent=notice+' 其他人可以预览、下载和改编，请确认你有权分享。'
     $('#mt-work-name').value=name.slice(0,24)
