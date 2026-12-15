@@ -1253,7 +1253,7 @@
     <div class="questions">
       <details open><summary>如何试用小猫和键盘？</summary><p>在<a href="#preview">首页舞台</a>选择花色，敲键盘或点屏幕上的键帽。想一起换键盘，可以在<a href="#collection">广场精选</a>点「试用搭配」。点「还原」回到银虎斑。</p></details>
       <details><summary>怎么给猫画花纹、给键帽上色？</summary><p>进入<a href="./demo/creator.html">小猫 DIY</a>，在<a href="./demo/creator.html#paint">手绘画板</a>上按 UV 参考线画头部、身体、尾巴和前腿，也能在模型上直接画。切到<a href="./demo/creator.html#keyboard">键盘 DIY</a>，可以改配列、键帽和灯效。点「应用到首屏」试敲，或在「文件」里导出方案。</p></details>
-      <details><summary>作品保存在哪里？怎样分享？</summary><p>创作台的草稿和收藏留在本机，换设备前可以导出方案文件。点击「发布」并确认后，选中的小猫或键盘会上传到对应广场，其他人可以查看、下载和改编。已有方案文件时，点账户里的「发布小猫」或「发布键盘」，再选「导入方案」。在「我的发布」里可以查看每件作品的获赞和下载，或将作品下架。</p></details>
+      <details><summary>作品保存在哪里？怎样分享？</summary><p>创作台的草稿和收藏留在本机，换设备前可以导出方案文件。点击「发布」并确认后，选中的小猫或键盘会上传到对应广场。作品会展示昵称、固定公开编号、点赞量和下载量。两个广场共用同一个编号，登录账号仅自己可见。其他人可以查看、下载和改编。已有方案文件时，点账户里的「发布小猫」或「发布键盘」，再选「导入方案」。在「我的发布」里可以查看每件作品的获赞和下载，或将作品下架。</p></details>
       <details><summary>如何注册、修改资料或密码？</summary><p>点右上角「登录」，选择「免费注册」，用自选账号和密码即可。官网和桌面端共用账号。登录后可以改昵称、头像颜色、个人简介和密码。只有昵称和头像会随作品公开。账号名固定，暂不支持找回密码，请妥善保存。</p></details>
       <details><summary>该下载哪个安装包？</summary><p>Windows 选 x64 安装包。Mac 可在「关于本机」里查看芯片，M 系列选 Apple 芯片，Intel 处理器选 Intel 版。Linux 提供 x64 AppImage 和麒麟系统安装包。网页试玩和桌面版的功能以各自版本为准。</p>
       <div class="other-builds"><a data-build="win7">Windows 7 x64</a><a data-build="deb">麒麟 x64 · DEB</a><a data-build="armDeb">麒麟 ARM64 · DEB</a></div></details>
@@ -2662,7 +2662,7 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
 }
 </script>
 <script type="module">
-  import { MaoAuth } from './demo/auth.js?v=219a'
+  import { MaoAuth } from './demo/auth.js?v=gallery3'
   MaoAuth.configure({
     publish(kind) {
       location.href = (kind === 'keyboard' ? './plaza.html?type=keyboard' : './plaza.html') + '#publish'

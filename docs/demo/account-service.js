@@ -7,7 +7,8 @@ const PASSWORD='密码至少 8 个字符，最长 72 字节，不能与账号相
 const EXPIRED='登录已过期，请重新登录。'
 const normalize=value=>String(value||'').trim().toLowerCase()
 const identifier=handle=>handle+'@accounts.maotao-desk.top'
-const RPC=new Set(['mt_me','mt_profile','mt_gallery','mt_work','mt_publish','mt_visibility','mt_activity','mt_remove'])
+const RPC=new Set(['mt_me','mt_profile','mt_gallery','mt_work','mt_publish','mt_visibility','mt_activity','mt_remove',
+  'mt_curated_stats','mt_curated_activity'])
 export function checkCredentials(name,password,create=false){
   const handle=normalize(name)
   if(!LOGIN.test(handle))throw Error('账号用 3–24 位英文字母、数字或下划线，首位不能是下划线。')
@@ -60,7 +61,7 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
           ...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify(body)
       }
       // Retry a transient read once. Never repeat registration, publishing or user actions.
-      const readOnly=/\/(mt_gallery|mt_work|mt_me)$/.test(path)
+      const readOnly=/\/(mt_gallery|mt_work|mt_me|mt_curated_stats)$/.test(path)
       try{res=await request(projectUrl+path,options,path.endsWith('mt_publish')?40000:15000)}
       catch(e){if(!readOnly||e.name==='AbortError')throw e}
       if(readOnly&&(!res||[502,503,504].includes(res.status))){
@@ -165,6 +166,8 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
     post:(kind,name,data)=>rpc('mt_publish',{p_kind:kind,p_name:name,p_design:data}),
     visibility:(id,live)=>rpc('mt_visibility',{p_id:id,p_live:live}),
     remove:id=>rpc('mt_remove',{p_id:id}),
-    activity:(id,action,on=true)=>rpc('mt_activity',{p_id:id,p_action:action,p_on:on})
+    activity:(id,action,on=true)=>rpc('mt_activity',{p_id:id,p_action:action,p_on:on}),
+    curatedStats:kind=>rpc('mt_curated_stats',{p_kind:kind},true),
+    curatedActivity:(kind,id,action,on=true)=>rpc('mt_curated_activity',{p_kind:kind,p_slug:id,p_action:action,p_on:on})
   })
 }

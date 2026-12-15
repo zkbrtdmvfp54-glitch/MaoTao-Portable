@@ -2,7 +2,9 @@
   const D=window.MaoDesign, P=window.MaoPlaza, $=s=>document.querySelector(s);
   const kb=new URLSearchParams(location.search).get('type')==='keyboard';
   const type=kb?'keyboard':'pet', title=kb?'键盘广场':'小猫广场';
-  const styles=kb?P.capStyles:P.catStyles, catalog=P.items[type];
+  const styles=kb?P.capStyles:P.catStyles;
+  const catalog=P.items[type].map(preset=>({...preset,official:true,live:true,
+    author:'毛桃官方',authorId:'MT-100000',avatar:0}));
   const coats={solidblack:'液态黑猫',black:'黑猫',orange:'橘猫',bluegrey:'英短蓝猫',white:'白猫',calico:'三花猫',siamese:'暹罗猫',ragdoll:'布偶猫',devon:'德文猫',silvertabby:'银虎斑',lihua:'狸花猫',goldenshaded:'金渐层',silvershaded:'银渐层',mainecoon:'缅因猫',maotao:'毛桃',custom:'自定义'};
   const detail=$('#detail'), grid=$('#grid'), model=$('#model');
   const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
@@ -70,7 +72,7 @@
   const cloudID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
   const cloudItem=work=>{
     if(!work||work.kind!==type||!cloudID.test(work.id))throw Error('这件作品不在当前广场。')
-    return {...work,cloud:true,data:clean(work.data)}
+    return {...work,cloud:true,official:false,data:clean(work.data)}
   }
   const auth=()=>window.MaoAuth
   const account=async()=>{
@@ -110,30 +112,43 @@
     $('#query').value=$('#layout').value=$('#filter').value=''
     render()
   }
+  const count=value=>Number.isSafeInteger(value)&&value>=0?String(value):'—'
+  const publicWork=item=>item.cloud||item.official
   function engagement(el,item){
-    el.hidden=!item.cloud
-    if(!item.cloud)return
+    el.hidden=!publicWork(item)
+    if(el.hidden)return
     const author=el.querySelector('.author')
-    const initial=document.createElement('i'),text=document.createElement('span')
-    initial.textContent=[...item.author][0]
-    initial.style.backgroundColor=auth().colors[item.avatar]
-    text.textContent=item.author
-    author.title=item.author
-    author.replaceChildren(initial,text)
+    const initial=document.createElement('i'),name=document.createElement('span'),id=document.createElement('span')
+    const nickname=item.author||'毛桃创作者'
+    initial.textContent=[...nickname][0]
+    initial.setAttribute('aria-hidden','true')
+    initial.style.backgroundColor=auth()?.colors?.[item.avatar]||'#b65a3a'
+    name.className='author-name'
+    name.textContent=nickname
+    id.className='public-id'
+    id.textContent=/^MT-\d{6,}$/.test(item.authorId)?item.authorId:'编号待同步'
+    author.title='上传者 '+nickname+' · '+id.textContent
+    author.replaceChildren(initial,name,id)
+    const likes=count(item.likes),downloads=count(item.downloads)
     const heart=el.querySelector('.like')
-    heart.setAttribute('aria-pressed',String(item.liked))
-    heart.title=item.mine?'自己的作品':item.liked?'取消点赞':'点赞'
-    heart.setAttribute('aria-label',heart.title+' · '+item.likes+' 赞')
-    heart.querySelector('span').textContent=item.likes
-    heart.disabled=item.mine||!item.live||pendingLikes.has(item.id)
-    el.querySelector('.downloads span').textContent=item.downloads
-    el.querySelector('.downloads').title='下载量 · 按账号去重，不含作者'
-    el.querySelector('.downloads').setAttribute('aria-label',item.downloads+' 次下载')
-    heart.onclick=()=>auth().requireAuth('登录后给喜欢的作品点赞。',()=>like(item))
+    heart.setAttribute('aria-pressed',String(!!item.liked))
+    heart.title=likes==='—'?'点赞量暂未同步':item.mine?'自己的作品':!item.live?'作品已下架':item.liked?'取消点赞':'点赞'
+    heart.setAttribute('aria-label',heart.title+(likes==='—'?'':' · '+likes+' 赞'))
+    heart.querySelector('span').textContent=likes
+    heart.disabled=likes==='—'||item.mine||!item.live||pendingLikes.has(item.id)
+    const total=el.querySelector('.downloads')
+    total.querySelector('span').textContent=downloads
+    total.title=downloads==='—'?'下载量暂未同步':'下载量 · 按登录账号去重'+(item.cloud?'，不含作者':'')
+    total.setAttribute('aria-label',downloads==='—'?total.title:downloads+' 次下载')
+    heart.onclick=()=>{
+      const on=!item.liked
+      auth().requireAuth('登录后给喜欢的作品点赞。',()=>like(item,on))
+    }
   }
   const pendingLikes=new Set()
   const visible=new Map()
   function repaint(item,stats={}){
+    Object.assign(item,stats)
     const found=visible.get(item.id)
     if(found){
       Object.assign(found.item,stats)
@@ -144,13 +159,36 @@
       engagement($('#detail .engagement'),current)
     }
   }
-  async function like(item){
+  // Curated designs remain browsable offline. Discard stale reads after a user switch or interaction.
+  let curatedRequest
+  async function refreshCurated(){
+    const changed=curatedRequest=new Set()
+    try{
+      const service=await account()
+      if(changed!==curatedRequest)return
+      const rows=await service.curatedStats(type)
+      if(changed!==curatedRequest)return
+      const byId=new Map(rows.map(row=>[row.id,row]))
+      for(const item of catalog){
+        const row=byId.get(item.id)
+        if(row&&!changed.has(item.id))repaint(item,{likes:row.likes,downloads:row.downloads,liked:row.liked})
+      }
+    }catch{/* Keep local previews available without inventing counts. */}
+    finally{if(changed===curatedRequest)curatedRequest=null}
+  }
+  async function record(item,action,on=true){
+    const service=auth().service
+    const stats=item.official?await service.curatedActivity(type,item.id,action,on):await service.activity(item.id,action,on)
+    if(item.official)curatedRequest?.add(item.id)
+    // A simultaneous like and download can return out of order.
+    repaint(item,action==='like'?{likes:stats.likes,liked:stats.liked}:{downloads:stats.downloads})
+  }
+  async function like(item,on){
     if(pendingLikes.has(item.id)||item.mine||!item.live)return
     pendingLikes.add(item.id)
     repaint(item)
     try{
-      const stats=await auth().service.activity(item.id,'like',!item.liked)
-      repaint(item,stats)
+      await record(item,'like',on)
     }catch(e){fail(e.message)}
     finally{pendingLikes.delete(item.id);repaint(item)}
   }
@@ -202,8 +240,8 @@
         source=source.filter(Boolean)
         if(skipped)$('#note').textContent='部分收藏已下架或暂时无法访问。'
       }
-      list=source.filter(({data:d,name,author})=>(!f||style(d)===f)&&(!l||l===d.layout)&&
-        (name+' '+describe(d)+' '+(author||'')).toLowerCase().includes(q))
+      list=source.filter(({data:d,name,author,authorId})=>(!f||style(d)===f)&&(!l||l===d.layout)&&
+        (name+' '+describe(d)+' '+(author||'')+' '+(authorId||'')).toLowerCase().includes(q))
     }
     if(!list.length){
       if(q||f||l)empty('没找到匹配的作品。','清除筛选',()=>change(scope,mineTab))
@@ -226,7 +264,7 @@
         card.querySelector('.art').append(waiting)
         image.hidden=true;queue.push({image,item,waiting})
       }
-      if(item.cloud){
+      if(publicWork(item)){
         if(!item.live){
           const state=document.createElement('span')
           state.className='state';state.textContent='已下架';card.querySelector('.art').append(state)
@@ -333,9 +371,13 @@
     }
     if(!detail.open||ticket!==openRevision)return
     current=item
+    if(item.cloud){
+      const {author,authorId,avatar,likes,downloads,liked,mine,live}=item
+      repaint(item,{author,authorId,avatar,likes,downloads,liked,mine,live})
+    }
     $('#detail h2').textContent=item.name
     $('#description').textContent=describe(item.data)+(item.cloud&&!item.live?' · 已下架':'')
-    engagement($('#detail .engagement'),item)
+    if(!item.cloud)engagement($('#detail .engagement'),item)
     $('#share').hidden=item.cloud&&!item.live
     readyDetail(true)
     try{
@@ -416,11 +458,14 @@
     a.href=URL.createObjectURL(new Blob([JSON.stringify(D.encode(data))],{type:'application/json'}))
     a.download='毛桃-'+item.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_')+'.json'
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
-    if(!item.cloud||item.mine||!item.live)return
+    if(!publicWork(item)||item.mine||!item.live)return
+    if(item.official&&!auth()?.getUser()){
+      fail('已发起下载。下载量只统计每个登录账号的首次下载。')
+      return
+    }
     $('#export').disabled=true
     try{
-      const stats=await auth().service.activity(item.id,'download')
-      repaint(item,stats)
+      await record(item,'download')
       if(current===item)fail('已发起下载，同一账号只计一次。')
     }catch(e){if(current===item)fail('已发起下载，暂时未能同步下载量。')}
     finally{if(current===item)$('#export').disabled=false}
@@ -528,11 +573,18 @@
       }
     })
     let handle=auth()?.getUser()?.handle
+    let profile=auth()?.getUser()
     auth()?.onChange(user=>{
       const next=user?.handle
-      if(next===handle)return
-      const wasSignedIn=!!handle
+      const switched=next!==handle
+      if(!switched&&user?.nickname===profile?.nickname&&user?.avatar===profile?.avatar&&user?.publicId===profile?.publicId)return
+      const wasSignedIn=switched&&!!handle
       handle=next
+      profile=user
+      if(switched){
+        for(const item of catalog)repaint(item,{liked:false})
+        refreshCurated()
+      }
       if(current?.cloud&&detail.open){
         if(wasSignedIn)detail.close()
         else{
@@ -548,7 +600,8 @@
     })
     window.addEventListener('maotao:works',()=>{if(scope!=='curated')render()})
     window.addEventListener('hashchange',shared)
-    render();shared()
+    render();shared();refreshCurated()
+    window.addEventListener('online',refreshCurated)
   }
   if(auth())start()
   else{
