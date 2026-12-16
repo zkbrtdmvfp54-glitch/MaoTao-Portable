@@ -3,6 +3,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, net, protocol, session, dialog, powerMonitor, globalShortcut } = require('electron');
 const { PetWindow, restrictContents, webOptions } = require('./window');
+const { FishingWindow } = require('./fishing-window');
 const { MenuWindow } = require('./menu-window');
 const { StudioPreviewWindow } = require('./studio-preview-window');
 const { SettingsStore, localDate, WARDROBE_PRICES, resolveWardrobePreview } = require('./settings');
@@ -15,6 +16,8 @@ const ORIGIN = 'maotao://app';
 const PET_URL = ORIGIN + '/src/renderer/index.html';
 const TRY_URL = ORIGIN + '/src/renderer/typing.html';
 const NOTES_URL = ORIGIN + '/src/renderer/notes.html';
+const WARDROBE_URL = ORIGIN + '/src/renderer/wardrobe.html';
+const FISHING_URL = ORIGIN + '/src/renderer/fishing.html';
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
 const STUDIO_PREVIEW_URL = ORIGIN + '/src/renderer/studio-preview.html';
 const APP_DIR = path.join(__dirname, '../..');
@@ -37,8 +40,8 @@ function resolveLocalPath(rawUrl) {
   const segments = resource.split('/').filter(Boolean);
   const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
   const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
-  const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
-  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource) ||
+  const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
+  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && resource !== '/src/wok/cat-hoods.js') ||
       segments.some(segment => segment === '.' || segment === '..')) {
     return null;
   }
@@ -55,7 +58,7 @@ function serveLocal(request) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let pet, tray, store, hook, typing, notes, menu, menuWin, quitting = false, wardrobeTrial = null;
+  let wardrobeWin, fishing, pet, tray, store, hook, typing, notes, menu, menuWin, quitting = false, wardrobeTrial = null;
   function effectivePetPrefs() {
     const prefs = wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
     return { ...prefs, petViewport: pet?.viewport, previewHead: !!wardrobeTrial?.itemKey?.startsWith('head:') };
@@ -81,6 +84,7 @@ if (!app.requestSingleInstanceLock()) {
           pomodoro.remainingSec = (store.prefs.breakMinutes || 5) * 60;
           store.set('focusMode', false);
           store.earnFish(3);
+          fishing?.pushState();
           pet?.send('pet:preferences', effectivePetPrefs());
           pet?.send('pet:action', 'yarn');
         } else {
@@ -171,16 +175,22 @@ if (!app.requestSingleInstanceLock()) {
         rounds: pomodoro.rounds
       },
       listening: hook?.active ?? false,
-      visible: pet?.win?.isVisible() ?? false,
+      visible: fishing?.ready || !!pet?.win?.isVisible(),
       unavailableReason: inputUnavailableReason(),
       version: pkg.version,
       waylandSession
     };
   }
+  function refreshWardrobe() {
+    if (wardrobeWin && !wardrobeWin.isDestroyed() && !wardrobeWin.webContents.isLoading())
+      wardrobeWin.webContents.send('menu:state',getMenuState());
+  }
   function updateMenu() {
     if (!pet || !tray || quitting) return;
-    menu = buildMenu(store, actions, hook?.active ?? false, pet.win.isVisible(), inputUnavailableReason());
+    menu = buildMenu(store, actions, hook?.active ?? false, fishing?.ready || pet.win.isVisible(), inputUnavailableReason());
     menuWin?.pushState();
+    refreshWardrobe();
+    fishing?.pushState();
   }
   function sendPrefs() {
     pet.send('pet:preferences', effectivePetPrefs());
@@ -249,7 +259,8 @@ if (!app.requestSingleInstanceLock()) {
       pet.show();
     },
     toggle() {
-      if (pet.win.isVisible()) pet.hide();
+      if (fishing?.win) { fishing.leave(false); pet.hide(); }
+      else if (pet.win.isVisible()) pet.hide();
       else pet.show();
     },
     async toggleInput() {
@@ -309,6 +320,8 @@ if (!app.requestSingleInstanceLock()) {
     deactivateGame('keyboard');
     clearPomodoroTimer();
     try { globalShortcut.unregisterAll(); } catch {}
+    fishing?.leave(false);
+    wardrobeWin?.destroy();
     menuWin?.destroy();
     pet?.destroy();
     hook?.stop();
@@ -344,6 +357,7 @@ if (!app.requestSingleInstanceLock()) {
     }, actions.quit);
     pet.win.on('focus', () => activateGame('keyboard'));
     tray = setupTray(actions);
+    fishing = new FishingWindow(FISHING_URL,pet,getMenuState,updateMenu);
     let studioPreviewWin = new StudioPreviewWindow(STUDIO_PREVIEW_URL);
     menuWin = new MenuWindow(MENU_URL, getMenuState, () => {
       studioPreviewWin?.hide();
@@ -361,8 +375,11 @@ if (!app.requestSingleInstanceLock()) {
           if (store.prefs.standbyMode) return;
           const before = store.wardrobe.fish;
           store.count(input.kind === 'mouse' ? 'clicks' : 'keys');
-          if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
-          pet.send('pet:input', input);
+          if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
+          if (fishing.ready) {
+            if (store.wardrobe.fish !== before) fishing.pushState();
+            if (input.kind !== 'mouse') fishing.send('fishing:activity');
+          } else pet.send('pet:input', input);
         },
         () => Boolean(store?.prefs?.privacyMode)
       );
@@ -380,8 +397,58 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('pet:claim-input-owner', event => {
       if (fromWindow(event, pet?.win, PET_URL)) activateGame('keyboard');
     });
+    const onIsland = event => fromWindow(event, fishing.win, FISHING_URL);
+    const inWardrobe=event=>fromWindow(event,wardrobeWin,WARDROBE_URL);
+    ipcMain.on('wardrobe:open',(event,target)=>{
+      if(!onIsland(event) && !fromWindow(event,menuWin?.win,MENU_URL))return;
+      if(typeof target!=='string'||!['desk','mug','presets','rod','desk:neon'].includes(target)
+          && !(/^(desk|rod):/.test(target)&&Object.hasOwn(WARDROBE_PRICES,target)))target=null;
+      menuWin.hide();
+      if(target==='desk:neon' && fishing.win)fishing.leave();
+      if(!wardrobeWin||wardrobeWin.isDestroyed()) {
+        const win=wardrobeWin=new BrowserWindow({
+          width:964,height:704,minWidth:640,minHeight:434,show:false,autoHideMenuBar:true,
+          title:'毛桃 · 小鱼干衣柜',backgroundColor:'#fffdf6',webPreferences:webOptions()
+        });
+        win.removeMenu();
+        restrictContents(win);
+        win.on('closed',()=>{
+          if(wardrobeWin===win)wardrobeWin=null;
+          if(!quitting&&wardrobeTrial){wardrobeTrial=null;sendPrefs();}
+        });
+        win.loadURL(WARDROBE_URL);
+      }
+      const win=wardrobeWin;
+      const show=()=>{
+        if(win.isDestroyed())return;
+        if(win.isMinimized())win.restore();
+        win.show();win.focus();
+        if(target)win.webContents.send('wardrobe:target',target);
+        refreshWardrobe();
+      };
+      if(win.webContents.isLoading())win.webContents.once('did-finish-load',show);
+      else show();
+    });
+    ipcMain.on('fishing:open',event=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!inWardrobe(event))return;
+      if(inWardrobe(event))wardrobeWin.minimize();
+      menuWin.hide();
+      fishing.open();
+    });
+    ipcMain.handle('fishing:mask',(event,bytes)=>{if(onIsland(event))fishing.setMask(bytes);});
+    ipcMain.handle('fishing:trade',(event,id,amount)=>{
+      if(!onIsland(event))throw Error('only the fishing window can trade');
+      const result=store.fishingTrade(id,amount);
+      updateMenu();
+      return result;
+    });
+    ipcMain.on('fishing:hold',(event,held)=>{if(onIsland(event))fishing.held=!!held;});
+    ipcMain.on('fishing:drag',event=>{if(onIsland(event))fishing.startDrag();});
+    ipcMain.on('fishing:stop',event=>{if(onIsland(event))fishing.release();});
+    ipcMain.on('fishing:close',event=>{if(onIsland(event))fishing.leave();});
+    ipcMain.on('pet:menu',event=>{if(onIsland(event))actions.openMenu();});
     ipcMain.handle('menu:state', event =>
-      fromWindow(event, menuWin?.win, MENU_URL) ? getMenuState() : null);
+      fromWindow(event, menuWin?.win, MENU_URL) || onIsland(event) || inWardrobe(event) ? getMenuState() : null);
     ipcMain.handle('menu:autostart', (event, enabled) => {
       if (!fromWindow(event, menuWin?.win, MENU_URL) || typeof enabled !== 'boolean') return false;
       const changed = actions.setAutostart(enabled);
@@ -470,7 +537,8 @@ if (!app.requestSingleInstanceLock()) {
       if (fromWindow(event, menuWin?.win, MENU_URL)) menuWin.endDrag();
     });
     ipcMain.on('menu:command', (event, cmd) => {
-      if (!fromWindow(event, menuWin?.win, MENU_URL) || !cmd) return;
+      if (!cmd || (!fromWindow(event,menuWin?.win,MENU_URL) &&
+          !(inWardrobe(event) && ['set','wardrobePreview','wardrobeSelect'].includes(cmd.type))))return;
       switch (cmd.type) {
         case 'set': actions.set(cmd.key, cmd.value); break;
         case 'dock': actions.dock(cmd.value); break;
@@ -503,7 +571,7 @@ if (!app.requestSingleInstanceLock()) {
         case 'wardrobeSelect': {
           const itemKey = typeof cmd.value === 'string' ? cmd.value : cmd.key;
           if (itemKey) {
-            const res = store.unlockOrEquip(itemKey);
+            const res = itemKey==='desk:neon'?store.equipChromatic(cmd.value):store.unlockOrEquip(itemKey);
             if (res.ok) {
               wardrobeTrial = null;
               const [slot] = itemKey.split(':');
@@ -538,7 +606,7 @@ if (!app.requestSingleInstanceLock()) {
       'pet:count': kind => {
         const before = store.wardrobe.fish;
         store.count(kind);
-        if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
+        if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
       }
     };
     for (const [channel, callback] of Object.entries(petEvents)) {
@@ -554,7 +622,7 @@ if (!app.requestSingleInstanceLock()) {
       pet.send('pet:input', { kind: 'local', code: input.code, key: input.key });
       const before = store.wardrobe.fish;
       store.count('keys');
-      if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
+      if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
     });
     for (const event of ['lock-screen', 'suspend', 'shutdown', 'user-did-resign-active']) {
       powerMonitor.on(event, stopInput);
@@ -590,6 +658,3 @@ if (!app.requestSingleInstanceLock()) {
     app.quit();
   });
 }
-
-
-

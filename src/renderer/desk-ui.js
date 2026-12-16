@@ -1,5 +1,6 @@
 // Compact line icons shared by the three desktop panels.
 const paths = {
+  rod:'M3 21 16 5q2-3 5 0v10m0 2a2 2 0 0 1-4 0v-1M8 15a3 3 0 1 0 4-4',
   cat:'M4 11V4l5 3q3-1 6 0l5-3v9a8 8 0 0 1-16 0z M8.5 12v1m7-1v1m-5 3 1.5 1 1.5-1',
   crown:'M3 7l5 4 4-7 4 7 5-4-2 11H5z M6 21h12',
   neck:'M10 12C3 3 2 6 3 16c.2 3 4 0 7-2m4-2c7-9 8-6 7 4-.2 3-4 0-7-2M10 11h4v4h-4z M11 15l-3 5m5-5 3 5',

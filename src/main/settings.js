@@ -188,11 +188,13 @@ const choices = {
   sleepMinutes: [0, 1, 2, 3, 5, 10]
 };
 const STARTER_UNLOCKED = [
+  'rod:sprout',
   'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:antler', 'head:birthday',
   'neck:none', 'neck:bell', 'neck:xmascape', 'neck:xmasscarf',
   'desk:cream', 'desk:matcha', 'desk:custom'
 ];
 const WARDROBE_PRICES = Object.freeze({
+  'rod:sprout': 0, 'rod:jade': 30, 'rod:luna': 75, 'rod:sol': 150,
   'head:none': 0, 'head:crown': 0, 'head:headphones': 0, 'head:xmas': 0, 'head:antler': 0, 'head:birthday': 0,
   'head:sprout': 10, 'head:flower': 10, 'head:beret': 15, 'head:star': 15, 'head:fish': 15,
   'head:retro': 15, 'head:glasses': 15, 'head:shades': 20, 'head:wizard': 20, 'head:dizzy': 20, 'head:halo': 25,
@@ -264,13 +266,15 @@ class SettingsStore {
     }
     this.stats = data.stats;
     this.rollover();
+    this.fishingReceipt = data.fishingReceipt || null;
     const rawW = data.wardrobe || {};
     const unlockedSet = new Set(STARTER_UNLOCKED);
     if (Array.isArray(rawW.unlocked)) {
       for (const k of rawW.unlocked) {
-        if (Object.hasOwn(WARDROBE_PRICES, k)) unlockedSet.add(k);
+        if (k==='desk:neon' || Object.hasOwn(WARDROBE_PRICES, k)) unlockedSet.add(k);
       }
     }
+    if(this.prefs.keyboardNeon)unlockedSet.add('desk:neon');
     unlockedSet.add(`head:${this.prefs.accessory}`);
     unlockedSet.add(`neck:${this.prefs.neckAccessory}`);
     unlockedSet.add(`desk:${this.prefs.keyboardStyle}`);
@@ -281,6 +285,7 @@ class SettingsStore {
     if (gotDailyBonus) fish = Math.min(Number.MAX_SAFE_INTEGER, fish + 3);
     this.wardrobe = {
       fish,
+      rod: unlockedSet.has('rod:'+rawW.rod) ? rawW.rod : 'sprout',
       unlocked: [...unlockedSet],
       keyProgress: Number.isSafeInteger(rawW.keyProgress) && rawW.keyProgress >= 0 ? rawW.keyProgress % 120 : 0,
       petProgress: Number.isSafeInteger(rawW.petProgress) && rawW.petProgress >= 0 ? rawW.petProgress % 12 : 0,
@@ -390,6 +395,16 @@ class SettingsStore {
     this.wardrobe.fish = Math.min(Number.MAX_SAFE_INTEGER, this.wardrobe.fish + amount);
     this.schedule();
   }
+  equipChromatic(claim) {
+    const owned=this.wardrobe.unlocked.includes('desk:neon'), wasActive=this.prefs.keyboardNeon;
+    if (!owned && !wasActive && claim?.legacyClaimed!==true && claim?.chromaticCount!==126) return {ok:false};
+    if(!owned)this.wardrobe.unlocked.push('desk:neon');
+    this.prefs.keyboardNeon=true;
+    if(this.flush())return {ok:true};
+    this.prefs.keyboardNeon=wasActive;
+    if(!owned)this.wardrobe.unlocked.pop();
+    return {ok:false};
+  }
   unlockOrEquip(itemKey) {
     if (!Object.hasOwn(WARDROBE_PRICES, itemKey)) return { ok: false, needed: 0, fish: this.wardrobe.fish };
     const price = WARDROBE_PRICES[itemKey];
@@ -402,11 +417,39 @@ class SettingsStore {
       this.wardrobe.unlocked.push(itemKey);
     }
     const [slot, id] = itemKey.split(':');
+    if (slot === 'rod') {
+      const before=this.wardrobe.rod;
+      this.wardrobe.rod=id;
+      if (!this.flush()) {
+        this.wardrobe.rod=before;
+        if (!already) {this.wardrobe.fish+=price;this.wardrobe.unlocked.pop();}
+        return {ok:false,fish:this.wardrobe.fish};
+      }
+      return {ok:true,unlockedNow:!already,fish:this.wardrobe.fish};
+    }
     if (slot === 'head') this.set('accessory', id);
     else if (slot === 'neck') this.set('neckAccessory', id);
     else if (slot === 'desk') { this.set('keyboardStyle', id); this.prefs.keyboardNeon = false; }
     this.schedule();
     return { ok: true, unlockedNow: !already, fish: this.wardrobe.fish };
+  }
+  fishingTrade(id, amount) {
+    if (typeof id!=='string' || !/^[a-zA-Z0-9-]{12,64}$/.test(id) || !Number.isSafeInteger(amount)
+      || amount<1 || amount>5000) throw Error('invalid fishing transaction');
+    const previous=this.fishingReceipt, balance=this.wardrobe.fish;
+    if (id===previous?.id) {
+      if (amount!==previous.amount) throw Error('transaction mismatch');
+      return [true,balance];
+    }
+    if (balance+amount<0 || !Number.isSafeInteger(balance+amount)) return [false,balance];
+    this.wardrobe.fish+=amount;
+    this.fishingReceipt={id,amount};
+    if (!this.flush()) {
+      this.wardrobe.fish=balance;
+      this.fishingReceipt=previous;
+      throw Error('could not save fishing wallet');
+    }
+    return [true,this.wardrobe.fish];
   }
   schedule() {
     this.pending ??= setTimeout(() => this.flush(), 1000);
@@ -416,8 +459,9 @@ class SettingsStore {
     this.pending = null;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets }, null, 2));
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets, fishingReceipt: this.fishingReceipt }, null, 2));
       fs.renameSync(this.file + '.tmp', this.file);
+      return true;
     } catch (error) {
       console.error('毛桃设置写入失败', error.code);
     }

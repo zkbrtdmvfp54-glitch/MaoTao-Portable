@@ -12,6 +12,28 @@ const {
 } = require('../src/main/viewport.js');
 const { visiblePeekWidth } = require('../src/main/edge-peek.js');
 
+test('WebView zoom and fractional DPI preserve the complete crop and client hit coordinates', async () => {
+  const { sceneViewportStyle } = await import('../src/renderer/geometry.js');
+  const { InteractionController } = await import('../src/renderer/interaction/InteractionController.js');
+  for (const viewport of [{x:90,y:60,width:240,height:230}, FULL_VIEWPORT, NUMPAD_VIEWPORT, CAT_VIEWPORT]) {
+    const css = sceneViewportStyle(viewport, 420, 340);
+    for (const dpi of [1,1.25,1.5,1.75,2]) for (const zoom of [0.9,1,1.2,1.5,2]) {
+      const px = size => Math.round(size * 0.75 * 1.28 * dpi) / (dpi * zoom);
+      const w = px(viewport.width), h = px(viewport.height);
+      const rect = {
+        width: parseFloat(css.width)*w/100, height: parseFloat(css.height)*h/100,
+        left: parseFloat(css.left)*w/100, top: parseFloat(css.top)*h/100
+      };
+      const ctx = {canvas: {getBoundingClientRect: () => rect}};
+      for (const [u,v] of [[0,0], [.337,.654], [1,1]]) {
+        const p = InteractionController.prototype.point.call(ctx, {clientX:u*w, clientY:v*h});
+        assert.ok(Math.abs(p.x - viewport.x - viewport.width*u) < 1e-8);
+        assert.ok(Math.abs(p.y - viewport.y - viewport.height*v) < 1e-8);
+      }
+    }
+  }
+});
+
 test('Electron reserves room for both directions of lift and the note popover', () => {
   for (const keyboard of [true, false]) {
     for (const showNoteFab of [true, false]) {

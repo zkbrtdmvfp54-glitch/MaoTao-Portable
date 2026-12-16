@@ -79,6 +79,8 @@ function renderCoats(p) {
 }
 
 function bindCoatGrid() {
+  const scroller = $('qc-scroll');
+  let pickerScrollTop = 0;
   coatGrid.innerHTML = '<span id="coat-caption"></span>' + COATS.map(c =>
     `<button type="button" class="qc-pet-opt" data-coat="${c.id}">${coatPortrait(c)}<span>${c.name}</span></button>`
   ).join('');
@@ -88,6 +90,7 @@ function bindCoatGrid() {
       closeCoats();
       if (wasOpen) return;
       openPicker = trigger;
+      pickerScrollTop = scroller.scrollTop;
       const second = trigger === companionPicker;
       trigger.setAttribute('aria-expanded', 'true');
       trigger.after(coatGrid);
@@ -104,7 +107,7 @@ function bindCoatGrid() {
       coatGrid.hidden = false;
       const selected = coatGrid.querySelector('.active');
       selected.focus({ preventScroll: true });
-      selected.scrollIntoView({ block: 'nearest' });
+      coatGrid.scrollTop = selected.offsetTop - (coatGrid.clientHeight - selected.offsetHeight) / 2;
     });
   }
   coatGrid.addEventListener('click', e => {
@@ -121,7 +124,9 @@ function bindCoatGrid() {
   document.addEventListener('focusin', dismiss);
   window.addEventListener('blur', () => closeCoats());
   window.addEventListener('resize', () => closeCoats());
-  $('qc-shell').addEventListener('scroll', () => closeCoats());
+  scroller.addEventListener('scroll', () => {
+    if (openPicker === companionPicker && Math.abs(scroller.scrollTop - pickerScrollTop) > 1) closeCoats();
+  });
 }
 
 function render(state) {
@@ -357,6 +362,7 @@ function bindEvents() {
   const shell = $('qc-shell');
   shell.addEventListener('mousedown', e => {
     if (e.button !== 0) return;
+    if (e.target.id === 'qc-scroll' && e.offsetX >= e.target.clientWidth) return;
     if (e.target.closest('button, input, select, label, a, .qc-note-row, .qc-card-head, .qc-pet-dropdown')) return;
     api?.menuDragStart?.();
   });
@@ -720,14 +726,14 @@ $('chk-note-envelope')?.addEventListener('change', e => {
         if (raw) { const d = JSON.parse(raw); if (typeof d.autoMode === 'boolean') enabled = d.autoMode; }
       } catch {}
       chkFishAuto.checked = enabled;
-      if (txtFishAuto) txtFishAuto.textContent = enabled ? '挂机中' : '已暂停';
+      if (txtFishAuto) txtFishAuto.textContent = enabled ? '自动钓' : '手动钓';
       lblFishAuto?.classList.toggle('is-on', enabled);
     };
     syncFishAutoUi();
     window.addEventListener('storage',e=>{if(e.key==='maotao.fishing.v2')syncFishAutoUi()});
     chkFishAuto.addEventListener('change', () => {
       const enabled = chkFishAuto.checked;
-      if (txtFishAuto) txtFishAuto.textContent = enabled ? '挂机中' : '已暂停';
+      if (txtFishAuto) txtFishAuto.textContent = enabled ? '自动钓' : '手动钓';
       lblFishAuto?.classList.toggle('is-on', enabled);
       try {
         const raw = localStorage.getItem('maotao.fishing.v2');

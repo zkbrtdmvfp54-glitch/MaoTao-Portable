@@ -110,3 +110,19 @@ h1{font-size:22px;letter-spacing:-.04em;font-weight:720}
 @media(max-height:590px){.wd-brand{height:61px}.wd-slot{height:34px}#wd-slots small{margin-top:9px}.wd-fish-card{padding:6px}.wd-header{min-height:61px}.wd-picture{height:101px}}
 @media(max-width:849px){.wd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wd-filter button{padding-inline:9px}.wd-side{padding-inline:9px}.wd-header h1{font-size:19px}.wd-header>div:first-child{gap:6px}.wd-slot{padding-inline:8px}.wd-equipped-bar>span{display:none}.wd-fish-card .mt-token{--fish-size:40px}}
 @media(prefers-reduced-motion:reduce){.wd-card,.wd-picture img{transition:none}.wd-card:hover,.wd-card:hover img{transform:none}}
+
+/* Fishing equipment has longer silhouettes and a physical effect label. */
+.wd-grid[data-slot=rod]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wd-grid[data-slot=rod] .wd-card{--tint:#edf3dc;--grade:#427443;padding-bottom:12px}
+.wd-grid[data-slot=rod] .wd-card[data-id=jade]{--tint:#d3f1ea;--grade:#11736b}
+.wd-grid[data-slot=rod] .wd-card[data-id=luna]{--tint:#eee2ff;--grade:#73529f}
+.wd-grid[data-slot=rod] .wd-card[data-id=sol]{--tint:#ffebc3;--grade:#983e23}
+.wd-grid[data-slot=rod] .wd-grade{position:absolute;top:11px;left:13px;color:var(--grade);font-size:12px;line-height:17px;font-weight:750;letter-spacing:.045em;z-index:1}
+.wd-grid[data-slot=rod] .wd-picture{height:clamp(105px,22vh,172px);background:radial-gradient(ellipse at 48% 61%,#fffffb,var(--tint))}
+.wd-grid[data-slot=rod] .wd-picture img{height:94%;bottom:-3px;filter:drop-shadow(0 4px 3px #55321a18)}
+.wd-grid[data-slot=rod] .wd-name{font-size:14px;margin-top:1px}
+.wd-grid[data-slot=rod] .wd-bonus{font-size:11px;color:var(--sub);text-align:left;margin:0 12px;line-height:1.4}
+#wd-rod-stage{touch-action:none;cursor:grab;background-size:contain;background-position:center;background-repeat:no-repeat}
+#wd-rod-stage:active{cursor:grabbing}
+#wd-rod-stage[hidden],#wd-preview-stage[hidden]{display:none}
+#wd-rod-stage.flat-art:not([hidden])~.wd-preview-hint,#wd-rod-stage.flat-art:not([hidden])+.mt-turn-actions{display:none}

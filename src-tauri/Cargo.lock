@@ -2160,7 +2160,7 @@ dependencies = [
 
 [[package]]
 name = "maotao-desktop-pet"
-version = "2.1.21"
+version = "2.1.22"
 dependencies = [
  "chrono",
  "rdev",

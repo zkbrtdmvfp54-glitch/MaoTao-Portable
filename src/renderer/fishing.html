@@ -4,122 +4,59 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
-<title>毛桃 · 摸鱼钓鱼与水族馆</title>
+<title>毛桃 · 四季钓鱼岛</title>
+<link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="fishing.css">
 </head>
 <body>
-<div class="fi-app" id="fiApp">
-  <!-- Main Visual Stage (Full-bleed cozy 16-bit pixel art + floating pill HUD) -->
-  <section class="fi-stage-shell">
-    <canvas id="pixelCanvas" width="640" height="360"></canvas>
-
-    <!-- Floating Top HUD Bar (competitor-inspired clean glass pills) -->
-    <div class="hud-top">
-      <div class="hud-group">
-        <div class="hud-pill gold" id="walletBadge" title="与小鱼干衣柜实时互通">
-          <span class="ico">✦</span><strong id="fishCoins">30</strong>
-        </div>
-        <button type="button" class="hud-pill" id="btnToggleDex" title="查看 126 种鱼类图鉴">
-          <span>图鉴</span><strong id="dexCount">8/126</strong>
-        </button>
-        <button type="button" class="hud-pill" id="upgradeRodBtn" title="点击升级鱼竿缩短等待并提高稀有率">
-          <span class="rod-dot"></span><span id="rodLvlText">竹竿 Lv.1</span>
-        </button>
-      </div>
-      <div class="hud-group">
-        <button type="button" class="hud-pill icon-only" id="btnTimeMode" title="切换夜色 / 黄昏 / 晴日">🌙</button>
-        <button type="button" class="hud-pill auto active" id="btnAutoMode" title="切换自动挂机 / 手动抛竿">
-          <span class="auto-dot"></span><span id="autoModeText">挂机中</span>
-        </button>
-        <button type="button" class="hud-pill strong" id="btnSwitchView">水族馆</button>
-      </div>
+<main id="island" aria-label="钓鱼岛，按住拖动，滚轮转动视角，双击回正"></main>
+<canvas id="pixelCanvas" width="640" height="360" hidden></canvas>
+<div id="tools">
+  <div class="bar">
+    <div class="pill" id="route" data-hit>
+      <button id="prev" title="上一座岛" aria-label="上一座岛"><i class="arrow left"></i></button>
+      <button id="season" title="选择钓鱼岛" aria-expanded="false" aria-controls="map"><i></i><strong>春野</strong></button>
+      <button id="next" title="下一座岛" aria-label="下一座岛"><i class="arrow"></i></button>
     </div>
-
-    <!-- Center Floating Status Chip (Fishing Mode) -->
-    <div class="hud-center-chip" id="centerStatusChip">佛系挂机垂钓中...</div>
-
-    <!-- Aquarium-only Right Floating Actions -->
-    <div class="hud-aq-bar" id="aqBar" hidden>
-      <button type="button" class="hud-pill dark" id="btnAqBag">展缸管理 <strong id="tankCount">4/18</strong></button>
-      <button type="button" class="hud-pill amber" id="feedBtn">撒鱼食</button>
-    </div>
-
-    <!-- Fish Inspect Tooltip (Aquarium click) -->
-    <div class="fish-tooltip" id="fishTooltip" hidden></div>
-
-    <!-- Bottom Interactive Overlay: Catch Card / Bite Action / Cast Bar -->
-    <div class="catch-card" id="catchCard" hidden>
-      <div class="catch-left">
-        <div class="catch-title-row">
-          <span class="rarity-tag" id="catchRarity">稀有</span>
-          <strong id="catchName">皇冠锦鲤</strong>
-          <span class="mode-tag" id="catchModeTag">挂机</span>
-        </div>
-        <div class="catch-meta" id="catchMeta">1.24 kg · 巨无霸 👑 · 已收录图鉴</div>
-      </div>
-      <div class="catch-right">
-        <button type="button" class="catch-cta" id="btnCatchToTank">水族馆</button>
-        <span class="catch-sub">稍后自动抛下一竿</span>
-      </div>
-    </div>
-
-    <div class="bite-card" id="biteCard" hidden>
-      <div class="bite-title" id="biteTitle">🐟 鱼儿上钩啦！按住鼠标 / 空格向右控竿，松手向左</div>
-      <div class="bite-row">
-        <span class="bite-arrow">◀</span>
-        <div class="bite-track">
-          <div class="bite-zone" id="biteZone"></div>
-          <div class="bite-cursor" id="biteCursor">🐟</div>
-        </div>
-        <span class="bite-arrow">▶</span>
-      </div>
-      <div class="bite-prog-track"><div class="bite-prog-fill" id="biteProgFill"></div></div>
-    </div>
-  </section>
-
-  <!-- Compact Bottom Stats & Quick Actions Strip -->
-  <footer class="fi-footer">
-    <div class="fi-stat-row">
-      <span class="fi-stat">📖 图鉴 <strong id="footDex">8/126</strong></span>
-      <span class="fi-stat">🌈 炫彩 <strong id="footShiny">1/126</strong></span>
-      <span class="fi-stat">👑 巨无霸 <strong id="footJumbo">3</strong></span>
-      <span class="fi-stat">🎣 累计 <strong id="footTotal">8</strong> 尾</span>
-    </div>
-    <div class="fi-foot-actions">
-      <button type="button" class="mini-btn" id="sellCommonBtn" title="出售鱼篓中未入缸的普通鱼">卖普通鱼</button>
-      <button type="button" class="mini-btn" id="btnOpenBag">鱼篓 (<span id="bagCount">4</span>)</button>
-      <span class="fi-tip" id="footTip">敲键加速 · 点水面互动</span>
-    </div>
-  </footer>
-
-  <!-- Slide-up Modal Drawer for Fish Bag / Dex -->
-  <div class="drawer-backdrop" id="drawerBackdrop" hidden>
-    <div class="drawer-sheet">
-      <div class="drawer-head">
-        <div class="drawer-tabs">
-          <button type="button" class="drawer-tab active" data-tab="bag">🧺 展缸与鱼篓</button>
-          <button type="button" class="drawer-tab" data-tab="dex">📖 鱼类图鉴</button>
-        </div>
-        <button type="button" class="drawer-close" id="btnCloseDrawer" aria-label="关闭">×</button>
-      </div>
-      <div class="drawer-body" id="inventoryDrawer"></div>
-      <div class="drawer-dex-wrap" id="dexWrap" hidden>
-        <div class="chromatic-banner" id="chromaticBanner">
-          <div class="cb-top">
-            <div>
-              <strong>🌈 钓鱼成就 · 万象幻彩键盘</strong>
-              <span class="cb-sub" id="chromaticSub">集齐 126 种炫彩鱼后免费领取</span>
-            </div>
-            <button type="button" class="cb-btn" id="btnEquipNeon">预览奖励</button>
-          </div>
-          <div class="cb-bar"><div class="cb-fill" id="chromaticFill"></div></div>
-        </div>
-        <div class="drawer-dex" id="dexDrawer"></div>
-      </div>
-    </div>
+    <button class="pill" id="back" hidden data-hit><i class="arrow left"></i>回岛</button>
+    <button id="wallet" class="pill mt-wallet" title="小鱼干衣柜" data-hit><i class="mt-token"></i><strong id="fishCoins">…</strong></button>
+    <button id="exit" class="pill x" data-hit title="收起钓鱼岛，返回桌面小猫" aria-label="收起钓鱼岛"></button>
+  </div>
+  <div id="map" class="paper" hidden data-hit></div>
+  <nav class="paper" aria-label="钓鱼工具" data-hit>
+    <button id="tank" title="水族馆"><i data-icon="fish"></i>水族</button>
+    <button data-panel="dex" title="鱼类图鉴"><i data-icon="notes"></i>图鉴</button>
+    <button data-panel="bag" title="管理鱼篓和水族馆"><i class="basket"></i>鱼篓</button>
+    <button data-panel="gear" title="查看鱼竿与垂钓手记"><i class="rod"></i>钓具</button>
+    <button data-panel="orders" id="orders" title="每日委托"><i data-icon="check"></i>委托</button>
+    <button id="clock" title="切换时段"><i></i><span>白天</span></button>
+  </nav>
+  <div class="pill" id="wait" data-hit>
+    <button id="auto" role="switch" aria-checked="true" title="切换自动或手动收竿"><i></i><strong>自动</strong></button>
+    <button id="cast" title="瞄准金色区域抛竿，或直接点击水面金圈">抛竿</button>
+    <span id="status">等鱼中</span>
+    <div id="aim" title="白点经过金色区域时抛竿"><i></i></div>
+    <div class="track"><b></b></div><strong id="seconds"></strong>
+  </div>
+  <div id="feedBar" class="pill" data-hit hidden>
+    <strong id="tankCount"></strong><button id="exhibit" title="管理主展鱼和水族馆主题">布展</button><button id="feed">投喂</button>
   </div>
 </div>
+<div id="reel" class="paper" data-hit hidden>
+  <div class="bite-title"><strong id="biteText"></strong><button id="assist">托管</button></div><div id="lane"><b id="zone"></b><i id="target" data-icon="fish"></i></div>
+  <div class="track"><b></b></div>
+</div>
+<button id="catch" class="paper" data-hit hidden title="查看鱼篓"></button>
+<section id="journal" class="paper" aria-labelledby="heading" data-hit hidden>
+  <header><h2 id="heading"></h2><button id="close" class="x" title="合上手册" aria-label="合上手册"></button></header>
+  <div id="sheet"></div>
+</section>
+<div id="toast" class="pill" role="status" hidden></div>
 <script src="tauri-bridge.js"></script>
+<script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+<script src="../wok/cat-hoods.js"></script>
 <script type="module" src="fishing.js"></script>
 </body>
 </html>

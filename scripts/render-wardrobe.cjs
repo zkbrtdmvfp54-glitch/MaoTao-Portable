@@ -55,6 +55,7 @@ async function main() {
       fs.writeFileSync(path.join(folder,'fish-token.webp'),Buffer.from(data,'base64'));
     }
     for (const [slot,ids] of Object.entries(kinds)) {
+      if(slot==='rod') continue; // Baked with the real models in render-fishing.cjs.
       const subset=selected.length && !selected.includes(slot)
         ? ids.filter(id=>slot==='desk' && selected.includes('studio') && id.startsWith('studio-')) : ids;
       if (!subset.length) continue;

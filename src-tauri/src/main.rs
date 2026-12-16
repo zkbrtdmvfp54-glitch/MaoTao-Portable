@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cursor_skin;
+mod fishing;
 mod input_hook;
 mod settings;
 mod snow;
@@ -115,6 +116,7 @@ struct InnerState {
     pet_layout: Option<PetLayout>,
     pomodoro: PomodoroState,
     wardrobe_trial: Option<WardrobeTrial>,
+    fishing: Option<fishing::Island>,
     mask: Option<Vec<u8>>,
     ignored: bool,
     drag: Option<PetDrag>,
@@ -425,7 +427,25 @@ fn monitor_work_area_at(win: &WebviewWindow, cursor_x: f64, cursor_y: f64) -> (i
 
 #[cfg(test)]
 mod monitor_tests {
-    use super::{base_viewport_for, rect_overlap_area, scaled_peek_visible_width, work_area_distance_squared, Preferences};
+    use super::{base_viewport_for, menu_frame, rect_overlap_area, scaled_peek_visible_width, work_area_distance_squared, Preferences};
+
+    #[test]
+    fn menu_stays_in_the_selected_work_area_at_laptop_and_mixed_dpi_sizes() {
+        for (wx, wy, w, h, dpi) in [
+            (0, 0, 1366, 708, 1.25),
+            (-1280, -40, 1280, 648, 1.5),
+            (1920, 0, 3840, 2064, 2.0),
+            (0, 0, 550, 400, 2.0),
+        ] {
+            for (cx, cy) in [(wx, wy), (wx + w - 1, wy + h - 1)] {
+                for dragged in [None, Some((cx - w, cy + h))] {
+                    let (x, y, mw, mh) = menu_frame((wx, wy, w, h, dpi), cx as f64, cy as f64, dragged);
+                    assert!(mw > 0 && mh > 0);
+                    assert!(x >= wx && x + mw <= wx + w && y >= wy && y + mh <= wy + h);
+                }
+            }
+        }
+    }
 
     #[test]
     fn cursor_prefers_the_portrait_display_and_supports_negative_coordinates() {
@@ -644,7 +664,7 @@ fn report_pet_viewport(
 }
 
 fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
-    let visible = app
+    let visible = fishing::active(app) || app
         .get_webview_window("pet")
         .and_then(|w| w.is_visible().ok())
         .unwrap_or(false);
@@ -670,8 +690,8 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
 }
 
 fn push_menu_state(app: &AppHandle) {
-    let state = build_menu_state(app);
-    for target in ["menu", "console", "wardrobe", "notes", "fishing"] {
+    let mut state = build_menu_state(app);
+    for target in ["menu", "console", "wardrobe", "notes"] {
         let _ = app.emit_to(target, "menu:state", &state);
     }
     if let Some(tray_icon) = app.tray_by_id("main-tray") {
@@ -685,6 +705,13 @@ fn push_menu_state(app: &AppHandle) {
         ) {
             let _ = tray_icon.set_menu(Some(menu));
         }
+    }
+    if app.get_webview_window("fishing").is_some() {
+        // The island, like the desktop, also shows temporary try-ons.
+        if state.wardrobe_trial.is_some() {
+            state.prefs = resolve_wardrobe_preview(&state.prefs, state.wardrobe_trial.as_ref());
+        }
+        let _ = app.emit_to("fishing", "menu:state", &state);
     }
 }
 
@@ -721,7 +748,7 @@ fn resume_input_if_ready(app: &AppHandle) {
             .map(|guard| guard.input_resume_requested && !guard.store.prefs.standby_mode)
             .unwrap_or(false)
     };
-    let visible = app.get_webview_window("pet")
+    let visible = fishing::active(app) || app.get_webview_window("pet")
         .and_then(|win| win.is_visible().ok())
         .unwrap_or(false);
     if !resume_requested || !visible || !input_hook::unavailable_reason().is_empty() {
@@ -789,6 +816,9 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         return false;
     }
     if key == "top" {
+        if let Some(win) = app.get_webview_window("fishing") {
+            let _ = win.set_always_on_top(top_val);
+        }
         if let Some(win) = app.get_webview_window("pet") {
             let _ = win.set_always_on_top(top_val);
         }
@@ -823,6 +853,7 @@ fn set_launch_at_startup(app: &AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 fn show_pet(app: &AppHandle) {
+    fishing::leave(app);
     restore_edge_peek(app);
     if let Some(win) = app.get_webview_window("pet") {
         let top = app.state::<AppState>().0.lock().unwrap().store.prefs.top;
@@ -836,6 +867,7 @@ fn show_pet(app: &AppHandle) {
 }
 
 fn hide_pet(app: &AppHandle) {
+    fishing::leave(app);
     if let Some(win) = app.get_webview_window("snow") { let _ = win.hide(); }
     if let Some(win) = app.get_webview_window("snowball") { let _ = win.hide(); }
     restore_edge_peek(app);
@@ -852,7 +884,7 @@ fn hide_pet(app: &AppHandle) {
 }
 
 fn toggle_pet(app: &AppHandle) {
-    let visible = app
+    let visible = fishing::active(app) || app
         .get_webview_window("pet")
         .and_then(|w| w.is_visible().ok())
         .unwrap_or(false);
@@ -890,7 +922,25 @@ fn ensure_menu_window(app: &AppHandle) -> Option<WebviewWindow> {
     Some(win)
 }
 
-fn position_menu_near_cursor(app: &AppHandle, win: &WebviewWindow) {
+fn menu_frame(
+    (wx, wy, ww, wh, dpr): (i32, i32, i32, i32, f64),
+    cx: f64,
+    cy: f64,
+    dragged: Option<(i32, i32)>,
+) -> (i32, i32, i32, i32) {
+    let pad = ((8.0 * dpr).round() as i32).min((ww.min(wh) - 1).max(0) / 2);
+    let mw = ((MENU_W * dpr).round() as i32).min((ww - 2 * pad).max(1));
+    let mh = ((MENU_H * dpr).round() as i32).min((wh - 2 * pad).max(1));
+    let (x, y) = dragged.unwrap_or_else(|| {
+        let top = (cy - mh as f64 + 30.0 * dpr).round() as i32;
+        let y = if top < wy + pad { (cy + 14.0 * dpr).round() as i32 } else { top };
+        ((cx - mw as f64 * 0.5).round() as i32, y)
+    });
+    (x.max(wx + pad).min(wx + ww - mw - pad),
+     y.max(wy + pad).min(wy + wh - mh - pad), mw, mh)
+}
+
+fn position_menu_near_cursor(app: &AppHandle, win: &WebviewWindow, dragged: Option<(i32, i32)>) {
     let cursor = win
         .cursor_position()
         .or_else(|_| {
@@ -899,27 +949,21 @@ fn position_menu_near_cursor(app: &AppHandle, win: &WebviewWindow) {
                 .unwrap_or(Ok(PhysicalPosition::new(600.0, 400.0)))
         })
         .unwrap_or(PhysicalPosition::new(600.0, 400.0));
-    let (wx, wy, ww, wh, dpr) = monitor_work_area(win, "current", None);
-    let mw = (MENU_W * dpr).round() as i32;
-    let pad = (8.0 * dpr).round() as i32;
-    let mh = ((MENU_H * dpr).round() as i32).min((wh - 2 * pad).max(1));
+    // A hidden menu can still belong to the previous monitor. Always measure
+    // against the desktop where it is being opened, including its taskbar.
+    let area = monitor_work_area_at(win, cursor.x, cursor.y);
+    let (x, y, mw, mh) = menu_frame(area, cursor.x, cursor.y, dragged);
+    // Move first. A DPI change on the destination display may resize the window.
+    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
     let size = tauri::PhysicalSize::new(mw as u32, mh as u32);
     if win.inner_size().ok() != Some(size) {
         let _ = win.set_size(size);
     }
-    let mut x = (cursor.x - mw as f64 * 0.5).round() as i32;
-    let mut y = (cursor.y - mh as f64 + 30.0 * dpr).round() as i32;
-    if y < wy + pad {
-        y = (cursor.y + 14.0 * dpr).round() as i32;
-    }
-    x = x.max(wx + pad).min(wx + ww - mw - pad);
-    y = y.max(wy + pad).min(wy + wh - mh - pad);
-    let _ = win.set_position(TauriPos::Physical(PhysicalPosition::new(x, y)));
 }
 
 fn show_menu_near(app: &AppHandle) {
     if let Some(win) = ensure_menu_window(app) {
-        position_menu_near_cursor(app, &win);
+        position_menu_near_cursor(app, &win, None);
         let _ = win.set_always_on_top(true);
         let _ = win.show();
         let _ = win.set_focus();
@@ -988,7 +1032,7 @@ fn toggle_input(app: &AppHandle) -> bool {
                 g.confirming_input = false;
             }
             if confirmed {
-                let visible = app_clone
+                let visible = fishing::active(&app_clone) || app_clone
                     .get_webview_window("pet")
                     .and_then(|w| w.is_visible().ok())
                     .unwrap_or(false);
@@ -1079,6 +1123,9 @@ fn run_command(
             }
         }
         "edgePeekToggle" => {
+            if fishing::active(app) {
+                show_pet(app);
+            }
             let currently_peeking = app.state::<AppState>().0.lock().ok()
                 .map(|g| g.edge_peek.is_some())
                 .unwrap_or(false);
@@ -1682,8 +1729,12 @@ fn try_key(app: AppHandle, input: TryKeyArg) {
 }
 
 #[tauri::command]
-fn menu_get_state(app: AppHandle) -> MenuStateSnapshot {
-    build_menu_state(&app)
+fn menu_get_state(app: AppHandle, window: WebviewWindow) -> MenuStateSnapshot {
+    let mut state = build_menu_state(&app);
+    if window.label() == "fishing" && state.wardrobe_trial.is_some() {
+        state.prefs = resolve_wardrobe_preview(&state.prefs, state.wardrobe_trial.as_ref());
+    }
+    state
 }
 
 #[tauri::command]
@@ -1758,8 +1809,11 @@ fn menu_drag_start(app: AppHandle) {
 
 #[tauri::command]
 fn menu_drag_end(app: AppHandle) {
-    if let Ok(mut g) = app.state::<AppState>().0.lock() {
-        g.menu_drag = None;
+    let drag = app.state::<AppState>().0.lock().ok().and_then(|mut g| g.menu_drag.take());
+    if drag.is_none() { return; }
+    let Some(win) = app.get_webview_window("menu") else { return };
+    if let Ok(pos) = win.outer_position() {
+        position_menu_near_cursor(&app, &win, Some((pos.x, pos.y)));
     }
 }
 
@@ -1808,14 +1862,13 @@ async fn open_console_window(app: AppHandle, tab: Option<String>) {
 
 #[tauri::command]
 async fn open_wardrobe_window(app: AppHandle, target: Option<String>) {
-    let target = target.filter(|key| matches!(key.as_str(), "presets" | "mug" | "desk" | CHROMATIC_KEYBOARD)
-        || key.starts_with("desk:") && wardrobe_price(key).is_some());
-    // The always-on-top aquarium would otherwise cover the reward dialog.
+    let target = target.filter(|key| matches!(key.as_str(), "presets" | "mug" | "desk" | "rod" | CHROMATIC_KEYBOARD)
+        || (key.starts_with("desk:") || key.starts_with("rod:")) && wardrobe_price(key).is_some());
+    // Return to the desktop before trying the keyboard. The transparent
+    // island has no taskbar button to restore it from a minimized state.
     if target.as_deref() == Some(CHROMATIC_KEYBOARD) {
-        if let Some(win) = app.get_webview_window("fishing") {
-            if win.is_focused().unwrap_or(false) {
-                let _ = win.minimize();
-            }
+        if fishing::active(&app) {
+            show_pet(&app);
         }
     }
     if let Some(menu) = app.get_webview_window("menu") {
@@ -1875,37 +1928,6 @@ async fn open_notes_window(app: AppHandle) {
     .title("毛桃便签")
     .inner_size(340.0, 440.0)
     .min_inner_size(300.0, 360.0)
-    .resizable(true)
-    .decorations(true)
-    .always_on_top(true)
-    .center()
-    .build()
-    {
-        let _ = win.set_focus();
-        push_menu_state(&app);
-    }
-}
-
-#[tauri::command]
-async fn open_fishing_window(app: AppHandle) {
-    if let Some(menu) = app.get_webview_window("menu") {
-        let _ = menu.hide();
-    }
-    if let Some(win) = app.get_webview_window("fishing") {
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-        push_menu_state(&app);
-        return;
-    }
-    if let Ok(win) = WebviewWindowBuilder::new(
-        &app,
-        "fishing",
-        WebviewUrl::App("/src/renderer/fishing.html".into()),
-    )
-    .title("毛桃 · 摸鱼钓鱼与水族馆")
-    .inner_size(580.0, 420.0)
-    .min_inner_size(480.0, 360.0)
     .resizable(true)
     .decorations(true)
     .always_on_top(true)
@@ -2218,7 +2240,7 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
             }
             "openFishing" => {
                 let h = app.clone();
-                tauri::async_runtime::spawn(async move { open_fishing_window(h).await; });
+                tauri::async_runtime::spawn(async move { let _ = fishing::open_fishing_window(h).await; });
             }
             _ => {
                 run_command(app, act, None, None, None);
@@ -2232,7 +2254,8 @@ fn start_poll_thread(app: AppHandle) {
         std::thread::sleep(Duration::from_millis(16));
 
         // 1. Handle menu window drag
-        let menu_drag = app.state::<AppState>().0.lock().ok().and_then(|g| g.menu_drag.clone());
+        let (menu_drag, on_island) = app.state::<AppState>().0.lock()
+            .map(|g| (g.menu_drag.clone(), g.fishing.is_some())).unwrap_or_default();
         if let Some(md) = menu_drag {
             if let Some(mwin) = app.get_webview_window("menu") {
                 if let Ok(cursor) = mwin.cursor_position() {
@@ -2248,6 +2271,10 @@ fn start_poll_thread(app: AppHandle) {
         }
 
         // 2. Handle pet window drag & pixel-accurate hit-mask click-through
+        if on_island {
+            fishing::poll(&app);
+            continue;
+        }
         let Some(pet_win) = app.get_webview_window("pet") else {
             continue;
         };
@@ -2474,7 +2501,12 @@ fn main() {
             open_console_window,
             open_wardrobe_window,
             open_notes_window,
-            open_fishing_window,
+            fishing::open_fishing_window,
+            fishing::fishing_mask,
+            fishing::fishing_trade,
+            fishing::fishing_drag,
+            fishing::fishing_hold,
+            fishing::close_fishing,
             studio_preview_open,
             studio_preview_close,
             studio_preview_get_state,
@@ -2510,6 +2542,7 @@ fn main() {
                 pet_layout: None,
                 pomodoro: PomodoroState::new(focus_min),
                 wardrobe_trial: None,
+                fishing: None,
                 mask: None,
                 ignored: true,
                 drag: None,
@@ -2559,24 +2592,30 @@ fn main() {
                 if is_local {
                     return;
                 }
-                let (standby_now, fish_changed) = {
+                let (standby_now, fish_changed, on_island) = {
                     let st = hook_app.state::<AppState>();
                     let Ok(mut g) = st.0.lock() else { return };
                     if g.store.prefs.standby_mode {
-                        (true, false)
+                        (true, false, false)
                     } else {
                         let before = g.store.wardrobe.fish;
                         g.store.count(if payload.kind == "mouse" { "clicks" } else { "keys" });
-                        (false, g.store.wardrobe.fish != before)
+                        (false, g.store.wardrobe.fish != before, g.fishing.is_some())
                     }
                 };
                 if !standby_now {
-                    let _ = hook_app.emit_to("pet", "pet:input", &payload);
+                    if on_island {
+                        if payload.kind != "mouse" {
+                            let _ = hook_app.emit_to("fishing", "fishing:activity", ());
+                        }
+                    } else {
+                        let _ = hook_app.emit_to("pet", "pet:input", &payload);
+                    }
                     if fish_changed
-                        && hook_app
+                        && (on_island || hook_app
                             .get_webview_window("menu")
                             .and_then(|w| w.is_visible().ok())
-                            .unwrap_or(false)
+                            .unwrap_or(false))
                     {
                         push_menu_state(&hook_app);
                     }

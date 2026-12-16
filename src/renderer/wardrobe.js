@@ -1,4 +1,5 @@
 import { CATALOG } from './wardrobe-catalog.js';
+import { createViewer } from './fishing/turntable.js';
 import { createTurntable } from './desk-preview.js';
 import { balance, decorate, icon, token } from './desk-ui.js';
 import { equipKeyboard, studioId } from './keyboard-designs.js';
@@ -11,6 +12,8 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const stage = $('wd-preview-stage');
 const spin = document.querySelector('[data-turn="spin"]');
 const turn = createTurntable(stage);
+const rodStage = $('wd-rod-stage');
+const rods = createViewer(rodStage,spin,document.querySelector('[data-turn="home"]'));
 let stateCache = null, currentSlot = 'head', filter = 'all', tryonMode = false;
 let previewItem, previewCat, focusReturn, buying = false;
 let orbit, drag, spinning = false;
@@ -21,7 +24,7 @@ const equipped = p => ({head:p.accessory || 'none',neck:p.neckAccessory || 'none
   mouse:p.mouseStyle || 'classic',gamepad:p.gamepadStyle || 'cream',mug:p.mugStyle || 'auto'});
 function info(slot,item) {
   const key = slot+':'+item.id;
-  const selected = equipped(stateCache.prefs)[slot] === item.id;
+  const selected = slot==='rod' ? (stateCache.wardrobe?.rod || 'sprout')===item.id : equipped(stateCache.prefs)[slot] === item.id;
   const unlocked = (stateCache.wardrobe?.unlocked || []).includes(key);
   const redeemed = item.limitedUntil && (selected || unlocked || localStorage.getItem('maotao.xmasDeskRedeemed')==='1');
   const limited = Boolean(item.limitedUntil && !redeemed);
@@ -83,7 +86,7 @@ function renderGrid() {
   const looks=items.map(item=>info(currentSlot,item));
   const header=JSON.stringify([equipped(p),p.showMug,customBoard,customHat]);
   if (header!==lastHeader) { renderEquippedBar(p); lastHeader=header; }
-  const key=JSON.stringify([currentSlot,filter,header,w.unlocked,getCurrentColorId(),p.numpad,p.leftMouse,tryonMode,p.keyboardCustom,
+  const key=JSON.stringify([currentSlot,filter,header,w.rod,w.unlocked,getCurrentColorId(),p.numpad,p.leftMouse,tryonMode,p.keyboardCustom,
     currentSlot==='desk' && [reward.count,reward.owned]]);
   if (key===lastGrid) return;
   lastGrid=key;
@@ -92,14 +95,14 @@ function renderGrid() {
   $('wd-heading').textContent=names[currentSlot];
   $('wd-summary').textContent=presets?'保存在本机':count+' / '+items.length+' 已拥有';
   $('btn-tryon-toggle').hidden=!wear;
-  $('wd-workshop').hidden=wear||presets||currentSlot==='gamepad'||currentSlot==='mouse'||!api?.openConsole;
+  $('wd-workshop').hidden=wear||presets||currentSlot==='rod'||currentSlot==='gamepad'||currentSlot==='mouse'||!api?.openConsole;
   $('wd-color-bar').hidden=!wear;
   $('wd-filter').hidden=!looks.some(x=>!x.owned);
   $('wd-grid').hidden=presets;
   $('wd-grid').dataset.slot=currentSlot;
   $('wd-presets-pane').hidden=!presets;
   $('wd-caption').textContent=presets?'套装包含花色、穿戴和桌面外设':wear?'点选查看 3D 试戴效果':
-    ({desk:(p.numpad?'全键':'紧凑')+'配列 · '+(p.leftMouse?'左手':'右手')+'鼠标',mouse:'选择鼠标后切回键鼠模式',gamepad:'选择手柄后切换至手柄模式',mug:'选择款式后可在键盘工坊调整杯色'})[currentSlot];
+    ({rod:'点选旋转查看 · 装备后在钓鱼岛生效',desk:(p.numpad?'全键':'紧凑')+'配列 · '+(p.leftMouse?'左手':'右手')+'鼠标',mouse:'选择鼠标后切回键鼠模式',gamepad:'选择手柄后切换至手柄模式',mug:'选择款式后可在键盘工坊调整杯色'})[currentSlot];
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
   document.querySelectorAll('#wd-color-bar .wd-cdot').forEach(b=>{
     b.classList.toggle('active',b.dataset.cid===getCurrentColorId());
@@ -114,8 +117,10 @@ function renderGrid() {
     const src='wardrobe-assets/'+currentSlot+'-'+id+(currentSlot==='desk'&&p.numpad?'-104':'')+'.webp';
     return '<button type="button" class="wd-card'+(inUse?' equipped':'')+'" data-id="'+id+'" data-owned="'+owned+'" data-expired="'+expired+'" aria-haspopup="dialog">'+
       '<span class="wd-badge '+(inUse?'on':owned?'owned':achievement?'reward':'price')+'">'+(inUse?icon('check'):'')+tag+'</span>'+
+      (currentSlot==='rod'?'<span class="wd-grade">'+item.tier+'</span>':'')+
       '<span class="wd-picture"><img width="330" height="198" alt="" src="'+src+'"></span>'+
-      '<span class="wd-name">'+item.name+icon('arrow')+'</span></button>';
+      '<span class="wd-name">'+item.name+icon('arrow')+'</span>'+
+      (currentSlot==='rod'?'<span class="wd-bonus">'+item.effect+' · '+item.bonus+'</span>':'')+'</button>';
   }).join('');
   if (!shown.length && filter!=='all') {filter='all';renderGrid();return}
   // The custom item reflects the user's actual saved palette.
@@ -155,6 +160,7 @@ function renderItemPreview() {
   const price=owned?0:item.price;
   const fish=Number(stateCache.wardrobe?.fish||0);
   $('wd-preview-type').textContent=names[slot]+'  /  3D '+(isWear(slot)?'试戴':'预览');
+  if(slot==='rod')$('wd-preview-type').textContent=item.tier+'  /  '+item.effect+' · '+item.bonus;
   $('wd-preview-name').textContent=item.name;
   const shortfall = Math.max(0, price-fish);
   const wallet = '余额 '+fish.toLocaleString('zh-CN')+' 小鱼干';
@@ -187,7 +193,11 @@ function openItemPreview(id, trigger) {
   $('wd-preview').hidden=false;
   document.querySelector('.wd-app').inert=true;
   renderItemPreview();
-  if (isWear(currentSlot)) {
+  rodStage.hidden=currentSlot!=='rod';
+  stage.hidden=!rodStage.hidden;
+  if(currentSlot==='rod') {
+    rods.open(item);
+  } else if (isWear(currentSlot)) {
     if (!previewCat) {
       previewCat=window.createCat(stage,{previewOnly:true,manualPreviewView:true,...itemOptions()});
       if(previewCat)stage.querySelector('canvas:last-of-type').classList.add('wear-model');
@@ -221,7 +231,7 @@ function closeItemPreview() {
   previewItem=null;drag=null;buying=false;
   $('wd-preview').hidden=true;
   document.querySelector('.wd-app').inert=false;
-  turn.close();previewCat?.setPreviewPaused(true);
+  turn.close();rods.close();previewCat?.setPreviewPaused(true);
   if(previewing)api?.menuCommand?.({type:'wardrobePreview',value:'cancel'});
   (focusReturn?.isConnected?focusReturn:document.querySelector('.wd-slot.active'))?.focus({preventScroll:true});
 }
@@ -350,10 +360,10 @@ async function confirmItem() {
       await api.menuCommand({type:'wardrobeSelect',value:key,colorId:getCurrentColorId()});
     }
     const next=await api.getMenuState();
-    if(!next || (slot!=='desk' && equipped(next.prefs)[slot]!==id))throw Error('未能使用');
+    if(!next || (slot==='rod' ? next.wardrobe?.rod!==id : slot!=='desk' && equipped(next.prefs)[slot]!==id))throw Error('未能使用');
     if(item.limitedUntil)localStorage.setItem('maotao.xmasDeskRedeemed','1');
     syncSelection(slot);
-    if(!isWear(slot)&&slot!=='desk'&&p.keyboard===false)await setPref('keyboard',true);
+    if(['mouse','mug','gamepad'].includes(slot)&&p.keyboard===false)await setPref('keyboard',true);
     if(slot==='mouse'&&p.gamepadMode==='gamepad')await setPref('gamepadMode','keyboard');
     stateCache=await api.getMenuState()||next;
     renderGrid();
@@ -481,9 +491,10 @@ let pendingTarget = new URLSearchParams(location.search).get('target');
 function openTarget(target) {
   const [slot,id] = String(target || '').split(':');
   if (!stateCache) { pendingTarget = target; return; }
-  if (!['desk','presets','mug'].includes(slot) || buying) return;
+  if (!['desk','presets','mug','rod'].includes(slot) || buying) return;
   closeItemPreview();
   selectSlot(slot);
+  document.querySelector('.wd-slot.active')?.scrollIntoView({block:'nearest'});
   if (id && CATALOG[slot]?.some(item=>item.id===id)) {
     openItemPreview(id, $('wd-grid').querySelector('[data-id="'+id+'"]'));
   }

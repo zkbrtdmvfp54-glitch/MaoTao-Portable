@@ -23,6 +23,16 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   dragEnd: span => ipcRenderer.send('pet:drag-end', span),
   exitEdgePeek: () => ipcRenderer.send('pet:edge-peek-exit'),
   openMenu: () => ipcRenderer.send('pet:menu'),
+  openWardrobe: target => ipcRenderer.send('wardrobe:open', target),
+  onWardrobeTarget: callback => on('wardrobe:target', callback),
+  openFishing: () => ipcRenderer.send('fishing:open'),
+  closeFishing: () => ipcRenderer.send('fishing:close'),
+  dragFishing: () => ipcRenderer.send('fishing:drag'),
+  endDragFishing: () => ipcRenderer.send('fishing:stop'),
+  fishingHold: held => ipcRenderer.send('fishing:hold',!!held),
+  fishingMask: bytes => ipcRenderer.invoke('fishing:mask', bytes),
+  fishingTrade: (id,amount) => ipcRenderer.invoke('fishing:trade',id,amount),
+  onFishingActivity: callback => on('fishing:activity',callback),
   openNotes: () => ipcRenderer.send('notes:open'),
   claimInputOwner: () => ipcRenderer.send('pet:claim-input-owner'),
   count: kind => {
@@ -62,4 +72,3 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   onInput: callback => on('pet:input', callback),
   onAction: callback => on('pet:action', callback)
 }));
-

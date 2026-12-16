@@ -154,6 +154,7 @@ test('short clicks while tucked pet the cat without restoring it', async () => {
   try {
     const listeners = new Map();
     const canvas = {
+      getBoundingClientRect() { return {left: 0, top: 0, width: 420, height: 340}; },
       addEventListener(type, callback) { listeners.set(type, callback); },
       setPointerCapture() {},
       style: {}
@@ -176,7 +177,7 @@ test('short clicks while tucked pet the cat without restoring it', async () => {
       dragEnd() { interactions.push(['drag-end']); }
     });
     edgeListener('left');
-    controller.down({ button: 0, offsetX: 100, offsetY: 120, pointerId: 1 });
+    controller.down({ button: 0, clientX: 100, clientY: 120, pointerId: 1 });
     controller.up({ pointerId: 1 }, true);
     assert.equal(controller.edgePeek, 'left');
     assert.deepEqual(updates, ['left']);
@@ -201,6 +202,7 @@ test('long-pressing a tucked cat starts a native pull-out drag', async () => {
     const pressStates = [];
     let edgeListener;
     const canvas = {
+      getBoundingClientRect() { return {left: 0, top: 0, width: 420, height: 340}; },
       addEventListener(type, callback) { listeners.set(type, callback); },
       setPointerCapture() {},
       style: {}
@@ -218,7 +220,7 @@ test('long-pressing a tucked cat starts a native pull-out drag', async () => {
       onInput() {}, onAction() {}
     });
     edgeListener('right');
-    controller.down({ button: 0, offsetX: 100, offsetY: 120, pointerId: 2 });
+    controller.down({ button: 0, clientX: 100, clientY: 120, pointerId: 2 });
     await new Promise(resolve => setTimeout(resolve, EDGE_PEEK_LONG_PRESS_MS + 25));
     assert.ok(calls.some(([name]) => name === 'pull-out'));
     controller.up({ pointerId: 2 }, true);
@@ -326,5 +328,3 @@ test('coat switch triggers handover animation, argue sounds, and full-fps render
     delete global.window;
   }
 });
-
-

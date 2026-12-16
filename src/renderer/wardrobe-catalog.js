@@ -1,3 +1,4 @@
+import { RODS } from './fishing/rods.js';
 // These indices are the theme IDs saved by the workshop in maotao/1 designs.
 // Keep the two sakura styles and the two neon styles distinct.
 export const STUDIO_KEYBOARDS = [
@@ -105,5 +106,6 @@ export const CATALOG = {
     { id: 'mint', name: '薄荷绿手柄', price: 0 },
     { id: 'taro', name: '香芋紫手柄', price: 0 }
   ],
+  rod: RODS,
   mug: Object.entries(window.MaoMugs).map(([id, {name}]) => ({id, name, price:0}))
 };

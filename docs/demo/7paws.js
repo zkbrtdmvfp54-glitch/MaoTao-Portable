@@ -41,6 +41,9 @@ const GAMEPAD_PALETTES = {
 };
 let focusMode = Boolean(options.focusMode);
 const previewOnly = Boolean(options.previewOnly);
+// A diorama can share this WebGL context, the live rig and its single animation
+// clock. Only isolated previews can redirect a frame away from the desktop.
+const renderDiorama = previewOnly && typeof options.renderDiorama === 'function' ? options.renderDiorama : null;
 const manualPreviewView = previewOnly && Boolean(options.manualPreviewView);
 const showDeskInPreview = Boolean(options.showDeskInPreview);
 let accessorySetAt = -Infinity, neckSetAt = -Infinity;
@@ -50,7 +53,18 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' }); }
+try {
+  const params = { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'low-power' };
+  // The island has a 2D fallback. Negotiate its one context up front so
+  // machines without WebGL can take that path without a renderer exception.
+  if (renderDiorama) {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('webgl2', params) || canvas.getContext('webgl', params);
+    if (!context || (!context.drawArraysInstanced && !context.getExtension('ANGLE_instanced_arrays'))) return null;
+    Object.assign(params, { canvas, context });
+  }
+  renderer = new THREE.WebGLRenderer(params);
+}
 catch (e) { console.error('7paws WebGL 初始化失败', e); return null; }
 const MAX_ANISO = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() || 4);
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -6538,7 +6552,7 @@ function frame() {
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
     || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf'
     || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || keyboardNeon;
-  const minIntervalMs = previewOnly ? 0 : powerSaveMode
+  const minIntervalMs = renderDiorama ? (powerSaveMode ? 50 : 1000 / 30) : previewOnly ? 0 : powerSaveMode
     ? (isBusy ? 33 : isAsleep ? 160 : 85)
     : idleFpsThrottle ? (isBusy ? 0 : isAsleep ? 50 : 1000 / 30) : 0;
   const forcedFrame = forceNextRender;
@@ -7515,7 +7529,8 @@ function frame() {
   if (wokHook) wokHook(t, dt);
   updateCompanion(t, asleep, angry, happy, edgePeekBlend);
   design?.before(t);
-  renderer.render(scene, camera);
+  if (renderDiorama) renderDiorama(renderer, cat, t, dt);
+  else renderer.render(scene, camera);
   design?.after();
   // Labels above the keys that were hit.
   if (zzz.classList.contains('visible') !== asleep) zzz.classList.toggle('visible', asleep);

@@ -375,6 +375,7 @@ impl PomodoroState {
 #[serde(rename_all = "camelCase", default)]
 pub struct WardrobeState {
     pub fish: u64,
+    pub rod: String,
     pub unlocked: Vec<String>,
     pub key_progress: u32,
     pub pet_progress: u32,
@@ -382,6 +383,7 @@ pub struct WardrobeState {
 }
 
 const STARTER_UNLOCKED: &[&str] = &[
+    "rod:sprout",
     "head:none",
     "head:crown",
     "head:headphones",
@@ -403,6 +405,10 @@ const CHROMATIC_SPECIES: u64 = 126;
 
 pub fn wardrobe_price(item_key: &str) -> Option<u64> {
     match item_key {
+        "rod:sprout" => Some(0),
+        "rod:jade" => Some(30),
+        "rod:luna" => Some(75),
+        "rod:sol" => Some(150),
         "head:none" | "head:crown" | "head:headphones" | "head:xmas" | "head:antler" | "head:birthday" => Some(0),
         "head:sprout" | "head:flower" => Some(10),
         "head:beret" | "head:star" | "head:fish" | "head:retro" | "head:glasses"
@@ -435,6 +441,7 @@ impl Default for WardrobeState {
     fn default() -> Self {
         Self {
             fish: 30,
+            rod: "sprout".into(),
             unlocked: STARTER_UNLOCKED.iter().map(|s| (*s).into()).collect(),
             key_progress: 0,
             pet_progress: 0,
@@ -520,6 +527,8 @@ pub struct UpdateNoticeState {
 #[derive(Debug, Serialize, Deserialize)]
 struct PersistedFile {
     #[serde(default)]
+    fishing_receipt: Option<(String, i64)>,
+    #[serde(default)]
     prefs: Preferences,
     stats: Option<Stats>,
     wardrobe: Option<WardrobeState>,
@@ -547,6 +556,7 @@ pub fn local_date() -> String {
 
 pub struct SettingsStore {
     file: PathBuf,
+    fishing_receipt: Option<(String, i64)>,
     pub prefs: Preferences,
     pub stats: Stats,
     pub wardrobe: WardrobeState,
@@ -564,6 +574,7 @@ impl SettingsStore {
         let mut presets = Vec::new();
         let mut update_notice = UpdateNoticeState::default();
         let mut had_wardrobe = false;
+        let mut fishing_receipt = None;
 
         if let Ok(raw) = fs::read_to_string(&file) {
             if let Ok(parsed) = serde_json::from_str::<PersistedFile>(&raw) {
@@ -579,6 +590,7 @@ impl SettingsStore {
                 }
                 presets = parsed.presets;
                 update_notice = parsed.update_notice;
+                fishing_receipt = parsed.fishing_receipt;
             }
         }
 
@@ -616,9 +628,13 @@ impl SettingsStore {
             }
         }
         wardrobe.unlocked = clean_unlocked;
+        if !wardrobe.unlocked.contains(&format!("rod:{}", wardrobe.rod)) {
+            wardrobe.rod = "sprout".into();
+        }
 
         let mut store = Self {
             file,
+            fishing_receipt,
             prefs,
             stats,
             wardrobe,
@@ -714,6 +730,7 @@ impl SettingsStore {
         let Some(price) = wardrobe_price(item_key) else {
             return false;
         };
+        let before = self.wardrobe.clone();
         if !self.wardrobe.unlocked.iter().any(|k| k == item_key) {
             if self.wardrobe.fish < price {
                 return false;
@@ -723,6 +740,14 @@ impl SettingsStore {
         }
         if let Some((slot, id)) = item_key.split_once(':') {
             match slot {
+                "rod" => {
+                    self.wardrobe.rod = id.into();
+                    if self.try_flush().is_err() {
+                        self.wardrobe = before;
+                        return false;
+                    }
+                    return true;
+                }
                 "head" => self.prefs.accessory = id.into(),
                 "neck" => self.prefs.neck_accessory = id.into(),
                 "desk" => {
@@ -1170,22 +1195,51 @@ impl SettingsStore {
     }
 
     pub fn flush(&self) {
+        let _ = self.try_flush();
+    }
+
+    // There is one fishing window and it serializes its transactions. The
+    // receipt and wallet are replaced together so an interrupted WebView can
+    // safely finish its last pending sale or reward after a restart.
+    pub fn fishing_trade(&mut self, id: String, amount: i64) -> Result<bool, String> {
+        if !(12..=64).contains(&id.len()) || !id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            || !(1..=5000).contains(&amount)
+        {
+            return Err("invalid fishing transaction".into());
+        }
+        if let Some((last, delta)) = &self.fishing_receipt {
+            if *last == id {
+                return if amount == *delta { Ok(true) } else { Err("transaction mismatch".into()) };
+            }
+        }
+        let old_balance = self.wardrobe.fish;
+        let Some(balance) = old_balance.checked_add_signed(amount) else { return Ok(false) };
+        let receipt = self.fishing_receipt.replace((id, amount));
+        self.wardrobe.fish = balance;
+        if self.try_flush().is_err() {
+            self.wardrobe.fish = old_balance;
+            self.fishing_receipt = receipt;
+            return Err("could not save fishing wallet".into());
+        }
+        Ok(true)
+    }
+
+    fn try_flush(&self) -> std::io::Result<()> {
         if let Some(parent) = self.file.parent() {
-            let _ = fs::create_dir_all(parent);
+            fs::create_dir_all(parent)?;
         }
         let payload = PersistedFile {
+            fishing_receipt: self.fishing_receipt.clone(),
             prefs: self.prefs.clone(),
             stats: Some(self.stats.clone()),
             wardrobe: Some(self.wardrobe.clone()),
             presets: self.presets.clone(),
             update_notice: self.update_notice.clone(),
         };
-        if let Ok(json) = serde_json::to_string_pretty(&payload) {
-            let tmp = self.file.with_extension("json.tmp");
-            if fs::write(&tmp, json).is_ok() {
-                let _ = fs::rename(&tmp, &self.file);
-            }
-        }
+        let json = serde_json::to_string_pretty(&payload)?;
+        let tmp = self.file.with_extension("json.tmp");
+        fs::write(&tmp, json)?;
+        fs::rename(&tmp, &self.file)
     }
 
     pub fn set_update_notice(&mut self, mut state: UpdateNoticeState) {
@@ -1323,6 +1377,33 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
 #[cfg(test)]
 mod desktop_style_tests {
     use super::*;
+    #[test]
+    fn fishing_persists_receipt_with_wallet_and_rolls_back_failed_saves() {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("maotao-fish-{}-{stamp}", std::process::id()));
+        let mut store = SettingsStore::load(&dir);
+        let buy = "fish-buy-12345678";
+        assert!(store.fishing_trade(buy.into(), -60).is_err());
+        assert!(store.fishing_trade("x".into(), 50000).is_err());
+        assert_eq!(store.fishing_trade("fish-sale-12345678".into(), 40), Ok(true));
+        assert!(store.unlock_or_equip("rod:jade"));
+        assert_eq!(store.fishing_trade(buy.into(), 10), Ok(true));
+        let mut loaded = SettingsStore::load(&dir);
+        assert_eq!(loaded.fishing_trade(buy.into(), 10), Ok(true));
+        assert!(loaded.fishing_trade(buy.into(), -15).is_err());
+        assert_eq!(loaded.wardrobe.fish, 50);
+        assert_eq!(loaded.wardrobe.rod,"jade");
+        assert!(!loaded.unlock_or_equip("rod:sol"));
+        assert!(loaded.unlock_or_equip("rod:sprout"));
+        assert!(loaded.unlock_or_equip("rod:jade"));
+        loaded.file = loaded.file.join("invalid.json");
+        assert!(loaded.fishing_trade("fish-sale-12345679".into(), 12).is_err());
+        assert_eq!(loaded.wardrobe.fish, 50);
+        assert_eq!(loaded.fishing_trade(buy.into(), 10), Ok(true));
+        let _ = fs::remove_file(dir.join("preferences.json"));
+        let _ = fs::remove_dir(dir);
+    }
+
     #[test]
     fn snow_scope_is_independent_of_scale_and_defaults_to_the_previous_behavior() {
         let old: Preferences = serde_json::from_str(r#"{"snowEnabled":true,"scale":1.25}"#).unwrap();

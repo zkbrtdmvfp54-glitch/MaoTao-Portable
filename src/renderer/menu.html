@@ -32,6 +32,7 @@
       <span id="auth-label">登录</span>
     </button>
   </header>
+  <div class="qc-scroll" id="qc-scroll">
   <div class="qc-appearance" aria-label="快速调整猫咪外观">
     <select id="sel-eye-style" aria-label="瞳孔样式" title="瞳孔样式">
       <option value="auto">瞳形 跟随</option>
@@ -136,15 +137,15 @@
     </label>
   </div>
 
-  <!-- Row 5b: Pixel Fishing & Aquarium Strip (opens standalone window + inline auto-fishing switch) -->
+  <!-- Four-season fishing island and aquarium -->
   <div class="qc-note-row qc-fish-row">
-    <button type="button" class="qc-note-left" id="btn-open-fishing" title="打开摸鱼钓鱼与动态水族馆">
+    <button type="button" class="qc-note-left" id="btn-open-fishing" title="打开四季钓鱼岛与水族馆">
       <i data-icon="fish"></i>
-      <strong>摸鱼钓鱼</strong>
+      <strong>四季钓鱼</strong>
       <span class="qc-note-sub">水族馆</span>
     </button>
-    <label class="qc-fish-auto" id="lbl-fishing-auto" title="开启或暂停后台自动挂机钓鱼">
-      <span id="txt-fishing-auto">挂机中</span>
+    <label class="qc-fish-auto" id="lbl-fishing-auto" title="钓鱼岛上自动收竿，关闭后可手动收竿">
+      <span id="txt-fishing-auto">自动钓</span>
       <input type="checkbox" id="chk-fishing-auto" checked>
       <span class="qc-switch"></span>
     </label>
@@ -195,7 +196,8 @@
     </div>
   </section>
 
-  <!-- Row 7: Footer -->
+  </div>
+  <!-- Keep the footer reachable when the work area is shorter than the settings. -->
   <footer class="qc-footer">
     <button type="button" class="qc-all-btn" id="btn-open-console"><i data-icon="settings"></i>全部设置…</button>
     <button type="button" class="qc-update-btn" id="btn-update" title="检查版本更新" aria-label="检查版本更新">

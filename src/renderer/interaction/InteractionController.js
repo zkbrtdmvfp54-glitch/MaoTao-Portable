@@ -73,7 +73,8 @@ export class InteractionController {
     }
   }
   point(event) {
-    return { x: event.offsetX * 420 / this.canvas.clientWidth, y: event.offsetY * 340 / this.canvas.clientHeight };
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) * 420 / rect.width, y: (event.clientY - rect.top) * 340 / rect.height };
   }
   down(event) {
     if (event.button !== 0 || this.pointer) return;

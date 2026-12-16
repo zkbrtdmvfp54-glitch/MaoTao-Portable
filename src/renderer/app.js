@@ -1,4 +1,5 @@
 import { createNoteEnvelope } from './note-envelope.js';
+import { sceneViewportStyle } from './geometry.js';
 import { petSnow } from './snow-profile.js';
 import { loadAssets } from './pet/AssetLoader.js';
 import { PetRenderer } from './pet/PetRenderer.js';
@@ -62,31 +63,19 @@ function desiredViewport(prefs) {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 function applyViewport(prefs) {
-  const viewport = nativeLayout?.viewport || legacyViewportFor(prefs);
-  const measuredScale = window.innerWidth / viewport.width;
-  const preferenceScale = Number.isFinite(prefs.scale) ? prefs.scale : 1;
-  const scale = api.getPetLayout
-    ? nativeLayout?.scale ?? preferenceScale * (prefs.keyboard ? 1.28 : 1)
-    : Number.isFinite(measuredScale) && measuredScale > 0 ? measuredScale : preferenceScale;
-  scene.style.width = `${SCENE_WIDTH * scale}px`;
-  scene.style.height = `${SCENE_HEIGHT * scale}px`;
-  scene.style.left = `${-viewport.x * scale}px`;
-  scene.style.top = `${-viewport.y * scale}px`;
-}
-function redrawLayout() {
-  if (!activePreferences) return;
-  applyViewport(activePreferences);
-  renderer?.scale();
+  const viewport = nativeLayout || legacyViewportFor(prefs);
+  Object.assign(scene.style, sceneViewportStyle(viewport, SCENE_WIDTH, SCENE_HEIGHT));
 }
 function setNativeLayout(layout) {
-  if (!layout || !Array.isArray(layout.viewport) || !Number.isFinite(layout.scale)) return;
+  if (!Array.isArray(layout?.viewport)) return;
   const [x, y, width, height] = layout.viewport;
-  nativeLayout = { viewport: { x, y, width, height }, scale: layout.scale };
-  redrawLayout();
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return;
+  nativeLayout = { x, y, width, height };
+  if (activePreferences) {
+    applyViewport(activePreferences);
+    renderer?.scale();
+  }
 }
-window.addEventListener('resize', () => {
-  if (!api.getPetLayout) redrawLayout();
-});
 let statusTimeout;
 function notify(message) {
   status.textContent = message;
