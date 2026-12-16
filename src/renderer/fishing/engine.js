@@ -25,7 +25,7 @@ export class FishingEngine {
     this.pityShiny=this.pityChromatic=0;
     this.totalCaught=this.jumboCount=this.bestStreak=0;
     this.islandId=SEASONS[0].id;
-    this.timeModeIdx=SEASONS[0].time;
+    this.tankClock=2;
     this.inventory=[];
     this.aquarium=[];
     this.discovered=new Set();
@@ -61,7 +61,10 @@ export class FishingEngine {
       this.totalCaught = Number.isFinite(d.totalCaught) ? int(d.totalCaught) : d.inventory.length;
       const island=seasonFor(d.islandId);
       this.islandId=island.id;
-      this.timeModeIdx=CLOCK[d.timeModeIdx]?Number(d.timeModeIdx):island.time;
+      // Older saves used a single clock. Only carry an explicit override
+      // into the tank. Each island now always uses its own natural light.
+      const prior=d.tankClock ?? (d.timeModeIdx!==island.time ? d.timeModeIdx : 2);
+      this.tankClock=Number.isInteger(prior)&&CLOCK[prior]?prior:2;
       this.autoExhibit=d.autoExhibit!==false;
       this.tankTheme=TANKS.find(t=>t.id===d.tankTheme)?.id||TANKS[0].id;
       this.rainbowBait=int(d.rainbowBait);
@@ -96,7 +99,7 @@ export class FishingEngine {
   save() {
     const data={aquariumUids:this.aquarium.map(f=>f.uid),discovered:[...this.discovered]};
     for (const key of ['rodLevel','rainbowBait','specialBait','pityShiny','pityChromatic',
-      'totalCaught','jumboCount','islandId','timeModeIdx','autoMode','inventory','bestStreak',
+      'totalCaught','jumboCount','islandId','tankClock','autoMode','inventory','bestStreak',
       'log','autoExhibit','tankTheme','featured','records','pending']) data[key]=this[key];
     try {
       localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
@@ -112,13 +115,17 @@ export class FishingEngine {
     this.discovered.add(variantKey(f));
     this.records[f.speciesId]=Math.max(this.records[f.speciesId]||0,f.weightKg);
   }
+  get timeModeIdx() { return seasonFor(this.islandId).time; }
+  cycleTankClock() {
+    this.tankClock=(this.tankClock+CLOCK.length-1)%CLOCK.length;
+    this.save();
+  }
   chooseIsland(id) {
     const island=seasonFor(id);
     if (this.islandId!==island.id) {
       this.islandId=island.id;
       this.nextCast();
     }
-    this.timeModeIdx=island.time;
     this.save();
   }
 
@@ -162,8 +169,11 @@ export class FishingEngine {
     if (rod.id===this.rodId) return;
     const remaining=this.waitRemaining/this.waitMax;
     this.rodId=rod.id;
-    this.waitMax=waitSeconds(this.level);
-    this.waitRemaining=Math.max(0,remaining*this.waitMax);
+    // Changing a cosmetic while the line is already in flight must not move its landing time.
+    if(!this.casted) {
+      this.waitMax=waitSeconds(this.level);
+      this.waitRemaining=Math.max(0,remaining*this.waitMax);
+    }
     this.onUpdate({type:'ROD_EQUIPPED',rod});
   }
   get full() {return this.inventory.length>=BAG_LIMIT;}
@@ -176,6 +186,7 @@ export class FishingEngine {
     this.castIndex++;
     this.aimTime=0;
     this.casted=false;
+    this.castDuration=0;
     this.precision=false;
   }
   // A player gets one quick cast per round. Aim with the moving marker
@@ -190,6 +201,7 @@ export class FishingEngine {
     this.casted=true;
     this.precision=!!precise;
     this.waitRemaining=Math.min(this.waitRemaining,this.precision?1.1:3.6);
+    this.castDuration=this.waitRemaining;
     this.onUpdate({type:'CAST',precise:this.precision});
     return true;
   }
@@ -204,51 +216,17 @@ export class FishingEngine {
         const width=Math.min(46,31+(this.level-1)*1.85);
         this.reel={
           fishPos:48+(Math.random()-.5)*20, fishTarget:20+Math.random()*60,
-          fishRetargetIn:.65,barPos:50-width/2,barWidth:width,
+          fishVel:0,pointerAim:null,fishRetargetIn:.8,barPos:50-width/2,barWidth:width,
           barVel:0,progress:.34,holding:false,inZone:true,elapsed:0,onTarget:0,played:false
         };
         this.onUpdate({type:'BITE_START'});
       }
     } else if (this.state==='BITE') {
-      const r=this.reel;
-      r.elapsed+=dt;
-      if (r.holding && !this.autoMode) r.played=true;
-      // 1. Fish darts smoothly between random targets along the horizontal bar
-      r.fishRetargetIn -= dt;
-      if (r.fishRetargetIn <= 0) {
-        r.fishTarget = 10 + Math.random() * 80;
-        r.fishRetargetIn = 0.55 + Math.random() * 0.9;
-      }
-      const fDiff = r.fishTarget - r.fishPos;
-      r.fishPos += Math.sign(fDiff) * Math.min(Math.abs(fDiff), (29 + Math.abs(fDiff) * 0.7) * dt);
-      r.fishPos = Math.max(6, Math.min(94, r.fishPos));
-
-      // 2. Player controls golden catch-zone bar (hold = accelerate right, release = glide left; autoMode gently tracks)
-      const maxLeft = 100 - r.barWidth;
-      if (this.autoMode) {
-        const desired = Math.max(0, Math.min(maxLeft, r.fishPos - r.barWidth * 0.5));
-        r.barPos += (desired - r.barPos) * Math.min(1, dt * 4.8);
-        r.barVel = 0;
-      } else {
-        const accel = (r.holding ? 218 : -194) - r.barVel*2.55;
-        r.barVel = Math.max(-92, Math.min(92, r.barVel + accel * dt));
-        r.barPos += r.barVel * dt;
-        if (r.barPos <= 0) { r.barPos = 0; r.barVel = Math.max(0, -r.barVel * 0.25); }
-        if (r.barPos >= maxLeft) { r.barPos = maxLeft; r.barVel = Math.min(0, -r.barVel * 0.25); }
-      }
-
-      // 3. Fill progress while fish is inside golden bar, drain slowly when outside
-      r.inZone = r.fishPos >= r.barPos - 2 && r.fishPos <= r.barPos + r.barWidth + 2;
-      if (r.inZone) r.onTarget+=dt;
-      r.progress+=(r.inZone?.38:-(.16-(this.level-1)*.007))*dt;
-      if (r.progress>=1) {
-        r.progress=1;
-        this.resolveCatch(!this.autoMode && r.played);
-      } else if (r.progress<=0 || r.elapsed>=13) {
-        this.streak=0;
-        this.nextCast();
-        this.waitRemaining=Math.min(8,this.waitMax*.7);
-        this.onUpdate({type:'BITE_MISSED'});
+      // Bound integration steps on slow GPUs without another animation loop.
+      while(dt>1e-8 && this.state==='BITE') {
+        const step=Math.min(dt,1/90);
+        this.followFish(step);
+        dt-=step;
       }
     } else if (this.state==='CAUGHT_SHOW') {
       this.caughtShowTimer-=dt;
@@ -256,6 +234,56 @@ export class FishingEngine {
         this.nextCast();
         this.onUpdate({type:'CAST_AGAIN'});
       }
+    }
+  }
+
+  followFish(dt) {
+    const r=this.reel;
+    r.elapsed+=dt;
+    if ((r.holding || r.pointerAim!=null) && !this.autoMode) r.played=true;
+    r.fishRetargetIn-=dt;
+    if (r.fishRetargetIn<=0) {
+      r.fishTarget=10+Math.random()*80;
+      r.fishRetargetIn=.65+Math.random()*.85;
+    }
+    // A swimming fish eases through a turn, with a speed cap for long runs.
+    const velocity=Math.max(-57,Math.min(57,(r.fishTarget-r.fishPos)*4.6));
+    r.fishVel+=(velocity-r.fishVel)*(1-Math.exp(-dt*13));
+    r.fishPos=Math.max(6,Math.min(94,r.fishPos+r.fishVel*dt));
+
+    const end=100-r.barWidth;
+    if (this.autoMode) {
+      const desired=Math.max(0,Math.min(end,r.fishPos-r.barWidth/2));
+      r.barPos+=(desired-r.barPos)*(1-Math.exp(-dt*4.8));
+      r.barVel=0;
+    } else if (r.pointerAim!=null) {
+      const desired=Math.max(0,Math.min(end,r.pointerAim-r.barWidth/2));
+      r.barPos+=(desired-r.barPos)*(1-Math.exp(-dt*22));
+      r.barVel=0;
+    } else if (r.played || r.elapsed>.36) {
+      // Brake on reversal so a short press also works near the edges.
+      const speed=r.holding?77:-68;
+      const rate=r.barVel*speed<0?16:7.4;
+      const delta=r.barVel-speed, decel=Math.exp(-dt*rate);
+      r.barVel=speed+delta*decel;
+      r.barPos+=speed*dt+delta*(1-decel)/rate;
+      if(r.barPos<=0 || r.barPos>=end) {
+        r.barVel=0;
+        r.barPos=Math.max(0,Math.min(end,r.barPos));
+      }
+    }
+    r.inZone=r.fishPos>=r.barPos-1 && r.fishPos<=r.barPos+r.barWidth+1;
+    if (!this.autoMode && !r.played && r.elapsed<=.36) {r.grace=r.elapsed;return;}
+    if (r.inZone) r.onTarget+=dt;
+    r.progress+=(r.inZone?.38:-(.16-(this.level-1)*.007))*dt;
+    if (r.progress>=1) {
+      r.progress=1;
+      this.resolveCatch(!this.autoMode && r.played);
+    } else if (r.progress<=0 || r.elapsed>=13) {
+      this.streak=0;
+      this.nextCast();
+      this.waitRemaining=Math.min(8,this.waitMax*.7);
+      this.onUpdate({type:'BITE_MISSED'});
     }
   }
 
@@ -275,7 +303,7 @@ export class FishingEngine {
   resolveCatch(isManual) {
     if (this.full || this.pending || this.state==='CAUGHT_SHOW') return;
     this.refreshDay();
-    const perfect=isManual && this.reel.onTarget>=this.reel.elapsed*.86;
+    const perfect=isManual && this.reel.onTarget>=(this.reel.elapsed-(this.reel.grace||0))*.86;
     this.streak=isManual?this.streak+1:0;
     this.bestStreak=Math.max(this.bestStreak,this.streak);
     const usedBait=this.specialBait>0&&!this.rainbowBait;

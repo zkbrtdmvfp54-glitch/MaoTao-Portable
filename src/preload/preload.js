@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   onWardrobeTarget: callback => on('wardrobe:target', callback),
   openFishing: () => ipcRenderer.send('fishing:open'),
   closeFishing: () => ipcRenderer.send('fishing:close'),
+  resizeFishing: percent => ipcRenderer.invoke('fishing:resize',percent),
   dragFishing: () => ipcRenderer.send('fishing:drag'),
   endDragFishing: () => ipcRenderer.send('fishing:stop'),
   fishingHold: held => ipcRenderer.send('fishing:hold',!!held),

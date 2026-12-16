@@ -436,6 +436,10 @@ if (!app.requestSingleInstanceLock()) {
       fishing.open();
     });
     ipcMain.handle('fishing:mask',(event,bytes)=>{if(onIsland(event))fishing.setMask(bytes);});
+    ipcMain.handle('fishing:resize',(event,percent)=>{
+      if(!onIsland(event))throw Error('only the fishing window can resize');
+      return fishing.resize(percent);
+    });
     ipcMain.handle('fishing:trade',(event,id,amount)=>{
       if(!onIsland(event))throw Error('only the fishing window can trade');
       const result=store.fishingTrade(id,amount);
@@ -538,6 +542,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.on('menu:command', (event, cmd) => {
       if (!cmd || (!fromWindow(event,menuWin?.win,MENU_URL) &&
+          !(onIsland(event) && cmd.type==='quit') &&
           !(inWardrobe(event) && ['set','wardrobePreview','wardrobeSelect'].includes(cmd.type))))return;
       switch (cmd.type) {
         case 'set': actions.set(cmd.key, cmd.value); break;

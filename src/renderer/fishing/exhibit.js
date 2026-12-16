@@ -6,12 +6,13 @@ const T=window.THREE;
 export function createExhibit(engine) {
   const scene=new T.Scene(),world=group(scene);
   const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  const glass=mat.clone(),fishLight=new T.Color();
   const camera=new T.OrthographicCamera(-5,5,4,-4,.05,65);
   camera.position.set(0,3.4,18);
   camera.lookAt(0,0,0);
   const ray=new T.Raycaster(),plane=new T.Plane(),position=point();
   const shoal=new Map(),food=point();
-  let theme,scenery,decorate,clock=0,feedAt=-30,turn=0,ready=false;
+  let theme,period,scenery,decorate,clock=0,feedAt=-30,turn=0,ready=false;
   const pellets=instances(world,mat,15,s=>{
     s.blob([0,0,0],.046,'#ffbc46',1);
     s.blob([-.012,.021,.03],.021,'#ffe9b6',0);
@@ -47,7 +48,7 @@ export function createExhibit(engine) {
     }
     for(const f of engine.aquarium) if(!shoal.has(f.uid))shoal.set(f.uid,createSwimmer(world,mat,f));
   }
-  function render(renderer,dt,guide,pointer,reduced) {
+  function render(renderer,dt,guide,pointer,reduced,zoom=1) {
     const c=renderer.domElement,ratio=c.width/Math.max(c.height,1);
     const span=Math.max(10.34,8.36*ratio);
     if(camera.right!==span/2) {
@@ -55,14 +56,19 @@ export function createExhibit(engine) {
       camera.top=camera.right/ratio;camera.bottom=-camera.top;
       camera.updateProjectionMatrix();
     }
-    if (theme!==engine.tankTheme) {
+    const changed=theme!==engine.tankTheme || period!==engine.tankClock;
+    if (changed) {
       if(scenery) disposeTree(scenery);
       theme=engine.tankTheme;
+      period=engine.tankClock;
+      glass.color.set(['#b0bcff','#ffdfd2','#ffffff'][period]);
+      fishLight.set(['#c5d9ff','#ffe6c5','#ffffff'][period]);
       scenery=group(world);
-      decorate=buildTank(scenery,mat,theme);
+      decorate=buildTank(scenery,glass,theme,period);
     }
     const speed=reduced?1:1-Math.exp(-dt*16);
-    const scale=guide?Math.min(.97,guide.space*span/9.5):1;
+    mat.color.lerp(fishLight,speed);
+    const scale=guide?zoom*Math.min(1,guide.space*span/9.85,guide.height*span/ratio/6.9):zoom;
     const shift=guide?span*(guide.center-.5):-.27;
     const angle=turn+(reduced?0:pointer.x*.065);
     world.position.x=mix(world.position.x,shift,speed);
@@ -71,7 +77,7 @@ export function createExhibit(engine) {
     residents();
     clock+=dt;
     const age=clock-feedAt,t=clock*(reduced?.27:1);
-    if (!reduced || !ready) decorate(t);
+    if (!reduced || !ready || changed) decorate(t);
     pellets((o,i)=>{
       const u=clamp(age*.312-i*.018,0,1);
       o.position.set(food.x+Math.sin(i*2.4)*(.22+u*.57),1.91-3.34*u,.44*Math.cos(i*1.9));
@@ -106,6 +112,7 @@ export function createExhibit(engine) {
     ready=true;
     return Math.abs(scale-world.scale.x)>.004 || Math.abs(shift-world.position.x)>.017 || Math.abs(angle-world.rotation.y)>.006;
   }
-  return {render,feed,tap,rotate(d){turn=clamp(turn+d,-.31,.31);},reset(){turn=0;},
-    dispose(){disposeTree(world);mat.dispose();shoal.clear();}};
+  // Stop before the opaque background would hide the fish.
+  return {render,feed,tap,rotate(d){turn=clamp(turn+d,-Math.PI/3,Math.PI/3);},reset(){turn=0;},
+    dispose(){disposeTree(world);mat.dispose();glass.dispose();shoal.clear();}};
 }

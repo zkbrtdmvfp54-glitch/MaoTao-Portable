@@ -2,7 +2,7 @@
 // Sample only on a layout change, within the WebGL render callback, before
 // the browser releases the drawing buffer. No continuous GPU readback.
 const COLS = 80, ROWS = 66;
-export function createHitMask(api) {
+export function createHitMask(api,onReady) {
   const surface = document.createElement('canvas');
   surface.width = COLS;
   surface.height = ROWS;
@@ -32,7 +32,11 @@ export function createHitMask(api) {
     }
     if (previous && bytes.every((v,i)=>v===previous[i])) return;
     previous = bytes;
-    api.fishingMask(bytes).catch(()=>{
+    api.fishingMask(bytes).then(()=>{
+      const ready=onReady;
+      onReady=null;
+      ready?.();
+    }).catch(()=>{
       previous = undefined;
       invalidate();
     });

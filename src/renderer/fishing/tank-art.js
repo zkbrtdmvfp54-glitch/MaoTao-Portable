@@ -105,9 +105,28 @@ function features(s,theme,rnd,p) {
   }
 }
 
-export function buildTank(parent,mat,theme) {
+// The glass, rear wall, light shafts and surface each catch different light.
+// Fish stay on their own material, so dimming the water keeps markings legible.
+function tankWater(theme,clock) {
+  const p=palettes[theme].slice();
+  if(clock===0) {
+    p[0]=blend(p[0],'#3d66d0',.88);
+    p[1]=blend(p[1],'#080e39',.96);
+    p[2]='#485dbc';
+    p[3]=blend(p[3],'#514d8a',.79);
+  } else if(clock===1) {
+    p[0]=blend(p[0],'#ff9564',.86);
+    p[1]=blend(p[1],'#6a387c',.81);
+    p[2]='#ca7585';
+    p[3]=blend(p[3],'#e08856',.48);
+  }
+  return p;
+}
+export function buildTank(parent,mat,theme,clock=2) {
   const rnd=randomSequence(5389);
-  const p=palettes[theme], lower=-2.07,top=2.14;
+  const p=tankWater(theme,clock), lower=-2.07,top=2.14;
+  const night=clock===0,dusk=clock===1;
+  const reflection=night?'#a7ebff':dusk?'#fff1ae':'#e2ffff';
   const [sky,deep,swim,sand,wood,edge]=p;
   const a=loop(lower,4,1.5),b=loop(top,4,1.5),c=loop(top+.161,4,1.5);
   piece(parent,mat,s=>{
@@ -148,7 +167,7 @@ export function buildTank(parent,mat,theme) {
       s.fan([x,-1.70,.997],pts,x<0?'#fa8054':'#ffc54a',.16);
     }
     // Double glass lip, highlights and the meniscus.
-    s.tube([...c,c[0]],.045,'#d5fcff');
+    s.tube([...c,c[0]],.045,reflection);
     s.tube([...b,b[0]],.027,blend(sky,'#fff',.55));
     for(const i of [0,5,8,13,15,26]) s.tube([a[i],c[i]],.015,i>13?sky:'#d6ffff');
     for(const side of [-1,1]) {
@@ -158,18 +177,29 @@ export function buildTank(parent,mat,theme) {
   });
   piece(parent,translucent(.14),s=>{
     s.band(a,b,swim);
-    s.band(b,c,'#c4ffff');
-    for(const x of [-2.75,-1.7,.88,1.38]) {
-      s.quad([x,2.12,-1.37],[x+.27,2.12,-1.37],[x+1.5,-1.72,-1.37],[x+.81,-1.72,-1.37],sky);
+    s.band(b,c,reflection);
+    const slope=night?-.4:dusk?-1.41:.81;
+    for(const x of [-2,-1.37,1.25,1.89]) {
+      s.quad([x,2.12,-1.37],[x+.27,2.12,-1.37],[x+slope+.69,-1.72,-1.37],[x+slope,-1.72,-1.37],reflection);
     }
   });
+  if(night) {
+    const sparkle=randomSequence(216);
+    piece(parent,mat,s=>{
+      for(let i=0;i<28;i++) {
+        const x=6.32*(sparkle()-.5), y=2.38*sparkle()-.59;
+        const r=.022+.058*sparkle();
+        s.fan([x,y,-1.29],starPoints(x,y,-1.3,r,4,.36),i%3?'#94faff':'#ffe28d');
+      }
+    });
+  }
   piece(parent,translucent(.59),s=>s.fan([0,top,0],b,sky));
   const bubbles=instances(parent,mat,30,s=>{
     const path=Array.from({length:17},(_,i)=>[Math.cos(TAU*i/16),Math.sin(TAU*i/16),0]);
     s.tube(path,.079,blend(sky,'#f7ffff',.6),5);
     s.blob([-.436,.559,0],.19,'#ffffff',0);
   });
-  const sheen=instances(parent,mat,22,s=>s.disc(0,0,0,.295,.042,'#dcffff',0,10));
+  const sheen=instances(parent,mat,22,s=>s.disc(0,0,0,dusk?.408:.295,.042,reflection,0,10));
   const spots=Array.from({length:22},()=>[rnd()*6.6-3.3,rnd()*2.36-1.18]);
   return t=>{
     bubbles((o,i)=>{
@@ -181,7 +211,7 @@ export function buildTank(parent,mat,theme) {
     sheen((o,i)=>{
       const [x,z]=spots[i];
       o.position.set(x+.104*Math.sin(t+i),top+.009,z);
-      o.scale.setScalar(.5+.5*Math.sin(t*1.77+i*2.4));
+      o.scale.setScalar(.5+.5*Math.sin(t*(night?1:1.77)+i*2.4));
     });
   };
 }

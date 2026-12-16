@@ -99,7 +99,8 @@ export function waterLife(parent,mat,p) {
     const lift=smooth(0,.46,since)*(1-smooth(2.52,3.17,since));
     const cast=1-smooth(0,.66,t-castAt);
     const wriggle=biting?Math.sin(t*24):0;
-    const dx=.041*Math.sin(t*1.7)+wriggle*.031;
+    const pull=biting ? (engine.reel.fishPos-50)*.0046 : 0;
+    const dx=.041*Math.sin(t*1.7)+wriggle*.031+pull;
     const dz=.053*Math.cos(t*.9);
     hook.x=mix(pointOfCast.x+dx,-.81+.096*Math.cos(t*5),lift+cast);
     hook.z=mix(pointOfCast.z+dz,1.12,lift+cast);

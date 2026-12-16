@@ -44,6 +44,7 @@ const previewOnly = Boolean(options.previewOnly);
 // A diorama can share this WebGL context, the live rig and its single animation
 // clock. Only isolated previews can redirect a frame away from the desktop.
 const renderDiorama = previewOnly && typeof options.renderDiorama === 'function' ? options.renderDiorama : null;
+const activeDiorama = renderDiorama && typeof options.activeDiorama === 'function' ? options.activeDiorama : null;
 const manualPreviewView = previewOnly && Boolean(options.manualPreviewView);
 const showDeskInPreview = Boolean(options.showDeskInPreview);
 let accessorySetAt = -Infinity, neckSetAt = -Infinity;
@@ -6552,7 +6553,8 @@ function frame() {
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
     || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf'
     || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || keyboardNeon;
-  const minIntervalMs = renderDiorama ? (powerSaveMode ? 50 : 1000 / 30) : previewOnly ? 0 : powerSaveMode
+  // One shared clock for the line, float and meters. Only manual play needs faster input sampling.
+  const minIntervalMs = renderDiorama ? (powerSaveMode ? 50 : activeDiorama?.() ? 1000 / 60 : 1000 / 30) : previewOnly ? 0 : powerSaveMode
     ? (isBusy ? 33 : isAsleep ? 160 : 85)
     : idleFpsThrottle ? (isBusy ? 0 : isAsleep ? 50 : 1000 / 30) : 0;
   const forcedFrame = forceNextRender;

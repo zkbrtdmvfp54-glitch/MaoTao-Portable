@@ -1,3 +1,5 @@
+import { createMeters } from './fishing/meters.js';
+import { fishingControls } from './fishing/controls.js';
 import { decorate, icon, balance } from './desk-ui.js';
 import { FISHING_KEY, NEON_UNLOCK_KEY, hasKeyboardReward } from './chromatic-keyboard.js';
 import { FishingEngine } from './fishing/engine.js';
@@ -9,14 +11,24 @@ import { createHitMask } from './fishing/hit-mask.js';
 const $ = id => document.getElementById(id);
 const api = window.maotao;
 const engine = new FishingEngine(notify,api);
+const meters = createMeters(engine,cast);
 const journal = createJournal(engine,api,toast,panel);
-const mask = createHitMask(api);
+const mask = createHitMask(api,()=>controls.restore());
 const canvas = $('pixelCanvas');
 const host = $('island');
 const body = document.body;
+const controls=fishingControls({
+  engine,desktop:true,enterMode,closePanels:()=>panel(''),invalidate:mask.invalidate,
+  resize(n) {
+    if (api?.resizeFishing) return api.resizeFishing(n);
+    stage?.setScale(n/100);
+    return Math.min(n,100);
+  },
+  quit() {engine.save();api?.menuCommand?.({type:'quit'});}
+});
 let stage, pixel, pixelRequest, fallback = false, aquarium = false;
 let prefs = {}, focusDone, listening = false;
-let lastActivity = performance.now(), toastTimer, lastSecond = -1;
+let lastActivity = performance.now(), toastTimer;
 let drag, locked = false, failed = false, disposed = false;
 
 const glyphs = {
@@ -35,7 +47,7 @@ for (const [index,p] of SEASONS.entries()) {
   b.innerHTML = `<i>${glyph(p.symbol)}</i>${p.name}`;
   b.style.setProperty('--tint',['#26735b','#5654b6','#c15f20','#1f82a4'][index]);
   b.onclick = () => choose(p.id);
-  $('map').append(b);
+  $('places').append(b);
 }
 function wake() {
   lastActivity = performance.now();
@@ -56,6 +68,8 @@ function map(open) {
   mask.invalidate();
 }
 function panel(next,uid) {
+  controls.close();
+  if(next) {clearTimeout(toastTimer);$('toast').hidden=true;}
   map(false);
   journal.show(next,uid);
   arrange();
@@ -63,15 +77,11 @@ function panel(next,uid) {
   mask.invalidate();
 }
 function arrange() {
-  const left = $('journal').getBoundingClientRect().right + 4;
-  const right = document.querySelector('nav').getBoundingClientRect().left - 3;
-  stage?.guide(journal.current && right-left >= 134 ? {
-    center:(left+right)/(2*innerWidth), space:(right-left)/innerWidth
-  } : null);
+  stage?.guide(controls.framing(journal.current));
 }
 window.addEventListener('resize',arrange);
 function choose(id) {
-  if (engine.state==='BITE') {toast('先收完这一竿吧');return;}
+  if (!engine.autoMode && engine.state==='BITE') {toast('先收完这一竿吧');return;}
   engine.chooseIsland(id);
   panel('');
   sync();
@@ -82,41 +92,32 @@ function cycle(n) {
 }
 
 function sync() {
+  body.classList.toggle('is-tank',aquarium);
+  controls.changed();
   const p = seasonFor(engine.islandId);
   balance($('fishCoins'),engine.coins);
   $('route').hidden = aquarium || fallback;
   $('back').hidden = !aquarium;
   $('season').querySelector('strong').textContent = p.name;
   $('season').firstElementChild.innerHTML = glyph(p.symbol);
-  $('route').style.setProperty('--tint',$('map').children[SEASONS.indexOf(p)].style.getPropertyValue('--tint'));
-  Array.from($('map').children).forEach((el,i)=>el.setAttribute('aria-pressed', String(SEASONS[i]===p)));
-  $('clock').firstElementChild.innerHTML = glyph(['moon','dusk','sun'][engine.timeModeIdx]);
-  $('clock').lastElementChild.textContent = CLOCK[engine.timeModeIdx];
-  $('auto').setAttribute('aria-checked', String(engine.autoMode));
-  $('auto').lastElementChild.textContent = engine.autoMode ? '自动' : '手动';
-  $('wait').hidden = aquarium || engine.state!=='WAITING';
-  const ready=engine.state==='WAITING' && !engine.full && !engine.casted && !engine.pending;
-  $('cast').hidden=!ready&&!engine.full&&!engine.pending;
-  $('cast').textContent=engine.pending?'结算':engine.full?'整理鱼篓':'抛竿';
-  $('aim').hidden=!ready;
-  $('status').hidden=ready;
-  $('status').textContent=engine.pending?'待结算':engine.full?'已满':engine.precision?'精准落点':'等鱼中';
-  $('seconds').hidden=engine.full||!!engine.pending;
-  $('wait').querySelector('.track').hidden=ready||engine.full||!!engine.pending;
+  $('route').style.setProperty('--tint',$('places').children[SEASONS.indexOf(p)].style.getPropertyValue('--tint'));
+  Array.from($('places').children).forEach((el,i)=>el.setAttribute('aria-pressed', String(SEASONS[i]===p)));
+  $('clock').hidden=!aquarium;
+  $('tank').hidden=aquarium;
+  $('clock').firstElementChild.innerHTML=glyph(['moon','dusk','sun'][engine.tankClock]);
+  $('clock').lastElementChild.textContent=CLOCK[engine.tankClock];
+  meters.sync(aquarium);
   $('wallet').classList.toggle('alert',!!engine.pending);
   $('wallet').title=engine.pending?'继续结算':'打开小鱼干衣柜 · 钓鱼竿';
   $('orders').classList.toggle('alert',orders(engine.log).some(o=>engine.log[o.id]>=o.goal&&!engine.log.claimed.includes(o.id)));
   $('feedBar').hidden = !aquarium;
   $('tankCount').textContent = `水族馆　${engine.aquarium.length} / ${engine.maxTankCapacity}`;
   $('tank').setAttribute('aria-pressed',String(aquarium));
-  $('reel').hidden = aquarium || engine.state!=='BITE';
-  $('catch').hidden = aquarium || engine.state!=='CAUGHT_SHOW';
-  $('biteText').textContent = engine.autoMode ? '上钩了！正在自动收竿' : '按住向右，松开向左，跟住小鱼';
-  $('assist').hidden=engine.autoMode;
+  $('exhibit').title=$('tankCount').textContent+' · 布展';
   body.classList.toggle('flat',fallback);
+  arrange();
   canvas.hidden=!fallback;
   journal.render();
-  lastSecond = -1;
   mask.invalidate();
 }
 function notify(event) {
@@ -125,7 +126,6 @@ function notify(event) {
     if (body.classList.contains('ready')) toast('已换上'+event.rod.name);
   }
   if (event.type==='CAST') {
-    if (event.precise) toast('命中鱼群 · 稀有率提升');
     wake();
   }
   if (event.type==='TRADE') toast(event.message);
@@ -153,9 +153,6 @@ function notify(event) {
   if (event.type === 'BITE_MISSED') toast('小鱼溜走了，再试一次吧');
   sync();
 }
-const waitTrack = $('wait').querySelector('.track b');
-const pullTrack = $('reel').querySelector('.track b');
-const aim=$('aim').firstElementChild;
 let dayCheckAt=0;
 function frame(dt,ms) {
   if (disposed) return false;
@@ -164,25 +161,12 @@ function frame(dt,ms) {
     if(!engine.pending && engine.log.day!==localDay()) {engine.refreshDay();sync();}
   }
   if (engine.autoMode || engine.state==='CAUGHT_SHOW' ||
-      (!aquarium && !journal.current && $('map').hidden)) engine.tick(dt);
-  if (!aquarium && engine.state==='WAITING') {
-    if (!$('aim').hidden) {
-      aim.style.left=(engine.aim*100)+'%';
-      $('cast').classList.toggle('precise',engine.inTarget);
-    }
-    const n = Math.max(0,Math.ceil(engine.waitRemaining));
-    if (n !== lastSecond) {
-      $('seconds').textContent = n+'s';
-      lastSecond = n;
-    }
-    waitTrack.style.transform = `scaleX(${1-engine.waitRemaining/engine.waitMax})`;
-  } else if (!aquarium && engine.state==='BITE') {
-    const r = engine.reel;
-    $('zone').style.width = r.barWidth+'%';
-    $('zone').style.left = r.barPos+'%';
-    $('target').style.left = r.fishPos+'%';
-    pullTrack.style.transform = `scaleX(${Math.max(0,r.progress)})`;
-    $('reel').classList.toggle('aligned',r.inZone);
+      (!aquarium && !journal.current && $('map').hidden && !controls.open())) engine.tick(dt);
+  meters.update();
+  if (engine.autoMode && ms-lastActivity>2400 && !drag && !controls.open() && $('map').hidden &&
+      !body.classList.contains('quiet') && !document.querySelector('#dock button:focus-visible')) {
+    body.classList.add('quiet');
+    mask.invalidate();
   }
   if (fallback) {
     if (pixel) {
@@ -191,11 +175,6 @@ function frame(dt,ms) {
       mask.send(canvas,ms);
     }
     return false;
-  }
-  if (ms-lastActivity > 3200 && !drag && !journal.current && $('map').hidden &&
-      !body.classList.contains('quiet') && !document.querySelector('button:focus-visible')) {
-    body.classList.add('quiet');
-    mask.invalidate();
   }
   return true;
 }
@@ -209,6 +188,8 @@ async function loadPixel() {
 }
 async function showTank(yes) {
   if (fallback && yes) await loadPixel();
+  clearTimeout(toastTimer);
+  $('toast').hidden=true;
   stage?.setTank(yes);
   aquarium = yes;
   if (pixel) pixel.viewMode = yes ? 'aquarium' : 'fishing';
@@ -236,29 +217,31 @@ function cast() {
   if (stage) stage.cast();
   else engine.cast();
 }
-$('cast').onclick=cast;
 $('assist').onpointerdown=e=>e.stopPropagation();
 $('assist').onclick=e=>{
   e.stopPropagation();
-  engine.autoMode=true;
-  engine.save();
-  sync();
+  enterMode(true);
 };
 $('back').onclick = ()=>showTank(false);
 $('tank').onclick = ()=>showTank(!aquarium);
 $('close').onclick = ()=>panel('');
 $('catch').onclick = ()=>panel('bag');
-$('clock').onclick = ()=>{
-  engine.timeModeIdx = (engine.timeModeIdx+1)%CLOCK.length;
-  engine.save();
+$('clock').onclick=()=>{
+  if (!aquarium) return;
+  engine.cycleTankClock();
   sync();
 };
-$('auto').onclick = ()=>{
-  engine.autoMode = !engine.autoMode;
-  engine.save();
-  sync();
-  toast(engine.autoMode ? '已开启自动收竿' : '上钩后按住水面或空格，跟住小鱼');
-};
+function enterMode(idle,save=true) {
+  release();
+  engine.autoMode=idle;
+  if (save) engine.save();
+  if (aquarium) showTank(false);
+  else {panel(''); sync();}
+  if (!idle) {
+    if (engine.full) panel('bag');
+    else if (engine.pending) panel('gear');
+  }
+}
 $('feed').onclick=()=>{
   if(!engine.aquarium.length) {panel('bag');toast('从鱼篓选一尾鱼入展吧');return;}
   if(stage) stage.feed(); else pixel?.spawnFood(320,56);
@@ -267,7 +250,7 @@ for (const b of document.querySelectorAll('[data-panel]')) {
   b.onclick = ()=>panel(journal.current===b.dataset.panel?'':b.dataset.panel);
 }
 function release() {
-  engine.reel.holding = false;
+  meters.release();
   drag = undefined;
   if (locked) api?.fishingHold?.(false);
   locked = false;
@@ -278,31 +261,42 @@ function hold(e) {
   api?.fishingHold?.(true);
 }
 function begin(e) {
-  if (e.button!==0) return;
-  if (journal.current || !$('map').hidden) { panel('');return; }
+  if (e.button!==0 || !e.isPrimary) return;
+  if (drag) return;
+  if (journal.current || !$('map').hidden || controls.open()) {panel('');return;}
   hold(e);
   if (!aquarium && engine.state==='BITE' && !engine.autoMode) {
     engine.reel.holding = true;
   } else if (e.currentTarget !== $('reel')) {
-    drag = {x:e.clientX,y:e.clientY,id:e.pointerId,el:e.currentTarget};
+    drag={x:e.clientX,y:e.clientY,prev:e.clientX,id:e.pointerId,el:e.currentTarget,at:performance.now()};
   }
 }
 for (const el of [host,canvas,$('reel')]) el.addEventListener('pointerdown',begin);
 $('reel').addEventListener('click',()=>{ if(engine.autoMode) toast('当前为自动收竿'); });
 document.addEventListener('pointermove',e=>{
+  meters.move(e);
   wake();
   stage?.look(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1);
-  if (drag && e.pointerId === drag.id && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4) {
-    if (!api?.endDragFishing) drag.el.releasePointerCapture?.(drag.id);
+  if (!drag || e.pointerId!==drag.id) return;
+  const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if (!drag.rotating && Math.hypot(dx,dy)<5) return;
+  // Lock in the gesture once, so a slow orbit cannot become a window drag.
+  if (!drag.rotating && (e.shiftKey || performance.now()-drag.at>=300 ||
+      Math.abs(dy)>Math.abs(dx)*1.8 || fallback) && api?.dragFishing) {
+    if (!api.endDragFishing) drag.el.releasePointerCapture?.(drag.id);
     release();
-    api?.dragFishing?.();
+    api.dragFishing();
+    return;
   }
+  drag.rotating=true;
+  stage?.rotate((e.clientX-drag.prev)*.01);
+  drag.prev=e.clientX;
 });
 document.addEventListener('pointerup',e=>{
   const start = drag;
   api?.endDragFishing?.();
   release();
-  if (!start || start.id!==e.pointerId) return;
+  if (!start || start.rotating || start.id!==e.pointerId) return;
   if (aquarium && stage) {
     const fish=stage.tap(e.clientX/innerWidth*2-1,e.clientY/innerHeight*2-1);
     if(fish) panel('exhibit',fish.uid);
@@ -318,6 +312,8 @@ document.addEventListener('pointerup',e=>{
 });
 document.addEventListener('pointercancel',()=>{api?.endDragFishing?.();release();});
 document.addEventListener('pointerdown',wake);
+document.addEventListener('focusin',wake);
+window.addEventListener('focus',wake);
 document.documentElement.addEventListener('pointerleave',()=>stage?.look(0,0));
 window.addEventListener('blur',release);
 window.addEventListener('contextmenu',e=>{
@@ -326,21 +322,24 @@ window.addEventListener('contextmenu',e=>{
   api?.openMenu?.();
 });
 host.addEventListener('wheel',e=>{
+  if (e.ctrlKey) { e.preventDefault();controls.adjust(e.deltaY<0?5:-5);return; }
   stage?.rotate(-e.deltaY*.00092);
   mask.invalidate();
-},{passive:true});
+},{passive:false});
 host.addEventListener('dblclick',()=>{stage?.reset();mask.invalidate();});
 window.addEventListener('keydown',e=>{
   wake();
   if (e.key==='Escape') {
+    if (controls.close()) return;
     if (journal.current || !$('map').hidden) panel('');
     else if (aquarium) showTank(false);
     else exit();
-  } else if (e.code==='Space' && !aquarium && !journal.current && $('map').hidden && engine.state==='WAITING'
-    && (!e.target.closest('button') || e.target===$('cast'))) {
+  } else if (controls.open() || e.target?.matches?.('input')) return;
+  else if (e.code==='Space' && !aquarium && !journal.current && $('map').hidden && engine.state==='WAITING'
+    && (!e.target.closest('button') || e.target===$('cast') || e.target===$('aim'))) {
     e.preventDefault();
     if (!e.repeat) cast();
-  } else if ((e.code==='Space' || e.code==='ArrowRight') && engine.state==='BITE' && !aquarium && !journal.current) {
+  } else if ((e.code==='Space' || e.code==='ArrowRight') && engine.state==='BITE' && !aquarium && !journal.current && !e.target.closest('button:not(#cast):not(#aim)')) {
     e.preventDefault();
     if (!engine.autoMode && !e.repeat) engine.reel.holding = true;
   } else if (!e.repeat && !listening) engine.onKeyPress();
@@ -354,8 +353,7 @@ window.addEventListener('storage',e=>{
   try {
     const saved = JSON.parse(e.newValue);
     if (typeof saved?.autoMode==='boolean') {
-      engine.autoMode = saved.autoMode;
-      sync();
+      if (engine.autoMode!==saved.autoMode) enterMode(saved.autoMode,false);
     }
   } catch {}
 });
@@ -429,6 +427,7 @@ async function init() {
     });
     if (!stage) return useFallback();
     if (aquarium) stage.setTank(true);
+    arrange();
     host.querySelector('canvas')?.addEventListener('webglcontextlost',useFallback,{once:true});
   } catch (err) {
     console.warn('3D fishing unavailable',err);

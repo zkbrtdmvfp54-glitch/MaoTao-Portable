@@ -251,9 +251,9 @@ export function createJournal(engine,api,toast,navigate) {
       line('专注鱼饵',engine.specialBait+' 份'),hint('完成一轮专注可获得鱼饵。钓鱼时自动消耗，提高稀有鱼出现的机会。'),
       line('当前活跃泳层',LAYER_NAMES[LAYERS[engine.timeModeIdx]]),
       line('巨型鱼',engine.jumboCount+' 尾'),
-      node('h3','怎样抛竿'),hint('点水面金色鱼群，或等白点进入金区后按抛竿或空格。命中会加快上钩，提高稀有鱼机会。'),
-      node('h3','手动跟竿'),hint('按住水面或空格向右，松开向左。让鱼留在绿区，跟得越准、连续成功越多，稀有鱼机会越高。'),
-      node('h3','移动与视角'),hint('按住小岛拖动，滚轮转动视角，双击回正。按 Esc 返回。'));
+      node('h3','怎样抛竿'),hint('点水面金色鱼群，或等浮漂进入金区时按抛竿或空格。命中会加快上钩，提高稀有鱼机会。'),
+      node('h3','手动跟竿'),hint('按住水面或空格向右，松开向左。也可以直接拖动绿区。让鱼留在绿区，跟得越准、连续成功越多，稀有鱼机会越高。'),
+      node('h3','移动与视角'),hint('左右拖动小岛或鱼缸旋转，双击回正。长按再拖动可移动窗口。右栏底部可调大小或返回桌面小猫。'));
   }
   function render(reset=false) {
     if(!current)return;

@@ -45,12 +45,12 @@ function appearance(p) {
   };
 }
 
-export function createAngler(host,parent,material,prefs,renderDiorama) {
+export function createAngler(host,parent,material,prefs,renderDiorama,activeDiorama) {
   window.CatHoodsConfig={head:true};
   let look=appearance(prefs);
   const api=window.createCat(host,{
     ...look, previewOnly:true, manualPreviewView:true, showDeskInPreview:false,
-    showKeyboard:false, showMouse:false, showMug:false, gamepadMode:'off', renderDiorama
+    showKeyboard:false, showMouse:false, showMug:false, gamepadMode:'off', renderDiorama, activeDiorama
   });
   if(!api)return null;
   const applyLook=()=>{

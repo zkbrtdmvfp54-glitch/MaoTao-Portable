@@ -68,6 +68,7 @@
     openNotes: () => { invoke('open_notes_window').catch(() => {}); },
     openFishing: () => { invoke('open_fishing_window').catch(() => {}); },
     fishingMask: bytes => invoke('fishing_mask', { mask: Array.from(bytes) }),
+    resizeFishing: percent => invoke('fishing_resize', { percent }),
     fishingTrade: (id,amount) => invoke('fishing_trade', { id, amount }),
     fishingHold: held => invoke('fishing_hold', { held }).catch(() => {}),
     dragFishing: () => invoke('fishing_drag').catch(() => {}),

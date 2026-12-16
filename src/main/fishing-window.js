@@ -11,16 +11,26 @@ class FishingWindow {
     this.ready=false;
     pet.win.on('show',()=>this.leave(false));
   }
-  open() {
-    if(this.win) {this.win.focus();return;}
-    const anchor=this.pet.win.getBounds();
+  bounds(anchor,percent) {
     const area=screen.getDisplayMatching(anchor).workArea;
-    const factor=Math.min(1,(area.width-12)/536,(area.height-12)/446);
-    const width=Math.max(1,Math.floor(536*factor)),height=Math.max(1,Math.floor(446*factor));
+    const factor=Math.min(percent/100,area.width/536,area.height/446);
+    const width=Math.max(1,Math.round(536*factor)),height=Math.max(1,Math.round(446*factor));
     const x=Math.round(Math.min(area.x+area.width-width,Math.max(area.x,anchor.x+(anchor.width-width)/2)));
     const y=Math.round(Math.min(area.y+area.height-height,Math.max(area.y,anchor.y+anchor.height-height)));
+    return {x,y,width,height};
+  }
+  resize(percent) {
+    if(!this.win || !Number.isInteger(percent) || percent<60 || percent>160)throw Error('invalid island size');
+    const b=this.bounds(this.win.getBounds(),percent);
+    this.win.setBounds(b);
+    this.percent=percent;
+    return Math.round(b.width*100/536);
+  }
+  open() {
+    if(this.win) {this.win.focus();return;}
+    this.percent=100;
     const win=this.win=new BrowserWindow({
-      x,y,width,height,show:false,transparent:true,frame:false,resizable:false,hasShadow:false,
+      ...this.bounds(this.pet.win.getBounds(),this.percent),show:false,transparent:true,frame:false,resizable:false,hasShadow:false,
       maximizable:false,minimizable:false,fullscreenable:false,skipTaskbar:true,
       backgroundColor:'#00000000',title:'毛桃 · 四季钓鱼岛',webPreferences:webOptions()
     });
@@ -69,7 +79,11 @@ class FishingWindow {
     const b=this.win.getBounds();
     this.drag={x:b.x-cursor.x,y:b.y-cursor.y};
   }
-  release() {this.held=false;this.drag=null;}
+  release() {
+    this.held=false;
+    if(this.drag && this.win && !this.win.isDestroyed())this.resize(this.percent);
+    this.drag=null;
+  }
   poll() {
     if(!this.win || !this.ready)return;
     const p=screen.getCursorScreenPoint(),b=this.win.getBounds();

@@ -403,38 +403,14 @@ const STARTER_UNLOCKED: &[&str] = &[
 pub const CHROMATIC_KEYBOARD: &str = "desk:neon";
 const CHROMATIC_SPECIES: u64 = 126;
 
+// Both desktop runtimes charge from the same table, including on an offline install.
 pub fn wardrobe_price(item_key: &str) -> Option<u64> {
-    match item_key {
-        "rod:sprout" => Some(0),
-        "rod:jade" => Some(30),
-        "rod:luna" => Some(75),
-        "rod:sol" => Some(150),
-        "head:none" | "head:crown" | "head:headphones" | "head:xmas" | "head:antler" | "head:birthday" => Some(0),
-        "head:sprout" | "head:flower" => Some(10),
-        "head:beret" | "head:star" | "head:fish" | "head:retro" | "head:glasses"
-        | "head:hollybow" | "head:rose" => Some(15),
-        "head:shades" | "head:wizard" | "head:dizzy"
-        | "head:shark" | "head:bunny" | "head:bear" | "head:egg"
-        | "head:panda" | "head:chick" | "head:frog" | "head:puppy" | "head:saltedfish"
-        | "head:heartarrow" => Some(20),
-        "head:halo" | "head:crystalcrown" => Some(25),
-        "head:xmas_star" => Some(35),
-        "head:toastring" | "head:chickenring" | "head:applegreen" | "head:applered"
-        | "head:chestnutring" | "head:toasthood" | "head:pighood" | "head:orangehood"
-        | "head:persimmonhood" | "head:trashbaghood" | "head:carrothood" => Some(20),
-        "head:dragonyellow" | "head:dragonpink" => Some(25),
-        "neck:none" | "neck:bell" | "neck:xmascape" | "neck:xmasscarf" => Some(0),
-        "neck:bowtie" | "neck:bib" | "neck:lace" | "neck:pearl"
-        | "neck:omamori" | "neck:workbadge" => Some(15),
-        "neck:scarf" | "neck:camera" | "neck:cone" => Some(20),
-        "neck:tie" | "neck:magiccape" | "neck:donut"
-        | "neck:butterflywings" | "neck:snowwings" | "neck:angelwings" => Some(25),
-        "neck:xmas_tree" => Some(40),
-        "desk:cream" | "desk:matcha" | "desk:custom" | "desk:xmas" => Some(0),
-        "desk:paw" | "desk:strawberry" | "desk:sakura" | "desk:obsidian" => Some(15),
-        "desk:ocean" => Some(20),
-        _ => None,
-    }
+    static PRICES: std::sync::OnceLock<std::collections::HashMap<String, u64>> = std::sync::OnceLock::new();
+    let prices = PRICES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../src/renderer/wardrobe-prices.json"))
+            .expect("invalid bundled wardrobe prices")
+    });
+    prices.get(item_key).copied()
 }
 
 impl Default for WardrobeState {
@@ -1385,7 +1361,9 @@ mod desktop_style_tests {
         let buy = "fish-buy-12345678";
         assert!(store.fishing_trade(buy.into(), -60).is_err());
         assert!(store.fishing_trade("x".into(), 50000).is_err());
-        assert_eq!(store.fishing_trade("fish-sale-12345678".into(), 40), Ok(true));
+        let jade = i64::try_from(wardrobe_price("rod:jade").unwrap()).unwrap();
+        assert!(!store.unlock_or_equip("rod:jade"));
+        assert_eq!(store.fishing_trade("fish-sale-12345678".into(), jade + 10), Ok(true));
         assert!(store.unlock_or_equip("rod:jade"));
         assert_eq!(store.fishing_trade(buy.into(), 10), Ok(true));
         let mut loaded = SettingsStore::load(&dir);

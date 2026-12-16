@@ -2503,6 +2503,7 @@ fn main() {
             open_notes_window,
             fishing::open_fishing_window,
             fishing::fishing_mask,
+            fishing::fishing_resize,
             fishing::fishing_trade,
             fishing::fishing_drag,
             fishing::fishing_hold,

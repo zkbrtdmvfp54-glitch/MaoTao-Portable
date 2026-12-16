@@ -63,3 +63,22 @@ test('Chromatic eligibility counts unique recognized fish, requires confirmation
   assert.deepEqual(calls[1].value,{legacyClaimed:true});
   assert.equal(state.wardrobe.fish,8);
 });
+
+test('every native price matches checkout, freebies and collection rewards stay separate',async()=>{
+  const { CATALOG }=await import('../src/renderer/wardrobe-catalog.js');
+  const { WARDROBE_PRICES }=require('../src/main/settings.js');
+  const prices={};
+  for (const [slot,items] of Object.entries(CATALOG)) for (const item of items) {
+    const key=slot+':'+item.id;
+    if (item.theme!=null || item.achievement || ['gamepad','mug','mouse'].includes(slot)) {
+      assert.equal(item.price,0,key);
+      continue;
+    }
+    assert.ok(Number.isSafeInteger(item.price)&&item.price>=0,key);
+    prices[key]=item.price;
+  }
+  assert.deepEqual(prices,WARDROBE_PRICES);
+  const paid=Object.values(prices).filter(Boolean);
+  assert.ok(Math.min(...paid)<=100);
+  assert.ok(paid.reduce((a,b)=>a+b,0)>=50000);
+});

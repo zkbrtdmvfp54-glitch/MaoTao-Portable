@@ -32,13 +32,15 @@ test('existing v2 catches, variants, tank, clock and rod survive travel and rela
   old.toggleInTank(bonus.uid);
   const legacy = JSON.parse(saved.get(key));
   delete legacy.islandId;
+  delete legacy.tankClock;
   legacy.rodLevel = 3;
   legacy.timeModeIdx = 0;
   legacy.autoMode = false;
   saved.set(key,JSON.stringify(legacy));
   const e = open();
   assert.equal(e.islandId,'spring');
-  assert.equal(e.timeModeIdx,0);
+  assert.equal(e.timeModeIdx,SEASONS[0].time);
+  assert.equal(e.tankClock,0);
   assert.equal(e.rodLevel,3);
   assert.ok(e.discovered.has('clownfish:chromatic'));
   assert.deepEqual(SEASONS.map(p=>p.name),['春野','夏夜','秋林','冰湖']);
@@ -47,9 +49,24 @@ test('existing v2 catches, variants, tank, clock and rod survive travel and rela
     const reload = open();
     assert.equal(reload.islandId,p.id);
     assert.equal(reload.timeModeIdx,p.time);
+    assert.equal(reload.tankClock,0);
     assert.equal(reload.autoMode,false);
     assert.equal(reload.aquarium.length,3);
     assert.deepEqual(reload.inventory[0],bonus);
+  }
+});
+
+test('day, dusk and night persist in the aquarium without changing any island',()=>{
+  const e=open();
+  assert.equal(e.tankClock,2);
+  for(const expected of [1,0,2]){
+    e.cycleTankClock();
+    for(const island of SEASONS){
+      e.chooseIsland(island.id);
+      const reloaded=open();
+      assert.equal(reloaded.tankClock,expected);
+      assert.equal(reloaded.timeModeIdx,island.time);
+    }
   }
 });
 
@@ -131,24 +148,24 @@ test('desktop wardrobe prices agree, purchases persist once, failures roll back,
   const fs=require('node:fs'), path=require('node:path'),os=require('node:os');
   const {SettingsStore,WARDROBE_PRICES}=require('../src/main/settings.js');
   const {RODS}=await import('../src/renderer/fishing/rods.js');
-  const rust=fs.readFileSync(path.resolve(__dirname,'../src-tauri/src/settings.rs'),'utf8');
+  const budget=RODS.reduce((sum,r)=>sum+r.price,0);
   const folder=fs.mkdtempSync(path.join(os.tmpdir(),'maotao-rod-'));
   const store=new SettingsStore(folder);
   assert.equal(store.wardrobe.rod,'sprout');
   store.wardrobe.fish=0;
   assert.equal(store.unlockOrEquip('rod:sol').ok,false);
-  assert.deepEqual(store.fishingTrade('fish-sale-000031',255),[true,255]);
+  store.wardrobe.fish=budget-255;
+  assert.deepEqual(store.fishingTrade('fish-sale-000031',255),[true,budget]);
   assert.throws(()=>store.fishingTrade('fish-sale-000032',-1));
   const fail=new SettingsStore(folder);
   fail.flush=()=>false;
   assert.equal(fail.unlockOrEquip('rod:jade').ok,false);
-  assert.equal(fail.wardrobe.fish,255);
+  assert.equal(fail.wardrobe.fish,budget);
   assert.equal(fail.wardrobe.rod,'sprout');
   assert.equal(fail.wardrobe.unlocked.includes('rod:jade'),false);
   for(const r of RODS){
     const id='rod:'+r.id;
     assert.equal(WARDROBE_PRICES[id],r.price);
-    assert.ok(rust.includes('"'+id+'" => Some('+r.price+')'));
     const before=store.wardrobe.fish;
     assert.equal(store.unlockOrEquip(id).ok,true);
     assert.equal(store.wardrobe.fish,before-r.price);
@@ -333,4 +350,70 @@ test('storage errors before a claim never credit the desktop wallet',async()=>{
   assert.equal(await e.trade('order','catches'),false);
   assert.deepEqual(commands,[]);
   assert.equal(e.pending,null);
+});
+
+test('manual steering accelerates, brakes and follows at the same speed at 30, 60 and 120 Hz',()=>{
+  function trace(rate) {
+    const e=open();
+    e.autoMode=false;
+    e.tick(e.waitRemaining+.01);
+    const r=e.reel;
+    r.fishPos=48;
+    r.fishTarget=64;
+    r.fishRetargetIn=9;
+    const run=seconds=>{for(let i=0;i<Math.round(seconds*rate);i++)e.tick(1/rate);};
+    const center=r.barPos;
+    run(.3);
+    assert.equal(r.barPos,center);
+    assert.equal(r.progress,.34);
+    r.holding=true;
+    run(.3);
+    const right=r.barPos;
+    assert.ok(right>center+11 && r.barVel>50);
+    r.holding=false;
+    run(.3);
+    assert.ok(r.barPos<right-8 && r.barVel<0);
+    assert.equal(e.state,'BITE');
+    return [right,r.barPos,r.fishPos,100*r.progress];
+  }
+  const slow=trace(30);
+  for(const rate of [60,120]) trace(rate).forEach((n,i)=>assert.ok(Math.abs(n-slow[i])<1.2));
+});
+
+test('drag steering clamps to the shore and gives back control on release',()=>{
+  const e=open();
+  e.autoMode=false;
+  e.tick(e.waitRemaining+.01);
+  const r=e.reel;
+  r.fishPos=r.fishTarget=50;
+  r.fishRetargetIn=9;
+  r.pointerAim=-400;
+  e.tick(.32);
+  assert.ok(r.played && r.barPos>=0 && r.barPos<.1);
+  r.pointerAim=320;
+  e.tick(.35);
+  assert.ok(r.barPos+r.barWidth<=100 && r.barPos+r.barWidth>99.9);
+  r.pointerAim=50;
+  e.tick(.3);
+  assert.ok(r.inZone && Math.abs(r.barPos+r.barWidth/2-50)<.1);
+  r.pointerAim=null;
+  r.holding=false;
+  e.tick(.2);
+  assert.ok(r.barVel<0 && r.barPos+r.barWidth/2<45);
+});
+
+test('a cast locks the marker result and waiting duration until the next round',()=>{
+  const e=open();
+  e.autoMode=false;
+  e.aimTime=Math.PI/2/2.72;
+  assert.ok(e.cast());
+  const remaining=e.castDuration;
+  assert.equal(remaining,1.1);
+  e.tick(.2);
+  assert.equal(e.cast(false),false);
+  assert.ok(e.precision);
+  assert.equal(e.castDuration,remaining);
+  assert.equal(events.filter(x=>x.type==='CAST').length,1);
+  e.tick(1);
+  assert.equal(e.state,'BITE');
 });

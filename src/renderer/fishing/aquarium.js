@@ -69,7 +69,8 @@ export class StudioPixelRenderer {
   }
 
   get timeMode() {
-    return this.timeModes[this.engine.timeModeIdx % this.timeModes.length];
+    const index=this.viewMode==='aquarium'?this.engine.tankClock:this.engine.timeModeIdx;
+    return this.timeModes[index] || this.timeModes[2];
   }
 
   syncAquariumEntities() {

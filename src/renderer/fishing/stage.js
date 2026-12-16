@@ -53,9 +53,9 @@ export function createStage(host, prefs, engine, onFrame, afterDraw) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pointer = {x:0,y:0}, pointerRay = new T.Raycaster(), pos = point();
   const surface = new T.Plane(point(0,1,0),0);
-  let tank, land, water, air, landmarks, season, angler, time, width, height;
-  let rotation = 0, tick = 0;
-  let guide = null, settling = false;
+  let tank, land, water, air, landmarks, season, angler, width, height;
+  let rotation = 0, tick = 0, zoom = 1;
+  let guide = null, settling = false, rise = 0;
   function rebuild() {
     if (land) disposeTree(land);
     season = seasonFor(engine.islandId);
@@ -66,16 +66,8 @@ export function createStage(host, prefs, engine, onFrame, afterDraw) {
     air = weather(land,mat,season);
     air(0);
     landmarks.twinkle?.(0);
-    time = -1;
     rotation = 0;
     world.rotation.y = 0;
-  }
-  function light() {
-    time = engine.timeModeIdx;
-    const natural = time === season.time;
-    mat.color.set(natural ? '#ffffff' : ['#939ddd','#ffc89a','#fff9e2'][time]);
-    sky.color.set(natural ? '#ffffff' : ['#c4d0ff','#ffdebb','#ffffff'][time]);
-    sun.color.set(natural ? '#fffaf4' : ['#abbcff','#ffc785','#ffffff'][time]);
   }
   function resize(w,h) {
     width = w;
@@ -94,25 +86,30 @@ export function createStage(host, prefs, engine, onFrame, afterDraw) {
     if (!onFrame(dt,ms)) return;
     const c = renderer.domElement;
     if (tank) {
-      const moving=tank.render(renderer,dt,guide,pointer,reduced.matches);
+      const moving=tank.render(renderer,dt,guide,pointer,reduced.matches,zoom);
       afterDraw(c,ms,moving,settling && !moving);
       settling=moving;
       return;
     }
     if (c.width !== width || c.height !== height) resize(c.width,c.height);
     if (season.id !== engine.islandId) rebuild();
-    if (time !== engine.timeModeIdx) light();
     const goal = rotation + (reduced.matches ? 0 : pointer.x*.043);
     const lastYaw = world.rotation.y;
     world.rotation.y += (goal-lastYaw) * (1-Math.exp(-dt*8));
     world.position.y = reduced.matches ? 0 : .038 * Math.sin(t*1.44);
     const span = camera.right-camera.left;
-    const scale = guide ? Math.min(1,span*guide.space/10.75) : 1;
+    // At side angles tall trees and peaks move behind the pond. Keep some
+    // headroom without shrinking the standard front view.
+    const fit = zoom * (1-.065*(1-Math.cos(world.rotation.y))*.5);
+    const scale = guide ? Math.min(fit, zoom*span*guide.space/10.05,
+      zoom*(camera.top-camera.bottom)*guide.height/8.35) : fit;
     const offset = guide ? span*(guide.center-.5) : 0;
     const follow = reduced.matches ? 1 : 1-Math.exp(-dt*18);
     world.scale.setScalar(world.scale.x + (scale-world.scale.x)*follow);
     world.position.x += (offset-world.position.x)*follow;
-    world.position.y += center * (1-world.scale.x);
+    const liftView=(guide?.rise||0)*(camera.top-camera.bottom)/Math.cos(angle);
+    rise += (liftView-rise)*follow;
+    world.position.y += center * (1-world.scale.x) + rise;
     if (!reduced.matches) {
       landmarks.twinkle?.(t);
       air(t);
@@ -120,12 +117,14 @@ export function createStage(host, prefs, engine, onFrame, afterDraw) {
     const {cast,lift,hook} = water.tick(t,engine);
     angler.tick(t,engine.state,cast,lift,engine.rodId,hook,pointer);
     angler.draw(renderer,scene,camera);
-    const shifting = Math.abs(goal-world.rotation.y)>.009 ||
+    const shifting = Math.abs(liftView-rise)>.018 || Math.abs(goal-world.rotation.y)>.009 ||
       Math.abs(scale-world.scale.x)>.006 || Math.abs(offset-world.position.x)>.032;
     afterDraw(c,ms,shifting,settling && !shifting);
     settling = shifting;
   }
-  angler = createAngler(host,world,mat,prefs,render);
+  const active = () => !reduced.matches && !tank && guide?.rise>0 && !engine.autoMode &&
+    (engine.state==='BITE' || (engine.state==='WAITING' && !engine.full && !engine.pending));
+  angler = createAngler(host,world,mat,prefs,render,active);
   if (!angler) {
     mat.dispose();
     return null;
@@ -139,6 +138,8 @@ export function createStage(host, prefs, engine, onFrame, afterDraw) {
   }
   return {
     setCat:angler.setCat,
+    pause(paused) { angler.api.setPreviewPaused(paused); },
+    setScale(s) { zoom = clamp(s,.6,1); },
     setTank(visible) {
       if (visible && !tank) tank=createExhibit(engine);
       if (!visible && tank) {tank.dispose();tank=null;}
@@ -149,8 +150,13 @@ export function createStage(host, prefs, engine, onFrame, afterDraw) {
       if (engine.cast()) water.aim(engine,tick);
     },
     look(x,y) { pointer.x = clamp(x,-1,1); pointer.y = clamp(y,-1,1); },
-    rotate(delta) { if (tank) return tank.rotate(delta); rotation = clamp(rotation + delta,-.42,.42); },
-    reset() { if (tank) return tank.reset(); rotation = 0; },
+    rotate(delta) { if (tank) return tank.rotate(delta); rotation += delta; },
+    reset() {
+      if (tank) return tank.reset();
+      const yaw=world.rotation.y;
+      world.rotation.y=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+      rotation = 0;
+    },
     guide(bounds) { guide = bounds; },
     pet() { angler.api.slowBlink(); },
     tap(x,y) {

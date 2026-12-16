@@ -151,31 +151,31 @@ test('SettingsStore unlockOrEquip deducts fish once, equips across slots, and re
       path.join(dir, 'preferences.json'),
       JSON.stringify({
         prefs: { coat: 'maotao', accessory: 'crown', neckAccessory: 'none', keyboardStyle: 'cream' },
-        wardrobe: { fish: 20, unlocked: ['head:none', 'head:crown', 'neck:none', 'desk:cream'], lastDailyBonus: localDate() },
+        wardrobe: { fish: WARDROBE_PRICES['neck:bowtie'], unlocked: ['head:none', 'head:crown', 'neck:none', 'desk:cream'], lastDailyBonus: localDate() },
       })
     );
     const store = new SettingsStore(dir);
     const bowtiePrice = WARDROBE_PRICES['neck:bowtie'];
-    assert.ok(bowtiePrice > 0 && bowtiePrice <= 20);
+    assert.ok(bowtiePrice > 0);
 
     const buyNeck = store.unlockOrEquip('neck:bowtie');
     assert.equal(buyNeck.ok, true);
     assert.equal(buyNeck.unlockedNow, true);
-    assert.equal(buyNeck.fish, 20 - bowtiePrice);
+    assert.equal(buyNeck.fish, 0);
     assert.equal(store.prefs.neckAccessory, 'bowtie');
     assert.equal(store.prefs.accessory, 'crown');
 
     const reEquipNeck = store.unlockOrEquip('neck:bowtie');
     assert.equal(reEquipNeck.ok, true);
     assert.equal(reEquipNeck.unlockedNow, false);
-    assert.equal(reEquipNeck.fish, 20 - bowtiePrice);
+    assert.equal(reEquipNeck.fish, 0);
 
     const buyExpensive = store.unlockOrEquip('desk:ocean');
     assert.equal(buyExpensive.ok, false);
     assert.ok(buyExpensive.needed > 0);
     assert.equal(store.prefs.keyboardStyle, 'cream');
 
-    store.earnFish(100);
+    store.earnFish(WARDROBE_PRICES['desk:ocean']);
     const buyOcean = store.unlockOrEquip('desk:ocean');
     assert.equal(buyOcean.ok, true);
     assert.equal(buyOcean.unlockedNow, true);

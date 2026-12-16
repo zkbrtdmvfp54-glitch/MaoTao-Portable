@@ -193,25 +193,7 @@ const STARTER_UNLOCKED = [
   'neck:none', 'neck:bell', 'neck:xmascape', 'neck:xmasscarf',
   'desk:cream', 'desk:matcha', 'desk:custom'
 ];
-const WARDROBE_PRICES = Object.freeze({
-  'rod:sprout': 0, 'rod:jade': 30, 'rod:luna': 75, 'rod:sol': 150,
-  'head:none': 0, 'head:crown': 0, 'head:headphones': 0, 'head:xmas': 0, 'head:antler': 0, 'head:birthday': 0,
-  'head:sprout': 10, 'head:flower': 10, 'head:beret': 15, 'head:star': 15, 'head:fish': 15,
-  'head:retro': 15, 'head:glasses': 15, 'head:shades': 20, 'head:wizard': 20, 'head:dizzy': 20, 'head:halo': 25,
-  'head:shark': 20, 'head:bunny': 20, 'head:bear': 20, 'head:egg': 20,
-  'head:panda': 20, 'head:chick': 20, 'head:frog': 20, 'head:puppy': 20, 'head:saltedfish': 20,
-  'head:crystalcrown': 25, 'head:hollybow': 15, 'head:heartarrow': 20, 'head:rose': 15, 'head:xmas_star': 35,
-  'head:toastring': 20, 'head:chickenring': 20, 'head:applegreen': 20, 'head:applered': 20, 'head:chestnutring': 20,
-  'head:toasthood': 20, 'head:dragonyellow': 25, 'head:dragonpink': 25, 'head:pighood': 20, 'head:orangehood': 20,
-  'head:persimmonhood': 20, 'head:trashbaghood': 20, 'head:carrothood': 20,
-  'neck:none': 0, 'neck:bell': 0,
-  'neck:bowtie': 15, 'neck:bib': 15, 'neck:lace': 15, 'neck:pearl': 15, 'neck:scarf': 20, 'neck:tie': 25,
-  'neck:omamori': 15, 'neck:workbadge': 15, 'neck:camera': 20, 'neck:magiccape': 25, 'neck:xmascape': 0, 'neck:xmasscarf': 0,
-  'neck:butterflywings': 25, 'neck:snowwings': 25, 'neck:angelwings': 25,
-  'neck:cone': 20, 'neck:donut': 25, 'neck:xmas_tree': 40,
-  'desk:cream': 0, 'desk:matcha': 0, 'desk:xmas': 0, 'desk:custom': 0,
-  'desk:paw': 15, 'desk:strawberry': 15, 'desk:sakura': 15, 'desk:obsidian': 15, 'desk:ocean': 20
-});
+const WARDROBE_PRICES = Object.freeze(require('../renderer/wardrobe-prices.json'));
 function localDate(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map(value => String(value).padStart(2, '0')).join('-');

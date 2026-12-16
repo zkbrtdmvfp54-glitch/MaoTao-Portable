@@ -18,6 +18,7 @@ pub(super) struct Island {
     restore_pet: bool,
     ignored: bool,
     held: bool,
+    percent: u16,
     moved: Option<Instant>,
 }
 
@@ -37,9 +38,10 @@ fn hit(mask: &[u8], x: f64, y: f64, w: u32, h: u32) -> bool {
 
 // Work in physical pixels, including monitors with a negative desktop origin.
 // Keep the whole scene on screen, even if the pet was peeking over the edge.
-fn frame(area: Area, center_x: i32, bottom: i32) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+fn frame(area: Area, center_x: i32, bottom: i32, percent: u16) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
     let (x, y, w, h, dpr) = area;
-    let factor = dpr.min(w as f64 / WIDTH).min(h as f64 / HEIGHT);
+    let factor = (dpr * f64::from(percent.clamp(60, 160)) / 100.0)
+        .min(w as f64 / WIDTH).min(h as f64 / HEIGHT);
     let width = ((WIDTH * factor).round() as i32).clamp(1, w.max(1));
     let height = ((HEIGHT * factor).round() as i32).clamp(1, h.max(1));
     let left = (center_x - width / 2).clamp(x, x + (w - width).max(0));
@@ -47,17 +49,31 @@ fn frame(area: Area, center_x: i32, bottom: i32) -> (PhysicalPosition<i32>, Phys
     (PhysicalPosition::new(left, top), PhysicalSize::new(width as u32, height as u32))
 }
 
-fn place(win: &WebviewWindow, anchor: &WebviewWindow) {
-    if let (Ok(p), Ok(s)) = (anchor.outer_position(), anchor.inner_size()) {
-        let area = monitor_work_area_for_rect(anchor, p.x, p.y, s.width, s.height);
-        let (pos, size) = frame(area, p.x + s.width as i32 / 2, p.y + s.height as i32);
-        if win.outer_position().ok() != Some(pos) {
-            let _ = win.set_position(pos);
-        }
-        if win.inner_size().ok() != Some(size) {
-            let _ = win.set_size(size);
-        }
+fn place(win: &WebviewWindow, anchor: &WebviewWindow, percent: u16) -> Result<u16, String> {
+    let p = anchor.outer_position().map_err(|e| e.to_string())?;
+    let s = anchor.inner_size().map_err(|e| e.to_string())?;
+    let area = monitor_work_area_for_rect(anchor, p.x, p.y, s.width, s.height);
+    let (pos, size) = frame(area, p.x + s.width as i32 / 2, p.y + s.height as i32, percent);
+    if win.outer_position().ok() != Some(pos) {
+        win.set_position(pos).map_err(|e| e.to_string())?;
     }
+    if win.inner_size().ok() != Some(size) {
+        win.set_size(size).map_err(|e| e.to_string())?;
+    }
+    Ok((size.width as f64 * 100.0 / (WIDTH * area.4)).round() as u16)
+}
+
+#[tauri::command]
+pub(super) fn fishing_resize(app: AppHandle, window: WebviewWindow, percent: u16) -> Result<u16, String> {
+    if window.label() != "fishing" || !(60..=160).contains(&percent) {
+        return Err("无效的钓鱼岛尺寸".into());
+    }
+    // Never hold AppState across set_size/set_position: both may emit window events.
+    let actual = place(&window, &window, percent)?;
+    if let Some(i) = &mut app.state::<AppState>().0.lock().unwrap().fishing {
+        i.percent = percent;
+    }
+    Ok(actual)
 }
 
 // Called by explicit Show / Hide commands. Take ownership of restoration away
@@ -88,7 +104,9 @@ pub(super) async fn open_fishing_window(app: AppHandle) -> Result<(), String> {
         let _ = menu.hide();
     }
     if let Some(win) = app.get_webview_window("fishing") {
-        place(&win, &win);
+        let percent = app.state::<AppState>().0.lock().ok()
+            .and_then(|g| g.fishing.as_ref().map(|i| i.percent)).unwrap_or(100);
+        let _ = place(&win, &win, percent);
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
@@ -133,7 +151,7 @@ pub(super) async fn open_fishing_window(app: AppHandle) -> Result<(), String> {
         _ => {}
     });
     if let Some(pet) = app.get_webview_window("pet") {
-        place(&win, &pet);
+        let _ = place(&win, &pet, 100);
     }
     // A hidden WebView can suspend RAF. Show a fully transparent surface until
     // the first valid hit mask arrives, then swap the two pets.
@@ -172,7 +190,7 @@ pub(super) fn fishing_mask(app: AppHandle, window: WebviewWindow, mask: Vec<u8>)
         g.ignored = true;
         g.drag = None;
         g.fishing = Some(Island {
-            mask, restore_pet: visible, ignored: true, held: false, moved: None,
+            mask, restore_pet: visible, ignored: true, held: false, percent: 100, moved: None,
         });
     }
     let _ = window.set_focus();
@@ -235,13 +253,13 @@ pub(super) fn poll(app: &AppHandle) {
         let ignore = !i.held && !hit(&i.mask, c.x-p.x as f64, c.y-p.y as f64, s.width, s.height);
         let changed = i.ignored != ignore;
         i.ignored = ignore;
-        (changed, ignore, fit)
+        (changed, ignore, fit.then_some(i.percent))
     };
     if changed {
         let _ = win.set_ignore_cursor_events(ignore);
     }
-    if fit {
-        place(&win, &win);
+    if let Some(percent) = fit {
+        let _ = place(&win, &win, percent);
     }
 }
 
@@ -265,11 +283,23 @@ mod tests {
     fn island_fits_small_work_areas() {
         for area in [(0,0,1366,708,1.5),(-1280,-50,1280,650,2.0),(0,0,2560,1392,1.25),(20,4,420,520,1.0)] {
             for (cx,b) in [(-2000,-1000),(10,10),(500,450),(3000,1500)] {
-                let (p,s) = frame(area,cx,b);
-                assert!(p.x >= area.0 && p.y >= area.1);
-                assert!(p.x+s.width as i32 <= area.0+area.2 && p.y+s.height as i32 <= area.1+area.3);
-                assert!((s.width as f64/s.height as f64-WIDTH/HEIGHT).abs()<0.006);
+                for percent in [60, 100, 125, 160] {
+                    let (p,s) = frame(area,cx,b,percent);
+                    assert!(p.x >= area.0 && p.y >= area.1);
+                    assert!(p.x+s.width as i32 <= area.0+area.2 && p.y+s.height as i32 <= area.1+area.3);
+                    assert!((s.width as f64/s.height as f64-WIDTH/HEIGHT).abs()<0.006);
+                }
             }
+        }
+    }
+
+    #[test]
+    fn scaling_keeps_bottom_center_and_applies_dpi_only_once() {
+        for percent in [60, 100, 125, 160] {
+            let (p,s) = frame((-2560, 0, 2560, 1440, 1.5), -970, 1250, percent);
+            assert_eq!(p.x + s.width as i32 / 2, -970);
+            assert_eq!(p.y + s.height as i32, 1250);
+            assert_eq!(s.width, (536.0 * 1.5 * f64::from(percent) / 100.0).round() as u32);
         }
     }
 }
