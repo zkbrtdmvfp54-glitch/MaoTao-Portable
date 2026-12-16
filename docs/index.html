@@ -794,6 +794,14 @@
   .release-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .release-current h3 { margin: 15px 0 6px; font-size: clamp(21px, 2.3vw, 28px); letter-spacing: -.03em; line-height: 1.25; }
   .release-date { color: var(--ink-muted); font-size: 11px; }
+  .island-views { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-bottom: 1px solid var(--frame-line); }
+  .island-views figure { margin: 0; padding: 12px 6% 20px; text-align: center; }
+  .island-views img { display: block; width: 100%; height: auto; max-width: 265px; margin: auto; }
+  .island-views figcaption { font-size: 13px; font-weight: 700; letter-spacing: .13em; color: var(--ink-soft); }
+  @media (max-width: 620px) {
+    .island-views { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .island-views figure { padding: 6px 2% 14px; }
+  }
   .release-list { padding: 2px 0 0; margin: 0; list-style: none; }
   .release-list li { position: relative; padding: 0 0 13px 19px; color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
   .release-list li:last-child { padding-bottom: 0; }
@@ -958,7 +966,7 @@
         <div class="hero-actions" id="download">
           <a class="cta-primary" id="hero-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/latest" data-fallback-download>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
-            <span class="cta-label">立即下载 Windows 版</span><span class="hero-version-badge" id="hero-version" data-version>v2.1.21</span>
+            <span class="cta-label">立即下载 Windows 版</span><span class="hero-version-badge" id="hero-version" data-version>v2.1.22</span>
           </a>
         </div>
         <div class="hero-trust" aria-label="产品特性">
@@ -1267,17 +1275,24 @@
     </div>
     <div class="release-panel">
       <div class="release-current">
-        <span class="release-tag" id="release-version" data-version>v2.1.21</span>
-        <h3 id="release-title">毛桃桌宠 · 小猫键盘 2.1.21</h3>
-        <time class="release-date" id="release-date">2026-12-15</time>
-        <div class="release-footer"><a id="release-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.21/MAOTAO-Setup-2.1.21-x64.exe">下载 v2.1.21 安装包</a></div>
+        <span class="release-tag" id="release-version" data-version>v2.1.22</span>
+        <h3 id="release-title">毛桃桌宠 · 小猫键盘 2.1.22</h3>
+        <time class="release-date" id="release-date">2026-12-16</time>
+        <div class="release-footer"><a id="release-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.22/MAOTAO-Setup-2.1.22-x64.exe">下载 v2.1.22 安装包</a></div>
       </div>
       <ul class="release-list" id="release-highlights">
-        <li>飘雪可选「小猫周围」或「全屏飘雪」。全屏时，任务栏上的积雪有自然起伏，窗口两端的雪会避开圆角，滚动雪球还能留下浅浅的痕迹。</li>
-        <li>官网和桌宠登录同一账号，点「下载并同步」，在自由捏猫的「官网皮肤」或键盘工坊的「官网键盘」中预览、编辑和穿戴。同步会保留当前装扮。</li>
-        <li>键盘市场新增 8 套免费配色。集齐 126 种炫彩鱼后，可花 0 小鱼干领取「万象幻彩」，已解锁的玩家继续保留。</li>
-        <li>摸头时小猫的动作更柔和。点信封即可添加便签、展开或收起气泡，桌面上少一个加号。</li>
+        <li>在菜单打开「四季钓鱼」，让桌面小猫带着装扮登岛。点水面金圈抛竿，上钩后按住或松开跟竿，也能自动收竿。</li>
+        <li>在「小鱼干衣柜 → 钓鱼竿」旋转预览四款 3D 鱼竿。春芽竹竿免费，另三款用现有小鱼干解锁，换竿不重复扣费。</li>
+        <li>126 种鱼换上三渲二外观。领完当天三项委托奖励，下一尾必出炫彩鱼。集齐炫彩图鉴可免费领取「万象幻彩」键盘。</li>
+        <li>水族馆新增三套布景，可以投喂、选主展鱼。珍藏和在展的鱼会保留，鱼篓满时自动暂停钓鱼。</li>
+        <li>修复部分小屏幕和高缩放环境下，小猫、键盘与快捷菜单底部显示不全的问题。</li>
       </ul>
+    </div>
+    <div class="island-views" role="group" aria-label="四季钓鱼岛实机画面">
+      <figure><img src="./assets/fishing/spring.png" width="520" height="442" loading="lazy" decoding="async" alt="橘猫在山脚下的露营湖畔钓鱼"><figcaption>春野</figcaption></figure>
+      <figure><img src="./assets/fishing/summer.png" width="520" height="442" loading="lazy" decoding="async" alt="黑猫在弯月和灯塔下垂钓"><figcaption>夏夜</figcaption></figure>
+      <figure><img src="./assets/fishing/autumn.png" width="520" height="442" loading="lazy" decoding="async" alt="戴耳机的银虎斑在枫林小屋旁钓鱼"><figcaption>秋林</figcaption></figure>
+      <figure><img src="./assets/fishing/winter.png" width="520" height="442" loading="lazy" decoding="async" alt="布偶猫在冰屋旁和企鹅一起垂钓"><figcaption>冰湖</figcaption></figure>
     </div>
     <details id="release-archive" hidden><summary class="history-title">往期更新</summary><div class="release-history" id="release-history"></div></details>
   </section>
@@ -1301,7 +1316,7 @@
 <footer>
   <div class="footer-brand"><strong>MAOTAO DESIGN</strong><span>毛桃设计 · 小猫键盘</span></div>
   <nav class="foot-links" aria-label="页脚导航"><a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="#collection">精选搭配</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="#donate">赞赏作者</a><a href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/issues" target="_blank" rel="noopener noreferrer">反馈问题</a></nav>
-  <div class="footer-meta"><span id="footer-version">当前版本 v2.1.21</span><br><span>© 2026 毛桃设计</span></div>
+  <div class="footer-meta"><span id="footer-version">当前版本 v2.1.22</span><br><span>© 2026 毛桃设计</span></div>
 </footer>
 
 <script src="./demo/three.min.js"></script>
