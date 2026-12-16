@@ -1,0 +1,82 @@
+/* Island explorer. Keep the full desktop game visible at narrow widths. */
+#fishing { scroll-margin-top: 4px; }
+#fishing .section-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.fishing-actions, #fishing-enlarge { display: flex; align-items: center; gap: 18px; }
+#fishing button { font: inherit; color: inherit; cursor: pointer; }
+#fishing button:active { transform: scale(.97); }
+#fishing button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#fishing #fishing-enlarge, #fishing-busy button {
+  gap: 6px; padding: 10px 15px; border-radius: 8px; font-size: 13px; font-weight: 700;
+  color: var(--bg); background: var(--ink); border: 0; white-space: nowrap;
+}
+.fishing-workbench { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(290px, 1fr); border-block: 1px solid var(--frame-line); }
+#fishing-stage {
+  position: relative; background: #e6f3ec; min-height: clamp(480px, 43vw, 592px);
+  isolation: isolate; overflow: hidden; color: #244041;
+}
+#fishing-player, #fishing-busy { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+#fishing-busy:not([hidden]) { display: grid; align-content: center; justify-items: center; gap: 12px; font-size: 14px; background: #e6f3ec; }
+.island-guide { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: clamp(19px, 2.4vw, 32px); border-left: 1px solid var(--frame-line); }
+.island-guide h3 { font-size: 17px; margin: 0; letter-spacing: -.015em; }
+.island-guide p { font-size: 13px; line-height: 1.7; color: var(--ink-soft); margin: 7px 0 0; }
+.island-views { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#fishing .island-views button {
+  display: grid; justify-items: center; align-content: center; background: var(--surface);
+  padding: 2px 0 8px; font-size: 12px; font-weight: 650; border: 1px solid transparent;
+  border-radius: 9px; transition: background-color .2s, border-color .2s, transform .24s var(--ease);
+}
+.island-views img { display: block; width: min(88%,110px); height: auto; aspect-ratio: 520/442; transition: transform .35s var(--ease); }
+#fishing .island-views button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); background: color-mix(in srgb,var(--accent) 10%,var(--paper)); }
+#fishing .island-views button:disabled { cursor: default; opacity: .55; }
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .island-views button:enabled:hover img { transform: translateY(-2px) scale(1.04); }
+}
+#fishing #island-gear {
+  display: flex; align-items: center; width: 100%; justify-content: space-between; gap: 9px;
+  padding: 12px 0; border: 0; border-block: 1px solid var(--frame-line); font-weight: 600; font-size: 14px;
+  background: transparent;
+}
+#island-gear strong { margin-left: auto; color: var(--accent-text); }
+.fishing-note { color: var(--ink-muted); margin: 11px 0 0; font-size: 12px; line-height: 1.65; }
+@media(min-width:741px) and (max-width:1199px) {
+  .nav { grid-template-columns: auto minmax(0,1fr) auto; gap:9px; }
+  .nav .nav-links { justify-content:center; gap:clamp(7px,1vw,12px); }
+}
+@media(min-width:741px) and (max-width:845px) {
+  .nav .brand-copy,.nav #site-light-label { display:none; }
+}
+@media(max-width:1140px){
+  .nav .nav-links a[href="#guide"] { display: none; }
+  .island-guide { gap: 10px; padding: 16px; }
+}
+@media(max-width:1060px) {
+  .nav .nav-links a[href="#changelog"] { display: none; }
+}
+@media(max-width:800px) {
+  #fishing .section-head { flex-direction: row; margin-bottom: 15px; }
+  .fishing-actions a { display: none; }
+  .fishing-workbench { grid-template-columns: 100%; }
+  #fishing-stage { min-height: clamp(375px, 82vw, 490px); }
+  .island-guide { padding: 10px 0 16px; border: 0; }
+  .island-guide>h3 { display: none; }
+  .island-views { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+  .island-views img { max-width: 90px; }
+  #fishing .island-views button { font-size: 11px; }
+  .island-guide p { margin-top: 4px; }
+  #fishing #fishing-enlarge { padding: 9px 11px; font-size: 12px; }
+  #fishing .section-head h2 { font-size: clamp(23px,6vw,36px); }
+  #fishing .section-label { font-size: 10px; letter-spacing: .05em; }
+}
+@media(max-width:660px) { .nav .nav-links a[href="#donate"] {display: none;} }
+@media(max-width:360px) { .nav .nav-links {font-size: 10.5px; gap: 5px;} }
+html.island-expanded, html.island-expanded body { overflow: hidden; }
+#fishing.is-expanded {
+  position: fixed; z-index: 120; inset: 0; display: flex; flex-direction: column; gap: 0;
+  transform: none; opacity: 1; width: 100%; max-width: none; padding: 0; margin: 0;
+  background: var(--paper); height: 100vh; height: 100dvh;
+}
+#fishing.is-expanded .section-head { margin: 0; padding: 8px 14px; border: 0; }
+#fishing.is-expanded h2 { margin: 0; font-size: 18px; }
+#fishing.is-expanded :is(.section-label,.island-guide,.fishing-note,.fishing-actions a) { display: none; }
+#fishing.is-expanded .fishing-workbench { display: flex; flex: 1; min-height: 0; }
+#fishing.is-expanded #fishing-stage { flex: 1; min-height: 0; }

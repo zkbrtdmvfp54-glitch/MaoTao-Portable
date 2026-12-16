@@ -794,14 +794,6 @@
   .release-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .release-current h3 { margin: 15px 0 6px; font-size: clamp(21px, 2.3vw, 28px); letter-spacing: -.03em; line-height: 1.25; }
   .release-date { color: var(--ink-muted); font-size: 11px; }
-  .island-views { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-bottom: 1px solid var(--frame-line); }
-  .island-views figure { margin: 0; padding: 12px 6% 20px; text-align: center; }
-  .island-views img { display: block; width: 100%; height: auto; max-width: 265px; margin: auto; }
-  .island-views figcaption { font-size: 13px; font-weight: 700; letter-spacing: .13em; color: var(--ink-soft); }
-  @media (max-width: 620px) {
-    .island-views { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .island-views figure { padding: 6px 2% 14px; }
-  }
   .release-list { padding: 2px 0 0; margin: 0; list-style: none; }
   .release-list li { position: relative; padding: 0 0 13px 19px; color: var(--ink-soft); font-size: 13px; line-height: 1.65; }
   .release-list li:last-child { padding-bottom: 0; }
@@ -922,6 +914,7 @@
 <link rel="stylesheet" href="./editorial.css?v=gallery1">
 <link rel="stylesheet" href="./collection.css?v=avatar-1">
 <link rel="stylesheet" href="./demo/auth.css?v=219a">
+<link rel="stylesheet" href="./demo/island.css?v=223">
 <style>
   .studio-share-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 0}
   .studio-share-row #studio-note{margin:0;flex:1 1 140px}
@@ -943,7 +936,7 @@
     </a>
     </div>
     <div class="nav-links">
-      <a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="./demo/creator.html">小猫 DIY</a><a href="./demo/creator.html#keyboard">键盘 DIY</a><a href="#features">桌面实测</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="#donate">赞赏作者</a>
+      <a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="./demo/creator.html">小猫 DIY</a><a href="./demo/creator.html#keyboard">键盘 DIY</a><a href="#fishing">钓鱼岛</a><a href="#features">桌面实测</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="#donate">赞赏作者</a>
     </div>
     <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a><span data-auth-slot></span></div>
   </nav>
@@ -1120,6 +1113,40 @@
     <div class="pair-grid"></div>
   </section>
 
+  <section class="section reveal" id="fishing" aria-labelledby="fishing-title">
+    <div class="section-head">
+      <div><span class="section-label" id="fishing-label">四季钓鱼岛 · 3D 试玩</span><h2 id="fishing-title">带小猫去钓鱼</h2></div>
+      <div class="fishing-actions">
+        <a class="bench-link" href="#preview">回首屏换小猫 ↑</a>
+        <button type="button" id="fishing-enlarge" aria-expanded="false" aria-controls="fishing-stage">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 4H4v4m8-4h4v4M4 12v4h4m4 0h4v-4"/></svg><span>放大试玩</span>
+        </button>
+      </div>
+    </div>
+    <div class="fishing-workbench">
+      <div id="fishing-stage">
+        <iframe id="fishing-player" title="四季钓鱼岛，点击金色鱼群抛竿，左右拖动旋转视角" data-src="./demo/fishing/index.html?v=223" referrerpolicy="no-referrer"></iframe>
+        <div id="fishing-busy" role="status"><span>正在布置钓鱼岛…</span><button hidden type="button">重新加载</button></div>
+      </div>
+      <aside class="island-guide" aria-label="钓鱼岛试玩设置">
+        <h3>选择钓点</h3>
+        <div class="island-views" role="group" aria-label="四季钓鱼岛">
+          <button type="button" aria-pressed="true" data-island="spring"><img src="./assets/fishing/spring.png" alt="" width="520" height="442" loading="lazy" decoding="async"><span>春野</span></button>
+          <button type="button" aria-pressed="false" data-island="summer"><img src="./assets/fishing/summer.png" alt="" width="520" height="442" loading="lazy" decoding="async"><span>夏夜</span></button>
+          <button type="button" aria-pressed="false" data-island="autumn"><img src="./assets/fishing/autumn.png" alt="" width="520" height="442" loading="lazy" decoding="async"><span>秋林</span></button>
+          <button type="button" aria-pressed="false" data-island="winter"><img src="./assets/fishing/winter.png" alt="" width="520" height="442" loading="lazy" decoding="async"><span>冰湖</span></button>
+        </div>
+        <button id="island-gear" type="button"><span>试用鱼竿</span><strong>春芽竹竿</strong><span aria-hidden="true">↗</span></button>
+        <div class="fishing-instructions">
+          <h3>第一竿怎么玩</h3>
+          <p>点金色鱼群，让小猫自动收竿。切到手动，等浮漂进入金区按「抛竿」。</p>
+          <p>按住向右，松开向左，也能直接拖动绿区跟鱼。左右拖动小岛或鱼缸可旋转，双击回正。</p>
+        </div>
+      </aside>
+    </div>
+    <p class="fishing-note">四款鱼竿均可免费试用。网页与桌宠存档分开，试玩收获保存在本浏览器。</p>
+  </section>
+
   <section class="section reveal" id="features">
     <div class="section-head">
       <div><span class="section-label">桌面实验室</span><h2>给桌面加点手感</h2></div>
@@ -1259,7 +1286,7 @@
     <div><span class="section-label">使用指南</span><h2 id="guide-title">从第一次敲键开始</h2>
       <a class="bench-link" href="#download">选择下载版本 ↑</a></div>
     <div class="questions">
-      <details open><summary>如何试用小猫和键盘？</summary><p>在<a href="#preview">首页舞台</a>选择花色，敲键盘或点屏幕上的键帽。想一起换键盘，可以在<a href="#collection">广场精选</a>点「试用搭配」。点「还原」回到银虎斑。</p></details>
+      <details open><summary>如何试用小猫和键盘？</summary><p>在<a href="#preview">首页舞台</a>选择花色，敲键盘或点屏幕上的键帽。想一起换键盘，可以在<a href="#collection">广场精选</a><a href="#fishing">钓鱼岛</a>点「试用搭配」。点「还原」回到银虎斑。</p></details>
       <details><summary>怎么给猫画花纹、给键帽上色？</summary><p>进入<a href="./demo/creator.html">小猫 DIY</a>，在<a href="./demo/creator.html#paint">手绘画板</a>上按 UV 参考线画头部、身体、尾巴和前腿，也能在模型上直接画。切到<a href="./demo/creator.html#keyboard">键盘 DIY</a>，可以改配列、键帽和灯效。点「应用到首屏」试敲，或在「文件」里导出方案。</p></details>
       <details><summary>作品保存在哪里？怎样分享？</summary><p>创作台的草稿和收藏留在本机，换设备前可以导出方案文件。点击「发布」并确认后，选中的小猫或键盘会上传到对应广场。作品会展示昵称、固定公开编号、点赞量和下载量。两个广场共用同一个编号，登录账号仅自己可见。其他人可以查看、下载和改编。登录后下载的公开作品会同步到同账号支持此功能的桌面端，保留本机文件。已有方案文件时，点账户里的「发布小猫」或「发布键盘」，再选「导入方案」。在「我的发布」里可以查看每件作品的获赞和下载，或将作品下架。</p></details>
       <details><summary>如何注册、修改资料或密码？</summary><p>点右上角「登录」，选择「免费注册」，用自选账号和密码即可。官网和桌面端共用账号。登录后可以改昵称、头像颜色、个人简介和密码。只有昵称和头像会随作品公开。账号名固定，暂不支持找回密码，请妥善保存。</p></details>
@@ -1287,12 +1314,6 @@
         <li>水族馆新增三套布景，可以投喂、选主展鱼。珍藏和在展的鱼会保留，鱼篓满时自动暂停钓鱼。</li>
         <li>修复部分小屏幕和高缩放环境下，小猫、键盘与快捷菜单底部显示不全的问题。</li>
       </ul>
-    </div>
-    <div class="island-views" role="group" aria-label="四季钓鱼岛实机画面">
-      <figure><img src="./assets/fishing/spring.png" width="520" height="442" loading="lazy" decoding="async" alt="橘猫在山脚下的露营湖畔钓鱼"><figcaption>春野</figcaption></figure>
-      <figure><img src="./assets/fishing/summer.png" width="520" height="442" loading="lazy" decoding="async" alt="黑猫在弯月和灯塔下垂钓"><figcaption>夏夜</figcaption></figure>
-      <figure><img src="./assets/fishing/autumn.png" width="520" height="442" loading="lazy" decoding="async" alt="戴耳机的银虎斑在枫林小屋旁钓鱼"><figcaption>秋林</figcaption></figure>
-      <figure><img src="./assets/fishing/winter.png" width="520" height="442" loading="lazy" decoding="async" alt="布偶猫在冰屋旁和企鹅一起垂钓"><figcaption>冰湖</figcaption></figure>
     </div>
     <details id="release-archive" hidden><summary class="history-title">往期更新</summary><div class="release-history" id="release-history"></div></details>
   </section>
@@ -1326,13 +1347,15 @@
 <script src="./demo/soft-brush.js?v=uv1"></script>
 <script src="./demo/uv-board.js?v=uv1"></script>
 <script src="./demo/collection.js"></script>
-<script src="./demo/7paws.js?v=2121"></script>
+<script src="./demo/7paws.js?v=2123"></script>
 <script src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js';
 import { DeskAudio } from './demo/desk-audio.js';
 import { mountStudio } from './demo/studio-workbench.js?v=219a';
 import { mountCollection } from './demo/collection-ui.js?v=219a';
+import { mountIsland } from './demo/island.js?v=223';
+import { readWallet, saveWallet, watchWallet } from './demo/web-wallet.js';
 import { mountSandbox } from './demo/desktop-sandbox.js';
 
 const COATS = [
@@ -1382,7 +1405,7 @@ let focusSec = 25 * 60;
 let focusTimer = null;
 let focusLeft = 25 * 60 * 1000;
 let focusDeadline = 0;
-let stagePaintApplied = false;
+let stagePaintApplied = false, islandArtwork = null;
 let night = false;
 try { night = localStorage.getItem('maotao-web-light') === 'night'; } catch {}
 function applySiteLight() {
@@ -1507,58 +1530,58 @@ const WEB_WARDROBE = {
     { id: 'headphones', name: '经典头戴', price: 0 },
     { id: 'xmas', name: '圣诞帽', price: 0 },
     { id: 'birthday', name: '生日派对帽', price: 0 },
-    { id: 'sprout', name: '小嫩芽', price: 10 },
-    { id: 'flower', name: '小雏菊', price: 10 },
-    { id: 'beret', name: '画家贝雷帽', price: 15 },
-    { id: 'star', name: '伴星发卡', price: 15 },
-    { id: 'fish', name: '嘴叼鱼干', price: 15 },
-    { id: 'retro', name: '复古细梁', price: 15 },
-    { id: 'glasses', name: '金丝眼镜', price: 15 },
-    { id: 'shades', name: '酷盖墨镜', price: 20 },
-    { id: 'wizard', name: '巫师尖帽', price: 20 },
-    { id: 'dizzy', name: '眩晕星星', price: 20 },
-    { id: 'halo', name: '天使光环', price: 25 },
-    { id: 'shark', name: '小鲨鱼头套', price: 20 },
-    { id: 'bunny', name: '兔兔头套', price: 20 },
-    { id: 'bear', name: '小熊头套', price: 20 },
-    { id: 'egg', name: '荷包蛋头套', price: 20 },
-    { id: 'panda', name: '熊猫头套', price: 20 },
-    { id: 'chick', name: '小鸡头套', price: 20 },
-    { id: 'frog', name: '青蛙头套', price: 20 },
-    { id: 'puppy', name: '小狗头套', price: 20 },
-    { id: 'saltedfish', name: '咸鱼头套', price: 20 },
-    { id: 'crystalcrown', name: '雪花水晶冠', price: 25 },
-    { id: 'hollybow', name: '冬青蝴蝶结', price: 15 },
-    { id: 'heartarrow', name: '爱心箭穿头', price: 20 },
-    { id: 'rose', name: '嘴叼玫瑰', price: 15 },
-    { id: 'xmas_star', name: '圣诞星帽子', price: 35 }
+    { id: 'sprout', name: '小嫩芽', price: 80 },
+    { id: 'flower', name: '小雏菊', price: 120 },
+    { id: 'beret', name: '画家贝雷帽', price: 320 },
+    { id: 'star', name: '伴星发卡', price: 220 },
+    { id: 'fish', name: '嘴叼鱼干', price: 220 },
+    { id: 'retro', name: '复古细梁', price: 320 },
+    { id: 'glasses', name: '金丝眼镜', price: 220 },
+    { id: 'shades', name: '酷盖墨镜', price: 460 },
+    { id: 'wizard', name: '巫师尖帽', price: 980 },
+    { id: 'dizzy', name: '眩晕星星', price: 980 },
+    { id: 'halo', name: '天使光环', price: 1480 },
+    { id: 'shark', name: '小鲨鱼头套', price: 680 },
+    { id: 'bunny', name: '兔兔头套', price: 680 },
+    { id: 'bear', name: '小熊头套', price: 680 },
+    { id: 'egg', name: '荷包蛋头套', price: 460 },
+    { id: 'panda', name: '熊猫头套', price: 680 },
+    { id: 'chick', name: '小鸡头套', price: 680 },
+    { id: 'frog', name: '青蛙头套', price: 680 },
+    { id: 'puppy', name: '小狗头套', price: 680 },
+    { id: 'saltedfish', name: '咸鱼头套', price: 680 },
+    { id: 'crystalcrown', name: '雪花水晶冠', price: 1980 },
+    { id: 'hollybow', name: '冬青蝴蝶结', price: 320 },
+    { id: 'heartarrow', name: '爱心箭穿头', price: 460 },
+    { id: 'rose', name: '嘴叼玫瑰', price: 320 },
+    { id: 'xmas_star', name: '圣诞星帽子', price: 2680 }
   ],
   neck: [
     { id: 'none', name: '不戴', price: 0 },
     { id: 'bell', name: '铃铛项圈', price: 0 },
-    { id: 'bowtie', name: '小领结', price: 15 },
-    { id: 'bib', name: '小鱼围兜', price: 15 },
-    { id: 'lace', name: '蕾丝领', price: 15 },
-    { id: 'pearl', name: '珍珠项链', price: 15 },
-    { id: 'scarf', name: '暖冬围巾', price: 20 },
-    { id: 'tie', name: '程序员领带', price: 25 },
-    { id: 'omamori', name: '招财御守', price: 15 },
-    { id: 'workbadge', name: '摸鱼工牌', price: 15 },
-    { id: 'camera', name: '复古相机', price: 20 },
-    { id: 'magiccape', name: '魔法披风', price: 25 },
+    { id: 'bowtie', name: '小领结', price: 120 },
+    { id: 'bib', name: '小鱼围兜', price: 180 },
+    { id: 'lace', name: '蕾丝领', price: 320 },
+    { id: 'pearl', name: '珍珠项链', price: 320 },
+    { id: 'scarf', name: '暖冬围巾', price: 480 },
+    { id: 'tie', name: '程序员领带', price: 480 },
+    { id: 'omamori', name: '招财御守', price: 320 },
+    { id: 'workbadge', name: '摸鱼工牌', price: 180 },
+    { id: 'camera', name: '复古相机', price: 680 },
+    { id: 'magiccape', name: '魔法披风', price: 1280 },
     { id: 'xmascape', name: '圣诞斗篷', price: 0 },
-    { id: 'butterflywings', name: '琉璃蝶翼', price: 25 },
-    { id: 'snowwings', name: '冰晶雪翼', price: 25 },
-    { id: 'angelwings', name: '天使羽翼', price: 25 }
+    { id: 'butterflywings', name: '琉璃蝶翼', price: 1680 },
+    { id: 'snowwings', name: '冰晶雪翼', price: 1980 },
+    { id: 'angelwings', name: '天使羽翼', price: 1680 }
   ],
   desk: [
     { id: 'cream', name: '奶油复古', price: 0 },
     { id: 'matcha', name: '抹茶拿铁', price: 0 },
-    { id: 'paw', name: '萌爪粉白', price: 15 },
-    { id: 'strawberry', name: '草莓甜心', price: 15 },
-    { id: 'sakura', name: '樱花奶白', price: 15 },
-    { id: 'obsidian', name: '极夜暗黑', price: 15 },
-    { id: 'ocean', name: '海盐小鱼', price: 20 },
+    { id: 'paw', name: '萌爪粉白', price: 680 },
+    { id: 'strawberry', name: '草莓甜心', price: 980 },
+    { id: 'sakura', name: '樱花奶白', price: 1280 },
+    { id: 'obsidian', name: '极夜暗黑', price: 1280 },
+    { id: 'ocean', name: '海盐小鱼', price: 1980 },
     { id: 'neon', name: '霓虹键盘', price: 0 }
   ]
 };
@@ -1597,15 +1620,9 @@ window.addEventListener('pagehide', () => {
     }));
   } catch {}
 });
-const W_STORE_KEY = 'maotao.web.wardrobe.v1';
-const wState = (() => {
-  try {
-    const p = JSON.parse(localStorage.getItem(W_STORE_KEY));
-    if (p && typeof p.fish === 'number' && Array.isArray(p.unlocked)) return p;
-  } catch {}
-  return { fish: 30, unlocked: ['head:none', 'head:crown', 'head:headphones', 'neck:none', 'neck:bell', 'desk:cream', 'desk:matcha'], keyProg: 0, petProg: 0 };
-})();
-function saveW() { try { localStorage.setItem(W_STORE_KEY, JSON.stringify(wState)); } catch {} }
+const wState = readWallet();
+watchWallet(s => { Object.assign(wState, s); renderWebWardrobe(); });
+function saveW() { saveWallet(wState); }
 function earnWeb(kind) {
   if (kind === 'key') {
     wState.keyProg = (wState.keyProg || 0) + 1;
@@ -1798,6 +1815,7 @@ function switchCoat(id, scrollTop = false, restore = false) {
     catApi?.setLivePaintCanvas('head', null);
     catApi?.setLivePaintCanvas('body', null);
     stagePaintApplied = false;
+    islandArtwork = null;
   }
   currentCoat = id;
   const info = COATS.find(c => c.id === id) || COATS[0];
@@ -2114,6 +2132,7 @@ function tickFocus() {
   if (focusLeft === 0) {
     stopFocus();
     earnWeb('focus');
+    island.focusReward();
   }
   updateFocusUI();
 }
@@ -2618,6 +2637,7 @@ const studio = mountStudio({
     catApi?.setWebBlush(appearance.blush);
     for (const [slot, canvas] of Object.entries(layers)) catApi?.setLivePaintCanvas(slot, canvas);
     stagePaintApplied = true;
+    islandArtwork = { ...appearance, paint: { ...layers } };
     renderWebWardrobe();
     stageViewport.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
     showToast('手绘小猫已同步');
@@ -2648,7 +2668,16 @@ createdLook=window.MaoDesign.bind(catApi,()=>{resetStageDesign();switchCoat('sil
 });
 gallery.ready(createdLook);
 const sandbox = mountSandbox();
+const island = mountIsland(() => ({
+  coat: currentCoat || 'silvertabby',
+  customCat: { ...webCustomCat },
+  ...islandArtwork,
+  accessory: currentAccessory, accessoryColor: currentAccessoryColor,
+  neckAccessory: currentNeckAccessory, neckColor: currentNeckColor,
+  design: createdLook?.active && !createdLook.boardOnly ? createdLook.data : null
+}));
 const scenes = new Map([
+  [document.getElementById('fishing-stage'), island.setVisible],
   [stageViewport, visible => catApi?.setPreviewPaused(!visible)],
   [document.getElementById('studio-view'), studio.setVisible],
   [document.getElementById('sandbox-screen'), sandbox.setVisible]
