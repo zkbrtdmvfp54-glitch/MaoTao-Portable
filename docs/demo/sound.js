@@ -38,6 +38,7 @@
 
   configure(prefs) {
     this.enabled = prefs.sound;
+    if (!this.enabled) this.stopHandover();
     this.keyEnabled = prefs.keySound;
     this.volume = prefs.volume;
     if (this.output) this.output.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.012);
@@ -221,6 +222,10 @@
   }
 
   /** 换花色接班时的“老吴老吴老吴”双猫对峙原声音效（带 Web Audio 兜底） */
+  stopHandover() {
+    this.handoverAudio?.pause();
+  }
+
   playHandoverArgue(role = 'incoming') {
     if (!this.enabled) return;
     if (this.handoverAudio) {
@@ -230,7 +235,9 @@
         this.handoverAudio.currentTime = 0;
         this.handoverAudio.volume = Math.max(0, Math.min(1, this.volume));
         const p = this.handoverAudio.play();
-        if (p && typeof p.catch === 'function') p.catch(() => this._playHandoverSynth(role));
+        if (p && typeof p.catch === 'function') p.catch(error => {
+          if (error.name !== 'AbortError') this._playHandoverSynth(role);
+        });
         return;
       } catch {}
     }

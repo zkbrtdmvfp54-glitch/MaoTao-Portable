@@ -44,7 +44,6 @@
   .pair-grid{grid-template-columns:repeat(5,max(170px,22%));overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding-bottom:14px}
   .pair-grid article{scroll-snap-align:start}
   #guide{grid-template-columns:1fr;gap:8px}
-  .nav .nav-links a[href="#features"]{display:none}
 }
 @media(max-width:880px){.nav .nav-links a[href="#guide"]{display:none}}
 @media(max-width:749px){

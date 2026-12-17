@@ -11,11 +11,11 @@ function appearance(p) {
   };
 }
 
-export function sceneCat(host,prefs,renderDiorama,activeDiorama) {
+export function sceneCat(host,prefs,renderDiorama,activeDiorama,counterMode) {
   window.CatHoodsConfig={head:true};
   let look=appearance(prefs);
   const api=window.createCat(host,{
-    ...look, previewOnly:true, manualPreviewView:true, showDeskInPreview:false,
+    ...look, counterMode, previewOnly:true, manualPreviewView:true, showDeskInPreview:false,
     showKeyboard:false, showMouse:false, showMug:false, gamepadMode:'off', renderDiorama, activeDiorama
   });
   if(!api)return null;
@@ -48,11 +48,14 @@ export function sceneCat(host,prefs,renderDiorama,activeDiorama) {
   const {cat}=api.getWokContext();
   // The native animation code calculates its reach and fur in its own scene.
   // Mount just the live cat at render time, then restore that coordinate system.
-  function draw(body,renderer,world,camera) {
+  function withCat(body,visit) {
     const home=cat.parent;
     body.add(cat);
-    try {renderer.render(world,camera);}
+    try {return visit();}
     finally {home.add(cat);cat.updateMatrixWorld(true);}
   }
-  return {api,setCat,draw};
+  function draw(body,renderer,world,camera) {
+    withCat(body,()=>renderer.render(world,camera));
+  }
+  return {api,setCat,draw,withCat};
 }

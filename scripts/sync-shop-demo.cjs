@@ -12,7 +12,9 @@ function put(name,relative) {
   const file=path.join(out,name);
   const bytes=fs.readFileSync(path.join(src,relative));
   const output=name.endsWith('.webp')?bytes:Buffer.from(bytes.toString('utf8')
-    .replace(/\r\n/g,'\n').replaceAll('../fishing/shapes.js','../fishing/fishing/shapes.js'));
+    .replace(/\r\n/g,'\n').replaceAll('../fishing/shapes.js','../fishing/fishing/shapes.js')
+    .replaceAll("'../scene-cat.js'","'../scene-cat.js?v=226'")
+    .replaceAll("'./bistro.js'","'./bistro.js?v=226'"));
   if(check){
     const present=fs.readFileSync(file);
     if(!output.equals(present)&&(!name.endsWith('.webp')?output.toString()!==present.toString().replace(/\r\n/g,'\n'):true))

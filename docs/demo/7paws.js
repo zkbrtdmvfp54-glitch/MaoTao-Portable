@@ -398,7 +398,7 @@ function buildLayout(id, totalUnits, totalRows, specs) {
 buildLayout('65', 15, 5, specsFromRows(ROWS));
 buildLayout('104', 22.7, 6.25, KEYS_104);
 let activeLayout = LAYOUTS['65'];
-let framedLayout;
+let framedLayout, stageZoom = 1;
 let board = activeLayout.group;
 let keys = activeLayout.keys;
 let MOUSE_AT = activeLayout.mouseAt.clone();
@@ -805,6 +805,7 @@ const mouseSkins = {};
 let currentMouseStyle = options.mouseStyle || 'classic';
 function setMouseStyle(id) {
   currentMouseStyle = mouseSkins[id] ? id : 'classic';
+  stageEl.dataset.mouseStyle = currentMouseStyle;
   const isClassic = currentMouseStyle === 'classic';
   classicMouseParts.forEach(p => { p.visible = isClassic; });
   for (const [k, grp] of Object.entries(mouseSkins)) grp.visible = k === currentMouseStyle;
@@ -825,6 +826,10 @@ let currentKeyboardStyle = 'cream';
 let customKeyboardColors = options.keyboardCustom || null;
 let keyboardNeon = Boolean(options.keyboardNeon);
 const neonColor = new THREE.Color(), neonWhite = new THREE.Color('#ffffff');
+const studioRainbow = fullBleed && webLights
+  ? ['#ff8599','#ffac77','#ffda79','#9ede91','#61d7ca','#71c5f8','#9d9afb','#d48fea','#f389be'].map(hex => new THREE.Color(hex))
+  : null;
+const keyHsl = {};
 let showMugPref = options.showMug !== false;
 let mugChoice = options.mugStyle || 'auto', mugColor = options.mugColor || 'auto';
 let mugThemeColor = '#9ac3e0';
@@ -4495,6 +4500,13 @@ if (webLights) {
     else if (node.material) pigments.add(node.material);
   });
   pigments.forEach(preserveCatPalette);
+  // The full-bleed toy desk uses the same display-space pigments as the cat.
+  // Do not tone-map the bright keys or the red ceramic back towards gray.
+  if (fullBleed) {
+    for (const layout of Object.values(LAYOUTS)) preserveObjectPalette(layout.group);
+    preserveObjectPalette(mouseGroup);
+    preserveObjectPalette(coffeeMug);
+  }
 }
 let TAIL_K = 1;
 const buildTail = k => {
@@ -4790,6 +4802,11 @@ const brushCoat=makeBrushCoat();
 
 // Asleep, the tail wraps tightly around the front of the curled-up body; when scruff-lifted, it hangs down like a soft pendulum.
 const TAIL_UP = tailCurve.points.map(q => q.clone());
+// Keep the tip within reach above the coffee grinder, even on long-haired cats.
+const counterTail = options.counterMode === 'coffee' ? [
+  V(.28,.36,-.72), V(.93,.65,-.62), V(1.47,1.42,-.5),
+  V(1.46,2.23,-.37), V(1.24,2.49,-.28), V(1.01,2.36,-.25)
+] : TAIL_UP;
 // In the solo turntable the plume comes around the paws. The keyboard
 // pose keeps the tip up and clear of the keys, even while typing.
 // Fine strokes must survive between the 14 vertices around each tube.
@@ -4842,13 +4859,13 @@ let tailWag = 0;
 let tailHang = 0;
 const poseTail = (k, wag = 0, hang = 0) => {
   const wrapped = ['ribbon','floss','frost'].includes(currentCoat.finish);
-  const resting = (previewOnly && !options.showDeskInPreview || wrapped && !showKeyboard) && coatFlags(currentCoat).longHair;
+  const resting = !options.counterMode && (previewOnly && !options.showDeskInPreview || wrapped && !showKeyboard) && coatFlags(currentCoat).longHair;
   if (resting === tailResting && Math.abs(k - tailDown) < 0.002 && Math.abs(wag - tailWag) < 0.002 && Math.abs(hang - tailHang) < 0.002) return;
   tailResting = resting;
   tailDown = k; tailWag = wag; tailHang = hang;
   const e = k * k * (3 - 2 * k), h = hang * hang * (3 - 2 * hang), n = tailCurve.points.length;
   tailCurve.points.forEach((q, i) => {
-    q.lerpVectors(resting ? TAIL_REST[i] : TAIL_UP[i], TAIL_DOWN[i], e);
+    q.lerpVectors(resting ? TAIL_REST[i] : counterTail[i], TAIL_DOWN[i], e);
     if (h > 0.001) q.lerp(TAIL_HANG[i], h);
     const tip = Math.max(0, (i - (n - 4)) / 3);
     q.x += wag * (resting ? .08 : .24) * tip * tip;
@@ -5406,6 +5423,11 @@ function land(p, t) {
   const k = p.pending; p.pending = null; if (!k) return;
   k.struckAt = t; k.glow = 1; k.down = S.down.has(k.code); if (showKeyLabels) addChip(k); if (!k.down) { const c = S.chips[S.chips.length - 1]; if (c) setTimeout(() => c.gone = performance.now(), 160); }
 }
+// Shops share the desktop typing tempo, but their tools own the paw targets.
+function noteTyping(t) {
+  S.lastKey = t;
+  S.rate = Math.min(12, S.rate + 1);
+}
 function strike(side, x, z, t, key) {
   if (!showKeyboard) return;
   const p = paws[side]; if (!p.landed) land(p, t);
@@ -5429,7 +5451,7 @@ function strike(side, x, z, t, key) {
     }
   }
   p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
-  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
+  noteTyping(t); lastStrikeAt = t; S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
 }
 function keyDown(code, t = performance.now()) {
   if (!showKeyboard || S.down.has(code)) return; wake(t);
@@ -6188,6 +6210,7 @@ function emitHandoverEvent(name) {
 
 function cancelHandover(applyFinal = true) {
   if (!handover.active) return;
+  emitHandoverEvent('stop');
   const targetId = handover.toId;
   handover.incoming?.dispose();
   handover.outgoing?.dispose();
@@ -6494,10 +6517,11 @@ function frame() {
   const angerTarget = !asleep && t < S.angerUntil ? 1 : typing && !asleep ? smooth(3.4, 6.5, S.rate) : 0;
   S.anger += (angerTarget - S.anger) * ease(angerTarget > S.anger ? 9 : 4);
   const angry = !asleep && S.anger > 0.16;
+  if (angry && options.counterMode) S.happyUntil = 0;
   const angerBeat = angry ? Math.pow(Math.max(0, Math.sin(t / 76)), 4) : 0;
   if (angerMark && angerMark.classList.contains('visible') !== angry) angerMark.classList.toggle('visible', angry);
   angryBrows.forEach(st => { st.mesh.visible = false; });
-  const mood = asleep ? 'sleeping' : angry ? 'angry' : typing ? 'typing' : 'calm';
+  const mood = asleep ? 'sleeping' : angry ? 'angry' : options.counterMode && t < S.happyUntil ? 'petting' : typing ? 'typing' : 'calm';
   if (stageEl.dataset.mood !== mood) stageEl.dataset.mood = mood;
   const tailHit = angerBeat > 0.88 ? 'true' : 'false';
   if (stageEl.dataset.tailHit !== tailHit) stageEl.dataset.tailHit = tailHit;
@@ -6517,7 +6541,8 @@ function frame() {
       const fit = compact ? Math.min(.755, 1.72 * w / h) : Math.min(1.13, .76 * w / h);
       const wide = activeLayout === LAYOUTS['104'];
       const shift = wide ? -DESK_DIR * (compact ? .117 : .046) * w : 0;
-      camera.zoom = fit * (wide ? .72 : 1);
+      stageZoom = fit * (wide ? .72 : 1);
+      camera.zoom = stageZoom;
       camera.setViewOffset(w, h, (compact ? 0 : -w * .212) + shift, compact ? -h * .159 : -h * .015, w, h);
     } else if (previewOnly && !showDeskInPreview && !manualPreviewView) {
       camera.zoom = Math.min(.71, camera.aspect * .75);
@@ -6539,6 +6564,14 @@ function frame() {
     camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z);
   }
   if (fullBleed) {
+    // Allow both tails to fit while the two cats face each other. Restore the
+    // normal keyboard framing during the incoming cat's final step.
+    const paired = handover.active && handover.stage !== 'settle';
+    const zoom = stageZoom * (paired ? .84 : 1);
+    if (camera.zoom !== zoom) {
+      camera.zoom = Math.abs(zoom - camera.zoom) < .0005 ? zoom : mix(camera.zoom, zoom, ease(6));
+      camera.updateProjectionMatrix();
+    }
     stageView.x += (stageView.tx - stageView.x) * ease(7);
     stageView.y += (stageView.ty - stageView.y) * ease(7);
     camera.position.x += stageView.x;
@@ -6549,6 +6582,7 @@ function frame() {
   // keys & aurora pearlescent 4-mode RGB (wave / ripple / breathe / cyber) + 3D surface rings & starlights
   const jolt = 0.03 * Math.exp(-(t - S.jolt) / 55); board.position.y = -jolt;
   if (activeLayout?.neonStrip) activeLayout.neonStrip.visible = Boolean(keyboardNeon);
+  const rainbow = studioRainbow && keyboardNeon && keyboardRgbMode === 'wave';
   if (keyboardNeon && activeLayout?.plate) {
     const auroraHue = ((t * 0.00012) % 1 + 1) % 1;
     // Soft pearlescent milky-lavender aurora body + soft pastel outline (replacing harsh black rim)
@@ -6558,7 +6592,12 @@ function frame() {
     if (activeLayout.baseRim) {
       activeLayout.baseRim.material.color.setHSL((auroraHue + 0.72) % 1, 0.45, 0.80);
     }
-    if (keyboardRgbMode === 'cyber') {
+    if (rainbow) {
+      activeLayout.base.material.color.set('#f7f4fc');
+      activeLayout.baseRim.material.color.set('#afa5ce');
+      activeLayout.plate.material.color.set('#f4f0fb');
+      activeLayout.neonStrip?.material.color.set('#dfccfa');
+    } else if (keyboardRgbMode === 'cyber') {
       const cy = 0.5 + 0.5 * Math.sin(t * 0.0028);
       activeLayout.plate.material.color.setHSL(0.54 + cy * 0.32, 0.72, 0.78);
       activeLayout.neonStrip?.material.color.setHSL(0.84 - cy * 0.30, 0.82, 0.82);
@@ -6663,6 +6702,12 @@ function frame() {
         const shift = 0.5 + 0.5 * Math.sin(t * 0.0028 + ratio * 3.14);
         neonColor.setHSL(mix(0.48, 0.92, shift), 0.82, 0.82);
         topBlend = k.down ? 0.96 : 0.84 + k.glow * 0.12;
+      } else if (rainbow) {
+        const n = studioRainbow.length;
+        const u = (k.ox * .30 + (k.z - KB.z0) * .16 + .48 + (reduceMotion ? 0 : t * .000049)) * n;
+        const i = Math.floor(u), a = ((i % n) + n) % n;
+        neonColor.copy(studioRainbow[a]).lerp(studioRainbow[(a + 1) % n], u - i);
+        topBlend = k.down ? .98 : .94;
       } else {
         // Frosted macaron aurora rainbow wave (mint → aqua → sky → lavender → pink → peach)
         const hue = (((t * 0.00016) + (k.ox || 0) * 0.18 + (k.z || 0) * 0.11) % 1 + 1) % 1;
@@ -6671,9 +6716,11 @@ function frame() {
       const hitBoost = k.down ? 0.45 : k.glow * 0.30;
       if (hitBoost > 0.01) neonColor.lerp(neonWhite, hitBoost);
       k.mesh.material.color.copy(k.base).lerp(neonColor, topBlend);
-      if (k.skirt) {
-        const hsl = {}; neonColor.getHSL(hsl);
-        k.skirt.material.color.setHSL(hsl.h, 0.58, clamp(skirtL + (k.down ? 0.05 : 0), 0.78, 0.95));
+      if (k.skirt && rainbow) {
+        k.skirt.material.color.copy(neonColor).multiplyScalar(k.down ? .93 : .80);
+      } else if (k.skirt) {
+        neonColor.getHSL(keyHsl);
+        k.skirt.material.color.setHSL(keyHsl.h, 0.58, clamp(skirtL + (k.down ? 0.05 : 0), 0.78, 0.95));
       }
       if (k.legend) k.legend.material.color.copy(neonColor).lerp(neonWhite, 0.72);
     } else if (k.down || k.glow > 0.01) {
@@ -7902,7 +7949,7 @@ return {
     if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
   },
   getWokContext() {
-    return { THREE, scene, camera, cat, paws, head, torso, S, wokTargets, wake, bodySection, bodyProfile: builtNeck };
+    return { THREE, scene, camera, cat, paws, head, torso, tail, S, wokTargets, wake, noteTyping, bodySection, bodyProfile: builtNeck };
   },
   slowBlink() {
     const t = performance.now();
@@ -8227,6 +8274,7 @@ return {
   setPreviewPaused(paused) {
     previewPaused = Boolean(paused);
     if (previewPaused) {
+      cancelHandover(true);
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
     } else if (!dead && !raf) {
       S.last = performance.now();

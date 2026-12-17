@@ -34,7 +34,7 @@ export function mountCollection({COATS,switchCoat,stageViewport,catApi,showToast
     const b=element('button');
     b.dataset.coat=id;b.title=name;b.disabled=!catApi;
     b.append(cover(id,true),element('span',name.replace('（毛桃）','')));
-    b.onclick=()=>switchCoat(id);
+    b.onclick=()=>switchCoat(id,{handover:true});
     rail.append(b);
   }
   const arrows=[...document.querySelectorAll('.coat-picker [data-shift]')];
@@ -60,7 +60,7 @@ export function mountCollection({COATS,switchCoat,stageViewport,catApi,showToast
     state.hidden=false;
   }
   $('#try-edit').onclick=()=>{if(selection)edit(selection)};
-  $('#try-clear').onclick=()=>switchCoat('silvertabby',false,true);
+  $('#try-clear').onclick=()=>switchCoat('silvertabby',{restore:true});
   for(const item of picks){
     const box=element('article'),button=element('button'),art=element('span'),row=element('div');
     box.style.setProperty('--pair-bg',item.bg);

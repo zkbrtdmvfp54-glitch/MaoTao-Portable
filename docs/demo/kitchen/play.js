@@ -1,4 +1,4 @@
-import { kitchenStage } from './stage.js';
+import { kitchenStage } from './stage.js?v=226';
 import { Round } from './round.js';
 import { album, drawRecipe } from './catalog.js';
 import { turntable } from './product.js';
@@ -12,7 +12,12 @@ const key='maotao.shop.demo.'+mode;
 const stageRoot=$('stage'),book=$('book'),go=$('action'),sound=shopSound(false);
 const items=Object.create(null);
 let recipes,round,stage,collection,active=true,drag,servedAt=0,last,feedbackTimer,ready=false,shown='';
-const look=()=>host?.look()||{coat:'silvertabby'};
+// Resident shop cats keep their own outfits. The fishing island still
+// follows the home cat, including uncommitted brush work.
+const resident=coffee
+  ? {coat:'siamese',accessory:'chefhat',neckAccessory:'pearl'}
+  : {coat:'black',accessory:'carrothood'};
+const look=()=>resident;
 document.body.classList.toggle('coffee',coffee);
 $('label').textContent=coffee?'饮品图鉴':'夜市图鉴';
 document.title=coffee?'猫爪咖啡':'猫猫小炒';
@@ -62,7 +67,7 @@ function render(){
   go.disabled=round.finishing;
   go.textContent=step;
   $('amount').textContent=round.done?'★'.repeat(round.stars):pct+'%';
-  $('tip').textContent=round.done?'点图鉴，旋转查看已收集的成品':round.timing?'敲键盘继续，或在金色区点按'+step:'敲键盘或点按制作 · 拖动旋转';
+  $('tip').textContent=round.done?'点图鉴，旋转查看已收集的成品':round.timing?'敲键盘继续，或在金色区点按'+step:'敲键制作 · 摸摸头 · 逗尾巴 · 拖动旋转';
   const track=$('track');
   track.setAttribute('aria-valuenow',pct);
   track.classList.toggle('timing',round.timing);
@@ -84,7 +89,7 @@ function frame(dt){
 }
 function pulse(){
   if(!active||!stage||book.open||document.hidden||drag)return;
-  stage.wake();
+  stage.keyPulse();
   if(round.done){
     if(performance.now()-servedAt<1550){round.beat();return;}
     next();
@@ -122,7 +127,9 @@ $('audio').onclick=()=>{
 stageRoot.addEventListener('pointerdown',e=>{
   if(!stage||e.button!==0||drag)return;
   stageRoot.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,moved:false};
+  const [x,y]=coords(e);
+  const part=stage.hitSign(x,-y)?null:stage.pickCat(x,-y);
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,moved:false,part};
   sound.unlock();
 });
 function coords(e){
@@ -140,8 +147,10 @@ stageRoot.addEventListener('pointermove',e=>{
 function release(e){
   if(drag?.id!==e.pointerId)return;
   const tap=!drag.moved&&e.type==='pointerup';
+  const part=drag.part;
   drag=null;
   if(tap){
+    if(part){stage.react(part);return;}
     const [x,y]=coords(e);
     if(stage.hitSign(x,-y))openBook();
     else action();

@@ -767,11 +767,6 @@
   .accent-link { display: inline-flex; align-items: center; margin-top: 13px; color: #9C5C22; font-size: 11.5px; font-weight: 800; text-decoration: none; cursor: pointer; background: none; border: 0; padding: 0; font-family: inherit; }
   .accent-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .bento-visual { display: flex; align-items: center; justify-content: center; min-height: 92px; margin-top: 16px; }
-  .focus-strip { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 15px; background: var(--dark); color: #fff; }
-  .focus-strip strong { font-size: 23px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-  .focus-strip span { color: rgba(255,255,255,.64); font-size: 10px; }
-  .focus-toggle { min-height: 32px; padding: 0 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: #fff; color: var(--ink); font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-  .focus-toggle:hover { background: var(--accent-soft); }
 
 
 
@@ -909,12 +904,12 @@
     .reveal { opacity: 1; transform: none; }
   }
 </style>
-<link rel="stylesheet" href="./flagship.css">
-<link rel="stylesheet" href="./workbench.css?v=gallery1">
-<link rel="stylesheet" href="./editorial.css?v=gallery1">
-<link rel="stylesheet" href="./collection.css?v=avatar-1">
+<link rel="stylesheet" href="./flagship.css?v=226">
+<link rel="stylesheet" href="./workbench.css?v=226">
+<link rel="stylesheet" href="./editorial.css?v=226">
+<link rel="stylesheet" href="./collection.css?v=226">
 <link rel="stylesheet" href="./demo/auth.css?v=219a">
-<link rel="stylesheet" href="./demo/island.css?v=225">
+<link rel="stylesheet" href="./demo/island.css?v=226">
 <style>
   .studio-share-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 0}
   .studio-share-row #studio-note{margin:0;flex:1 1 140px}
@@ -925,7 +920,7 @@
 
 <header class="nav-wrap">
   <nav class="nav" aria-label="主导航">
-    <div class="nav-identity"><a class="brand" href="#top">
+    <div class="nav-identity"><a class="brand" href="#top" aria-label="MAOTAO DESK 首页">
       <span class="brand-icon" aria-hidden="true">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
           <path d="M5 10L6.5 4.5L10.5 7.5C11.4 7.2 12.6 7.2 13.5 7.5L17.5 4.5L19 10C19.6 11.1 20 12.5 20 14C20 17.8 16.6 20 12 20C7.4 20 4 17.8 4 14C4 12.5 4.4 11.1 5 10Z" fill="#fff"/>
@@ -936,7 +931,7 @@
     </a>
     </div>
     <div class="nav-links">
-      <a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="./demo/creator.html">小猫 DIY</a><a href="./demo/creator.html#keyboard">键盘 DIY</a><a href="#fishing">场景试玩</a><a href="#features">桌面实测</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="#donate">赞赏作者</a>
+      <a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="./demo/creator.html">小猫 DIY</a><a href="./demo/creator.html#keyboard">键盘 DIY</a><a href="#fishing">场景试玩</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="#donate">赞赏作者</a>
     </div>
     <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a><span data-auth-slot></span></div>
   </nav>
@@ -957,18 +952,18 @@
         </div>
         <div class="try-state" hidden><span id="try-name" role="status"></span><button id="try-edit">继续 DIY</button><button id="try-clear">还原</button></div>
         <div class="hero-actions" id="download">
-          <a class="cta-primary" id="hero-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-Setup-2.1.25-x64.exe" data-fallback-download>
+          <a class="cta-primary" id="hero-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-Setup-2.1.26-x64.exe" data-fallback-download>
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
-            <span class="cta-label">立即下载 Windows 版</span><span class="hero-version-badge" id="hero-version" data-version>v2.1.25</span>
+            <span class="cta-label">立即下载 Windows 版</span><span class="hero-version-badge" id="hero-version" data-version>v2.1.26</span>
           </a>
         </div>
         <div class="hero-trust" aria-label="产品特性">
           <span>可离线陪伴</span><span>不记录打字内容</span><span>轻量低耗</span><span id="hero-dl-count">已累计下载 <b id="hero-dl-num">579</b> 次</span>
         </div>
         <div class="platform-line"><span>其他版本</span>
-          <a id="download-mac" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-macOS-2.1.25-arm64.dmg">macOS Apple 芯片</a>
-          <a id="download-mac-intel" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-macOS-2.1.25-x64.dmg">macOS Intel</a>
-          <a id="download-linux" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-Kylin-2.1.25-x64.AppImage">Linux AppImage</a>
+          <a id="download-mac" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-macOS-2.1.26-arm64.dmg">macOS Apple 芯片</a>
+          <a id="download-mac-intel" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-macOS-2.1.26-x64.dmg">macOS Intel</a>
+          <a id="download-linux" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-Kylin-2.1.26-x64.AppImage">Linux AppImage</a>
         </div>
       </div>
 
@@ -1022,6 +1017,7 @@
               <button class="chip-btn" type="button" data-act="wash">🐾 舔爪洗脸</button>
               <button class="chip-btn sleep-toggle" type="button" data-act="sleep" id="btn-sleep" aria-pressed="false">🌙 侧躺睡觉</button>
             </div>
+            <button class="chip-btn" id="focus-reset" type="button" hidden>重置专注计时</button>
             <div class="stage-audio"><label for="stage-voice">按键音色</label><select class="sound-select" id="stage-voice"><option value="blue">青轴</option><option value="red">红轴</option><option value="paw">肉垫</option></select><button class="mute-btn" type="button" id="stage-sound" aria-pressed="false">静音</button></div>
           </div>
 
@@ -1043,18 +1039,18 @@
             </div></div>
             <div class="ctrl-row"><span>眼睛样式与鼠标皮肤</span><div class="custom-selects">
               <select id="sel-eyestyle"><option value="auto" selected>眼睛：跟随花色</option><option value="cat">灵动猫瞳</option><option value="ring">极简空心环</option><option value="round">圆溜大眼</option><option value="slit">高冷竖瞳</option><option value="sleepy">慵懒半眯眼</option><option value="star">星星眼</option></select>
-              <select id="sel-mousestyle"><option value="classic" selected>鼠标：经典</option><option value="cheese">奶酪小老鼠</option><option value="ladybug">荷叶小瓢虫</option><option value="orange">水润小橘子</option><option value="bone">奶酥小骨头</option><option value="seed">香脆大瓜子</option><option value="gift">圣诞礼盒</option></select>
+              <select id="sel-mousestyle"><option value="classic">鼠标：经典</option><option value="cheese">奶酪小老鼠</option><option value="ladybug">荷叶小瓢虫</option><option value="orange">水润小橘子</option><option value="bone">奶酥小骨头</option><option value="seed">香脆大瓜子</option><option value="gift" selected>礼盒鼠标</option></select>
             </div></div>
             <div class="ctrl-row"><span>配饰与键盘样式</span><div class="custom-selects">
               <select id="sel-accessory"><option value="none">无头饰</option><option value="crown" selected>迷你皇冠</option><option value="shades">酷盖墨镜</option><option value="headphones">经典头戴</option><option value="xmas">圣诞帽</option><option value="flower">小雏菊</option></select>
               <select id="sel-neck"><option value="none">无颈饰</option><option value="bell">铃铛项圈</option><option value="bowtie">小领结</option><option value="scarf">暖冬围巾</option></select>
-              <select id="sel-kbstyle"><option value="cream">奶油复古</option><option value="matcha">抹茶拿铁</option><option value="paw">萌爪粉白</option><option value="strawberry">草莓甜心</option><option value="sakura">樱花奶白</option><option value="obsidian">极夜暗黑</option><option value="ocean">海盐小鱼</option></select>
+              <select id="sel-kbstyle"><option value="neon" selected>彩虹键盘</option><option value="cream">奶油复古</option><option value="matcha">抹茶拿铁</option><option value="paw">萌爪粉白</option><option value="strawberry">草莓甜心</option><option value="sakura">樱花奶白</option><option value="obsidian">极夜暗黑</option><option value="ocean">海盐小鱼</option></select>
             </div></div>
             <div class="toggle-pills">
               <button class="chip-btn" type="button" id="tog-xmas-bundle">🎄 圣诞限定全套</button>
               <button class="chip-btn" type="button" id="tog-numpad">98% 数字键盘</button>
               <button class="chip-btn active" type="button" id="tog-leftmouse">左手鼠标</button>
-              <button class="chip-btn" type="button" id="tog-neon">🌈 键盘霓虹灯</button>
+              <button class="chip-btn active" type="button" id="tog-neon" aria-pressed="true">🌈 彩虹灯效</button>
               <button class="chip-btn active" type="button" id="tog-mug">☕ 咖啡杯</button>
               <button class="chip-btn" type="button" id="tog-companion">🐱 陪伴二猫</button>
               <button class="chip-btn" type="button" id="tog-comp-fur">✨ 陪伴毛长：跟随</button>
@@ -1116,19 +1112,19 @@
   <section class="section reveal" id="fishing" aria-labelledby="fishing-title">
     <div class="section-head">
       <div><span class="section-label">3D 场景试玩</span><h2 id="fishing-title">小猫的三种日常</h2></div>
-      <a class="bench-link" href="#preview">回首屏换小猫 ↑</a>
+      <a class="bench-link" href="#preview">换钓鱼小猫 ↑</a>
     </div>
     <div class="scene-row">
         <button type="button" data-open="fishing" aria-haspopup="dialog" aria-label="试玩四季钓鱼">
           <span class="scene-illustration"><img loading="lazy" decoding="async" width="880" height="684" src="./assets/scenes/fishing.webp" alt=""></span>
           <span class="scene-caption"><strong>四季钓鱼</strong><span>试玩<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
         </button>
-        <button type="button" data-open="wok" aria-haspopup="dialog" aria-label="试玩猫猫小炒">
-          <span class="scene-illustration"><img loading="lazy" decoding="async" width="880" height="684" src="./assets/scenes/wok.webp" alt=""></span>
+        <button type="button" data-open="wok" aria-haspopup="dialog" aria-label="试玩猫猫小炒，戴胡萝卜头套的黑白猫">
+          <span class="scene-illustration"><img loading="lazy" decoding="async" width="880" height="684" src="./assets/scenes/wok.webp?v=226" alt=""></span>
           <span class="scene-caption"><strong>猫猫小炒</strong><span>试玩<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
         </button>
-        <button type="button" data-open="coffee" aria-haspopup="dialog" aria-label="试玩猫爪咖啡">
-          <span class="scene-illustration"><img loading="lazy" decoding="async" width="880" height="684" src="./assets/scenes/coffee.webp" alt=""></span>
+        <button type="button" data-open="coffee" aria-haspopup="dialog" aria-label="试玩猫爪咖啡，戴珍珠项链和厨师帽的暹罗猫">
+          <span class="scene-illustration"><img loading="lazy" decoding="async" width="880" height="684" src="./assets/scenes/coffee.webp?v=226" alt=""></span>
           <span class="scene-caption"><strong>猫爪咖啡</strong><span>试玩<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
         </button>
     </div>
@@ -1143,9 +1139,9 @@
       </div>
       <div class="scene-play">
         <div id="fishing-stage">
-          <iframe hidden id="fishing-player" title="四季钓鱼，点击金色鱼群抛竿，左右拖动旋转视角" data-player="fishing" data-src="./demo/fishing/index.html?v=225" referrerpolicy="no-referrer"></iframe>
-          <iframe hidden title="猫猫小炒，打字或点击翻炒" data-player="wok" data-src="./demo/kitchen/index.html?mode=wok" referrerpolicy="no-referrer"></iframe>
-          <iframe hidden title="猫爪咖啡，打字或点击制作饮品" data-player="coffee" data-src="./demo/kitchen/index.html?mode=coffee" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden id="fishing-player" title="四季钓鱼，点击金色鱼群抛竿，左右拖动旋转视角" data-player="fishing" data-src="./demo/fishing/index.html?v=226" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="猫猫小炒，打字或点击翻炒" data-player="wok" data-src="./demo/kitchen/index.html?mode=wok&amp;v=226" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="猫爪咖啡，打字或点击制作饮品" data-player="coffee" data-src="./demo/kitchen/index.html?mode=coffee&amp;v=226" referrerpolicy="no-referrer"></iframe>
           <div id="fishing-busy" role="status"><span></span><button hidden type="button">重新加载</button></div>
         </div>
       <aside class="island-guide" aria-label="钓鱼岛试玩设置">
@@ -1169,12 +1165,13 @@
   </section>
 
   <section class="section reveal" id="features">
-    <div class="section-head">
-      <div><span class="section-label">桌面实验室</span><h2>给桌面加点手感</h2></div>
-      <nav class="lab-links" aria-label="实验室导航"><a href="#studio">手绘工坊 ↓</a><a href="#sandbox">桌面沙盒 ↓</a><a href="#desk-routines">按键与专注 ↓</a></nav>
-    </div>
-    <article class="workbench studio-bench" id="studio">
-      <header class="bench-heading"><div><h3>3D 手绘捏猫工坊</h3><p>选一款底色，再把你的笔触画进小猫的脸和身体。</p></div><a class="bench-link" href="#preview">回到键盘舞台 ↑</a></header>
+    <article class="workbench studio-bench" id="studio" aria-labelledby="studio-title">
+      <header class="section-head bench-heading">
+        <div><span class="section-label">3D 手绘工坊</span><h2 id="studio-title">画一只自己的小猫</h2>
+          <p>选好底色，在小猫的脸上和身上画花纹。</p>
+        </div>
+        <a class="bench-link" href="#preview">回到键盘舞台 ↑</a>
+      </header>
       <div class="studio-layout">
         <div class="studio-left">
           <div class="studio-view" id="studio-view">
@@ -1247,60 +1244,14 @@
         </div>
       </div>
     </article>
-    <article class="workbench desktop-bench" id="sandbox">
-      <header class="bench-heading"><div><h3>动态桌面沙盒</h3><p>直接敲键盘、移动鼠标，也可以拖动小猫；靠近左右边缘时，它会收起身体，只探出半个头。</p></div><span class="bench-chip">键鼠实时联动</span></header>
-      <div class="sandbox-layout">
-        <div class="sandbox-screen" id="sandbox-screen" data-top="true">
-          <span class="screen-label">毛桃桌面</span>
-          <span class="sandbox-input-hint" aria-hidden="true">⌨ 敲任意键 · 🖱 点击桌面鼠标</span>
-          <div class="sandbox-field" id="sandbox-field">
-            <div class="sandbox-note" id="sandbox-note">
-              <div class="note-top" id="sandbox-note-title" title="拖动标题栏移动便签"><span class="note-lights" aria-hidden="true"><i></i><i></i><i></i></span><span>毛桃便签</span></div>
-              <div class="note-body"><strong>今天的小事</strong><label class="sandbox-todo"><input type="checkbox" id="sandbox-todo">完成手边的一件事</label><button type="button" id="sandbox-note-button" aria-pressed="false">测试点击</button></div>
-            </div>
-            <div class="sandbox-pet" id="sandbox-pet"><div id="sandbox-model"></div></div>
-            <p class="scene-fallback" id="sandbox-fallback" hidden>当前浏览器无法启动 3D 沙盒。</p>
-          </div>
-          <div class="sandbox-taskbar"><span class="taskbar-brand" aria-hidden="true">✦</span><button type="button" id="sandbox-task" aria-expanded="true" aria-controls="sandbox-note">毛桃便签</button><output id="sandbox-clock"></output></div>
-          <div class="sandbox-toast" id="sandbox-toast" role="status" aria-live="polite"></div>
-        </div>
-        <div class="sandbox-controls">
-          <label class="dial-label" for="sandbox-scale"><span>尺寸</span><span class="dial"><input id="sandbox-scale" type="range" min="60" max="160" value="100" step="1"><span class="dial-ticks" aria-hidden="true"></span></span><output for="sandbox-scale" id="sandbox-size">100%</output></label>
-          <p class="sandbox-coverage" id="sandbox-coverage">占屏宽度计算中</p>
-          <div class="sandbox-switches" role="group" aria-label="桌宠状态">
-            <button class="hardware-switch" type="button" data-sandbox-toggle="top" role="switch" aria-checked="true"><span><strong>置顶</strong><small>显示在便签上层</small></span><span class="switch-track" aria-hidden="true"></span></button>
-            <button class="hardware-switch" type="button" data-sandbox-toggle="through" role="switch" aria-checked="false"><span><strong>穿透</strong><small>穿过小猫点击便签</small></span><span class="switch-track" aria-hidden="true"></span></button>
-            <button class="hardware-switch" type="button" data-sandbox-toggle="private" role="switch" aria-checked="false"><span><strong>隐私</strong><small>隐藏桌面上的小猫</small></span><span class="switch-track" aria-hidden="true"></span></button>
-            <button class="hardware-switch" type="button" data-sandbox-toggle="snap" role="switch" aria-checked="false"><span><strong>吸附</strong><small>左右边缘探出半个头</small></span><span class="switch-track" aria-hidden="true"></span></button>
-          </div>
-          <button class="view-pill sandbox-reset" type="button" id="sandbox-reset">复位小猫位置</button>
-          <div id="desk-routines" class="sandbox-routines">
-      <article class="bench-sound">
-        <div class="card-copy"><h3>三种按键手感</h3><p>点一下试听，也会选中舞台使用的音色。</p></div>
-        <div class="sound-wave" id="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="sound-pads" role="group" aria-label="按键音效试听">
-          <button class="keycap" type="button" data-sound-profile="blue" aria-pressed="true"><strong>清脆青轴</strong><small>明亮 · 有段落</small></button>
-          <button class="keycap" type="button" data-sound-profile="red" aria-pressed="false"><strong>沉稳红轴</strong><small>低沉 · 干净</small></button>
-          <button class="keycap" type="button" data-sound-profile="paw" aria-pressed="false"><strong>软萌肉垫</strong><small>圆润 · 轻弹</small></button>
-        </div>
-      </article>
-      <article class="bench-timer">
-        <h3>一起专注 25 分钟</h3><p>开启番茄钟，它会戴好耳机，安静待在旁边。</p>
-        <div class="focus-strip"><div><strong id="bento-focus-time">25:00</strong><br><span id="bento-focus-label">等待开始</span></div><div class="focus-actions"><button class="focus-toggle" type="button" data-act="focus" aria-pressed="false">开始专注</button><button class="focus-toggle" type="button" id="focus-reset" disabled>重置</button></div></div>
-        <a href="#preview" class="bench-link">查看首屏状态 ↑</a>
-      </article>
-          </div>
-        </div>
+    <article class="privacy-strip">
+      <div><h3>打字内容留在你的设备上</h3><p>客户端的键盘反馈在本地处理，不保存、不上传输入的文字。敲键统计只累计次数。</p></div>
+      <div class="offline-layout">
+        <div class="offline-item"><i class="offline-icon">⌂</i><div><strong>本地运行</strong><span>桌面端安装后可离线陪伴</span></div></div>
+        <div class="offline-item"><i class="offline-icon">◌</i><div><strong>多种外设</strong><span>键鼠、手柄和极简猫模式</span></div></div>
+        <div class="offline-item"><i class="offline-icon">◎</i><div><strong>毛桃便签</strong><span>写下待办，顺手记点灵感</span></div></div>
       </div>
     </article>
-      <article class="privacy-strip">
-        <div><h3>打字内容留在你的设备上</h3><p>客户端的键盘反馈在本地处理，不保存、不上传输入的文字。敲键统计只累计次数。</p></div>
-        <div class="offline-layout">
-          <div class="offline-item"><i class="offline-icon">⌂</i><div><strong>本地运行</strong><span>桌面端安装后可离线陪伴</span></div></div>
-          <div class="offline-item"><i class="offline-icon">◌</i><div><strong>多种外设</strong><span>键鼠、手柄和极简猫模式</span></div></div>
-          <div class="offline-item"><i class="offline-icon">◎</i><div><strong>毛桃便签</strong><span>写下待办，顺手记点灵感</span></div></div>
-        </div>
-      </article>
   </section>
 
   <section class="section reveal" id="guide" aria-labelledby="guide-title">
@@ -1312,7 +1263,7 @@
       <details><summary>作品保存在哪里？怎样分享？</summary><p>创作台的草稿和收藏留在本机，换设备前可以导出方案文件。点击「发布」并确认后，选中的小猫或键盘会上传到对应广场。作品会展示昵称、固定公开编号、点赞量和下载量。两个广场共用同一个编号，登录账号仅自己可见。其他人可以查看、下载和改编。登录后下载的公开作品会同步到同账号支持此功能的桌面端，保留本机文件。已有方案文件时，点账户里的「发布小猫」或「发布键盘」，再选「导入方案」。在「我的发布」里可以查看每件作品的获赞和下载，或将作品下架。</p></details>
       <details><summary>如何注册、修改资料或密码？</summary><p>点右上角「登录」，选择「免费注册」，用自选账号和密码即可。官网和桌面端共用账号。登录后可以改昵称、头像颜色、个人简介和密码。只有昵称和头像会随作品公开。账号名固定，暂不支持找回密码，请妥善保存。</p></details>
       <details><summary>该下载哪个安装包？</summary><p>Windows 选 x64 安装包。Mac 可在「关于本机」里查看芯片，M 系列选 Apple 芯片，Intel 处理器选 Intel 版。Linux 提供 x64 AppImage 和麒麟系统安装包。网页试玩和桌面版的功能以各自版本为准。</p>
-      <div class="other-builds"><a data-build="win7" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-Win7-2.1.25-x64.exe">Windows 7 x64</a><a data-build="deb" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-Kylin-2.1.25-x64.deb">麒麟 x64 · DEB</a><a data-build="armDeb" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-Kylin-2.1.25-arm64.deb">麒麟 ARM64 · DEB</a></div></details>
+      <div class="other-builds"><a data-build="win7" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-Win7-2.1.26-x64.exe">Windows 7 x64</a><a data-build="deb" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-Kylin-2.1.26-x64.deb">麒麟 x64 · DEB</a><a data-build="armDeb" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-Kylin-2.1.26-arm64.deb">麒麟 ARM64 · DEB</a></div></details>
       <details><summary>会保存我打的字吗？</summary><p>小猫在本地响应敲键，敲键统计只累计次数。网页只在页面获得焦点时接收按键。需要在其他应用里同步敲键，请下载桌面版。</p></details>
     </div>
   </section>
@@ -1323,17 +1274,16 @@
     </div>
     <div class="release-panel">
       <div class="release-current">
-        <span class="release-tag" id="release-version" data-version>v2.1.25</span>
-        <h3 id="release-title">毛桃桌宠 · 小猫键盘 2.1.25</h3>
+        <span class="release-tag" id="release-version" data-version>v2.1.26</span>
+        <h3 id="release-title">毛桃桌宠 · 小猫键盘 2.1.26</h3>
         <time class="release-date" id="release-date">2026-12-17</time>
-        <div class="release-footer"><a id="release-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.25/MAOTAO-Setup-2.1.25-x64.exe">下载 v2.1.25 安装包</a></div>
+        <div class="release-footer"><a id="release-download" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-Setup-2.1.26-x64.exe">下载 v2.1.26 安装包</a></div>
       </div>
       <ul class="release-list" id="release-highlights">
-        <li>敲下第一键，小猫就会挥铲或磨豆。每单随机抽取，优先遇见没做过的菜和饮品。</li>
-        <li>夜市收录 140 道菜。烟火小炒 40 道，川菜、湘菜、鲁菜、粤菜和东北菜各 20 道。</li>
-        <li>咖啡店现有 61 款饮品。美式、拿铁、特调咖啡、奶茶、冰茶和星冰乐都能做，猫屎咖啡有专属麝香猫拉花。</li>
-        <li>做好一份就能点亮图鉴，点开成品可拖动查看 3D 细节。卖出后仍保留收藏。</li>
-        <li>牛肉片加入雪花脂纹，五花肉分出肥瘦层，杯把与杯身的连接更自然。</li>
+        <li>小炒和咖啡店里也能摸摸头了。小猫会眯起眼睛，冒出一颗爱心。</li>
+        <li>点点尾巴，或是打字太快，小猫会气得甩尾巴。摸摸头就能哄好。</li>
+        <li>摸头、逗尾巴和拖动小猫不会推进订单，转个角度也能继续互动。</li>
+        <li>咖啡店保留小猫原来的装扮，尾巴从磨豆机旁探出来了。</li>
       </ul>
     </div>
     <details id="release-archive" hidden><summary class="history-title">往期更新</summary><div class="release-history" id="release-history"></div></details>
@@ -1358,7 +1308,7 @@
 <footer>
   <div class="footer-brand"><strong>MAOTAO DESIGN</strong><span>毛桃设计 · 小猫键盘</span></div>
   <nav class="foot-links" aria-label="页脚导航"><a href="./plaza.html">小猫广场</a><a href="./plaza.html?type=keyboard">键盘广场</a><a href="#collection">精选搭配</a><a href="#guide">使用指南</a><a href="#changelog">更新日志</a><a href="#donate">赞赏作者</a><a href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/issues" target="_blank" rel="noopener noreferrer">反馈问题</a></nav>
-  <div class="footer-meta"><span id="footer-version">当前版本 v2.1.25</span><br><span>© 2026 毛桃设计</span></div>
+  <div class="footer-meta"><span id="footer-version">当前版本 v2.1.26</span><br><span>© 2026 毛桃设计</span></div>
 </footer>
 
 <script src="./demo/three.min.js"></script>
@@ -1368,16 +1318,15 @@
 <script src="./demo/soft-brush.js?v=uv1"></script>
 <script src="./demo/uv-board.js?v=uv1"></script>
 <script src="./demo/collection.js"></script>
-<script src="./demo/7paws.js?v=225"></script>
+<script src="./demo/7paws.js?v=226"></script>
 <script src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
-import { SoundManager } from './demo/sound.js';
-import { DeskAudio } from './demo/desk-audio.js';
+import { SoundManager } from './demo/sound.js?v=226';
+import { DeskAudio } from './demo/desk-audio.js?v=226';
 import { mountStudio } from './demo/studio-workbench.js?v=219a';
-import { mountCollection } from './demo/collection-ui.js?v=219a';
-import { mountIsland } from './demo/island.js?v=225';
+import { mountCollection } from './demo/collection-ui.js?v=226';
+import { mountIsland } from './demo/island.js?v=226';
 import { readWallet, saveWallet, watchWallet } from './demo/web-wallet.js';
-import { mountSandbox } from './demo/desktop-sandbox.js';
 
 const COATS = [
   { id: 'silvertabby', name: '银虎斑（毛桃）', color: 'repeating-linear-gradient(-45deg,#d2d7dd 0 4px,#464d57 4px 7px)' },
@@ -1415,7 +1364,6 @@ function saveWebCustom() { try { localStorage.setItem(WEB_CUSTOM_KEY, JSON.strin
 
 const sound = new SoundManager();
 const deskAudio = new DeskAudio(sound);
-deskAudio.connectSpectrum(document.getElementById('sound-wave'));
 let soundOn = true;
 let privacyOn = false;
 let focusOn = false;
@@ -1537,10 +1485,16 @@ let currentAccessoryColor = 'auto';
 let currentNeckAccessory = 'none';
 let currentNeckColor = 'auto';
 let currentKbStyle = 'cream';
-let currentKbNeon = false;
+let currentKbNeon = true;
+const homeDesk = { mouseStyle: 'gift', mugStyle: 'paw', mugColor: '#E3313D' };
 function syncNeonChip() {
   const chip = document.getElementById('tog-neon');
-  if (chip) chip.classList.toggle('active', currentKbNeon);
+  if (chip) {
+    chip.classList.toggle('active', currentKbNeon);
+    chip.setAttribute('aria-pressed', String(currentKbNeon));
+  }
+  const selector = document.getElementById('sel-kbstyle');
+  if (selector) selector.value = currentKbNeon ? 'neon' : currentKbStyle;
 }
 let webWTab = 'head';
 
@@ -1603,7 +1557,7 @@ const WEB_WARDROBE = {
     { id: 'sakura', name: '樱花奶白', price: 1280 },
     { id: 'obsidian', name: '极夜暗黑', price: 1280 },
     { id: 'ocean', name: '海盐小鱼', price: 1980 },
-    { id: 'neon', name: '霓虹键盘', price: 0 }
+    { id: 'neon', name: '彩虹键盘', price: 0 }
   ]
 };
 // 新头套（demo/cat-hoods.js 注册的）自动并入头饰栏；已存在的 id（如 shark）沿用原卡片
@@ -1672,7 +1626,7 @@ function applyWebPreviewToCat() {
       accessoryColor: currentAccessoryColor,
       neckAccessory: currentNeckAccessory,
       neckColor: currentNeckColor,
-      keyboardStyle: currentKbStyle
+      keyboardStyle: currentKbStyle, keyboardNeon: currentKbNeon
     });
   }
 }
@@ -1766,6 +1720,8 @@ if (trialBuyBtn) trialBuyBtn.onclick = () => {
     const sel = document.getElementById('sel-neck'); if (sel) sel.value = currentNeckAccessory;
   } else {
     currentKbStyle = webTrial.id;
+    currentKbNeon = false;
+    syncNeonChip();
     const sel = document.getElementById('sel-kbstyle'); if (sel) sel.value = currentKbStyle;
   }
   const boughtName = webTrial.name;
@@ -1799,11 +1755,22 @@ try {
     neckAccessory: currentNeckAccessory,
     neckColor: currentNeckColor,
     keyboardStyle: currentKbStyle,
+    keyboardNeon: currentKbNeon,
+    ...homeDesk,
     customCat: webCustomCat,
     showMug: true,
     focusMode: false
   });
   catApi?.setWebLighting(night);
+  catApi?.setOnHandoverStage(step => {
+    if (step === 'stop') sound.stopHandover();
+    if (document.hidden || !soundOn) return;
+    if (step === 'argue-in') sound.playHandoverArgue('incoming');
+    if (step === 'argue-out') sound.playHandoverArgue('outgoing');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) sound.stopHandover();
+  });
   document.addEventListener('maotao:theme', event => catApi?.setWebLighting(event.detail));
   catApi?.setOptions({
     showKeyboard: true,
@@ -1823,8 +1790,7 @@ try {
 const coatPills = document.getElementById('coat-pills');
 const coatButtons = [];
 
-function switchCoat(id, scrollTop = false, restore = false) {
-  if (scrollTop) stageViewport.scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+function switchCoat(id, {handover = false, restore = false} = {}) {
   if (createdLook?.active && (restore || !createdLook.boardOnly)) {
     const keepBoard = !restore && createdLook.keepKeyboard();
     if (!keepBoard) createdLook.clear(restore);
@@ -1850,7 +1816,11 @@ function switchCoat(id, scrollTop = false, restore = false) {
   btnSleep.classList.remove('active');
       syncSleepUI();
   catApi?.wakeUp?.();
-  catApi?.setOptions?.({ coat: id });
+  if (handover && !reducedMotion.matches && catApi?.switchCoatWithHandover) {
+    catApi.switchCoatWithHandover(id);
+  } else {
+    catApi?.setOptions?.({ coat: id });
+  }
   showToast(info.name);
 }
 
@@ -1905,7 +1875,7 @@ COATS.forEach(c => {
       switchCoat('custom');
       return;
     }
-    switchCoat(c.id);
+    switchCoat(c.id, {handover:true});
   };
   coatPills.appendChild(b);
   coatButtons.push(b);
@@ -2129,17 +2099,7 @@ function updateFocusUI() {
   btnFocus.setAttribute('aria-pressed', String(focusOn));
   stageViewport.classList.toggle('is-focus', focusOn);
   updateStageStatus();
-  const bentoTime = document.getElementById('bento-focus-time');
-  const bentoLabel = document.getElementById('bento-focus-label');
-  if (bentoTime) bentoTime.textContent = `${m}:${s}`;
-  if (bentoLabel) bentoLabel.textContent = focusOn ? '专注中 · 小猫戴上了耳机' : focusLeft === 0 ? '本轮专注完成' : focusLeft < 1500000 ? '已暂停' : '等待开始';
-  document.getElementById('focus-reset').disabled = !focusOn && focusLeft === 1500000;
-  document.querySelectorAll('[data-act="focus"]').forEach(button => {
-    if (button === btnFocus) return;
-    button.textContent = focusOn ? '暂停' : focusLeft > 0 && focusLeft < 1500000 ? '继续' : '开始专注';
-    button.classList.toggle('active', focusOn);
-    button.setAttribute('aria-pressed', String(focusOn));
-  });
+  document.getElementById('focus-reset').hidden = !focusOn && focusLeft === 1500000;
 }
 
 function stopFocus() {
@@ -2248,9 +2208,9 @@ if (selNeckEl) selNeckEl.onchange = e => {
 };
 const selKbEl = document.getElementById('sel-kbstyle');
 if (selKbEl) selKbEl.onchange = e => {
-  currentKbStyle = e.target.value;
-  currentKbNeon = false;
-  catApi?.setOptions?.({ keyboardStyle: currentKbStyle, keyboardNeon: false });
+  currentKbNeon = e.target.value === 'neon';
+  if (!currentKbNeon) currentKbStyle = e.target.value;
+  catApi?.setOptions?.({ keyboardStyle: currentKbStyle, keyboardNeon: currentKbNeon });
   syncNeonChip();
   renderWebWardrobe();
 };
@@ -2312,7 +2272,7 @@ const togNeon = document.getElementById('tog-neon');
 if (togNeon) {
   togNeon.onclick = () => {
     currentKbNeon = !currentKbNeon;
-    togNeon.classList.toggle('active', currentKbNeon);
+    syncNeonChip();
     catApi?.setOptions?.({ keyboardNeon: currentKbNeon });
     renderWebWardrobe();
   };
@@ -2596,7 +2556,11 @@ loadVersionInfo();
   const cacheKey = 'maotao.web.dlCount.v1';
   try {
     const cached = Number(localStorage.getItem(cacheKey) || 0);
-    if (cached > 579) numEl.textContent = cached.toLocaleString('zh-CN');
+    if (cached > 579) {
+      numEl.textContent = cached.toLocaleString('zh-CN');
+      const age = Date.now() - Number(localStorage.getItem(cacheKey + '.checked'));
+      if (age >= 0 && age < 6 * 60 * 60 * 1000) return;
+    }
   } catch {}
   try {
     let total = 0;
@@ -2604,7 +2568,7 @@ loadVersionInfo();
       const res = await fetch(`https://api.github.com/repos/zkbrtdmvfp54-glitch/MaoTao-Portable/releases?per_page=100&page=${page}`, {
         headers: { Accept: 'application/vnd.github+json' }
       });
-      if (!res.ok) break;
+      if (!res.ok) return;
       const list = await res.json();
       if (!Array.isArray(list) || !list.length) break;
       for (const r of list) {
@@ -2614,7 +2578,10 @@ loadVersionInfo();
     }
     if (total > 0) {
       numEl.textContent = total.toLocaleString('zh-CN');
-      try { localStorage.setItem(cacheKey, String(total)); } catch {}
+      try {
+        localStorage.setItem(cacheKey, String(total));
+        localStorage.setItem(cacheKey + '.checked', String(Date.now()));
+      } catch {}
     }
   } catch {}
 })();
@@ -2627,23 +2594,11 @@ snowToggle.onclick = () => {
   snowToggle.setAttribute('aria-pressed', String(enabled));
 };
 
-const soundPads = [...document.querySelectorAll('[data-sound-profile]')];
 const stageVoice = document.getElementById('stage-voice');
-function selectVoice(profile) {
-  deskAudio.profile = profile;
-  stageVoice.value = profile;
-  soundPads.forEach(pad => pad.setAttribute('aria-pressed', String(pad.dataset.soundProfile === profile)));
-}
 stageVoice.onchange = () => {
-  selectVoice(stageVoice.value);
+  deskAudio.profile = stageVoice.value;
   deskAudio.strike();
 };
-soundPads.forEach(button => {
-  button.onclick = () => {
-    selectVoice(button.dataset.soundProfile);
-    deskAudio.strike({ sample: true });
-  };
-});
 
 const studio = mountStudio({
   coats: COATS.filter(coat => !coat.plus),
@@ -2674,7 +2629,7 @@ function resetStageDesign(keepBoard = false){
   currentCoat='';
   if (!keepBoard) {
     catApi.setLayout(numpadOn?'104':'65');
-    catApi.setOptions({keyboardStyle:currentKbStyle,keyboardNeon:currentKbNeon});
+    catApi.setOptions({...homeDesk,mouseStyle:document.getElementById('sel-mousestyle').value,keyboardStyle:currentKbStyle,keyboardNeon:currentKbNeon});
   }
   catApi.setOptions({eyeColor:'auto',eyeStyle:'auto',furLength:'auto',furStyle:'fluffy',accessory:currentAccessory,customCat:webCustomCat});
   gallery.select(null);
@@ -2688,7 +2643,6 @@ createdLook=window.MaoDesign.bind(catApi,()=>{resetStageDesign();switchCoat('sil
   for(const b of coatButtons){b.classList.remove('active');b.setAttribute('aria-pressed','false')}
 });
 gallery.ready(createdLook);
-const sandbox = mountSandbox();
 const island = mountIsland(() => ({
   coat: currentCoat || 'silvertabby',
   customCat: { ...webCustomCat },
@@ -2699,8 +2653,7 @@ const island = mountIsland(() => ({
 }));
 const scenes = new Map([
   [stageViewport, visible => catApi?.setPreviewPaused(!visible)],
-  [document.getElementById('studio-view'), studio.setVisible],
-  [document.getElementById('sandbox-screen'), sandbox.setVisible]
+  [document.getElementById('studio-view'), studio.setVisible]
 ]);
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver(entries => {
