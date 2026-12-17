@@ -653,6 +653,8 @@ function setHanded(leftMouse) {
     layout.base.position.x = layout.baseCenterX * DESK_DIR;
     const esc = layout.keys.get('Escape');
     const cX = esc ? esc.ox : (layout.totalUnits * 0.5 - 0.6) * KB.unit;
+    // Keep the tree clear of the red mug on either side of the home stage.
+    if (fullBleed && layout.charms.xmas) layout.charms.xmas.position.x = Math.abs(cX) * DESK_DIR;
     for (const k of ['fish', 'strawberry', 'paw', 'matcha']) {
       if (layout.charms[k]) layout.charms[k].position.x = cX;
     }

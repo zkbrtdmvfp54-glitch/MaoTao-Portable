@@ -1043,14 +1043,14 @@
             </div></div>
             <div class="ctrl-row"><span>配饰与键盘样式</span><div class="custom-selects">
               <select id="sel-accessory"><option value="none">无头饰</option><option value="crown" selected>迷你皇冠</option><option value="shades">酷盖墨镜</option><option value="headphones">经典头戴</option><option value="xmas">圣诞帽</option><option value="flower">小雏菊</option></select>
-              <select id="sel-neck"><option value="none">无颈饰</option><option value="bell">铃铛项圈</option><option value="bowtie">小领结</option><option value="scarf">暖冬围巾</option></select>
-              <select id="sel-kbstyle"><option value="neon" selected>彩虹键盘</option><option value="cream">奶油复古</option><option value="matcha">抹茶拿铁</option><option value="paw">萌爪粉白</option><option value="strawberry">草莓甜心</option><option value="sakura">樱花奶白</option><option value="obsidian">极夜暗黑</option><option value="ocean">海盐小鱼</option></select>
+              <select id="sel-neck"><option value="none">无颈饰</option><option value="bell">铃铛项圈</option><option value="bowtie">小领结</option><option value="scarf">暖冬围巾</option><option value="xmascape">圣诞斗篷</option></select>
+              <select id="sel-kbstyle"><option value="xmas" selected>圣诞键盘</option><option value="neon">彩虹键盘</option><option value="cream">奶油复古</option><option value="matcha">抹茶拿铁</option><option value="paw">萌爪粉白</option><option value="strawberry">草莓甜心</option><option value="sakura">樱花奶白</option><option value="obsidian">极夜暗黑</option><option value="ocean">海盐小鱼</option></select>
             </div></div>
             <div class="toggle-pills">
               <button class="chip-btn" type="button" id="tog-xmas-bundle">🎄 圣诞限定全套</button>
               <button class="chip-btn" type="button" id="tog-numpad">98% 数字键盘</button>
               <button class="chip-btn active" type="button" id="tog-leftmouse">左手鼠标</button>
-              <button class="chip-btn active" type="button" id="tog-neon" aria-pressed="true">🌈 彩虹灯效</button>
+              <button class="chip-btn" type="button" id="tog-neon" aria-pressed="false">🌈 彩虹灯效</button>
               <button class="chip-btn active" type="button" id="tog-mug">☕ 咖啡杯</button>
               <button class="chip-btn" type="button" id="tog-companion">🐱 陪伴二猫</button>
               <button class="chip-btn" type="button" id="tog-comp-fur">✨ 陪伴毛长：跟随</button>
@@ -1318,7 +1318,7 @@
 <script src="./demo/soft-brush.js?v=uv1"></script>
 <script src="./demo/uv-board.js?v=uv1"></script>
 <script src="./demo/collection.js"></script>
-<script src="./demo/7paws.js?v=226"></script>
+<script src="./demo/7paws.js?v=226b"></script>
 <script src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js?v=226';
@@ -1484,8 +1484,8 @@ let currentAccessory = 'crown';
 let currentAccessoryColor = 'auto';
 let currentNeckAccessory = 'none';
 let currentNeckColor = 'auto';
-let currentKbStyle = 'cream';
-let currentKbNeon = true;
+let currentKbStyle = 'xmas';
+let currentKbNeon = false;
 const homeDesk = { mouseStyle: 'gift', mugStyle: 'paw', mugColor: '#E3313D' };
 function syncNeonChip() {
   const chip = document.getElementById('tog-neon');
@@ -1550,6 +1550,7 @@ const WEB_WARDROBE = {
     { id: 'angelwings', name: '天使羽翼', price: 1680 }
   ],
   desk: [
+    { id: 'xmas', name: '圣诞键盘', price: 0 },
     { id: 'cream', name: '奶油复古', price: 0 },
     { id: 'matcha', name: '抹茶拿铁', price: 0 },
     { id: 'paw', name: '萌爪粉白', price: 680 },
@@ -2257,9 +2258,19 @@ document.getElementById('sel-mousestyle').onchange = e => {
   catApi?.setOptions?.({ mouseStyle: e.target.value });
 };
 document.getElementById('tog-xmas-bundle').onclick = () => {
-  const ms = document.getElementById('sel-mousestyle');
-  if (ms) ms.value = 'gift';
-  catApi?.setOptions?.({ accessory: 'xmas', accessoryColor: 'auto', neckAccessory: 'xmascape', neckColor: 'auto', mouseStyle: 'gift' });
+  currentAccessory = 'xmas';
+  currentNeckAccessory = 'xmascape';
+  currentAccessoryColor = currentNeckColor = 'auto';
+  currentKbStyle = 'xmas';
+  currentKbNeon = false;
+  document.getElementById('sel-mousestyle').value = homeDesk.mouseStyle;
+  selAccEl.value = currentAccessory;
+  selNeckEl.value = currentNeckAccessory;
+  catApi?.setOptions?.(homeDesk);
+  webTrial = null;
+  applyWebPreviewToCat();
+  syncNeonChip();
+  renderWebWardrobe();
 };
 const togMug = document.getElementById('tog-mug');
 let mugOn = true;
