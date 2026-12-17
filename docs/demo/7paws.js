@@ -72,7 +72,7 @@ const scene = new THREE.Scene();
 const fullBleed = Boolean(options.fullBleed);
 const webLights = options.webLights ? window.createMaoStudioLights?.(THREE, renderer, scene, { effects: fullBleed, solo: previewOnly }) : null;
 const stageView = { x: 0, y: 0, tx: 0, ty: 0 };
-let stagePetAt = -Infinity, webBlush = null, webSnowOn = false;
+let stagePetAt = -Infinity, webBlush = null, webSnowOn = false, snowTick = null;
 const camera = new THREE.PerspectiveCamera(showDeskInPreview ? 40 : 29, 1, 0.1, 100);
 const CAM = showDeskInPreview ? V(0.22, 3.05, 6.45) : previewOnly ? V(0.32, 2.72, 5.75) : V(0, 5.0, 10.2);
 const LOOK = showDeskInPreview ? V(0.05, 1.14, 0.32) : previewOnly ? V(0.10, 1.12, 0.02) : V(0, 1.35, 0.45);
@@ -7119,7 +7119,13 @@ function frame() {
   { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = !happy && w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
   const petNod = .085 * press;
   const petDipY = -.052 * press + .014 * nuzzle;
-  head.rotation.set(S.nod + petNod + S.thump * (0.05 + 0.05 * fast), S.turn + S.shake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend, S.tilt + peekDirection * 0.18 * edgePeekBlend);
+  // Same damped shake as the desktop pet. The whole accessory mount follows the head.
+  const shakePhase = clamp(1 - ((S.snowShakeUntil || 0) - t) / 720, 0, 1);
+  const snowShake = shakePhase < 1 ? Math.sin(shakePhase * Math.PI * 6) *
+    Math.sin(Math.PI * shakePhase ** .7) * (reduceMotion ? .075 : .34) : 0;
+  head.rotation.set(S.nod + petNod + S.thump * (0.05 + 0.05 * fast) + Math.abs(snowShake) * .19,
+    S.turn + S.shake + snowShake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend,
+    S.tilt + snowShake * .52 + peekDirection * 0.18 * edgePeekBlend);
   head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend - S.tilt * .18 * nuzzle;
   head.position.z = 0.1 - fwd * 0.5 + 0.58 * loaf + 0.34 * hl;
   head.position.y = (2.3 * P.bodyH + P.neck) * (1 - 0.6 * loaf - 0.16 * S.low - 0.275 * hl) + breath * (0.018 + 0.016 * loaf) + bounce * 0.09 - 0.18 * loaf - S.thump * 0.02 - 0.04 * S.anger + petDipY;
@@ -7600,6 +7606,8 @@ function frame() {
   design?.before(t);
   if (renderDiorama) renderDiorama(renderer, cat, t, dt);
   else renderer.render(scene, camera);
+  // Project after rendering, with the same bones, camera, visibility and frame clock.
+  snowTick?.(t);
   design?.after();
   // Labels above the keys that were hit.
   if (zzz.classList.contains('visible') !== asleep) zzz.classList.toggle('visible', asleep);
@@ -7927,7 +7935,19 @@ return {
     if (Number.isFinite(rad)) studioOrbitYaw = rad;
   },
   setWebLighting(night) { webLights?.setNight(night); forceNextRender = true; },
-  setWebSnow(on) { webSnowOn = Boolean(on); webLights?.setSnow(webSnowOn); forceNextRender = true; },
+  setWebSnow(on, tick) {
+    webSnowOn = Boolean(on);
+    snowTick = webSnowOn && typeof tick === 'function' ? tick : null;
+    webLights?.setSnow(webSnowOn);
+    if (!webSnowOn) S.snowShakeUntil = 0;
+    forceNextRender = true;
+  },
+  shakeSnow() {
+    const now = performance.now();
+    if (!webSnowOn || S.dragging || S.edgePeek || handover.active || sleeping(now)) return;
+    S.snowShakeUntil = now + 720;
+    S.blinkUntil = now + 320;
+  },
   setStageParallax(x, y) {
     stageView.tx = reduceMotion ? 0 : clamp(x, -1.25, 1.25);
     stageView.ty = reduceMotion ? 0 : clamp(y, -.82, .82);
@@ -7951,7 +7971,7 @@ return {
     if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
   },
   getWokContext() {
-    return { THREE, scene, camera, cat, paws, head, torso, tail, S, wokTargets, wake, noteTyping, bodySection, bodyProfile: builtNeck };
+    return { THREE, scene, camera, cat, paws, head, whiskerGroup, torso, tail, S, wokTargets, wake, noteTyping, bodySection, bodyProfile: builtNeck };
   },
   slowBlink() {
     const t = performance.now();

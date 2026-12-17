@@ -906,7 +906,7 @@
 </style>
 <link rel="stylesheet" href="./flagship.css?v=226">
 <link rel="stylesheet" href="./workbench.css?v=226">
-<link rel="stylesheet" href="./editorial.css?v=226a">
+<link rel="stylesheet" href="./editorial.css?v=226c">
 <link rel="stylesheet" href="./collection.css?v=226">
 <link rel="stylesheet" href="./demo/auth.css?v=219a">
 <link rel="stylesheet" href="./demo/island.css?v=226">
@@ -992,7 +992,12 @@
           <div class="dock" role="group" aria-label="舞台控制台">
             <button class="dock-btn" type="button" data-pop="pop-coat"><span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span><span>花色</span></button>
             <button class="dock-btn" type="button" data-pop="pop-wardrobe">配饰</button>
-            <button class="dock-btn" type="button" id="stage-snow-toggle" aria-pressed="false">飘雪</button>
+            <button class="dock-btn" type="button" id="stage-snow-toggle" aria-pressed="false" title="全屏飘雪，在控制条上滚雪球、堆雪人">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path id="snow-axis" d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/>
+                <use href="#snow-axis" transform="rotate(60 12 12)"/><use href="#snow-axis" transform="rotate(120 12 12)"/>
+              </svg>飘雪
+            </button>
             <button class="dock-btn" type="button" data-act="focus" id="btn-focus" aria-pressed="false">专注 25:00</button>
             <button class="dock-btn" type="button" data-pop="pop-interact">动作</button>
           </div>
@@ -1318,7 +1323,7 @@
 <script src="./demo/soft-brush.js?v=uv1"></script>
 <script src="./demo/uv-board.js?v=uv1"></script>
 <script src="./demo/collection.js"></script>
-<script src="./demo/7paws.js?v=226b"></script>
+<script src="./demo/7paws.js?v=226c"></script>
 <script src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js?v=226';
@@ -2598,11 +2603,28 @@ loadVersionInfo();
 })();
 
 const snowToggle = document.getElementById('stage-snow-toggle');
-snowToggle.onclick = () => {
+let snowSurface, snowRequest = 0;
+snowToggle.onclick = async () => {
   const enabled = snowToggle.getAttribute('aria-pressed') !== 'true';
+  const request = ++snowRequest;
   catApi?.setWebSnow(enabled);
   stageViewport.classList.toggle('is-snow', enabled);
   snowToggle.setAttribute('aria-pressed', String(enabled));
+  if (!enabled) {
+    snowSurface?.remove();
+    snowSurface = null;
+    return;
+  }
+  if (!catApi) return;
+  try {
+    const { mountHomeSnow } = await import('./demo/snow/home-snow.js?v=226');
+    if (request !== snowRequest) return;
+    snowSurface = mountHomeSnow(catApi,stageViewport,document.querySelector('.hero .stage-console'));
+    catApi.setWebSnow(true,snowSurface.tick);
+  } catch (error) {
+    if (request === snowRequest) showToast('积雪暂时没加载好，重新打开飘雪试试');
+    console.warn('Snow playground unavailable',error);
+  }
 };
 
 const stageVoice = document.getElementById('stage-voice');
