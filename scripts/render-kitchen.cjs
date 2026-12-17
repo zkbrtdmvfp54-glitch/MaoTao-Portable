@@ -16,10 +16,8 @@ async function main(){
     for(const mode of ['wok','coffee']){
       const {recipes}=require(mode==='wok'?'../src/wok/wok-recipes.json':'../src/renderer/kitchen/coffee.json');
       const data=await page.evaluate(async({mode,recipes})=>{
-        const {group,disposeTree}=await import('./fishing/shapes.js');
-        const {food}=await import('./kitchen/food.js');
-        const {drink}=await import('./kitchen/cafe.js');
-        const {Round}=await import('./kitchen/round.js');
+        const {disposeTree}=await import('./fishing/shapes.js');
+        const {serving}=await import('./kitchen/product.js');
         const coffee=mode==='coffee',cell=112,half=coffee?.743:.972;
         const cv=document.createElement('canvas'),ctx=cv.getContext('2d');
         cv.width=5*cell;cv.height=cell*Math.ceil(recipes.length/5);
@@ -31,15 +29,7 @@ async function main(){
         camera.position.set(.522,focus+4.78,coffee?3.989:3.539);
         camera.lookAt(0,focus,0);
         for(const [i,recipe] of recipes.entries()){
-          const item=group(scene);
-          if(coffee) {
-            const {water,foam,art}=drink(item,mat,recipe);
-            water.position.y=.561;foam.position.y=.565;art.position.y=.573;
-          }else{
-            const round=new Round(mode,recipe);
-            round.phase=3;
-            food(item,mat,recipe)(round,0);
-          }
+          const item=serving(scene,mat,recipe,mode);
           renderer.render(scene,camera);
           const x=i%5*cell,y=Math.floor(i/5)*cell;
           ctx.drawImage(renderer.domElement,x,y,cell,cell);

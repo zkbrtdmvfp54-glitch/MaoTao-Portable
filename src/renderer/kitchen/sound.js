@@ -1,8 +1,9 @@
 // Synthesised cues, no remote audio or media permissions. Noise comes
 // from a single short reusable buffer and the context waits for a gesture.
-export function shopSound() {
+export function shopSound(persist=true) {
   let ctx,noise,last=-1;
-  let enabled=localStorage.getItem('maotao.shop.sound')!=='off',muted=false;
+  let enabled=persist,muted=false;
+  try{if(persist)enabled=localStorage.getItem('maotao.shop.sound')!=='off';}catch{}
   function unlock(){
     if(!enabled||muted||!window.AudioContext)return;
     if(!ctx){
@@ -45,6 +46,10 @@ export function shopSound() {
     }else note(684,832,.174,.052);
   }
   return {unlock,cue,get enabled(){return enabled;},mute(on){muted=on;},
-    toggle(){enabled=!enabled;localStorage.setItem('maotao.shop.sound',enabled?'on':'off');unlock();},
+    toggle(){
+      enabled=!enabled;
+      try{if(persist)localStorage.setItem('maotao.shop.sound',enabled?'on':'off');}catch{}
+      unlock();
+    },
     dispose(){ctx?.close();}};
 }

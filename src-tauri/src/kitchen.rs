@@ -158,8 +158,8 @@ mod tests {
 
     #[test]
     fn stock_and_two_daily_limits_survive_retries_restarts_and_rollover() {
-        assert_eq!(recipes(0).len(), 40);
-        assert_eq!(recipes(1).len(), 10);
+        assert_eq!(recipes(0).len(), 140);
+        assert_eq!(recipes(1).len(), 61);
         let dir = std::env::temp_dir().join(format!("maotao-kitchen-{}", std::process::id()));
         let date = "2026-12-17";
         let mut store = SettingsStore::load(&dir);

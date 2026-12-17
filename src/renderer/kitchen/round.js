@@ -6,7 +6,7 @@ export const phases={
   coffee:['研磨','萃取','注奶','出杯']
 };
 export function ingredients(recipe){
-  // The two mixed seafood dishes have no separate rice/noodle course.
+  // Regional dishes can start with a fresh ingredient instead of a staple.
   return [recipe.staple,...recipe.requiredIngredients,...recipe.requiredSeasonings].filter(Boolean);
 }
 
@@ -15,6 +15,9 @@ export class Round {
     this.mode=mode;
     this.coffee=mode==='coffee';
     this.recipe=recipe;
+    this.tea=['奶茶','冰茶'].includes(recipe.category);
+    this.frappe=recipe.category==='星冰乐';
+    this.americano=recipe.category==='美式';
     this.queue=this.coffee?[]:ingredients(recipe);
     this.phase=0;
     this.clock=this.entered=this.progress=this.score=0;
@@ -25,11 +28,25 @@ export class Round {
     this.lastStroke=-3;
     this.toss=-3;
     this.added=-3;
+    this.dropTimes=[];
     this.grade='';
     this.brewing=false;
     this.finishing=false;
-    this.keystrokes=0;
     this.pulseAt=-1;
+    this.beats=0;
+    this.pendingDrops=0;
+  }
+  // A visual tap has no ledger side effects. The short impulse works even
+  // between ingredients, while timing a shot, and during serving.
+  beat(){
+    this.pulseAt=this.clock;
+    this.beats++;
+  }
+  get impact(){
+    const age=this.clock-this.pulseAt;
+    if(age>=.22)return 0;
+    const u=age/.048;
+    return u*Math.exp(1-u)*(1-age/.22);
   }
   get age(){return this.clock-this.entered;}
   get done(){return this.phase===3;}
@@ -53,8 +70,12 @@ export class Round {
       if(this.phase===1)return '翻炒';
       return this.count?'再颠一次':'颠锅';
     }
-    return this.phase===0?'研磨':this.phase===1?this.brewing?'停止萃取':'开始萃取':
-      this.recipe.art==='ice'?'加冰水':'拉花';
+    if(this.phase===0)return this.tea?'备茶':this.frappe?'碎冰':'研磨';
+    if(this.phase===1){
+      const step=this.tea?'泡茶':this.frappe?'搅打':'萃取';
+      return (this.brewing?'停止':'开始')+step;
+    }
+    return this.frappe?'挤奶油':this.tea?'加配料':this.americano?this.recipe.iced?'加冰水':'注热水':'拉花';
   }
   get hint(){
     if(this.done)return '成品已入库';
@@ -63,9 +84,9 @@ export class Round {
       '在锅里左右拖动，或点按翻炒',
       '指针进入金色区时上划或点按'
     ][this.phase];
-    if(this.phase===1)return this.brewing?'到金色区时点停，留住油脂':'点按开始，观察萃取进度';
-    if(this.phase===2)return this.recipe.art==='ice'?'在杯中来回拖动加冰，或点按':'在杯中左右拖动拉花，或点按';
-    return '按住研磨，或转动手柄';
+    if(this.phase===1)return this.brewing?'指针到金色区时点按停止':'点按'+this.prompt+'，观察进度';
+    if(this.phase===2)return '在杯口拖动或点按'+this.prompt;
+    return '按住或转动手柄'+this.prompt;
   }
   next(){
     this.phase++;
@@ -73,25 +94,24 @@ export class Round {
     this.entered=this.clock;
     this.brewing=false;
     this.finishing=false;
-    this.keystrokes=0;
+    this.pendingDrops=0;
   }
   // The host only forwards an activity pulse, never the pressed character.
   // Rolling, stirring and pouring build up as the user types. Idle time
   // cannot complete a dish and a pulse has no access to sales.
   pulse(){
-    if(this.done||this.finishing||this.clock-this.pulseAt<.042)return;
-    this.pulseAt=this.clock;
-    this.keystrokes++;
+    this.beat();
+    if(this.done||this.finishing)return;
     if(this.coffee){
       if(this.phase!==1)return this.stroke(1/(this.phase===0?19:16));
       if(!this.brewing)return this.action();
       if(this.marker>=.598)return this.action();
     }else{
       if(this.phase===0){
-        if((this.count===0||this.keystrokes>=3)&&this.clock-this.added>=.337){
-          this.keystrokes=0;
-          return this.action();
-        }
+        // Each press requests one portion. Keep at most the next two
+        // drops to avoid a long, unattended stream after a typing burst.
+        if(this.clock-this.added>=.235)return this.action();
+        this.pendingDrops=Math.min(this.queue.length-this.count,2,this.pendingDrops+1);
       }else if(this.phase===1)return this.stroke(1/22);
       else if(this.clock-this.toss>.85&&this.marker>=this.target[0])return this.action();
     }
@@ -100,6 +120,10 @@ export class Round {
   tick(dt) {
     this.clock+=Math.min(.12,Math.max(0,dt));
     if(this.done)return;
+    if(this.pendingDrops&&this.clock-this.added>=.235){
+      this.pendingDrops--;
+      return this.action();
+    }
     if(this.finishing&&this.clock-this.last>=(this.coffee?.68:.79)) {
       this.next();
       return 'done';
@@ -134,7 +158,7 @@ export class Round {
         return 'brew';
       }
       this.hit=this.marker;
-      this.grade=this.perfect?'金黄油脂':this.marker<.594?'偏清爽':'偏浓郁';
+      this.grade=this.perfect?(this.tea||this.frappe?'风味正好':'金黄油脂'):this.marker<.594?'偏清爽':'偏浓郁';
       if(this.perfect)this.score++;
       this.last=this.clock;
       this.next();
@@ -142,6 +166,7 @@ export class Round {
     }
     if(this.phase===0) {
       this.added=this.last=this.clock;
+      this.dropTimes[this.count]=this.clock;
       this.progress=++this.count/this.queue.length;
       if(this.count===this.queue.length)this.next();
       return 'drop';

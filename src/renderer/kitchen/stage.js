@@ -1,4 +1,4 @@
-import { group, point, clamp, mix, disposeTree } from '../fishing/shapes.js';
+import { group, point, clamp, mix, disposeTree, instances } from '../fishing/shapes.js';
 import { sceneCat } from '../scene-cat.js';
 import { nightMarket } from './craft.js';
 import { europeanCafe, baristaApron } from './bistro.js';
@@ -7,21 +7,30 @@ import { createCafe } from './cafe.js';
 
 const T=window.THREE;
 
-// Input advances the recipe. The paws track tool grips, never the key edges.
+// Motion is computed before the same frame's arm solve, never one tick behind.
 function guidePaws(service){
-  const left=point(),right=point(),fromL=point(),fromR=point();
-  let order,phase,drive=0,turn=0,reach=1,duration=0;
+  const left=point(),right=point(),fromL=point(),fromR=point(),prevL=point(),prevR=point();
+  function limit(to,prev,step){
+    const d=to.distanceTo(prev);
+    if(d>step)to.lerp(prev,1-step/d);
+  }
+  let order,phase,turn=0,target=0,source=0,reach=1,duration=0;
   function tick(round,t,rig,dt){
+    prevL.copy(left);prevR.copy(right);
     const changed=round!==order;
     const switching=changed||round.phase!==phase;
-    if(changed)drive=turn=0; // Never spin backwards through the previous order.
+    if(changed)turn=target=source=0; // Never spin backwards through the previous order.
     if(switching){
       fromL.copy(left);fromR.copy(right);
     }
     // Smooth discrete strokes into one continuous, speed-limited tool path.
-    const ease=1-Math.exp(-dt*8);
-    drive+=clamp((round.turn-drive)*ease,-dt*3.6,dt*3.6);
-    turn=mix(turn,drive,ease);
+    // Fold backlog into the phase, never coast for seconds after a burst.
+    target=turn+clamp(target-turn+round.turn-source,-.92,.92);
+    source=round.turn;
+    const gap=target-turn;
+    const step=clamp(gap*(1-Math.exp(-dt*23)),-dt*4.45,dt*4.45);
+    turn+=step;
+
     const result=service.tick(round,t,left,right,rig,dt,turn);
     if(switching){
       const distance=Math.max(fromL.distanceTo(left),fromR.distanceTo(right));
@@ -35,9 +44,15 @@ function guidePaws(service){
       left.lerp(fromL,remaining);
       right.lerp(fromR,remaining);
     }
+    // Bound travel, not the number of input pulses. A new grip has further to travel.
+    if(dt>0){
+      const step=dt*(reach<1?5.65:1.88);
+      limit(left,prevL,step);
+      limit(right,prevR,step);
+    }
     return result;
   }
-  return {left,right,tick};
+  return {left,right,tick,grip:service.grip};
 }
 
 // Project visible accessory bounds in counter coordinates, once per outfit.
@@ -58,6 +73,41 @@ function crownHeight(cat,head,seat,pitch) {
     top=Math.max(top,box.max.y-Math.tan(pitch)*box.min.z);
   });
   return top;
+}
+
+// Four short-lived glints per beat, batched into a single draw call.
+function accents(world,mat,coffee){
+  const root=group(world);
+  const burst=instances(root,mat,16,s=>{
+    const color=coffee?'#fff3b8':'#ffbe38';
+    s.blob([0,0,0],[.03,.084,.024],color);
+    s.blob([0,0,0],[.066,.024,.024],'#fff8ca');
+  });
+  const slots=Array.from({length:4},()=>({at:point(),born:-1}));
+  let current,seen=0;
+  return (order,where,t,quiet)=>{
+    if(current!==order){current=order;seen=0;for(const slot of slots)slot.born=-1;}
+    if(seen!==order.beats){
+      seen=order.beats;
+      const slot=slots[seen%4];
+      slot.at.copy(where.accent||where.at);
+      if(!where.accent)slot.at.y+=where.y;
+      slot.born=t;
+    }
+    root.visible=!quiet&&slots.some(s=>t-s.born<.265);
+    if(!root.visible)return;
+    burst((o,i)=>{
+      const slot=slots[i>>2],j=i%4;
+      const a=(j*.5+(i>>2)*.16)*Math.PI;
+      const u=(t-slot.born)/.265,spread=.26+.417*u;
+      o.scale.setScalar(u>=1?0:(1-u*u)*(j%2?.78:1.09));
+      o.position.copy(slot.at);
+      o.position.x+=Math.cos(a)*spread;
+      o.position.y+=.09+.44*u+Math.sin(a)*spread*.4;
+      o.position.z+=.19+.07*(j%2);
+      o.rotation.z=.24*Math.sin(a)+u*.63;
+    });
+  };
 }
 
 function steam(parent) {
@@ -104,7 +154,7 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
   const facade=coffee?europeanCafe(world,mat):nightMarket(world,mat);
   const {sign,plate}=facade;
   const hands=guidePaws(coffee?createCafe(world,mat):createWok(world,mat));
-  const wisps=steam(world);
+  const wisps=steam(world),glints=accents(world,mat,coffee);
   const cursor=new T.Vector2(),aim=new T.Vector2(),gaze=new T.Vector2();
   const home=coffee?-.113:.092;
   const pitch=coffee?.196:.312;
@@ -112,12 +162,16 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
   let angle=home,w=0,h=0,t=0,settling=false,activeAt=0,rig,lookedAt=-4;
   const ray=new T.Raycaster();
   world.rotation.y=home;
+  let result,visible=true;
+  function prepare(dt){
+    onFrame(dt);
+    t+=Math.min(dt,.066);
+    result=hands.tick(getRound(),t,rig,dt);
+  }
   function frame(renderer,cat,ms,dt) {
     if(!rig)return;
     const c=renderer.domElement;
-    onFrame(dt);
     const round=getRound();
-    t+=Math.min(dt,.066);
     if(refit){
       const crown=crownHeight(cat,head,seat,pitch);
       extra=clamp(Math.ceil((crown-(coffee?3.248:3.57))*8)/8,0,1.24);
@@ -146,7 +200,7 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
       camera.right=camera.top*w/Math.max(1,h);camera.left=-camera.right;
       camera.updateProjectionMatrix();
     }
-    const result=hands.tick(round,t,rig,dt);
+    hands.grip?.(rig);
     // Ease both ends of a change of focus without nodding on each key.
     const taskX=coffee&&!round.done?(round.phase===0?.68:round.phase===1?-.448:.054):0;
     const watching=t-lookedAt<=1.6;
@@ -156,6 +210,7 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
     aim.x=mix(aim.x,x*.33,follow);
     aim.y=mix(aim.y,y*.144+(quiet||watching?0:result.lookY),follow);
     gaze.lerp(aim,follow);
+    glints(round,result,t,quiet);
     wisps.tick(t,result,quiet,round.done);
     rig.draw(seat,renderer,scene,camera);
     const changing=Math.abs(angleGap)>.003||ms-activeAt<1050;
@@ -174,7 +229,8 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
   rig.scale=seat.scale.x*cat.scale.x;
   rig.foot=(key,p)=>p.copy(paws[key].foot.position).multiply(cat.scale).applyQuaternion(cat.quaternion)
     .add(cat.position).multiplyScalar(seat.scale.x).add(seat.position);
-  hands.tick(getRound(),0,rig,0);
+  result=hands.tick(getRound(),0,rig,0);
+  wokTargets.beforePaws=prepare;
   wokTargets.L=hands.left;wokTargets.R=hands.right;
   paws.L.pos.copy(hands.left);paws.R.pos.copy(hands.right);
   rig.api.setWokBridge(()=>{
@@ -184,10 +240,11 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
       gaze.x+idle*head.rotation.y,idle*head.rotation.z);
   });
   function wake(){activeAt=performance.now();rig.api.notifyActivity();}
-  function pause(){rig.api.setPreviewPaused(document.hidden);}
+  function pause(){rig.api.setPreviewPaused(!visible||document.hidden);}
   document.addEventListener('visibilitychange',pause);
   return {
     wake,
+    setVisible(on){visible=!!on;pause();if(on)wake();},
     serve(){
       lookedAt=-4;
       if(!reduced.matches)rig.api.slowBlink();
@@ -208,6 +265,7 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
     },
     dispose(){
       document.removeEventListener('visibilitychange',pause);
+      delete wokTargets.beforePaws;
       apron?.dispose();rig.api.destroy();disposeTree(world);mat.dispose();wisps.dispose();facade.dispose();
     }
   };

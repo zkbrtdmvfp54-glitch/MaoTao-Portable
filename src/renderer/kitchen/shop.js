@@ -1,7 +1,9 @@
 import { decorate, icon } from '../desk-ui.js';
 import { createHitMask } from '../fishing/hit-mask.js';
 import { sceneControls } from '../scene-controls.js';
-import { Round, ingredients } from './round.js';
+import { album, drawRecipe, thumbnail } from './catalog.js';
+import { turntable } from './product.js';
+import { Round } from './round.js';
 import { createService, sale } from './service.js';
 import { kitchenStage } from './stage.js';
 import { shopSound } from './sound.js';
@@ -14,12 +16,14 @@ const service=createService(mode,api);
 const sizeKey='maotao.size.'+mode,menuKey='maotao.recipe.'+mode,typingKey='maotao.typing.'+mode;
 const sound=shopSound();
 const size=()=>Math.max(60,Math.min(160,Math.round(innerWidth*100/536)));
-let stage,round,recipes,names,action,lastDay,tab='',state,toastTimer,hoverTimer;
-let result='pending',busy=false,lastStroke=0,lastInput=-500,guideUntil=-1,finishedAt=0;
+let stage,round,recipes,names,collection,action,lastDay,tab='',state,toastTimer,hoverTimer;
+let result='pending',busy=false,lastStroke=0,guideUntil=-1,finishedAt=0;
 const mask=createHitMask(api,()=>{
   const n=Number(localStorage.getItem(sizeKey));
   if(n>=60&&n<=160&&n!==controls.percent)controls.resize(n);
 });
+const bookObserver=new ResizeObserver(()=>mask.invalidate());
+bookObserver.observe($('book'));
 const controls=sceneControls(api,mask,{
   readSize:size,close,
   writeSize(n,actual){
@@ -31,7 +35,7 @@ const controls=sceneControls(api,mask,{
 document.body.classList.toggle('coffee',coffee);
 document.title=coffee?'毛桃 · 猫爪咖啡':'毛桃夜市 · 猫猫小炒';
 $('stage').setAttribute('aria-label',document.title+'，点招牌打开菜单，点按制作，拖动小猫移动，按住 Shift 拖动旋转');
-$('listRecipes').textContent=coffee?'饮品单':'菜谱';
+$('listRecipes').textContent='图鉴';
 $('typing').checked=localStorage.getItem(typingKey)!=='off';
 $('typing').onchange=()=>{
   localStorage.setItem(typingKey,$('typing').checked?'on':'off');
@@ -90,17 +94,18 @@ function render(){
     '★'.repeat(stars)+' · '+(result==='sold'?'已出售':result==='saved'?'已入成品柜':'保存中'):
     !coffee&&!round.phase?'下一份 · '+names[round.queue[round.count]]:round.prompt;
   go.disabled=busy||round.finishing;
-  go.textContent=failure?'重试保存':done?'再做一份':'继续制作';
+  go.textContent=failure?'重试保存':done?'随机下一单':'继续制作';
 }
-function start(recipe) {
+function start() {
   if(busy||service.pending)return;
+  const recipe=drawRecipe(recipes,service.status.items,round?.recipe.id||localStorage.getItem(menuKey));
   round=new Round(mode,recipe);
   localStorage.setItem(menuKey,recipe.id);
   result='pending';action=null;lastStroke=0;
   hideBook();stage?.wake();render();
 }
 function hideBook(){
-  tab='';$('book').hidden=true;
+  collection?.close();tab='';$('book').hidden=true;
   $('recipes').setAttribute('aria-expanded','false');
   mask.invalidate();
 }
@@ -114,18 +119,21 @@ function setSummary(){
     $('summary').textContent='今日 '+s.earned+' / '+s.limit+' 小鱼干 · 本地零点重置，成品保留';
   }else{
     const found=recipes.filter(r=>s.items[r.id]?.made).length;
-    $('summary').textContent='已收集 '+found+' / '+recipes.length+' · '+(round.done?'选一份接着做':'换单会重新开始本轮');
+    $('summary').textContent='已点亮 '+found+' / '+recipes.length+' · 随机出单，点亮后可看 3D';
   }
 }
 function openBook(which,keepScroll=false) {
   if(!recipes||!service.status)return;
+  const initial=tab!=='recipes';
+  collection.close();
   tab=which;action=null;
   guideUntil=-1;$('guide').hidden=true;
   if(!keepScroll)$('toast').hidden=true;
   $('recipes').setAttribute('aria-expanded','true');
   const stock=tab==='stock',s=service.status,list=$('pages');
   const y=keepScroll?list.scrollTop:0;
-  $('options').hidden=tab!=='options';list.hidden=tab==='options';
+  $('options').hidden=tab!=='options';list.hidden=!stock;
+  $('album').hidden=tab!=='recipes';
   $('book').hidden=false;
   $('listRecipes').setAttribute('aria-pressed',String(tab==='recipes'));
   $('listStock').setAttribute('aria-pressed',String(stock));
@@ -134,38 +142,29 @@ function openBook(which,keepScroll=false) {
   render();
   mask.invalidate();
   if(tab==='options')return;
+  const url='wardrobe-assets/'+mode+'-menu.webp';
+  if(tab==='recipes'){
+    collection.show(s.items,initial?(recipes.find(r=>r.id===s.last?.recipe)||round.recipe).category:null);
+    return;
+  }
   const fragment=document.createDocumentFragment();
   function row(recipe,stars=0,count=0) {
-    const item=document.createElement(stock?'div':'button');
+    const item=document.createElement('div');
     item.className='entry';
     const thumb=document.createElement('i');
-    const i=recipes.indexOf(recipe);
-    const columns=5,rows=Math.ceil(recipes.length/columns);
-    thumb.style.backgroundImage='url("wardrobe-assets/'+mode+'-menu.webp")';
-    thumb.style.backgroundSize=columns*100+'% '+rows*100+'%';
-    thumb.style.backgroundPosition=(i%columns)*100/(columns-1)+'% '+Math.floor(i/columns)*100/(rows-1)+'%';
+    thumbnail(thumb,recipes,recipe,url);
     const info=document.createElement('div'),title=document.createElement('strong'),hint=document.createElement('small');
     title.textContent=recipe.name;
-    hint.textContent=stock?'★'.repeat(stars)+'  ·  库存 '+count:coffee?recipe.bean+' · '+recipe.finish:
-      ingredients(recipe).map(k=>names[k]).join(' · ');
+    hint.textContent='★'.repeat(stars)+'  ·  库存 '+count;
     info.append(title,hint);
-    const pick=document.createElement(stock?'button':'b');
-    if(stock){
-      const {amount}=sale(s,recipe.id,stars);
-      pick.textContent=amount?'卖 '+amount+' 小鱼干':'今日已满';
-      pick.disabled=!amount||busy||!!service.pending;
-      pick.onclick=()=>transact('sell',recipe.id,stars);
-    }else{
-      const best=s.items[recipe.id]?.best;
-      pick.textContent=recipe.id===round.recipe.id?'当前':best?'★'.repeat(best):'试做';
-      item.disabled=busy||!!service.pending;
-      item.title=recipe.description;
-      item.onclick=()=>{if(recipe.id===round.recipe.id&&!round.done)hideBook();else start(recipe);};
-    }
+    const pick=document.createElement('button');
+    const {amount}=sale(s,recipe.id,stars);
+    pick.textContent=amount?'卖 '+amount+' 小鱼干':'今日已满';
+    pick.disabled=!amount||busy||!!service.pending;
+    pick.onclick=()=>transact('sell',recipe.id,stars);
     item.append(thumb,info,pick);fragment.append(item);
   }
   for(const recipe of recipes) {
-    if(!stock){row(recipe);continue;}
     const dish=s.items[recipe.id];
     if(!dish)continue;
     for(const stars of [3,2,1]){
@@ -185,10 +184,12 @@ async function transact(verb,id,stars){
   busy=true;
   render();
   try {
+    const fresh=!service.status.items[id]?.made;
     const status=await service.send(verb,id,stars);
     if(verb==='finish'){
       result='saved';finishedAt=performance.now();
       sound.cue('done',coffee);
+      toast((fresh?'图鉴点亮 · ':'完成 · ')+round.recipe.name+'　'+'★'.repeat(stars));
     }else{
       if(round.done&&round.recipe.id===id&&stars===round.stars)result='sold';
       sound.cue('sold',coffee);
@@ -241,19 +242,21 @@ function primary(){
   if(!round||tab||busy||service.busy)return;
   if(service.pending){retry();return;}
   if(round.done){openBook('stock');return;}
-  stage?.wake();cue(round.action(),true);
+  stage?.wake();round.beat();cue(round.action(),true);
 }
 function pulse(){
   const now=performance.now();
-  if(now-lastInput<38||!stage||!round||busy||tab||action||service.pending||document.hidden||!$('typing').checked)return;
-  lastInput=now;
-  if(round.done) {
-    if(now-finishedAt<2480)return;
-    start(round.recipe);
-  }
+  if(!stage||!round||tab||action||document.hidden||!$('typing').checked||state?.prefs.standbyMode)return;
   stage.wake();
+  if(busy||service.pending||service.busy||round.done&&now-finishedAt<1550){
+    round.beat();
+    return;
+  }
+  if(round.done)start();
   guideUntil=-1;
-  cue(round.pulse());
+  const event=round.pulse();
+  cue(event);
+  sound.cue(event==='toss'||event==='drop'?event:'stroke',coffee);
 }
 function begin(e){
   if(!round||tab||e.button!==0||action||!stage)return;
@@ -270,7 +273,7 @@ function move(e){
   stage?.move(x,y);
   if(!action){
     const sign=stage?.hitSign(x,-y);
-    host.title=sign?'换单、查看成品或设置':'点按制作 · 拖动小猫移动 · Shift 拖动转向';
+    host.title=sign?'图鉴、成品或设置':'点按制作 · 拖动小猫移动 · Shift 拖动转向';
     host.style.cursor=sign?'pointer':'grab';
     return;
   }
@@ -325,7 +328,7 @@ window.addEventListener('pointermove',()=>{
 go.onclick=()=>{
   if(service.pending)return retry();
   hideBook();
-  if(round.done)start(round.recipe);else primary();
+  if(round.done)start();else primary();
 };
 $('rotate').onclick=()=>{hideBook();stage?.turn(Math.PI/4);};
 $('reset').onclick=()=>{hideBook();stage?.reset();};
@@ -353,12 +356,12 @@ addEventListener('keydown',e=>{
   }else if(!tab&&!e.target.closest('button,input')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     if(e.code==='Space'&&!e.repeat){
       e.preventDefault();sound.unlock();
-      if(!state?.listening)primary();
-    }else if(!state?.listening&&e.key.length===1)pulse();
+      if(!state?.listening&&$('typing').checked)pulse();
+    }else if(!state?.listening&&(e.key.length===1||['Enter','Backspace','Delete'].includes(e.key)))pulse();
   }
 });
 addEventListener('blur',()=>{action=null;});
-addEventListener('pagehide',()=>{stage?.dispose();sound.dispose();});
+addEventListener('pagehide',()=>{bookObserver.disconnect();collection?.dispose();stage?.dispose();sound.dispose();});
 async function refreshDay(){
   if(busy||service.busy||service.pending||!lastDay||document.hidden)return;
   const date=new Date();
@@ -377,7 +380,8 @@ async function init(){
   recipes=menu.recipes;
   await service.refresh(recipes);
   if(!coffee)names=Object.fromEntries([...menu.staples,...menu.ingredients,...menu.seasonings].map(i=>[i.id,i.name]));
-  start(recipes.find(r=>r.id===localStorage.getItem(menuKey))||recipes[0]);
+  collection=album($('album'),mode,recipes,'wardrobe-assets/'+mode+'-menu.webp',turntable(mode));
+  start();
   setLook(state||look);updateStatus();
   stage=kitchenStage(host,state.prefs,()=>round,frame,mask);
   api.onFishingActivity?.(pulse);

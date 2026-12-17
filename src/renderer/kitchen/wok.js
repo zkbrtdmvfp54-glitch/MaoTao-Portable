@@ -73,7 +73,7 @@ export function createWok(parent,mat) {
   });
   const pan=group(world,[0,.996,.957]);
   const pot=piece(pan,mat,ironPan),tool=piece(world,mat,spatula);
-  const down=point(0,1,0),aim=point();
+  const down=point(0,1,0),aim=point(),edge=point();
   let recipe,meal,serve,stir=0;
   function tick(round,t,left,right,rig,dt,turn) {
     if(recipe!==round.recipe.id) {
@@ -86,27 +86,29 @@ export function createWok(parent,mat) {
     const q=clamp((round.clock-round.toss)/.732,0,1);
     const flick=sin(q*Math.PI)*sin(q*TAU+.737);
     const rock=sin(q*Math.PI)*.282;
-    const {foot,scale,base}=rig;
+    const {scale,base}=rig;
+    const tap=round.impact;
     stir+=((stirring?1:0)-stir)*(1-Math.exp(-dt*10));
     const x=-cos(turn+.35),z=-sin(turn+.35);
     left.set(-.83+stir*(.254*x-.047),1.91+.17*stir*z,1.259+.087*stir*x);
+    // Lift the spatula for each stroke, even during the time between drops.
+    left.x+=tap*(stirring?.067:.166);
+    left.y-=tap*(stirring?.172:.245);
+    left.z+=tap*.088;
     const rise=done?clamp(round.age/.405,0,1):0;
-    const lift=rise*rise*(3-2*rise);
+    const lift=rise*rise*(3-2*rise)+.116*tap*rise;
     if(done){
       left.set(-.946,1.217+.31*lift,1.408+.539*lift);
       right.set(.946,1.217+.31*lift,1.408+.539*lift);
     }
     pot.visible=tool.visible=!done;
-    const height=done?1.081+lift*.313+.021*sin(t*2):1.015+rock*.343;
-    pan.rotation.set(done?.309*lift:.07-flick*.327,0,done?0:.046*stir*x);
+    const height=done?1.081+lift*.313+.021*sin(t*2):1.015+rock*.343+.054*tap;
+    pan.rotation.set(done?.309*lift:.07-flick*.327,0,done?0:.046*stir*x-.056*tap);
     pan.position.set(0,height,done?1.154:.954-.08*flick);
     serve(round,t,turn);
     if(!done) {
-      foot('L',tool.position);
-      const end=aim.set(-.412+stir*(.389*x+.412),.267-.186*rock,-.154+stir*(.252*z+.154));
-      end.applyQuaternion(pan.quaternion).add(pan.position).sub(tool.position);
-      tool.scale.y=Math.max(.521,end.length()/1.026);
-      tool.quaternion.setFromUnitVectors(down,end.normalize());
+      edge.set(-.412+stir*(.389*x+.412)+.3*tap,.267-.186*rock-.091*tap,-.154+stir*(.252*z+.154));
+      edge.applyQuaternion(pan.quaternion).add(pan.position);
       const hold=aim.set(.865,.512,-.851).applyQuaternion(pan.quaternion).add(pan.position);
       right.copy(hold).sub(base).multiplyScalar(1/scale);
       right.z-=.096;
@@ -115,11 +117,18 @@ export function createWok(parent,mat) {
     if(!done)flames((o,i)=>{
       const a=i*TAU/22;
       o.position.set(.485*cos(a),.983,.957+.485*sin(a));
-      o.scale.set(1,(.96+rock+.284*sin(t*22+i*6.02))*(round.phase===0?.63:1),1);
+      o.scale.set(1,(.96+rock+tap*.85+.284*sin(t*22+i*6.02))*(round.phase===0?.63:1),1);
       o.rotation.set(.23*sin(a),a,.18*cos(t*8+a));
     });
     // Look up with the food's arc, without copying the pan's rapid wrist flick.
     return {steam:round.phase>0||round.count>0,at:pan.position,y:.399,lookY:-rock*.14};
   }
-  return {tick};
+  function grip(rig){
+    if(!tool.visible)return;
+    rig.foot('L',tool.position);
+    aim.copy(edge).sub(tool.position);
+    tool.scale.y=Math.max(.521,aim.length()/1.026);
+    tool.quaternion.setFromUnitVectors(down,aim.normalize());
+  }
+  return {tick,grip};
 }

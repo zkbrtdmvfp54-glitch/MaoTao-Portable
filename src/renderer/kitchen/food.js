@@ -1,14 +1,86 @@
 import { piece, group, randomSequence, TAU, clamp, blend } from '../fishing/shapes.js';
 import { arc, block, bowl, brass, cream, leaf, rim, saucer, turn } from './craft.js';
+import { isMeat, meat } from './meat.js';
 import { ingredients } from './round.js';
 
 const {sin,cos}=Math;
 const noodles={instant_noodle:'#ffcd70',rice_noodle:'#fff3cc',hefen:'#f4dcbd'};
-const seasonings={scallion_garlic:'#88bd44',chili_oil:'#d7461a',cumin:'#bb6433',dark_soy:'#774423',oyster_sauce:'#a26139',thirteen_spice:'#de9353'};
-const colors={ham:'#fa8376',sausage:'#c54631',tofu:'#e9ae65',pork:'#ce694c',beef:'#9f4d31',shrimp:'#f89964',
+const seasonings={sugar:'#ffe4ab',honey:'#eb9a37',curry:'#e8a130',sand_ginger:'#d58737',scallion_garlic:'#88bd44',chili_oil:'#d7461a',vinegar:'#8a4325',peppercorn:'#b93021',pixian:'#af3016',preserved:'#47271a',chopped:'#e83822',
+  sweet_sour:'#ea6128',soy:'#884526',ginger:'#e6ad35',bean_paste:'#9f522b',salted_egg:'#ffb625',cumin:'#bb6433',dark_soy:'#774423',oyster_sauce:'#a26139',thirteen_spice:'#de9353'};
+const colors={kale:'#3C9943',rabbit:'#b9542a',tripe:'#62412d',blood:'#772a21',giblet:'#86412b',
+  pickled_beans:'#a4a239',taro:'#ebdac8',century:'#583424',lotus:'#f7d79e',sea_cucumber:'#583324',
+  kidney:'#b46a64',octopus:'#d98679',yam:'#e89025',sugar_shard:'#ffea8b',lamb:'#b96e53',
+  meatball:'#a45730',walnut:'#c58d43',clam:'#d1a473',bread:'#f7c860',char_siu:'#c23b26',
+  crab:'#e54f24',melon:'#79b543',cashew:'#f7d882',fishball:'#ffc542',squash:'#99bd53',
+  radish:'#f4e5ce',beancurd:'#f5dd94',sheet:'#f6ebcd',goose:'#b06937',snowball:'#fff8e6',
+  pine_nut:'#ffecb8',peanut:'#bf5430',mince:'#ad4829',corn:'#ffd93c',ham:'#fa8376',sausage:'#c54631',tofu:'#e9ae65',pork:'#ce694c',beef:'#9f4d31',shrimp:'#f89964',
   huibing:'#e0a960',egg:'#ffca32',tomato:'#ee4225'};
 
+// The first ingredient is also the base of a dish without rice or noodles.
+// Shape the produce in the same flat-shaded palette as the night market.
+const slices={
+  belly:'#ee947d',smoked:'#af4227',chicken:'#e8964c',duck:'#99422b',saute_pork:'#e38b3e',
+  aubergine:'#754063',potato:'#edbe58',pumpkin:'#f29d24',pineapple:'#ffca48',bamboo:'#f9e1a2',
+  curd:'#ffeecc',ribs:'#9e3b29',fish:'#ffefdc',carrot:'#ed6521',pickle:'#bab34b'
+};
+const stems={
+  pepper:'#68ab30',red_pepper:'#ef3824',dried_chili:'#b32918',beans:'#70a131',
+  chive:'#4a9331',celery:'#83b94a',leek:'#cae48e',okra:'#6cb44a',shreds:'#fbd568'
+};
+function produce(s,id,x,y,z,a) {
+  const offset=(d,h=0,w=0)=>[x+d*cos(a)-w*sin(a),y+h,z+d*sin(a)+w*cos(a)];
+  const tone=colors[id];
+  if(['meatball','fishball','snowball'].includes(id)){
+    const r=id==='fishball'?.062:.078;
+    s.blob([x,y,z],r,tone,2);
+    if(id==='snowball')s.blob(offset(0,.068),[r*.62,.014,r*.52],cream,1);
+  }else if(id==='lotus'||id==='melon'){
+    s.disc(x,y,z,.086,.086,tone,a,14);
+    for(let i=0;i<6;i++)s.disc(x+.056*cos(i*TAU/6),y+.004,z+.056*sin(i*TAU/6),.013,.015,'#b2834f');
+  }else if(['tripe','kidney','sea_cucumber','giblet'].includes(id)){
+    s.blob([x,y,z],[.102,.044,.058],tone,1,a);
+    for(let j=-1;j<=1;j++)s.blob(offset(j*.04,.038),[.012,.014,.038],blend(tone,cream,.35),1,a);
+  }else if(['sheet','beancurd','blood','yam','radish','taro','squash'].includes(id)){
+    block(s,x,y,z,.13,.06,.096,.019,tone,.009);
+  }else if(id==='crab'||id==='clam'){
+    s.blob(offset(0,.025),[.085,.049,.062],tone,1,a);
+    for(let j=-1;j<=1;j+=2)s.pole(offset(0,0,j*.034),offset(.079,.028,j*.079),.023,cream,.01,6);
+  }else if(id==='cashew'||id==='octopus'){
+    s.tube(arc(8,u=>[x+.05*cos(u*4+a),y+.013,z+.05*sin(u*4+a)]),.027,tone,7);
+  }else if(slices[id]){
+    const c=slices[id],cube=['curd','potato','pumpkin','pineapple'].includes(id);
+    const r=cube?.067:.103,h=cube?.061:.039;
+    s.blob([x,y,z],[r,h,.064],c,1,[.14,a,.14]);
+    if(id==='aubergine')s.blob(offset(.006,.032),[r*.85,.013,.041],'#eed895',1,a);
+    if(id==='curd')s.blob(offset(.006,.049),[.052,.012,.049],'#fff8d7',1,a);
+  }else if(stems[id]){
+    const w=id==='shreds'?.012:id==='leek'?.042:.023;
+    s.tube([offset(-.093,0,.012),offset(0,.016),offset(.091,.022,.028)],[w,w*1.2,w*.76],stems[id],6);
+    if(id==='dried_chili')s.blob(offset(-.082,.006,.012),.017,'#ffb458',0);
+    if(id==='okra')for(let j=-1;j<2;j++)s.blob(offset(j*.052,.031,.008),.021,'#c0e375',0);
+  }else if(['choy','kale','cabbage'].includes(id)){
+    leaf(s,x,y,z,a,.191,.093,id==='cabbage'?'#c8dd81':'#388639',.32);
+    if(id==='kale')leaf(s,x,y,z,a+.475,.179,.068,'#6ab833',.46);
+    s.pole(offset(-.102),offset(.119,.043),.027,'#bfe27d',.012,7);
+  }else if(id==='cucumber'||id==='onion'||id==='squid'){
+    const squid=id==='squid',c=id==='cucumber'?'#498737':squid?'#fde7dc':'#c782ad';
+    rim(s,x,y+.016,z,.057,squid?.023:.014,c,10);
+    if(id==='cucumber')s.disc(x,y+.022,z,.052,.052,'#cbdf72',a,12);
+  }else if(id==='cauliflower'){
+    s.pole(offset(0,-.04),offset(.009,.019),.025,'#9cc057');
+    for(let j=-1;j<2;j++)s.blob(offset(j*.044,.028+(j?0:.024)),.044,'#fff1c5',1);
+  }else if(id==='mushroom'||id==='fungus'){
+    s.blob([x,y,z],[.084,.046,.066],id==='mushroom'?'#944d25':'#4e2d27',1,a);
+    if(id==='mushroom')for(let j of [-1,1])s.blob([x,y+.044,z],[.05,.01,.009],cream,0,j*.76);
+  }else if(id==='vermicelli'){
+    s.tube(arc(11,u=>[x+.094*sin(u*7+a),y+.014*cos(u*4),z+.076*cos(8*u+a)]),.013,'#dfa056',6);
+  }else return false;
+  return true;
+}
+
 function garnish(s,id,x,y,z,a,rnd) {
+  if(isMeat(id))return meat(s,id,x,y,z,a,rnd);
+  if(produce(s,id,x,y,z,a))return;
   if(id==='shrimp'){
     const v=arc(10,u=>[x+.076*cos(u*4.48+a),y+.024*sin(u*3.14),z+.076*sin(u*4.48+a)]);
     s.tube(v,v.map((_,i)=>.051-i*.003),['#fc8450','#ffb07a','#fff0c1'],9);
@@ -28,10 +100,10 @@ function garnish(s,id,x,y,z,a,rnd) {
     if(id==='scallion_garlic')rim(s,x,y+.008,z,.021,.009,seasonings[id],7);
     else s.blob([x,y,z],[.043,.016,.027],seasonings[id],1,a);
   }else {
-    const length=id==='beef'||id==='pork'||id==='huibing'?.096:.056;
+    const length=id==='huibing'?.096:.056;
     const hue=colors[id]||'#f1b23c';
     s.blob([x,y,z],[length,.037+rnd()*.018,.054],hue,1,[rnd()*.4,a,.245]);
-    if(id==='tomato'||id==='pork'||id==='egg')
+    if(id==='tomato'||id==='egg')
       s.blob([x,y+.032,z],[length*.84,.011,.033],id==='tomato'?'#fb8750':cream,1,a);
   }
 }
@@ -53,34 +125,41 @@ function portion(s,id,rnd,tint) {
 }
 
 export function food(pan,mat,recipe) {
-  const rnd=randomSequence(712+recipe.id.length*17),menu=ingredients(recipe);
+  const rnd=randomSequence(Array.from(recipe.id).reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,712)),menu=ingredients(recipe);
   const staple=menu[0],sauce=recipe.requiredSeasonings.find(id=>id!=='scallion_garlic');
-  const base=noodles[staple]||colors[staple]||(staple==='rice'?'#f8ce68':cream);
+  const base=noodles[staple]||slices[staple]||stems[staple]||colors[staple]||(staple==='rice'?'#f8ce68':cream);
   const tint=sauce?blend(base,seasonings[sauce],.382):base;
   const pile=group(pan),portions=[];
   // Each batch has a centre of mass and a ballistic trajectory. Individual
   // rice grains/noodles ride with it instead of creating hundreds of objects.
-  const count=28;
+  const steak=staple==='beef',fresh=!recipe.staple;
+  const count=steak?12:isMeat(staple)?20:28;
   for(let j=0;j<count;j++){
-    const u=(j+.326)/count,r=Math.sqrt(u)*.537,a=2.398*j;
+    const u=(j+.326)/count,a=2.398*j;
+    const r=Math.sqrt(u)*(steak?.451:.537);
     const mesh=piece(pile,mat,s=>portion(s,staple,rnd,tint));
-    const fresh=!recipe.staple;
-    if(fresh)mesh.scale.setScalar(staple==='shrimp'?1.34:1.68);
-    portions.push({mesh,x:r*cos(a),z:r*sin(a),y:(fresh?.302:.264)-r*r*.36,index:0,delay:rnd()*.094,spin:rnd()});
+    if(fresh)mesh.scale.setScalar(staple==='shrimp'?1.34:steak?1.58:1.68);
+    const y=steak?.369-r*r*1.08:(fresh?.302:.264)-r*r*.36;
+    portions.push({mesh,x:r*cos(a),z:r*sin(a),y,index:0,delay:rnd()*.094,spin:rnd()});
   }
   menu.slice(1).forEach((id,i)=>{
-    const qty=seasonings[id]?10:8;
+    const qty=seasonings[id]?(steak?6:10):8;
     for(let j=0;j<qty;j++){
-      const a=TAU*(j/qty+i*.179),r=.113+.361*rnd();
+      const a=TAU*(j/qty+i*.179),kale=id==='kale';
+      const r=kale?.464:steak?.206+.31*rnd():.113+.361*rnd();
       const mesh=piece(pile,mat,s=>garnish(s,id,0,0,0,a,rnd));
-      portions.push({mesh,x:r*cos(a),z:r*sin(a),y:.336-r*r*.333+.009*i,index:i+1,delay:rnd()*.118,spin:rnd()});
+      const y=kale?.185:steak?.381-r*r*.932+.01*i:.336-r*r*.333+.009*i;
+      portions.push({mesh,x:r*cos(a),z:r*sin(a),y,index:i+1,delay:rnd()*.118,spin:kale?0:rnd()});
     }
   });
   const dish=piece(pan,mat,s=>{
     saucer(s,0,0,0,.882,recipe.plateColor||'#cf6c3c');
     // A warm contact shadow and a mound under the grains keep the food on the plate.
     s.disc(0,.056,.021,.649,.616,'#dfb67b',0,44);
-    turn(s,0,0,[[.058,.552,base],[.108,.586,blend(tint,'#8e4527',.4)],
+    if(isMeat(staple)){
+      turn(s,0,0,[[.058,.577,'#ea9035'],[.087,.57,'#a34015'],[.121,.415,'#803014'],
+        [steak?.201:.175,.221,'#922818'],[.227,0,'#b53716']],36);
+    }else turn(s,0,0,[[.058,.552,base],[.108,.586,blend(tint,'#8e4527',.4)],
       [.175,.512,tint],[.225,.394,tint],[.272,0,tint]],36);
     for(let j=0;j<24;j++){
       const a=TAU*j/24;
@@ -97,9 +176,9 @@ export function food(pan,mat,recipe) {
       mesh.visible=index<added;
       if(!mesh.visible)continue;
       const u=clamp((round.clock-round.toss-delay)/.573,0,1);
-      const fall=index===added-1&&!round.done?clamp((round.clock-round.added-delay)/.383,0,1):1;
+      const fall=!round.done?clamp((round.clock-(round.dropTimes[index]??-1)-delay)/.343,0,1):1;
       const height=4*u*(1-u)*(.457+.665*spin);
-      const stir=round.phase===1?.041*sin(t*6+spin*17+turn):0;
+      const stir=round.phase===1?.046*sin(spin*17+turn*3)+.226*round.impact*(.3+.7*spin):0;
       mesh.position.set(x+(1-fall)*.66+height*(spin-.5)*.392,y+height+(1-fall*fall)*.94+stir,
         z-.27*height-.33*(1-fall));
       mesh.rotation.set(height*(spin-.5)*2,spin*TAU+height*3.81,height*2.03+(1-fall)*2.18);

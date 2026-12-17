@@ -19,9 +19,9 @@ function makeStore(t){
   return {store:new SettingsStore(dir),dir};
 }
 
-test('the 40 dishes and 10 drinks work by typing, tapping and pausing',()=>{
-  assert.equal(menus.wok.length,40);
-  assert.equal(menus.coffee.length,10);
+test('the 140 dishes and 61 drinks work by typing, tapping and pausing',()=>{
+  assert.equal(menus.wok.length,140);
+  assert.equal(menus.coffee.length,61);
   const products=new Set();
   const items=new Set([...wok.staples,...wok.ingredients,...wok.seasonings].map(i=>i.id));
   for(const [mode,recipes] of Object.entries(menus)){
@@ -178,4 +178,25 @@ test('a lost reply, crash or stale pending record never duplicates a sale or blo
   assert.throws(()=>s.send('finish','latte',2));
   await delivery;
   assert.equal(s.status.items.latte.made,2);
+});
+
+test('books cover every recipe once and the next order favors undiscovered items',async()=>{
+  const {categoryList,drawRecipe}=await import('../src/renderer/kitchen/catalog.js');
+  assert.equal(new Set(menus.coffee.map(r=>r.art)).size,61);
+  for(const [mode,menu] of Object.entries(menus)){
+    const chapters=categoryList(mode);
+    assert.equal(chapters.length,6);
+    assert.deepEqual(chapters.map(c=>menu.filter(r=>r.category===c).length),
+      mode==='coffee'?[10,10,11,10,10,10]:[40,20,20,20,20,20]);
+    const records=Object.fromEntries(menu.slice(1).map(r=>[r.id,{made:1}]));
+    const rng=()=>.5;
+    assert.equal(drawRecipe(menu,records,menu[1].id,rng),menu[0]);
+    assert.notEqual(drawRecipe(menu,records,menu[0].id,rng),menu[0]);
+    assert.equal(records[menu[0].id],undefined);
+    const r=new Round(mode,drawRecipe(menu,records,null,rng));
+    r.pulse();r.pulse();
+    for(let i=0;i<80;i++)r.tick(.05);
+    assert.equal(r.done,false);
+    if(mode==='wok')assert.equal(r.dropTimes.length,2);
+  }
 });

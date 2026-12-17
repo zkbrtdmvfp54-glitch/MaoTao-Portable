@@ -51,6 +51,7 @@ async function shop(t,mode){
   function frame(dt=1/30){
     ms+=dt*1000;
     head.rotation.set(0,0,0);
+    wokTargets.beforePaws(dt);
     bridge(ms,dt);
     render(renderer,cat,ms,dt);
   }
@@ -139,3 +140,70 @@ for(const mode of ['wok','coffee']){
     }
   });
 }
+
+for(const mode of ['wok','coffee']){
+  test(mode+' one key moves the working paw on the very next frame',async t=>{
+    const s=await shop(t,mode);
+    for(let i=0;i<80;i++)s.frame();
+    const hand=mode==='coffee'?s.wokTargets.R:s.wokTargets.L;
+    const initial=hand.clone(),fixture=s.projection();
+    s.stage.wake();s.round.pulse();s.frame(1/60);
+    assert.ok(hand.distanceTo(initial)>.013,'first input was delayed by a frame');
+    assert.deepEqual(fixture,s.projection());
+    const before=s.round.beats;
+    for(let i=0;i<4;i++)s.round.pulse();
+    assert.equal(s.round.beats,before+4,'same-frame key events must not be discarded');
+    if(mode==='coffee')assert.equal(s.round.progress,5/19);
+    else assert.ok(s.round.pendingDrops<=2);
+  });
+}
+test('all serving meshes can be previewed and released without leaking the previous dish',async t=>{
+  await shop(t,'coffee');
+  const {serving}=await import('../src/renderer/kitchen/product.js');
+  const {disposeTree}=await import('../src/renderer/fishing/shapes.js');
+  const scene=new THREE.Scene(),mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+  for(const [mode,{recipes}] of Object.entries(menus)){
+    for(const recipe of recipes){
+      const item=serving(scene,mat,recipe,mode);
+      const box=new THREE.Box3().setFromObject(item,true);
+      assert.ok(!box.isEmpty()&&box.min.y>-.12&&box.max.y<1.1&&box.max.x<1.01,recipe.id);
+      item.traverse(n=>{
+        if(!n.geometry)return;
+        const {position,color}=n.geometry.attributes;
+        assert.ok(position.count>0&&position.count===color.count,recipe.id);
+        for(const attr of [position,color]){
+          const data=attr.array;
+          for(let j=0;j<data.length;j++)if(!Number.isFinite(data[j]))assert.fail(recipe.id+' invalid vertex');
+        }
+      });
+      disposeTree(item);
+      assert.equal(scene.children.length,0);
+    }
+  }
+  mat.dispose();
+});
+
+test('marbling is part of each curved beef cut and repeatable between wok and album',async t=>{
+  await shop(t,'wok');
+  const {meat}=await import('../src/renderer/kitchen/meat.js');
+  const {Shapes,randomSequence}=await import('../src/renderer/fishing/shapes.js');
+  function cut(seed){
+    const s=new Shapes();
+    meat(s,'beef',0,0,0,0,randomSequence(seed));
+    return s;
+  }
+  const first=cut(737);
+  assert.deepEqual(first.vertices,cut(737).vertices);
+  assert.notDeepEqual(first.vertices,cut(738).vertices);
+  const ivory=[],lean=[];
+  for(let k=0;k<first.colors.length;k+=3){
+    const [red,green,blue]=first.colors.slice(k,k+3);
+    if(red>.9&&green>.79&&blue>.67)ivory.push(first.vertices.slice(k,k+3));
+    if(red>green*3&&red>blue*3)lean.push(first.vertices.slice(k,k+3));
+  }
+  assert.ok(lean.length>100&&ivory.length>100);
+  for(const [axis,min] of [[0,.20],[1,.019],[2,.12]]){
+    const values=ivory.map(v=>v[axis]);
+    assert.ok(Math.max(...values)-Math.min(...values)>min,'fat must span the surface on axis '+axis);
+  }
+});

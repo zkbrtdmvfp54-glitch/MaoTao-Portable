@@ -7321,6 +7321,9 @@ function frame() {
 
   play?.place();
   // paws
+  // Tool rigs can solve the current grip before the arm is built.
+  // Other scenes keep their normal target interpolation.
+  wokTargets.beforePaws?.(dt);
   for (const side of ['L', 'R']) {
     const p = paws[side], since = t - p.tapAt;
     const visible = edgePeekBlend < 0.995;
@@ -7349,7 +7352,8 @@ function frame() {
       }
       else if (wokTargets[side]) {
         p.mode = 'wok';
-        p.pos.lerp(wokTargets[side], ease(26));
+        if (wokTargets.beforePaws) p.pos.copy(wokTargets[side]);
+        else p.pos.lerp(wokTargets[side], ease(26));
       }
       else if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
       else if (happy && !asleep && !typing && since > STRIKE + 110) {
