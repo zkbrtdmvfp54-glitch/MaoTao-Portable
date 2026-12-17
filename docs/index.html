@@ -865,7 +865,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
     .reveal { opacity: 1; transform: none; }
   }
 </style>
@@ -909,6 +909,24 @@
     <div class="nav-actions"><button class="hardware-switch light-switch" id="site-light" type="button" role="switch" aria-checked="false" aria-label="深夜台灯"><span id="site-light-label">日间棚拍</span><span class="switch-track" aria-hidden="true"></span></button><a href="#download" class="nav-cta">立即下载</a><span data-auth-slot></span></div>
   </nav>
 </header>
+<script>
+  // Keep the saved theme and the switch in sync before WebGL is available.
+  (() => {
+    let night = document.documentElement.dataset.light === 'night';
+    function applySiteLight() {
+      document.documentElement.dataset.light = night ? 'night' : 'day';
+      document.getElementById('site-light').setAttribute('aria-checked', String(night));
+      document.getElementById('site-light-label').textContent = night ? '深夜台灯' : '日间棚拍';
+      document.dispatchEvent(new CustomEvent('maotao:theme', { detail: night }));
+    }
+    document.getElementById('site-light').onclick = () => {
+      night = !night;
+      try { localStorage.setItem('maotao-web-light', night ? 'night' : 'day'); } catch {}
+      applySiteLight();
+    };
+    applySiteLight();
+  })();
+</script>
 
 <main>
   <section class="hero" id="preview">
@@ -937,7 +955,7 @@
           </a>
         </div>
         <div class="hero-trust" aria-label="产品特性">
-          <span>可离线陪伴</span><span>不记录打字内容</span><span>轻量低耗</span><span id="hero-dl-count">已累计下载 <b id="hero-dl-num">579</b> 次</span>
+          <span>可离线陪伴</span><span>不记录打字内容</span><span>轻量低耗</span><span id="hero-dl-count">已累计下载 <b id="hero-dl-num">850</b> 次</span>
         </div>
         <div class="platform-line"><span>其他版本</span>
           <a id="download-mac" href="https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.1.26/MAOTAO-macOS-2.1.26-arm64.dmg">macOS Apple 芯片</a>
@@ -1297,13 +1315,13 @@
 </footer>
 
 <script defer src="./demo/three.min.js"></script>
-<script defer src="./demo/studio-lighting.js?v=gallery1"></script>
+<script defer src="./demo/studio-lighting.js?v=226e"></script>
 <script defer src="./demo/design-engine.js?v=219a"></script>
 <script defer src="./demo/plaza-data.js?v=219a"></script>
 <script defer src="./demo/soft-brush.js?v=uv1"></script>
 <script defer src="./demo/uv-board.js?v=uv1"></script>
 <script defer src="./demo/collection.js"></script>
-<script defer src="./demo/7paws.js?v=226d"></script>
+<script defer src="./demo/7paws.js?v=226e"></script>
 <script defer src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js?v=226';
@@ -1361,20 +1379,6 @@ let focusTimer = null;
 let focusLeft = 25 * 60 * 1000;
 let focusDeadline = 0;
 let stagePaintApplied = false, islandArtwork = null;
-let night = document.documentElement.dataset.light === 'night';
-function applySiteLight() {
-  document.documentElement.dataset.light = night ? 'night' : 'day';
-  document.getElementById('site-light').setAttribute('aria-checked', String(night));
-  document.getElementById('site-light-label').textContent = night ? '深夜台灯' : '日间棚拍';
-  document.dispatchEvent(new CustomEvent('maotao:theme', { detail: night }));
-}
-document.getElementById('site-light').onclick = () => {
-  night = !night;
-  try { localStorage.setItem('maotao-web-light', night ? 'night' : 'day'); } catch {}
-  applySiteLight();
-};
-applySiteLight();
-
 const stageEl = document.getElementById('pet-stage');
 const stageShell = document.getElementById('stage-shell');
 const toastEl = document.getElementById('stage-toast');
@@ -1731,7 +1735,7 @@ try {
     showMug: true,
     focusMode: false
   });
-  catApi?.setWebLighting(night);
+  catApi?.setWebLighting(document.documentElement.dataset.light === 'night');
   catApi?.setOnHandoverStage(step => {
     if (step === 'stop') sound.stopHandover();
     if (document.hidden || !soundOn) return;
@@ -2531,7 +2535,7 @@ loadVersionInfo();
   const cacheKey = 'maotao.web.dlCount.v1';
   try {
     const cached = Number(localStorage.getItem(cacheKey) || 0);
-    if (cached > 579) {
+    if (cached > 0 && cached >= Number(numEl.textContent)) {
       numEl.textContent = cached.toLocaleString('zh-CN');
       const age = Date.now() - Number(localStorage.getItem(cacheKey + '.checked'));
       if (age >= 0 && age < 6 * 60 * 60 * 1000) return;

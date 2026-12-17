@@ -4,26 +4,33 @@ window.createMaoStudioLights = function (T, renderer, scene, { effects = false, 
   if (T.SRGBColorSpace) renderer.outputColorSpace = T.SRGBColorSpace;
   else renderer.outputEncoding = T.sRGBEncoding; // The bundled Three.js revision uses outputEncoding.
 
-  const box = new T.Scene();
-  box.background = new T.Color('#767573');
-  const emitters = [];
-  function softbox(color, intensity, width, height, x, y, z) {
-    const material = new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(intensity), side: T.DoubleSide, toneMapped: false });
-    const geometry = new T.PlaneGeometry(width, height);
-    const mesh = new T.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.lookAt(0, 1, 0);
-    box.add(mesh);
-    emitters.push(mesh);
+  // Three r128 reads scene.environment only for Standard/Physical materials.
+  // The home scene already walks its materials when applying the cat palette.
+  let environment = null;
+  function prepareEnvironment() {
+    if (environment) return;
+    const box = new T.Scene();
+    box.background = new T.Color('#767573');
+    const emitters = [];
+    function softbox(color, intensity, width, height, x, y, z) {
+      const material = new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(intensity), side: T.DoubleSide, toneMapped: false });
+      const geometry = new T.PlaneGeometry(width, height);
+      const mesh = new T.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.lookAt(0, 1, 0);
+      box.add(mesh);
+      emitters.push(mesh);
+    }
+    softbox('#fff7e5', 2.5, 4.3, 2.5, -2.5, 3.8, 2.8);
+    softbox('#d3e5ff', 1.6, 2.2, 3.2, 3.3, 2.2, -2.4);
+    softbox('#fff1d8', 1.3, 3.4, 1.25, .5, 3.8, -2.8);
+    const pmrem = new T.PMREMGenerator(renderer);
+    environment = pmrem.fromScene(box, .038, .1, 24);
+    scene.environment = environment.texture;
+    pmrem.dispose();
+    emitters.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
   }
-  softbox('#fff7e5', 2.5, 4.3, 2.5, -2.5, 3.8, 2.8);
-  softbox('#d3e5ff', 1.6, 2.2, 3.2, 3.3, 2.2, -2.4);
-  softbox('#fff1d8', 1.3, 3.4, 1.25, .5, 3.8, -2.8);
-  const pmrem = new T.PMREMGenerator(renderer);
-  const environment = pmrem.fromScene(box, .038, .1, 24);
-  scene.environment = environment.texture;
-  pmrem.dispose();
-  emitters.forEach(mesh => { mesh.geometry.dispose(); mesh.material.dispose(); });
+  if (!effects) prepareEnvironment();
 
   const fill = new T.HemisphereLight('#f6f3ed', '#a4a3a5', .92);
   const key = new T.DirectionalLight('#fff6e9', 1.13);
@@ -95,6 +102,7 @@ window.createMaoStudioLights = function (T, renderer, scene, { effects = false, 
   let mixFocus = 0;
   let snowfall = false;
   return {
+    prepareEnvironment,
     setNight(value) { night = Boolean(value); },
     setSnow(value) { snowfall = Boolean(value); },
     spark(position) {
@@ -126,7 +134,11 @@ window.createMaoStudioLights = function (T, renderer, scene, { effects = false, 
       return warmth;
     },
     dispose() {
-      environment.dispose();
+      if (environment) {
+        if (scene.environment === environment.texture) scene.environment = null;
+        environment.dispose();
+        environment = null;
+      }
       for (const mesh of [shadow, snow, sparks]) {
         mesh?.geometry.dispose();
         mesh?.material.dispose();

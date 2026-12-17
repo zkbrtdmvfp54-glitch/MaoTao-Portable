@@ -4481,7 +4481,9 @@ const plume = {volume:1};
 const paintedTail = M.tail.clone();
 paintedTail.toneMapped = false;
 function preserveCatPalette(material) {
-  if (!webLights || !material?.isMeshBasicMaterial) return;
+  if (!webLights || !material) return;
+  if (material.isMeshStandardMaterial && !material.envMap) webLights.prepareEnvironment?.();
+  if (!material.isMeshBasicMaterial) return;
   if (material.userData?.__maotaoPalettePreserved) return;
   material.userData = { ...(material.userData || {}), __maotaoPalettePreserved: true };
   material.toneMapped = false;
