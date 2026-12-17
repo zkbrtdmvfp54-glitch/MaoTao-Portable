@@ -88,10 +88,10 @@ export function food(pan,mat,recipe) {
     }
     for(let j=0;j<3;j++)leaf(s,.382,.278,-.203,-1.294+j*.688,.292,.086,j%2?'#83ca52':'#44934a',.29);
   });
-  return function update(round,t) {
+  return function update(round,t,turn=round.turn) {
     const added=round.phase?menu.length:round.count;
     dish.visible=round.done;
-    pile.rotation.y=round.done?.17:round.turn*.19;
+    pile.rotation.y=round.done?.17:turn*.19;
     for(const p of portions) {
       const {mesh,index,x,z,y,spin,delay}=p;
       mesh.visible=index<added;
@@ -99,7 +99,7 @@ export function food(pan,mat,recipe) {
       const u=clamp((round.clock-round.toss-delay)/.573,0,1);
       const fall=index===added-1&&!round.done?clamp((round.clock-round.added-delay)/.383,0,1):1;
       const height=4*u*(1-u)*(.457+.665*spin);
-      const stir=round.phase===1?.041*sin(t*6+spin*17+round.turn):0;
+      const stir=round.phase===1?.041*sin(t*6+spin*17+turn):0;
       mesh.position.set(x+(1-fall)*.66+height*(spin-.5)*.392,y+height+(1-fall*fall)*.94+stir,
         z-.27*height-.33*(1-fall));
       mesh.rotation.set(height*(spin-.5)*2,spin*TAU+height*3.81,height*2.03+(1-fall)*2.18);

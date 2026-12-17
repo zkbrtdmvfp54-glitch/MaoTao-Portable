@@ -241,17 +241,17 @@ function primary(){
   if(!round||tab||busy||service.busy)return;
   if(service.pending){retry();return;}
   if(round.done){openBook('stock');return;}
-  stage?.tap();cue(round.action(),true);
+  stage?.wake();cue(round.action(),true);
 }
 function pulse(){
   const now=performance.now();
   if(now-lastInput<38||!stage||!round||busy||tab||action||service.pending||document.hidden||!$('typing').checked)return;
   lastInput=now;
-  stage.tap();
   if(round.done) {
     if(now-finishedAt<2480)return;
     start(round.recipe);
   }
+  stage.wake();
   guideUntil=-1;
   cue(round.pulse());
 }

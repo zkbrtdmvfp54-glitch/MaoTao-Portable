@@ -151,8 +151,8 @@ export function createCafe(parent,mat) {
   const stream=color=>piece(world,mat,s=>s.pole([0,0,0],[0,1,0],.029,color,.022,10));
   const milk=stream(cream),iced=stream('#bfe8ee');
   const origin=point(),tip=point(),end=point(),direction=point(),up=point(0,1,0);
-  let recipe,cupGroup,foam,water,art,spin=0,tilt=0;
-  function tick(round,t,left,right,rig,dt){
+  let recipe,cupGroup,foam,water,art,tilt=0;
+  function tick(round,t,left,right,rig,dt,spin){
     if(recipe!==round.recipe.id) {
       if(cupGroup)disposeTree(cupGroup);
       recipe=round.recipe.id;
@@ -161,20 +161,20 @@ export function createCafe(parent,mat) {
     const coffee=round.phase>1?1:round.brewing?round.marker:0;
     const pouring=round.phase===2,done=round.done;
     const fill=done?1:pouring?round.progress:0;
-    spin+=(round.turn-spin)*(1-Math.exp(-16*dt));
     // Rest the pitcher upright between bursts of typing. The milk level,
     // artwork and stream must all stop together when the user pauses.
     const target=round.finishing?1-clamp((round.clock-round.last)/.46,0,1):
-      pouring&&fill>0?1-clamp((round.clock-round.lastStroke-.19)/.44,0,1):0;
-    tilt+=(target-tilt)*(1-Math.exp(-dt*18));
+      pouring&&fill>0?1-clamp((round.clock-round.lastStroke-.36)/.44,0,1):0;
+    tilt+=(target-tilt)*(1-Math.exp(-dt*9));
     const pour=clamp((tilt-.45)/.55,0,1);
     const h=.214+.154*coffee+.193*fill;
-    crank.rotation.y=.703*sin(spin*1.7)+.014*sin(t);
+    const handle=round.phase===0?.68*sin(spin*1.15):0;
+    crank.rotation.y+=(handle-crank.rotation.y)*(1-Math.exp(-dt*(round.phase===0?12:3)));
     dial.rotation.z=1.702-3.07*coffee;
     const rise=done?clamp(round.age/.478,0,1):0;
     const lift=rise*rise*(3-2*rise);
     mug.position.set(-.117,.668+lift*(.54+.016*sin(t*2)),1.083+lift*.292);
-    mug.rotation.x=.032+.574*lift;
+    mug.rotation.x=.032+.635*lift;
     water.visible=coffee>0;water.position.y=h;
     foam.visible=coffee>.05;foam.position.y=h+.004;
     foam.scale.setScalar(.191+.799*Math.min(1,coffee+fill));
@@ -203,10 +203,10 @@ export function createCafe(parent,mat) {
     if(done){
       left.set(-.584,.116,0).applyQuaternion(mug.quaternion).add(mug.position)
         .sub(rig.base).multiplyScalar(1/rig.scale);
-    }else left.set(-.685,1.281+.164*rig.beat,1.536);
+    }else left.set(-.685,1.281,1.536);
     right.copy(origin).sub(rig.base).multiplyScalar(1/rig.scale);
     if(!done)right.z-=.097;
-    return {steam:coffee>.34&&round.recipe.art!=='ice',at:mug.position,y:h+.05,lookY:round.brewing?.097:0};
+    return {steam:coffee>.34&&round.recipe.art!=='ice',at:mug.position,y:h+.05,lookY:round.brewing?.041:0};
   }
   return {tick};
 }
