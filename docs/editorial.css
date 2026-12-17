@@ -183,8 +183,24 @@ body { background: var(--bg); color: var(--ink); transition: background-color 35
 .hero .stage-status { color: var(--ink); background: var(--dock-glass); border-color: var(--rule); }
 .hero .stage-hint { color: var(--ink-muted); inset: auto 0 18px; z-index: 2; }
 .hero .stage-toast { top: 19%; left: 73%; }
-.hero .key-ripple, .hero .keycap-float, .hero .heart-float, .hero .anger-pop { display: none; }
-.hero .stage-fallback { inset: 13% auto 12% 44%; width: 51%; height: 75%; }
+#hero-key-bubbles { position: absolute; z-index: 2; pointer-events: none; }
+.hero .heart-float, .hero .anger-pop { display: none; }
+/* Match the full-bleed camera's zoom and view offset. The first frame is
+   rendered with a square 31° camera at unit zoom, including the same shadow. */
+.hero-demo .stage-shell { container-type: size; }
+.hero .stage-fallback {
+  inset: 51.5% auto auto 71.2%;
+  width: min(113vh, 76vw);
+  width: min(113cqh, 76cqw);
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+@container (aspect-ratio < 1 / 1) {
+  /* Portrait stage uses a 38° lens. tan(31°/2) / tan(38°/2) */
+  .hero .stage-fallback { transform: translate(-50%, -50%) scale(.805409); }
+}
+#pet-fallback:not([hidden]) + #pet-stage { visibility: hidden; }
 .hero .stage-console {
   position: absolute;
   z-index: 10;
@@ -305,7 +321,11 @@ footer { margin: 0 auto; padding-block: 25px 30px; border-top-color: var(--rule)
     transform: translateY(-5px); padding: 5px 9px; font-size: 11px;
   }
   .hero .stage-toast.show { transform: none; }
-  .hero .stage-fallback { inset: auto 5% 13%; width: 90%; height: 45%; }
+  .hero .stage-fallback {
+    inset: 65.9% auto auto 50%;
+    width: min(75.5vh, 172vw);
+    width: min(75.5cqh, 172cqw);
+  }
   .hero .stage-console { bottom: 32px; }
   .studio-layout, .privacy-strip { grid-template-columns: minmax(0, 1fr); }
   .studio-left { padding-right: 0; }

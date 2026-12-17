@@ -6,8 +6,12 @@
 <title>小猫键盘 · 毛桃桌宠 — 陪你敲下每一次灵感</title>
 <meta name="description" content="小猫键盘（毛桃桌宠）是一只陪你敲下灵感的高清 3D 桌面小猫。桌宠本地运行，不记录打字内容，轻量陪伴 Windows、macOS 与 Linux。">
 <meta name="theme-color" content="#F7F4EE">
+<script>
+  try { if (localStorage.getItem('maotao-web-light') === 'night') document.documentElement.dataset.light = 'night'; } catch {}
+</script>
+<link rel="preload" as="image" type="image/webp" href="./assets/hero-silver.webp" fetchpriority="high">
 <link rel="preconnect" href="https://cdn-font.hyperos.mi.com" crossorigin>
-<link rel="stylesheet" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans:300,400,500,600,700:Chinese_Simplify,Latin&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans:300,400,500,600,700:Chinese_Simplify,Latin&display=swap">
 <link rel="icon" type="image/svg+xml" href="./assets/maotao-mark.svg">
 <meta property="og:title" content="小猫键盘 · 毛桃桌宠">
 <meta property="og:description" content="陪你敲下每一次灵感的高清桌面小猫。可离线陪伴，轻量低耗。">
@@ -335,22 +339,6 @@
   #pet-stage .chip {
     display: none !important;
   }
-  .key-ripple {
-    position: absolute;
-    bottom: 13%;
-    width: 28px;
-    height: 14px;
-    border-radius: 50%;
-    border: 2px solid var(--accent);
-    background: rgba(224, 126, 38, 0.22);
-    transform: translate(-50%, 50%) scale(0.45);
-    pointer-events: none;
-    animation: rippleOut 460ms ease-out forwards;
-  }
-  @keyframes rippleOut {
-    0% { opacity: 0.9; transform: translate(-50%, 50%) scale(0.45); }
-    100% { opacity: 0; transform: translate(-50%, 50%) scale(2.15); }
-  }
   .heart-float {
     position: absolute;
     top: 26%;
@@ -399,29 +387,6 @@
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
-  .keycap-float {
-    position: absolute;
-    left: 50%;
-    bottom: 22%;
-    transform: translate(-50%, 0);
-    padding: 3px 9px;
-    border-radius: 7px;
-    background: var(--card);
-    border: 1px solid var(--line-strong);
-    box-shadow: 0 6px 16px rgba(25, 24, 22, 0.08);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink);
-    pointer-events: none;
-    animation: floatUp 620ms ease-out forwards;
-  }
-  @keyframes floatUp {
-    0% { opacity: 0; transform: translate(-50%, 8px) scale(0.92); }
-    18% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-    100% { opacity: 0; transform: translate(-50%, -34px) scale(0.98); }
-  }
-
   /* Control Dock & Non-Blocking Panels Below Stage */
   .dock-wrap {
     position: relative;
@@ -906,10 +871,18 @@
 </style>
 <link rel="stylesheet" href="./flagship.css?v=226">
 <link rel="stylesheet" href="./workbench.css?v=226">
-<link rel="stylesheet" href="./editorial.css?v=226c">
+<link rel="stylesheet" href="./editorial.css?v=226d">
 <link rel="stylesheet" href="./collection.css?v=226">
 <link rel="stylesheet" href="./demo/auth.css?v=219a">
 <link rel="stylesheet" href="./demo/island.css?v=226">
+<link rel="modulepreload" href="./demo/sound.js?v=226">
+<link rel="modulepreload" href="./demo/hero-key-bubbles.js?v=226">
+<link rel="modulepreload" href="./demo/desk-audio.js?v=226">
+<link rel="modulepreload" href="./demo/studio-workbench.js?v=219a">
+<link rel="modulepreload" href="./demo/collection-ui.js?v=226d">
+<link rel="modulepreload" href="./demo/island.js?v=226">
+<link rel="modulepreload" href="./demo/web-wallet.js">
+<link rel="modulepreload" href="./demo/key-effects.js?v=226">
 <style>
   .studio-share-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 0}
   .studio-share-row #studio-note{margin:0;flex:1 1 140px}
@@ -946,8 +919,14 @@
         <p class="hero-line">你敲一下，它抬一爪。</p>
         <p class="hero-sub">挑一只小猫，敲敲键盘，看看它怎么回应。</p>
         <div class="coat-picker" aria-label="选择小猫花色" role="group">
-          <button type="button" data-shift="-1" aria-label="上一组花色">‹</button>
-          <div id="quick-coats"></div>
+          <button type="button" data-shift="-1" disabled aria-label="上一组花色">‹</button>
+          <div id="quick-coats">
+            <button type="button" data-coat="silvertabby" aria-pressed="true" title="银虎斑（毛桃）" disabled><img src="./assets/collection/silvertabby.webp" alt="" width="144" height="144" draggable="false"><span>银虎斑</span></button>
+            <button type="button" data-coat="solidblack" aria-pressed="false" title="黑猫" disabled><img src="./assets/collection/solidblack.webp" alt="" width="144" height="144" draggable="false"><span>黑猫</span></button>
+            <button type="button" data-coat="black" aria-pressed="false" title="奶牛猫" disabled><img src="./assets/collection/black.webp" alt="" width="144" height="144" draggable="false"><span>奶牛猫</span></button>
+            <button type="button" data-coat="orange" aria-pressed="false" title="橘猫" disabled><img src="./assets/collection/orange.webp" alt="" width="144" height="144" draggable="false"><span>橘猫</span></button>
+            <button type="button" data-coat="bluegrey" aria-pressed="false" title="蓝灰猫" disabled><img src="./assets/collection/bluegrey.webp" alt="" width="144" height="144" draggable="false"><span>蓝灰猫</span></button>
+          </div>
           <button type="button" data-shift="1" aria-label="下一组花色">›</button>
         </div>
         <div class="try-state" hidden><span id="try-name" role="status"></span><button id="try-edit">继续 DIY</button><button id="try-clear">还原</button></div>
@@ -972,8 +951,9 @@
           <div class="stage-viewport" id="stage-viewport">
           <div class="stage-topline"><span class="technical stage-online">REALTIME WEBGL</span><div class="stage-readout"><span class="preview-count" id="stage-count"><span class="key-total" data-key-total>0</span> <small>敲键</small></span><span class="stage-status" id="preview-status">待机陪伴</span></div></div>
           <div class="stage-shell no-select" id="stage-shell" title="轻点摸摸头，按住拎起小猫左右甩动，也可以敲击下方键帽">
-            <img class="stage-fallback" id="pet-fallback" src="./screenshots/coat-tuxedo.png" alt="坐在键盘旁的小猫">
+            <img class="stage-fallback" id="pet-fallback" src="./assets/hero-silver.webp" width="1536" height="1536" fetchpriority="high" alt="戴着皇冠的银虎斑坐在圣诞键盘前">
             <div id="pet-stage"></div>
+            <canvas id="hero-key-bubbles" aria-hidden="true" hidden></canvas>
             <div class="stage-toast" id="stage-toast" role="status" aria-live="polite"></div>
           </div>
           <p class="stage-hint">敲键盘试试，也可以摸摸头、拖动小猫</p>
@@ -1316,20 +1296,21 @@
   <div class="footer-meta"><span id="footer-version">当前版本 v2.1.26</span><br><span>© 2026 毛桃设计</span></div>
 </footer>
 
-<script src="./demo/three.min.js"></script>
-<script src="./demo/studio-lighting.js?v=gallery1"></script>
-<script src="./demo/design-engine.js?v=219a"></script>
-<script src="./demo/plaza-data.js?v=219a"></script>
-<script src="./demo/soft-brush.js?v=uv1"></script>
-<script src="./demo/uv-board.js?v=uv1"></script>
-<script src="./demo/collection.js"></script>
-<script src="./demo/7paws.js?v=226c"></script>
-<script src="./demo/cat-hoods.js?v=palette-1"></script>
+<script defer src="./demo/three.min.js"></script>
+<script defer src="./demo/studio-lighting.js?v=gallery1"></script>
+<script defer src="./demo/design-engine.js?v=219a"></script>
+<script defer src="./demo/plaza-data.js?v=219a"></script>
+<script defer src="./demo/soft-brush.js?v=uv1"></script>
+<script defer src="./demo/uv-board.js?v=uv1"></script>
+<script defer src="./demo/collection.js"></script>
+<script defer src="./demo/7paws.js?v=226d"></script>
+<script defer src="./demo/cat-hoods.js?v=palette-1"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js?v=226';
+import { createKeyBubbles } from './demo/hero-key-bubbles.js?v=226';
 import { DeskAudio } from './demo/desk-audio.js?v=226';
 import { mountStudio } from './demo/studio-workbench.js?v=219a';
-import { mountCollection } from './demo/collection-ui.js?v=226';
+import { mountCollection } from './demo/collection-ui.js?v=226d';
 import { mountIsland } from './demo/island.js?v=226';
 import { readWallet, saveWallet, watchWallet } from './demo/web-wallet.js';
 
@@ -1380,8 +1361,7 @@ let focusTimer = null;
 let focusLeft = 25 * 60 * 1000;
 let focusDeadline = 0;
 let stagePaintApplied = false, islandArtwork = null;
-let night = false;
-try { night = localStorage.getItem('maotao-web-light') === 'night'; } catch {}
+let night = document.documentElement.dataset.light === 'night';
 function applySiteLight() {
   document.documentElement.dataset.light = night ? 'night' : 'day';
   document.getElementById('site-light').setAttribute('aria-checked', String(night));
@@ -1427,30 +1407,6 @@ function showToast(msg) {
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
-}
-
-function spawnKeyEffect(label, code = '') {
-  if (reducedMotion.matches) return;
-  const leftKeys = /^(Key[QWERASDFZXCVTGB]|Digit[1-5]|Tab|CapsLock|ShiftLeft)$/;
-  const xPct = code === 'Space'
-    ? 50
-    : leftKeys.test(code)
-      ? (34 + Math.random() * 14)
-      : (52 + Math.random() * 14);
-  // Keyboard press ripple
-  const rip = document.createElement('div');
-  rip.className = 'key-ripple';
-  rip.style.left = xPct + '%';
-  stageShell.appendChild(rip);
-  setTimeout(() => rip.remove(), 480);
-
-  if (!label || privacyOn) return;
-  const el = document.createElement('div');
-  el.className = 'keycap-float';
-  el.textContent = label;
-  el.style.left = xPct + '%';
-  stageShell.appendChild(el);
-  setTimeout(() => el.remove(), 650);
 }
 
 function spawnAngerPop() {
@@ -1746,9 +1702,17 @@ document.querySelectorAll('[data-web-wtab]').forEach(btn => {
   };
 });
 
+// Give the HTML, thumbnails and poster a paint opportunity before the first
+// synchronous GPU context setup on a cold browser.
+if (!document.hidden && !performance.getEntriesByType('paint').length) {
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+const keyBubbles = createKeyBubbles(document.getElementById('hero-key-bubbles'), reducedMotion);
 let catApi = null;
 try {
   catApi = window.createCat(stageEl, {
+    keyBubbles,
+    onFirstFrame() { document.getElementById('pet-fallback').hidden = true; },
     deskStage: true,
     fullBleed: true,
     webLights: true,
@@ -1775,7 +1739,7 @@ try {
     if (step === 'argue-out') sound.playHandoverArgue('outgoing');
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) sound.stopHandover();
+    if (document.hidden) { sound.stopHandover(); keyBubbles?.clear(); }
   });
   document.addEventListener('maotao:theme', event => catApi?.setWebLighting(event.detail));
   catApi?.setOptions({
@@ -2057,8 +2021,6 @@ function strikePreviewKey(code) {
 
   keyTotal += 1;
   document.querySelectorAll('[data-key-total]').forEach(node => { node.textContent = String(keyTotal); });
-  const label = code === 'Space' ? 'SPACE' : code.replace(/^(Key|Digit|Numpad)/, '');
-  spawnKeyEffect(privacyOn ? '' : label, code);
   if (!reducedMotion.matches) {
     keyFeedback.forEach(animation => animation.cancel());
     keyFeedback = [
@@ -2078,13 +2040,17 @@ function releasePreviewKey(code) {
   if (!privacyOn) catApi?.setInput?.(downKeys, new Set());
 }
 window.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open]') || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
   if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
   if ((event.code === 'Space' || event.code === 'Enter') && event.target instanceof Element && event.target.closest('button, a')) return;
+  if (event.code === 'Space' && !event.shiftKey && event.target === document.body &&
+      stageViewport.getBoundingClientRect().bottom > innerHeight / 2) event.preventDefault();
+  if (event.repeat) return;
   if (event.code && !/^(Tab|Escape|Control|Shift|Alt|Meta|CapsLock|OS|Unidentified|F\d)/.test(event.code)) strikePreviewKey(event.code);
 });
 window.addEventListener('keyup', event => releasePreviewKey(event.code));
 window.addEventListener('blur', () => {
+  keyBubbles?.clear();
   downKeys.forEach(releasePreviewKey);
 });
 pressedKeycaps.forEach((button, code) => {
@@ -2238,6 +2204,7 @@ togLeftMouse.onclick = () => {
 const togPrivacy = document.getElementById('tog-privacy');
 togPrivacy.onclick = () => {
   privacyOn = !privacyOn;
+  if (privacyOn) keyBubbles?.clear();
   togPrivacy.classList.toggle('active', privacyOn);
   catApi?.setOptions?.({ followKeys: !privacyOn });
   showToast(privacyOn ? '已开启隐私模式（随机抬爪）' : '已恢复 1:1 键帽联动');
@@ -2455,14 +2422,6 @@ if (togCompFur) {
     showToast('已下载透明背景 PNG 快照 📸');
   };
 })();
-
-// Keep the illustration visible until the live 3D renderer has had a frame to paint.
-const petFallback = document.getElementById('pet-fallback');
-if (catApi && document.querySelector('#pet-stage canvas')) {
-  requestAnimationFrame(() => {
-    if (petFallback && document.querySelector('#pet-stage canvas')) petFallback.hidden = true;
-  });
-}
 
 const REPO_DOWNLOAD = 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/';
 // The pre-rendered changelog ships with every release. Read it before touching the DOM.

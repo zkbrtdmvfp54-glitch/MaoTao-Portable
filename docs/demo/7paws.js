@@ -49,6 +49,8 @@ const manualPreviewView = previewOnly && Boolean(options.manualPreviewView);
 const showDeskInPreview = Boolean(options.showDeskInPreview);
 let accessorySetAt = -Infinity, neckSetAt = -Infinity;
 let previewPaused = Boolean(options.previewPaused);
+const keyBubbles = options.keyBubbles;
+let onFirstFrame = options.onFirstFrame;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -5455,6 +5457,21 @@ function strike(side, x, z, t, key) {
   p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
   noteTyping(t); lastStrikeAt = t; S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
 }
+// Project the same strike target the paw uses, including compact-layout
+// fallbacks. Display only built-in key legends, never text from the page.
+function showStrikeBubble(code, k, x, z) {
+  if (!keyBubbles || previewPaused || !followKeys || document.hidden || code === 'Space:second') return;
+  const label = code === 'Space' ? 'SPACE' : k?.label || KEYS_104.find(key => key.code === code)?.label;
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  if (!label || !w || !h) return;
+  const base = activeLayout.base.position;
+  proj.set(base.x, KEY_TOP, base.z).project(camera);
+  const cx = (1 + proj.x) * w / 2, cy = (1 - proj.y) * h / 2;
+  proj.set(base.x + KB.unit * activeLayout.totalUnits / 2, KEY_TOP, base.z).project(camera);
+  const boardWidth = Math.abs((1 + proj.x) * w - 2 * cx);
+  proj.set(k?.x ?? x, KEY_TOP, z).project(camera);
+  keyBubbles.press(label, (1 + proj.x) * w / 2, (1 - proj.y) * h / 2, cx, cy, boardWidth, w, h);
+}
 function keyDown(code, t = performance.now()) {
   if (!showKeyboard || S.down.has(code)) return; wake(t);
   const keyCode = code === 'Space:second' ? 'Space' : code;
@@ -5463,6 +5480,7 @@ function keyDown(code, t = performance.now()) {
   side = code === 'Space:second' ? (spaceSide === 'L' ? 'R' : 'L') : code === 'Space' ? spaceSide : pawFor(code);
   if (k) { x = k.x; z = k.z; if (code === 'Space' || code === 'Space:second') x += (side === 'L' ? -1 : 1) * 0.3; } else { x = (side === 'L' ? -1 : 1) * 0.8; z = KB.z0 + 0.55; }
   S.down.set(code, side); strike(side, x, z, t, k); paws[side].held = 1;
+  showStrikeBubble(code, k, x, z);
   if (keyboardNeon && keyboardRgbMode === 'ripple') {
     rgbRipples.push({ x, z, t });
     if (rgbRipples.length > 5) rgbRipples.shift();
@@ -7606,8 +7624,13 @@ function frame() {
   design?.before(t);
   if (renderDiorama) renderDiorama(renderer, cat, t, dt);
   else renderer.render(scene, camera);
+  if (onFirstFrame && !renderer.getContext().isContextLost()) {
+    onFirstFrame();
+    onFirstFrame = null;
+  }
   // Project after rendering, with the same bones, camera, visibility and frame clock.
   snowTick?.(t);
+  keyBubbles?.tick(t, w, h);
   design?.after();
   // Labels above the keys that were hit.
   if (zzz.classList.contains('visible') !== asleep) zzz.classList.toggle('visible', asleep);
@@ -8296,6 +8319,7 @@ return {
   setPreviewPaused(paused) {
     previewPaused = Boolean(paused);
     if (previewPaused) {
+      keyBubbles?.clear();
       cancelHandover(true);
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
     } else if (!dead && !raf) {

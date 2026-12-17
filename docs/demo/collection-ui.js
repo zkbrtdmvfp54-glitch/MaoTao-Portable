@@ -31,11 +31,16 @@ export function mountCollection({COATS,switchCoat,stageViewport,catApi,showToast
   }
   for(const {id,name,plus} of COATS){
     if(plus)continue;
-    const b=element('button');
-    b.dataset.coat=id;b.title=name;b.disabled=!catApi;
-    b.append(cover(id,true),element('span',name.replace('（毛桃）','')));
+    // The first visible group is already in the HTML for a stable first paint.
+    let b=rail.querySelector('[data-coat="'+id+'"]');
+    if(!b){
+      b=element('button');
+      b.dataset.coat=id;b.title=name;
+      b.append(cover(id,true),element('span',name.replace('（毛桃）','')));
+      rail.append(b);
+    }
+    b.disabled=!catApi;
     b.onclick=()=>switchCoat(id,{handover:true});
-    rail.append(b);
   }
   const arrows=[...document.querySelectorAll('.coat-picker [data-shift]')];
   const edges=()=>{
