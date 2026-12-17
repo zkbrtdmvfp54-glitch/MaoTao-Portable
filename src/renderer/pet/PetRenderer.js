@@ -105,8 +105,9 @@ export class PetRenderer {
       const rgba = context.getImageData(0, 0, GRID_WIDTH, GRID_HEIGHT).data;
       const regions = this.model.regions();
       this.modelRegions = regions;
-      const keyboard = this.state.prefs.keyboard ? regions[3] : null;
-      const mouse = this.state.prefs.keyboard ? regions[4] : null;
+      const desktop = this.state.prefs.keyboard && !this.state.playtime?.active;
+      const keyboard = desktop ? regions[3] : null;
+      const mouse = desktop ? regions[4] : null;
       const mask = new Uint8Array(GRID_WIDTH * GRID_HEIGHT);
       for (let y = 0; y < GRID_HEIGHT; y++) {
         for (let x = 0; x < GRID_WIDTH; x++) {
@@ -155,7 +156,7 @@ export class PetRenderer {
     if (!sceneEl) return;
     const sRect = sceneEl.getBoundingClientRect();
     if (sRect.width <= 0 || sRect.height <= 0) return;
-    const overlays = '#pet-note-cloud.visible .pet-note-tag, #pet-note-envelope.visible, #pet-note-actions:not([hidden]), #pet-daydream.visible';
+    const overlays = '#pet-note-cloud.visible .pet-note-tag, #pet-note-envelope.visible, #pet-note-actions:not([hidden]), #pet-daydream.visible, #play-prompt:not([hidden])';
     for (const el of document.querySelectorAll(overlays)) {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
@@ -412,7 +413,7 @@ export class PetRenderer {
     if (this.model) {
       this.model.draw(ctx);
       if (peek > 0.01) this.drawEdgePaw(ctx, now);
-      if (this.state.prefs.keyboard && !this.state.dragging) {
+      if (this.state.prefs.keyboard && !this.state.dragging && !this.state.playtime?.active) {
         this.state.effects.drawKeyRipples(ctx);
         this.state.effects.drawMouseClicks?.(ctx);
       }
@@ -444,8 +445,8 @@ export class PetRenderer {
       this.state.effects.drawMouseClicks?.(ctx);
     }
     if (!this.state.edgePeek) {
-      this.drawFocusTimer(ctx);
-      this.state.effects.drawFloatingLetters(ctx);
+      if (!this.state.playtime?.care) this.drawFocusTimer(ctx);
+      if (!this.state.playtime?.active) this.state.effects.drawFloatingLetters(ctx);
       this.state.effects.drawParticles(ctx);
     }
     if (clip) ctx.restore();

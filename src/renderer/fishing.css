@@ -230,6 +230,8 @@ body.reading :is(#reel,#catch){display:none}
   height:25px;letter-spacing:-.025em;
 }
 #dock #exhibit {height:20px;color:var(--accent)}
+#feedBar:has(#pinTank:not([hidden])){height:auto;padding-bottom:2px}
+#dock #pinTank{height:21px;color:var(--accent)}
 #tankCount {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #dock #session {margin-top:6px;padding-top:4px;border-top:1px solid var(--line)}
 #session #quit,#confirmQuit {color:#ca3029}

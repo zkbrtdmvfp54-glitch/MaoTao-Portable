@@ -1,3 +1,5 @@
+import { sameConfig } from './cat-config.js';
+
 const $ = id => (typeof id === 'string' ? document.getElementById(id.replace(/^#/, '')) : null);
 const PAINT_SIZE = 512;
 const PAINT_SLOTS = ['head', 'body', 'tail', 'armL', 'armR'];
@@ -59,16 +61,6 @@ const PRESETS = {
   goldenshaded: { name: '金渐层·改', fur: '#fdf2dc', patternColor: '#c98234', chestColor: '#fff9ed', eyeLeft: '#6fc044', eyeRight: '#6fc044', shaded: true, tabby: false },
   silvershaded: { name: '银渐层·改', fur: '#fafbfc', patternColor: '#7d8692', chestColor: '#ffffff', eyeLeft: '#7bc844', eyeRight: '#7bc844', shaded: true, tabby: false }
 };
-
-function sameConfig(left, right) {
-  if (left === right) return true;
-  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
-  if (Array.isArray(left) !== Array.isArray(right)) return false;
-
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length
-    && keys.every(key => Object.hasOwn(right, key) && sameConfig(left[key], right[key]));
-}
 
 function normalizeCustom(raw) {
   const cfg = { ...DEFAULT_CUSTOM, ...(raw && typeof raw === 'object' ? raw : {}) };

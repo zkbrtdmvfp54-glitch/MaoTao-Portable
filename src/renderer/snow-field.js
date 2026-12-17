@@ -2,6 +2,8 @@
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const STEP = 5;
 export const HOLD_MS = 320;
+// Allow for the plush mittens and the brief bounce of the knitted hat.
+const HALF_SPAN=1.58, RISE=4.45;
 
 // Frames arrive in front-to-back order. Split lower ledges where another
 // window covers them. A maximised window can occlude without collecting snow.
@@ -87,6 +89,8 @@ export class SnowField {
     this.head = { surface:[], depth:[], age:0 };
     this.fragments = [];
     this.ball = null;
+    this.base = null;
+    this.snowmen = [];
     this.cursor = null;
     this.nextShake = 0;
   }
@@ -100,17 +104,75 @@ export class SnowField {
          (Math.abs(row.width - (right - left)) < 3 && Math.abs(row.left - left) + Math.abs(row.top - y) < 240)));
       return bank(left, right, y, i === 0, prev);
     });
+    // A ledge can disappear at any time. Drop the held-together figure
+    // onto the next real support instead of leaving it floating in air.
+    for(const figure of this.snowmen) {
+      figure.r=Math.min(figure.r,width/(2*HALF_SPAN),floor/RISE);
+      const margin=HALF_SPAN*figure.r;
+      figure.x=clamp(figure.x,margin,width-margin);
+      const row=this.rows.filter(r=>r.left+figure.r<=figure.x && r.right-figure.r>=figure.x &&
+        r.top>=figure.top-2).sort((a,b)=>a.top-b.top)[0]||this.rows[0];
+      figure.top=row.top;
+    }
+    if(this.base&&!this.resettle(this.base)) {
+      this.burst(this.base.x,this.base.y,9,60);
+      this.base=null;
+    }
     const b = this.ball;
     if (b?.phase === 'ready' && b.row) {
-      const row = this.rows.find(r => r.left <= b.x && b.x <= r.right && Math.abs(r.top - b.row.top) < 3);
-      if (row) {
-        b.row = row;
-        b.r=Math.min(b.r,row.width/2);
-        b.x=clamp(b.x,row.left+b.r,row.right-b.r);
-        b.y=row.top-b.r;
-      }
-      else { b.phase = 'flying'; b.vx = 0; b.vy = 0; }
+      if(!this.resettle(b)) { b.phase = 'flying'; b.vx = 0; b.vy = 0; }
     }
+  }
+
+  resettle(b) {
+    const row=this.rows.find(r=>r.left<=b.x && b.x<=r.right && Math.abs(r.top-b.row.top)<3);
+    if(!row)return false;
+    b.row=row;
+    b.r=Math.min(b.r,row.width/2);
+    b.x=clamp(b.x,row.left+b.r,row.right-b.r);
+    b.y=row.top-b.r;
+    return true;
+  }
+
+  clearPlay() {
+    this.ball=this.base=this.cursor=null;
+    this.snowmen.length=0;
+  }
+
+  // Only one native mouse target is needed. Hovering either of the two
+  // resting balls selects it, a captured ball never changes underneath a drag.
+  selectAt(x,y) {
+    if(this.ball?.phase!=='ready'||!this.base)return;
+    const b=this.base;
+    if(Math.hypot(x-b.x,y-b.y)<b.r+4 && Math.hypot(x-this.ball.x,y-this.ball.y)>this.ball.r+2){
+      this.base=this.ball;
+      this.ball=b;
+    }
+  }
+
+  preview() {
+    const b=this.ball, a=this.base;
+    if(!a||!b||b.phase!=='held'||b.moved-b.down<HOLD_MS)return null;
+    const width=this.rows[0].width;
+    const r=Math.min(Math.max(10,a.r,b.r),a.row.width/2,a.row.top/RISE,width/(2*HALF_SPAN));
+    const head=Math.min(r*.826,Math.max(r*.629,Math.min(a.r,b.r)));
+    if(r<6 || Math.abs(a.x-b.x)>r+9 || b.y>a.y+5 || b.y<a.row.top-2*r-2*head-15)return null;
+    const left=Math.max(a.row.left+r,HALF_SPAN*r),right=Math.min(a.row.right-r,width-HALF_SPAN*r);
+    if(right<left)return null;
+    return {x:clamp(a.x,left,right),top:a.row.top,r,head};
+  }
+
+  makeSnowman(next) {
+    // Pick once, after the snap. Repainting, blinking and falling off a
+    // moving window must never re-roll a finished snowman's appearance.
+    let style=Math.floor(this.random()*12);
+    if(this.snowmen.at(-1)?.style===style)style=(style+1)%12;
+    this.snowmen=this.snowmen.filter(m=>Math.abs(m.top-next.top)>m.r*3.55||Math.abs(m.x-next.x)>m.r+next.r);
+    if(this.snowmen.length>=8)this.snowmen.shift();
+    this.snowmen.push({...next,age:0,y:next.top,vy:0,style});
+    this.burst(next.x,next.top-2*next.r,this.reduced?4:18,89);
+    this.ball=this.base=null;
+    this.cursor=null;
   }
 
   setHead(bounds, roof) {
@@ -157,6 +219,7 @@ export class SnowField {
   pointer(x, y, now) {
     const prev = this.cursor;
     this.cursor = {x, y, now};
+    this.selectAt(x,y);
     const b = this.ball;
     if (b?.phase === 'held') {
       if (now - b.down >= HOLD_MS) this.aim(x, y, now);
@@ -168,18 +231,30 @@ export class SnowField {
     // The ball and its small input window stay above the title bar / taskbar.
     const row = this.rows.find(r => x > r.left && x < r.right && y <= r.top && y >= r.top - (r.floor ? 23 : 17) && Math.abs(prev.y - r.top + 4) < 23);
     if (!row || row.top < 14) return;
-    const rolling = b && row === b.row && Math.abs(b.x - prev.x) <= b.r + 20;
+    const rolling = b && !b.parked && row === b.row && Math.abs(b.x - prev.x) <= b.r + 20;
     const lo = Math.max(0, Math.floor((Math.min(prev.x,x) - row.left - 5) / row.step));
     const hi = Math.min(row.depth.length - 1, Math.floor((Math.max(prev.x,x) - row.left + 5) / row.step));
     let picked = 0;
     for (let i = lo; i <= hi; i++) picked += row.depth[i] * row.step;
     if (!rolling && picked < 8) return;
-    // Start a fresh roll immediately on another ledge instead of locking it for 16 s.
-    if (b && !rolling) this.burst(b.x,b.y,8,56);
+    if(b&&!rolling) {
+      if(b.row===row&&Math.abs(x-b.x)<b.r+14)return;
+      if(this.base?.row===row&&Math.abs(x-this.base.x)<this.base.r+14)return;
+      if(this.base)this.burst(this.base.x,this.base.y,7,38);
+      this.burst(x,row.top-3,this.reduced?1:4,32);
+      this.base=b;
+      b.parked=true;
+      b.age=0;
+    }
     for (let i = lo; i <= hi; i++) row.depth[i] *= .07;
     row.dirty = row.rolled = true;
     const r = Math.min(21, row.width/2, row.top/2, Math.sqrt((rolling ? b.r ** 2 : 42) + picked * .28));
-    const cx = clamp(x, row.left + r, row.right - r);
+    let cx = clamp(x, row.left + r, row.right - r);
+    if(this.base?.row===row) {
+      const gap=this.base.r+r+1;
+      const sign=Math.sign((rolling?b.x:cx)-this.base.x)||1;
+      cx=clamp(this.base.x+sign*Math.max(gap,sign*(cx-this.base.x)),row.left+r,row.right-r);
+    }
     this.ball = {x:cx, y:row.top - r, r, row, phase:'ready', age:0, turn:(rolling ? b.turn : 0) + dx / r};
   }
 
@@ -191,6 +266,7 @@ export class SnowField {
 
   aim(x, y, now) {
     const b = this.ball;
+    if(b?.phase!=='held')return;
     const dt = Math.max(.012, (now - b.moved) / 1000);
     b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt;
     b.x = x; b.y = y; b.moved = now;
@@ -200,9 +276,12 @@ export class SnowField {
     const b = this.ball;
     if (b?.phase !== 'held') return;
     if (cancel || now - b.down < HOLD_MS) {
-      Object.assign(b, {x:b.homeX, y:b.homeY, phase:'ready', age:0});
+      Object.assign(b, {x:b.homeX, y:b.homeY, phase:'ready', age:0,parked:!cancel});
+      if(!this.resettle(b)){b.phase='flying';b.vx=b.vy=0;}
       return;
     }
+    const snap=this.preview();
+    if(snap){this.makeSnowman(snap);return;}
     const recent = now - b.moved < 115;
     const dx = b.x - b.homeX, dy = b.y - b.homeY;
     b.vx = clamp(dx*2.6 + (recent ? b.vx*.46 : 0), -950, 950);
@@ -219,6 +298,12 @@ export class SnowField {
   }
 
   update(dt, now, width, height) {
+    for(const m of this.snowmen){
+      m.age+=dt;
+      m.vy+=730*dt;
+      m.y=Math.min(m.top,m.y+m.vy*dt);
+      if(m.y===m.top)m.vy=0;
+    }
     const h = this.head;
     if (h.depth.length) {
       h.age += dt;
@@ -253,11 +338,15 @@ export class SnowField {
       f.age+=dt; f.vy+=440*dt; f.x+=f.vx*dt; f.y+=f.vy*dt;
       if (f.age>=f.life || f.y>height+5) this.fragments.splice(i,1);
     }
+    if(!this.ball&&this.base){this.ball=this.base;this.base=null;}
     const b=this.ball;
     if (!b) return;
     b.age+=dt;
+    if(b.phase==='held'&&now-b.down>=HOLD_MS&&b.moved===b.down&&this.cursor?.now>b.down) {
+      this.aim(this.cursor.x,this.cursor.y,now);
+    }
     if (b.phase==='held' && now-b.down>14000) this.release(now,true);
-    if (b.phase==='ready' && b.age>16) { this.burst(b.x,b.y,8,56); this.ball=null; }
+    if (b.phase==='ready' && b.age>(this.base||b.parked?75:40)) { this.burst(b.x,b.y,8,56); this.ball=null; }
     if (b.phase!=='flying') return;
     const y=b.y;
     b.vy+=830*dt;

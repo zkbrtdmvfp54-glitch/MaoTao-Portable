@@ -2,13 +2,15 @@ import { clamp, disposeTree, group, point } from './shapes.js';
 import { createRod } from './rod-model.js';
 import { catchModel } from './catch.js';
 import { SPECIES_IDS } from '../fishing-catalog.js';
+import { fishMaterial } from './porcelain.js';
 
 const T=window.THREE;
 export function thumbnail(node,fish) {
   const i=SPECIES_IDS.indexOf(fish.speciesId);
   node.style.backgroundImage=`url("wardrobe-assets/fishing-${fish.variant||'normal'}.webp")`;
-  node.style.backgroundSize='1400% 900%';
-  node.style.backgroundPosition=`${(i%14)*100/13}% ${Math.floor(i/14)*100/8}%`;
+  const rows=Math.ceil(SPECIES_IDS.length/14);
+  node.style.backgroundSize=`1400% ${rows*100}%`;
+  node.style.backgroundPosition=`${(i%14)*100/13}% ${Math.floor(i/14)*100/(rows-1)}%`;
 }
 
 // Both the asset baker and the live turntable use this stage. Nothing here
@@ -18,7 +20,8 @@ export function productStage() {
   const camera=new T.OrthographicCamera(-1,1,1,-1,.04,32);
   camera.position.z=6;
   const material=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true});
-  let model,rod,centered;
+  const skin=fishMaterial();
+  let model,rod,centered,fit;
   function clear() {
     if(centered)disposeTree(centered);
     model=centered=null;
@@ -28,15 +31,20 @@ export function productStage() {
     rod=!item.speciesId;
     centered=group(pivot);
     const mount=group(centered);
-    model=rod?createRod(mount,material,item.id):catchModel(mount,material,item);
+    model=rod?createRod(mount,material,item.id):catchModel(mount,skin,item);
     if (rod) mount.rotation.set(.014,-.235,.174);
+    else {
+      mount.rotation.x=model.userData.bank||.06;
+      model.userData.swim(.23);
+    }
     const box=new T.Box3().setFromObject(mount);
+    fit=box.getSize(point());
     centered.position.copy(box.getCenter(point())).multiplyScalar(-1);
   }
   function render(renderer,width,height,t,yaw=0,pitch=0,zoom=1) {
     if(!model || !width || !height)return;
     const ratio=width/height;
-    const span=rod?Math.max(1.84,2.83/ratio):Math.max(.886,1.019/ratio);
+    const span=rod?Math.max(1.84,2.83/ratio):Math.max(.79,fit.y*1.22,Math.max(fit.x,fit.z)*1.14/ratio,fit.z*.96);
     camera.top=span/2;
     camera.bottom=-camera.top;
     camera.right=ratio*camera.top;
@@ -48,7 +56,7 @@ export function productStage() {
     else model.userData.swim(t);
     renderer.render(scene,camera);
   }
-  return {set,render,clear,dispose(){clear();material.dispose();}};
+  return {set,render,clear,dispose(){clear();skin.dispose();material.dispose();}};
 }
 
 export function createViewer(host,spin,home) {

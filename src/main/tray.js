@@ -151,6 +151,12 @@ function buildMenu(store, actions, listening, visible, unavailableReason = '') {
     toggle('数字键盘 (98%)', 'numpad'),
     { type: 'separator' },
     { label: '互动动作', submenu: interactMenu },
+    { label: '桌面玩法', submenu: [
+      { label: '四季钓鱼', click: () => actions.scene('fishing') },
+      { label: '毛桃夜市 · 猫猫小炒', click: () => actions.scene('wok') },
+      { label: '猫爪咖啡', click: () => actions.scene('coffee') },
+      { label: '桌面鱼缸', click: () => actions.scene('desk-tank') }
+    ] },
     { label: '外观与窗口', submenu: windowMenu },
     { label: '声音与反馈', submenu: soundMenu },
     { label: '键盘与输入', submenu: inputMenu },

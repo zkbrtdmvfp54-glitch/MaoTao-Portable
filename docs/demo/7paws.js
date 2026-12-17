@@ -6547,7 +6547,7 @@ function frame() {
   if (typeof document !== 'undefined' && document.hidden) { raf = requestAnimationFrame(frame); return; }
   const t = performance.now();
   const isAsleep = sleeping(t);
-  const isBusy = S.dragging || t < S.snowShakeUntil || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
+  const isBusy = !!playPose || S.dragging || t < S.snowShakeUntil || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
     || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
     || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
@@ -6582,7 +6582,7 @@ function frame() {
   const edgePeekBlend = S.edgePeekBlend || 0;
   const peekDirection = S.edgePeekSide === 'left' ? -1 : S.edgePeekSide === 'right' ? 1 : 0;
   runDemo(t);
-  if (!S.sleepAt && !demo && !focusMode && t - S.lastInput > SLEEP_AFTER) S.sleepAt = t;
+  if (!playPose && !S.sleepAt && !demo && !focusMode && t - S.lastInput > SLEEP_AFTER) S.sleepAt = t;
   if (VIEW.get('pose')) { S.act = VIEW.get('pose'); S.actUntil = t + (+VIEW.get('left') || 900); }   // preview switch: hold one idle action at a chosen moment
   const typing = !standbyMode && t - S.lastKey < 3000, hover = VIEW.has('hover') || (!standbyMode && t - S.lastKey < 900), asleep = sleeping(t);   // hover: paws stay raised only briefly after the last key
   if (demo && t < S.demoMouse) { S.lastMouse = t; S.wigX = Math.sin(t / 170) * 0.12; S.wigZ = Math.cos(t / 230) * 0.08; S.mouseDown = S.demoMouse - t < 900 && S.demoMouse - t > 650; }
@@ -6711,6 +6711,10 @@ function frame() {
     gpLedMat.color.setHSL(0.42 + 0.04 * Math.sin(t * 0.003), 0.9, 0.62);
   }
 
+  // A temporary activity drives the same neck springs and paw solver as the
+  // desktop rig. It never rewrites the user's desk layout or wardrobe.
+  const play = playPose;
+  play?.step(dt);
   // body
   const act0 = S.act, stretching = act0 === 'stretch', licking = act0 === 'lick' || act0 === 'wash', yawning = act0 === 'yawn', flicking = act0 === 'tail', pouncing = act0 === 'pounce', playing = act0 === 'play', chasingButterfly = act0 === 'butterfly', tilting = act0 === 'tilt', lookingAct = act0 === 'look', slowBlinking = act0 === 'slowBlink', actLeft = S.actUntil - t;
   const actProg = act0 && S.actDuration > 0 ? clamp(1 - actLeft / S.actDuration, 0, 1) : 0;
@@ -6722,14 +6726,14 @@ function frame() {
   const yawn = yawning ? Math.sin(clamp(1 - actLeft / 2100, 0, 1) * Math.PI) ** 0.72 : 0, crouch = pouncing && actLeft > 520, swat = pouncing && actLeft <= 520 && actLeft > 120;
   if (pouncing && actLeft <= 520 && !S.pounced) { S.pounced = true; S.bounceAt = t; } if (!pouncing) S.pounced = false;
   S.loaf = (S.loaf || 0) + ((asleep ? 1 : 0) - (S.loaf || 0)) * ease(3.2);
-  S.low = (S.low || 0) + ((stretching ? 1 : crouch ? 0.55 : 0) - (S.low || 0)) * ease(crouch ? 9 : 5);
+  S.low = (S.low || 0) + ((play ? play.crouch : stretching ? 1 : crouch ? 0.55 : 0) - (S.low || 0)) * ease(play ? 15 : crouch ? 9 : 5);
   S.dragBlend = (S.dragBlend || 0) + ((S.dragging ? 1 : 0) - (S.dragBlend || 0)) * ease(16);
   const drag = S.dragBlend;
   updateHandover(t, dt);
   const hl = S.handoverLow || 0;
   const loaf = S.loaf, squat = 1 - 0.52 * loaf - 0.16 * S.low - 0.275 * hl;       // asleep / handover low-settle smooth continuous morph
   const fl = coatFlags(currentCoat);
-  const hideDesk = (previewOnly && !showDeskInPreview) || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
+  const hideDesk = !!play || (previewOnly && !showDeskInPreview) || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
   const useGamepad = !hideDesk && showKeyboard && (gamepadMode === 'gamepad' || (gamepadMode === 'auto' && t - lastGamepadAt < 25000 && lastGamepadAt > S.lastKey));
   activeLayout.group.visible = showKeyboard && !hideDesk && !useGamepad;
   mouseGroup.visible = showMousePref && !hideDesk && !useGamepad;
@@ -6763,7 +6767,7 @@ function frame() {
     const cs = smooth(0.05, 0.72, loaf);
     sleepCushion.scale.set(cs, cs, cs);
   }
-  cat.position.y = drag * 0.42 + loaf * 0.16;
+  cat.position.y = drag * 0.42 + loaf * 0.16 + (play?.hop || 0);
   const dragHoldMs = S.dragging ? (t - (S.dragStartedAt || t)) : 0;
   // Real pendulum spring driven by actual left/right window drag velocity (dx) + subtle ambient sway.
   S.dragAngle = S.dragAngle || 0;
@@ -6773,7 +6777,7 @@ function frame() {
   S.dragAngle = clamp(S.dragAngle + S.dragVel * dt, -0.56, 0.56);
   if (drag < 0.01) { S.dragAngle *= Math.exp(-dt * 12); S.dragVel *= Math.exp(-dt * 12); }
   const dragSwing = drag > 0.005 ? (S.dragAngle + Math.sin(t / 310) * 0.07) * drag : 0;
-  cat.rotation.z = dragSwing;
+  cat.rotation.z = dragSwing + (play?.lean || 0);
   cat.position.x = drag > 0.005 ? Math.sin(dragSwing) * 0.52 : peekDirection * edgePeekBlend * 0.07;
   // Dangle & swing hind feet reactively with pendulum inertia when scruff-lifted.
   hindFeet.forEach((g, i) => {
@@ -6913,7 +6917,7 @@ function frame() {
   }
 
   // head
-  const happy = S.pet || t < S.happyUntil, calm = !typing && !asleep && !happy && !mousing;
+  const happy = S.pet || t < S.happyUntil, calm = !play && !typing && !asleep && !happy && !mousing;
   // Yield to the touch, then lean into the hand. Both ends have zero velocity.
   const petAge = t - S.petAt;
   const touching = happy && !asleep && !S.dragging && !reduceMotion;
@@ -7024,9 +7028,9 @@ function frame() {
     return [val + nv * dt, nv];
   };
   // Drive the existing neck springs so direction changes never snap the pose.
-  [S.turn, S.turnV] = springStep(S.turn, S.turnV, mix(turnT, -S.petSide * .085, nuzzle), 58, 12.5);
-  [S.nod, S.nodV] = springStep(S.nod, S.nodV, nodT, 52, 11.8);
-  [S.tilt, S.tiltV] = springStep(S.tilt, S.tiltV, mix(tiltT, S.petSide * .135, nuzzle), 44, 10.6);
+  [S.turn, S.turnV] = springStep(S.turn, S.turnV, play ? play.turn : mix(turnT, -S.petSide * .085, nuzzle), 58, 12.5);
+  [S.nod, S.nodV] = springStep(S.nod, S.nodV, play ? play.nod : nodT, 52, 11.8);
+  [S.tilt, S.tiltV] = springStep(S.tilt, S.tiltV, play ? play.tilt : mix(tiltT, S.petSide * .135, nuzzle), 44, 10.6);
   { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = !happy && w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
   const petNod = .085 * press;
   const petDipY = -.052 * press + .014 * nuzzle;
@@ -7119,15 +7123,15 @@ function frame() {
     ears[0].rotation.x = ears[1].rotation.x = -0.28 * fast + 0.15 * drag - 0.36 * airplane + S.nod * 0.12 + idlePitch + curiousPerk - 0.18 * yawn;
   }
   const restingBlush = fl.blushEnabled ? (currentCoat?.blushStrength ?? 0.42) : 0;
-  const blushTarget = asleep ? 0 : (happy || licking) ? Math.max(0.88, restingBlush) : yawning ? Math.max(restingBlush, yawn * 0.72) : restingBlush;
+  const blushTarget = asleep ? 0 : (play?.content || happy || licking) ? Math.max(0.88, restingBlush) : yawning ? Math.max(restingBlush, yawn * 0.72) : restingBlush;
   S.blush = (S.blush === undefined ? restingBlush : S.blush) + (blushTarget - (S.blush === undefined ? restingBlush : S.blush)) * ease(10);
   const showBlush = S.blush > 0.02;
   blushMat.color.set(currentCoat?.blushColor || '#f38da1');
   blushMat.opacity = S.blush;
   blushes.forEach(b => { b.mesh.visible = showBlush; });
-  catTongue.visible = licking && !washRub && !asleep;
+  catTongue.visible = (play ? play.lick > .025 : licking && !washRub) && !asleep;
   if (catTongue.visible) {
-    const lickBeat = 0.5 + 0.5 * Math.sin(t / 105);
+    const lickBeat = play ? play.lick : 0.5 + 0.5 * Math.sin(t / 105);
     catTongue.position.set(0.03, -0.17 - lickBeat * 0.045, 0.77 + lickBeat * 0.055);
     catTongue.scale.set(0.92, 0.9 + lickBeat * 0.28, 0.55);
   }
@@ -7209,7 +7213,7 @@ function frame() {
   const dragResigned = drag > 0.45 && (dragHoldMs > 420 || Math.abs(S.dragVel || 0) > 1.25 || Math.abs(S.dragAngle || 0) > 0.22);
   const slowLidWave = slowBlinking ? Math.sin(actProg * Math.PI) : 0;
   S.lidDir = (happy || yawning || (slowBlinking && slowLidWave > 0.45)) && !asleep && !dragResigned ? -1 : 1; // happy/yawn/slowBlink-peak: ^ ^ arch
-  const lidT = asleep || dragResigned || t < S.blinkUntil || happy || licking || stretching || yawn > 0.25 ? 1 : slowLidWave > 0.02 ? slowLidWave * 0.88 : 0; S.lid += (lidT - S.lid) * (1 - Math.exp(-realDt * (slowBlinking ? 10 : lidT > S.lid ? 34 : 16)));
+  const lidT = play?.blink || asleep || dragResigned || t < S.blinkUntil || happy || licking || stretching || yawn > 0.25 ? 1 : slowLidWave > 0.02 ? slowLidWave * 0.88 : 0; S.lid += (lidT - S.lid) * (1 - Math.exp(-realDt * (slowBlinking ? 10 : lidT > S.lid ? 34 : 16)));
   const gx = gazeTarget ? clamp(pdx * 2.2, -1, 1) : lookingAct ? (S.idleLookSide || 1) * 0.78 * lookEnv : mousing ? -0.8 * DESK_DIR : looking ? (S.lastSide === 'L' ? -0.5 : 0.5) : 0, gy = gazeTarget ? clamp(pdy * 2.2, -1, 1) : lookingAct ? -0.35 * lookEnv : looking || mousing ? 1 : 0;
   S.gazeX += (gx - S.gazeX) * ease(9); S.gazeY += (gy - S.gazeY) * ease(9);
   const isLiquidBlack = currentCoat?.id === 'solidblack' && currentEyeColor === 'auto';
@@ -7315,6 +7319,7 @@ function frame() {
     }
   }
 
+  play?.place();
   // paws
   for (const side of ['L', 'R']) {
     const p = paws[side], since = t - p.tapAt;
@@ -7338,7 +7343,11 @@ function frame() {
       p.pos.y += Math.sin(progress * Math.PI) * 0.14;
     } else {
       if (!p.landed) land(p, t);
-      if (wokTargets[side]) {
+      if (play) {
+        p.mode = 'play';
+        p.pos.lerp(play[side], ease(23));
+      }
+      else if (wokTargets[side]) {
         p.mode = 'wok';
         p.pos.lerp(wokTargets[side], ease(26));
       }
@@ -7557,6 +7566,7 @@ let studioOrbitYaw = 0;
 let studioPitch = 0;
 let studioZoom = 1;
 const previewView = { yaw: 0, pitch: 0, zoom: 1, spin: false };
+let playPose = null;
 let wokHook = null;
 const wokTargets = { L: null, R: null };
 const companion = {
@@ -7621,9 +7631,11 @@ const letGo = setInterval(() => { const t = performance.now();
   if (S.mouseDown && buttonsAt && t - buttonsAt > HOLD_MAX) S.mouseDown = false; }, 200);
 let showMousePref = true;
 const syncDeskVisibility = () => {
-  activeLayout.group.visible = showKeyboard && !S.dragging;
-  mouseGroup.visible = showMousePref && !S.dragging;
-  coffeeMug.visible = showKeyboard && showMugPref && !S.dragging;
+  const visible = !playPose && !S.dragging && !S.edgePeek && !sleeping(performance.now());
+  activeLayout.group.visible = showKeyboard && visible;
+  mouseGroup.visible = showMousePref && visible;
+  coffeeMug.visible = showKeyboard && showMugPref && visible;
+  if (!visible) gamepadGroup.visible = false;
 };
 // The shop uses one paused renderer for all catalogue thumbnails and one for
 // the interactive product turntable. Only the selected scene roots take part
@@ -7954,6 +7966,23 @@ return {
   },
   getCatContext() {
     return { THREE, scene, camera, cat, paws, head, torso, S, wake };
+  },
+  setPlayPose(pose) {
+    playPose = pose || null;
+    if (playPose) {
+      this.clear();
+      S.act = null;
+      S.postYawnStretch = 0;
+      S.wantStretch = false;
+      S.pet = false;
+      S.happyUntil = S.angerUntil = 0;
+      S.lastMouse = -1e9;
+      yarn.visible = butterfly.visible = false;
+      syncDeskVisibility();
+    } else {
+      S.nextAct = performance.now() + rnd(4400, 8500);
+    }
+    forceNextRender = true;
   },
   setWokBridge(cb) {
     wokHook = typeof cb === 'function' ? cb : null;

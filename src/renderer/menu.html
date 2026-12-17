@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://zkbrtdmvfp54-glitch.github.io https://maotao-desk.top https://xoyxziwsatmkxpuczyyq.supabase.co; base-uri 'none'; form-action 'none'">
 <title>毛桃桌面宠物 · 快捷卡片</title>
@@ -80,7 +81,7 @@
     <button type="button" class="qc-tile" id="tile-show" title="转圈展示搭配">
       <i data-icon="camera"></i><span>展示</span>
     </button>
-    <button type="button" class="qc-tile" id="tile-snow" title="在积雪上左右移动鼠标滚雪球，长按后甩出">
+    <button type="button" class="qc-tile" id="tile-snow" title="在积雪上左右滚出两个雪球，长按拖到一起堆雪人">
       <i data-icon="snow"></i><span>飘雪</span>
     </button>
   </div>
@@ -89,6 +90,7 @@
     <div class="qc-seg" role="group" aria-label="飘雪范围">
       <button type="button" data-snow-mode="local">小猫周围</button>
       <button type="button" data-snow-mode="screen">全屏飘雪</button>
+      <button type="button" id="clear-snowmen" title="清除雪球和雪人，继续飘雪">清雪人</button>
     </div>
   </div>
 
@@ -149,6 +151,17 @@
       <input type="checkbox" id="chk-fishing-auto" checked>
       <span class="qc-switch"></span>
     </label>
+  </div>
+  <nav class="qc-scenes" aria-label="桌面玩法">
+    <button type="button" data-scene="wok" title="毛桃夜市 · 打字翻炒，点招牌换菜和出售"><i data-icon="wok"></i>猫猫小炒</button>
+    <button type="button" data-scene="coffee" title="猫爪咖啡 · 打字冲咖啡，点招牌换单和出售"><i data-icon="mug"></i>猫爪咖啡</button>
+    <button type="button" data-scene="desk-tank" title="将水族馆单独摆在桌面上"><i data-icon="tank"></i>桌面鱼缸</button>
+  </nav>
+  <div class="qc-scenes qc-care" aria-label="小猫互动">
+    <button type="button" data-play="bath" title="拖动海绵，给小猫洗澡"><i data-icon="bath"></i>洗澡</button>
+    <button type="button" data-play="treat" title="把猫条送到小猫嘴边"><i data-icon="treat"></i>喂猫条</button>
+    <button type="button" data-play="chase" title="放出小老鼠或蝴蝶陪小猫玩"><i data-icon="wing"></i>逗猫</button>
+    <label class="qc-fish-auto" title="小猫空闲时会追逐蝴蝶和小老鼠">闲时玩耍<input type="checkbox" id="chk-idle-play" checked><span class="qc-switch"></span></label>
   </div>
 
   </div>

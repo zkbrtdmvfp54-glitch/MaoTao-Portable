@@ -9,6 +9,10 @@ const ARCHETYPES = {
   puffer:  { size: 58, layer: 'top' },    // 河豚/箱豚轮廓
   seahorse:{ size: 56, layer: 'mid' },    // 海马/海龙轮廓
   octopus: { size: 60, layer: 'mid' },    // 章鱼/头足轮廓
+  turtle:  { size: 74, layer: 'top' },
+  shark:   { size: 86, layer: 'mid' },
+  ray:     { size: 78, layer: 'bottom' },
+  pelagic: { size: 80, layer: 'mid' },
 };
 
 // 126 种精编鱼类清单：[id, 中文名, 骨架类型, 稀有度, 基础售价, 基础体重kg]
@@ -156,10 +160,29 @@ const RAW_SPECIES = [
   ['galaxy_kraken',  '星穹小海怪', 'octopus','legendary',280,  1.88],
 ];
 
-export const TOTAL_SPECIES_COUNT = RAW_SPECIES.length; // 126 种
+// The original collection is a permanent achievement. New expeditions must
+// neither invalidate old saves nor silently move the keyboard goalposts.
+export const REWARD_SPECIES_IDS = RAW_SPECIES.map(([id]) => id);
+const OCEAN = [
+  ['green_turtle',    '绿海龟',     'turtle',  'common',     17,  22],
+  ['hawksbill',       '玳瑁',       'turtle',  'rare',       39,  18],
+  ['loggerhead',      '蠵龟',       'turtle',  'epic',       78,  42],
+  ['reef_shark',      '乌翅真鲨',   'shark',   'common',     18,   9],
+  ['hammerhead',      '双髻鲨',     'shark',   'rare',       42,  36],
+  ['great_white',     '大白鲨',     'shark',   'epic',       92, 138],
+  ['whale_shark',     '鲸鲨',       'shark',   'legendary', 247, 486],
+  ['blue_spot_ray',   '蓝斑条尾魟', 'ray',     'common',     16, 2.3],
+  ['eagle_ray',       '斑点鹰鳐',   'ray',     'rare',       33,   8],
+  ['manta',           '巨型蝠鲼',   'ray',     'epic',       86,  68],
+  ['yellowfin',       '黄鳍金枪鱼', 'pelagic', 'common',     14,  13],
+  ['swordfish',       '剑鱼',       'pelagic', 'rare',       31,  30],
+  ['blue_marlin',     '蓝枪鱼',     'pelagic', 'epic',       85,  61],
+  ['sailfish',        '旗鱼',       'pelagic', 'legendary', 214,  28],
+];
+export const TOTAL_SPECIES_COUNT = RAW_SPECIES.length + OCEAN.length;
 
 export const FISH_CATALOG = Object.fromEntries(
-  RAW_SPECIES.map(([id,name,arch,rarity,price,baseKg]) =>
+  [...RAW_SPECIES,...OCEAN].map(([id,name,arch,rarity,price,baseKg]) =>
     [id,{id,name,arch,rarity,price,baseKg,...ARCHETYPES[arch]}])
 );
 

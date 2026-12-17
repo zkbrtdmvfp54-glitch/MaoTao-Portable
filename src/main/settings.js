@@ -249,6 +249,8 @@ class SettingsStore {
     this.stats = data.stats;
     this.rollover();
     this.fishingReceipt = data.fishingReceipt || null;
+    this.kitchen = Array.isArray(data.kitchen)?data.kitchen.slice(0,2):[];
+    this.tankLayout = data.tankLayout||null;
     const rawW = data.wardrobe || {};
     const unlockedSet = new Set(STARTER_UNLOCKED);
     if (Array.isArray(rawW.unlocked)) {
@@ -433,6 +435,41 @@ class SettingsStore {
     }
     return [true,this.wardrobe.fish];
   }
+  kitchenOrder(mode,order,day=localDate()) {
+    const index=['wok','coffee'].indexOf(mode);
+    if(index<0)throw Error('无效的厨房');
+    const rates=[4,7,10],limit=100;
+    const previous=this.kitchen[index],balance=this.wardrobe.fish;
+    const book=JSON.parse(JSON.stringify(previous||{items:{},last:null,paid:0,earned:0,day}));
+    if(book.day<day){book.day=day;book.earned=0;}
+    const statement=()=>({...book,limit,rates,balance:this.wardrobe.fish});
+    if(!order)return statement();
+    const {seq,stars,recipe,action}=order;
+    const last=book.last;
+    if(last&&last.seq===seq&&last.action===action&&last.recipe===recipe&&last.stars===stars)return statement();
+    const list=mode==='wok'?require('../wok/wok-recipes.json'):require('../renderer/kitchen/coffee.json');
+    if(!Number.isSafeInteger(seq)||seq!==(last?.seq||0)+1||!list.recipes.some(r=>r.id===recipe)
+      ||![1,2,3].includes(stars))throw Error('无效的订单');
+    const dish=book.items[recipe]??={made:0,best:0,stock:[0,0,0]};
+    const i=stars-1;
+    if(action==='finish'){
+      dish.made++;dish.best=Math.max(dish.best,stars);dish.stock[i]++;
+      book.paid=0;
+    }else if(action==='sell'&&dish.stock[i]>0&&book.earned<limit){
+      const paid=Math.min(rates[i],limit-book.earned);
+      if(!Number.isSafeInteger(balance+paid))throw Error('钱包已满');
+      dish.stock[i]--;book.earned+=paid;book.paid=paid;
+      this.wardrobe.fish+=paid;
+    }else throw Error('成品或今日额度不足');
+    book.last={seq,stars,recipe,action};
+    this.kitchen[index]=book;
+    if(!this.flush()){
+      this.wardrobe.fish=balance;
+      this.kitchen[index]=previous;
+      throw Error('未能保存成品和钱包，请重试');
+    }
+    return statement();
+  }
   schedule() {
     this.pending ??= setTimeout(() => this.flush(), 1000);
   }
@@ -441,7 +478,7 @@ class SettingsStore {
     this.pending = null;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets, fishingReceipt: this.fishingReceipt }, null, 2));
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets, fishingReceipt: this.fishingReceipt, kitchen:this.kitchen, tankLayout:this.tankLayout }, null, 2));
       fs.renameSync(this.file + '.tmp', this.file);
       return true;
     } catch (error) {

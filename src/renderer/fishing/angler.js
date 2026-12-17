@@ -1,3 +1,4 @@
+import { sceneCat } from '../scene-cat.js';
 import { createRod, ROD_TIP } from './rod-model.js';
 import { point, group, piece, mix, disposeTree } from './shapes.js';
 import { dockPosition } from './pond.js';
@@ -32,49 +33,10 @@ function makeLine(parent,mat) {
   };
 }
 
-// The fishing preview is a read-only consumer of the real desktop appearance.
-// Do not let a keyboard-only workshop design bring its desk into the pond.
-function appearance(p) {
-  return {
-    coat:p.coat || 'maotao', furLength:p.furLength || 'auto', customCat:p.customCat || null,
-    eyeColor:p.eyeColor || 'auto', eyeHighlight:p.eyeHighlight || 'sparkle',
-    eyeStyle:p.eyeStyle || 'auto', showWhiskers:p.showWhiskers !== false, pawGloves:p.pawGloves || 'auto',
-    accessory:p.accessory || 'none', accessoryColor:p.accessoryColor || 'auto',
-    neckAccessory:p.neckAccessory || 'none', neckColor:p.neckColor || 'auto',
-    powerSaveMode:Boolean(p.powerSave), previewHead:Boolean(p.previewHead)
-  };
-}
-
 export function createAngler(host,parent,material,prefs,renderDiorama,activeDiorama) {
-  window.CatHoodsConfig={head:true};
-  let look=appearance(prefs);
-  const api=window.createCat(host,{
-    ...look, previewOnly:true, manualPreviewView:true, showDeskInPreview:false,
-    showKeyboard:false, showMouse:false, showMug:false, gamepadMode:'off', renderDiorama, activeDiorama
-  });
-  if(!api)return null;
-  const applyLook=()=>{
-    api.setOptions({...look,followKeys:false,showKeyLabels:false,showKeyboard:false,showMouse:false,showMug:false});
-    api.setPowerSaveMode(look.powerSaveMode);
-  };
-  applyLook();
-  const design=window.MaoDesign?.bind(api,applyLook);
-  function tryOn() {
-    if (look.previewHead && design?.active && !design.boardOnly) {
-      api.setOptions({accessory:look.accessory,accessoryColor:look.accessoryColor});
-    }
-  }
-  tryOn();
-  function setCat(next){
-    const value=appearance(next);
-    if(JSON.stringify(value)===JSON.stringify(look))return;
-    look=value;
-    applyLook();
-    design?.refresh();
-    tryOn();
-    api.notifyActivity();
-  }
-
+  const rig=sceneCat(host,prefs,renderDiorama,activeDiorama);
+  if(!rig)return null;
+  const {api,setCat}=rig;
   const {cat,head,paws,wokTargets}=api.getWokContext();
   const seat=group(parent,dockPosition(1.51));
   seat.rotation.y=-.305;
@@ -120,13 +82,6 @@ export function createAngler(host,parent,material,prefs,renderDiorama,activeDior
     line(tip,end,.29+.035*Math.sin(t*2.2)-.21*lift);
   }
 
-  // The native animation code calculates its reach and fur in its own scene.
-  // Mount just the live cat at render time, then restore that coordinate system.
-  function draw(renderer,world,camera) {
-    const home=cat.parent;
-    body.add(cat);
-    try {renderer.render(world,camera);}
-    finally {home.add(cat);cat.updateMatrixWorld(true);}
-  }
+  const draw=(...args)=>rig.draw(body,...args);
   return {api,body,head,seat,setCat,tick,draw};
 }

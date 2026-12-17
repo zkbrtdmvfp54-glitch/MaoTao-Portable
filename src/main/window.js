@@ -53,7 +53,7 @@ class PetWindow {
       if (this.store.prefs.hideOnClose) this.hide();
       else onQuit();
     });
-    this.win.on('blur', () => this.endDrag());
+    this.win.on('blur', () => { this.captureUntil=0; this.endDrag(); });
     this.win.on('hide', () => { this.snow?.hide(); this.ball?.hide(); this.endDrag(); });
     this.win.on('closed', () => this.snowScreen(false));
     this.win.on('closed', () => clearInterval(this.timer));
@@ -321,7 +321,7 @@ class PetWindow {
     const index = Math.floor(y / 4) * MASK_WIDTH + Math.floor(x / 4);
     const insidePet = inside && onOccupiedDisplay;
     const overMask = Boolean(insidePet && this.mask?.[index]);
-    this.setIgnored(Boolean(this.store.prefs.clickThrough) || !overMask);
+    this.setIgnored(Boolean(this.store.prefs.clickThrough) || (!overMask && !(Date.now() < this.captureUntil)));
     const baseOpacity = Math.max(0.2, Math.min(1, Number(this.store.prefs.petOpacity ?? 1)));
     const previewingPass = Boolean(this.passPreviewUntil && Date.now() < this.passPreviewUntil);
     const targetOpacity = ((this.store.prefs.clickThrough && overMask) || previewingPass)

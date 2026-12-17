@@ -28,6 +28,20 @@ export class InteractionController {
     }
     this.rubDistance = 0;
     this.edgePeek = null;
+    // A snowball, sponge or treat can cross transparent pixels mid-stroke.
+    // Native click-through must resume on release, even on a cancelled drag.
+    if (api.petHold) {
+      let captured = false;
+      const hold = value => {
+        if (captured === value) return;
+        captured = value;
+        api.petHold(value);
+      };
+      window.addEventListener('gotpointercapture', e => { if (e.target === canvas) hold(true); }, true);
+      window.addEventListener('lostpointercapture', e => { if (e.target === canvas) hold(false); }, true);
+      window.addEventListener('blur', () => hold(false));
+      window.addEventListener('pagehide', () => hold(false));
+    }
     canvas.addEventListener('pointerdown', event => this.down(event));
     canvas.addEventListener('pointermove', event => this.move(event));
     canvas.addEventListener('pointerup', event => this.up(event, true));
@@ -79,6 +93,10 @@ export class InteractionController {
   down(event) {
     if (event.button !== 0 || this.pointer) return;
     const point = this.point(event);
+    if (this.state.playtime?.down(event, point)) {
+      this.api.count('clicks');
+      return;
+    }
     const zone = this.renderer.zone(point);
     if (zone === 'none') return;
     this.api.claimInputOwner?.();
@@ -138,6 +156,7 @@ export class InteractionController {
   }
   move(event) {
     const point = this.point(event);
+    if (this.state.playtime?.move(event, point)) return;
     if (this.pointer?.dragging) return;
     if (this.pointer) {
       const start = this.pointer.point;
@@ -161,6 +180,7 @@ export class InteractionController {
     }
   }
   up(event, clicked) {
+    if (this.state.playtime?.up(event, clicked)) return;
     if (this.pointer?.id !== event.pointerId) return;
     this.clearLongPress();
     clearTimeout(this.peekPressTimer);
@@ -191,6 +211,10 @@ export class InteractionController {
     this.canvas.style.cursor = 'default';
   }
   keydown(event) {
+    if (event.key === 'Escape' && this.state.playtime?.active) {
+      this.state.playtime.stop();
+      return;
+    }
     if (this.state.standbyMode) return;
     this.api.claimInputOwner?.();
     const now = performance.now();
@@ -201,6 +225,7 @@ export class InteractionController {
     this.input({ kind: 'local', code: event.code, key: event.key, ctrl: Boolean(event.ctrlKey || event.metaKey) });
   }
   input(input) {
+    if (this.state.playtime?.input(input.kind === 'mouse')) return;
     if (this.state.standbyMode) return;
     const kb = this.state.keyboard;
     if (input.kind === 'mouse') return this.state.mouse(true, input.side);

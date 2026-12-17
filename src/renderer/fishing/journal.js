@@ -78,12 +78,12 @@ export function createJournal(engine,api,toast,navigate) {
     const reward = keyboardReward(engine.discovered);
     const shelf = node('div',null,'reward spectrum');
     const head = node('div',null,'summary');
-    head.append(node('strong',`炫彩鱼 ${reward.count} / ${reward.total}`));
+    head.append(node('strong',`经典炫彩鱼 ${reward.count} / ${reward.total}`));
     if (api?.openWardrobe) head.append(action(owned || reward.owned ? '查看键盘' : reward.complete ? '领取键盘' : '预览键盘',() => api.openWardrobe('desk:neon')));
     const meter = node('div',null,'track');
     meter.append(node('b'));
     meter.firstChild.style.width = reward.count/reward.total*100+'%';
-    shelf.append(head,meter,node('p',owned || reward.owned ? '已拥有炫彩键盘' : '集齐全部炫彩鱼，免费领取炫彩键盘。'));
+    shelf.append(head,meter,node('p',owned || reward.owned ? '已拥有万象幻彩键盘' : '集齐经典 126 种炫彩鱼即可免费领取，远洋新种不计入。'));
     const grid = node('div',null,'dex');
     const ids=area?HABITATS[area]:SPECIES_IDS;
     const count=ids.filter(id=>['normal','shiny','chromatic'].some(v=>engine.discovered.has(id+':'+v))).length;

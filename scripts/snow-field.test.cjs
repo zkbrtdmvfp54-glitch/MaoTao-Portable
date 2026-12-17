@@ -111,6 +111,7 @@ test('Rolling can start on another ledge without blocking title bars or consumin
   f.pointer(225,426,302);
   assert.equal(f.ball.row,f.rows[0]);
   assert.ok(f.ball.y+f.ball.r<=430);
+  assert.equal(f.base,initial);
   assert.ok(f.fragments.length>0);
 });
 
@@ -135,4 +136,84 @@ test('Rolling consumes powder, short press cancels, long press throws and bursts
   assert.ok(f.fragments.length>0);
   f.setWindows([],520,420);
   assert.equal(f.rows.length,1);
+});
+
+test('Two snowballs are enough on either the small local field or a desktop ledge',async()=>{
+  const {SnowField,HOLD_MS}=await snow();
+  for(const width of [124,340,1920]) {
+    const f=new SnowField();
+    f.setWindows([],width,261);
+    f.rows[0].depth.fill(7);
+    f.pointer(5,257,0);f.pointer(27,257,33);
+    const first=f.ball;
+    f.press(80);f.release(120);
+    f.pointer(73,257,610);f.pointer(100,257,680);
+    const second=f.ball;
+    assert.equal(f.base,first);
+    assert.notEqual(first,second);
+    f.press(750);
+    f.pointer(first.x,first.y-19,750+HOLD_MS+1);
+    assert.ok(f.preview());
+    f.release(1280);
+    assert.equal(f.ball,null);
+    assert.equal(f.base,null);
+    assert.equal(f.snowmen.length,1);
+    assert.equal(f.snowmen[0].x,first.x);
+    assert.ok(f.snowmen[0].r>f.snowmen[0].head);
+    f.clearPlay();
+    assert.equal(f.snowmen.length,0);
+  }
+});
+
+test('Either ball can be picked up, cancelling preserves both and a lost ledge drops the snowman',async()=>{
+  const {SnowField}=await snow();
+  const f=new SnowField();
+  f.setWindows([[16,180,340,250]],400,420);
+  f.rows[1].depth.fill(6);
+  f.pointer(45,178,0);f.pointer(87,178,50);
+  f.pointer(226,178,600);f.pointer(274,178,640);
+  const right=f.ball,left=f.base;
+  f.selectAt(left.x,left.y);
+  assert.equal(f.ball,left);
+  f.press(710);f.pointer(right.x,right.y-23,1100);f.release(1130,true);
+  assert.equal(f.snowmen.length,0);
+  assert.equal(f.ball.phase,'ready');
+  assert.equal(f.base,right);
+  f.press(1200);f.pointer(right.x,right.y-23,1620);f.release(1650);
+  const m=f.snowmen[0];
+  assert.equal(m.top,180);
+  f.setWindows([],400,420);
+  assert.equal(m.top,420);
+  for(let j=0;j<60;j++)f.update(.02,1650+20*j,400,450);
+  assert.equal(m.y,420);
+  assert.equal(m.vy,0);
+});
+
+test('Snowman outfit is rolled once per pair, never when redrawing or moving',async()=>{
+  const {SnowField}=await snow();
+  const f=new SnowField({random:()=>.25});
+  f.makeSnowman({x:35,top:220,r:18,head:13});
+  f.makeSnowman({x:135,top:220,r:18,head:13});
+  const [a,b]=f.snowmen;
+  assert.notEqual(a.style,b.style);
+  const initial=a.style;
+  f.setWindows([],640,400);
+  for(let j=0;j<120;j++)f.update(.04,j*40,640,450);
+  assert.equal(a.style,initial);
+});
+
+test('mittens and bobble fit after a snap near either edge and a field resize',async()=>{
+  const {SnowField}=await snow();
+  for(const x of [20,320]){
+    const f=new SnowField();
+    f.setWindows([],340,261);
+    f.base={x,y:241,r:20,row:f.rows[0]};
+    f.ball={x,y:215,r:16,phase:'held',down:0,moved:410};
+    const p=f.preview();
+    assert.ok(p&&p.x>=p.r*1.58&&p.x<=340-p.r*1.58);
+    f.release(450);
+    f.setWindows([],124,82);
+    const m=f.snowmen[0];
+    assert.ok(m.x>=1.58*m.r&&m.x<=124-1.58*m.r&&m.r*4.45<=82);
+  }
 });

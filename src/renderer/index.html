@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://maotao-desk.top https://zkbrtdmvfp54-glitch.github.io; base-uri 'none'; form-action 'none'">
 <title>毛桃桌面宠物</title>
@@ -10,6 +11,11 @@
 <body>
 <div id="pet-scene">
   <canvas id="pet" aria-label="毛桃桌面宠物"></canvas>
+  <div id="play-prompt" hidden>
+    <i role="progressbar" aria-label="互动进度" aria-valuemin="0" aria-valuemax="100"></i>
+    <span role="status"></span>
+    <button type="button" aria-label="结束互动" title="结束互动">×</button>
+  </div>
   <div class="anger-mark" aria-hidden="true">
     <svg viewBox="0 0 100 100" focusable="false">
       <path d="M21 12 C33 27 67 27 79 12 M10 27 C25 39 25 61 10 73 M90 27 C75 39 75 61 90 73 M21 88 C33 73 67 73 79 88" />
