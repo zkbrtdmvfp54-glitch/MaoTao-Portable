@@ -247,7 +247,7 @@ function primary(){
 function pulse(){
   const now=performance.now();
   if(!stage||!round||tab||action||document.hidden||!$('typing').checked||state?.prefs.standbyMode)return;
-  stage.wake();
+  stage.keyPulse();
   if(busy||service.pending||service.busy||round.done&&now-finishedAt<1550){
     round.beat();
     return;
@@ -262,9 +262,10 @@ function begin(e){
   if(!round||tab||e.button!==0||action||!stage)return;
   const x=e.clientX/innerWidth,y=e.clientY/innerHeight;
   const sign=stage.hitSign(2*x-1,1-2*y);
+  const part=sign?null:stage.pickCat(2*x-1,1-2*y);
   const tool=y>(coffee?.439:.51)&&y<.85&&x>(coffee?.21:.312)&&x<(coffee?.89:.688);
   action={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,phase:round.phase,
-    turn:e.shiftKey,sign,tool:!sign&&tool,moved:false,time:performance.now()};
+    turn:e.shiftKey,sign,part,tool:!part&&!sign&&tool,moved:false,time:performance.now()};
   host.setPointerCapture(e.pointerId);
   sound.unlock();stage.wake();
 }
@@ -273,7 +274,7 @@ function move(e){
   stage?.move(x,y);
   if(!action){
     const sign=stage?.hitSign(x,-y);
-    host.title=sign?'图鉴、成品或设置':'点按制作 · 拖动小猫移动 · Shift 拖动转向';
+    host.title=sign?'图鉴、成品或设置':'摸头、逗尾巴 · 点按制作 · 拖动移动 · Shift 拖动转向';
     host.style.cursor=sign?'pointer':'grab';
     return;
   }
@@ -300,7 +301,9 @@ function move(e){
 function end(e){
   if(!action||action.id!==e.pointerId)return;
   const a=action;action=null;
-  if(e.type!=='pointerup'||a.turn||a.moved||a.phase!==round.phase)return;
+  if(e.type!=='pointerup'||a.turn||a.moved)return;
+  if(a.part){stage.react(a.part);return;}
+  if(a.phase!==round.phase)return;
   if(a.sign)openBook('recipes');else primary();
 }
 function frame(dt){

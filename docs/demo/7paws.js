@@ -4757,6 +4757,11 @@ const brushCoat=makeBrushCoat();
 
 // Asleep, the tail wraps tightly around the front of the curled-up body; when scruff-lifted, it hangs down like a soft pendulum.
 const TAIL_UP = tailCurve.points.map(q => q.clone());
+// Keep the tip within reach above the coffee grinder, even on long-haired cats.
+const counterTail = options.counterMode === 'coffee' ? [
+  V(.28,.36,-.72), V(.93,.65,-.62), V(1.47,1.42,-.5),
+  V(1.46,2.23,-.37), V(1.24,2.49,-.28), V(1.01,2.36,-.25)
+] : TAIL_UP;
 // In the solo turntable the plume comes around the paws. The keyboard
 // pose keeps the tip up and clear of the keys, even while typing.
 // Fine strokes must survive between the 14 vertices around each tube.
@@ -4809,13 +4814,13 @@ let tailWag = 0;
 let tailHang = 0;
 const poseTail = (k, wag = 0, hang = 0) => {
   const wrapped = ['ribbon','floss','frost'].includes(currentCoat.finish);
-  const resting = (previewOnly && !options.showDeskInPreview || wrapped && !showKeyboard) && coatFlags(currentCoat).longHair;
+  const resting = !options.counterMode && (previewOnly && !options.showDeskInPreview || wrapped && !showKeyboard) && coatFlags(currentCoat).longHair;
   if (resting === tailResting && Math.abs(k - tailDown) < 0.002 && Math.abs(wag - tailWag) < 0.002 && Math.abs(hang - tailHang) < 0.002) return;
   tailResting = resting;
   tailDown = k; tailWag = wag; tailHang = hang;
   const e = k * k * (3 - 2 * k), h = hang * hang * (3 - 2 * hang), n = tailCurve.points.length;
   tailCurve.points.forEach((q, i) => {
-    q.lerpVectors(resting ? TAIL_REST[i] : TAIL_UP[i], TAIL_DOWN[i], e);
+    q.lerpVectors(resting ? TAIL_REST[i] : counterTail[i], TAIL_DOWN[i], e);
     if (h > 0.001) q.lerp(TAIL_HANG[i], h);
     const tip = Math.max(0, (i - (n - 4)) / 3);
     q.x += wag * (resting ? .08 : .24) * tip * tip;
@@ -5373,6 +5378,11 @@ function land(p, t) {
   const k = p.pending; p.pending = null; if (!k) return;
   k.struckAt = t; k.glow = 1; k.down = S.down.has(k.code); if (showKeyLabels) addChip(k); if (!k.down) { const c = S.chips[S.chips.length - 1]; if (c) setTimeout(() => c.gone = performance.now(), 160); }
 }
+// Shops share the desktop typing tempo, but their tools own the paw targets.
+function noteTyping(t) {
+  S.lastKey = t;
+  S.rate = Math.min(12, S.rate + 1);
+}
 function strike(side, x, z, t, key) {
   if (!showKeyboard) return;
   const p = paws[side]; if (!p.landed) land(p, t);
@@ -5396,7 +5406,7 @@ function strike(side, x, z, t, key) {
     }
   }
   p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
-  S.lastKey = t; lastStrikeAt = t; S.rate = Math.min(12, S.rate + 1); S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
+  noteTyping(t); lastStrikeAt = t; S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
 }
 function keyDown(code, t = performance.now()) {
   if (!showKeyboard || S.down.has(code)) return; wake(t);
@@ -6604,10 +6614,11 @@ function frame() {
   const angerTarget = !asleep && t < S.angerUntil ? 1 : typing && !asleep ? smooth(3.4, 6.5, S.rate) : 0;
   S.anger += (angerTarget - S.anger) * ease(angerTarget > S.anger ? 9 : 4);
   const angry = !asleep && S.anger > 0.16;
+  if (angry && options.counterMode) S.happyUntil = 0;
   const angerBeat = angry ? Math.pow(Math.max(0, Math.sin(t / 76)), 4) : 0;
   if (angerMark && angerMark.classList.contains('visible') !== angry) angerMark.classList.toggle('visible', angry);
   angryBrows.forEach(st => { st.mesh.visible = false; });
-  const mood = asleep ? 'sleeping' : angry ? 'angry' : typing ? 'typing' : 'calm';
+  const mood = asleep ? 'sleeping' : angry ? 'angry' : options.counterMode && t < S.happyUntil ? 'petting' : typing ? 'typing' : 'calm';
   if (stageEl.dataset.mood !== mood) stageEl.dataset.mood = mood;
   const tailHit = angerBeat > 0.88 ? 'true' : 'false';
   if (stageEl.dataset.tailHit !== tailHit) stageEl.dataset.tailHit = tailHit;
@@ -7993,7 +8004,7 @@ return {
     if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
   },
   getWokContext() {
-    return { THREE, scene, camera, cat, paws, head, whiskerGroup, torso, S, wokTargets, wake, bodySection, bodyProfile: builtNeck };
+    return { THREE, scene, camera, cat, paws, head, whiskerGroup, torso, tail, S, wokTargets, wake, noteTyping, bodySection, bodyProfile: builtNeck };
   },
   slowBlink() {
     const t = performance.now();

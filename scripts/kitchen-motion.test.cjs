@@ -7,13 +7,18 @@ const menus={wok:require('../src/wok/wok-recipes.json'),coffee:require('../src/r
 // pose each frame so the measurements isolate the shop's contribution.
 async function shop(t,mode){
   const cat=new THREE.Group(),head=new THREE.Group(),torso=new THREE.Group();
-  new THREE.Group().add(cat);
-  cat.add(head,torso);
+  const home=new THREE.Group(),tail=new THREE.Mesh(new THREE.SphereGeometry(.135,12,9));
+  home.add(cat);
+  cat.add(head,torso,tail);
+  head.position.y=2.1;
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(.32,12,9)));
+  tail.position.set(1.04,2.15,.02);
   const paw=()=>({pos:new THREE.Vector3(),foot:new THREE.Group()});
   const wokTargets={};
-  const context={cat,head,torso,wokTargets,paws:{L:paw(),R:paw()},
-    bodySection:()=>({x:.6,z:.7,center:0})};
-  let render,bridge,view,stage;
+  const S={rate:0,anger:0},events=[];
+  const context={cat,head,torso,tail,S,wokTargets,paws:{L:paw(),R:paw()},
+    wake:()=>events.push('wake'),noteTyping:()=>S.rate++};
+  let render,bridge,view,stage,seat;
   const quiet={matches:false};
   const noop=()=>{};
   const canvas={getContext:()=>({fillText:noop,fillRect:noop,createRadialGradient:()=>({addColorStop:noop})})};
@@ -21,8 +26,10 @@ async function shop(t,mode){
     matchMedia:()=>quiet,
     document:{createElement:()=>canvas,addEventListener:noop,removeEventListener:noop},
     window:{THREE,createCat(host,options){
+      assert.equal(options.counterMode,mode);
       render=options.renderDiorama;
       return {setOptions:noop,setPowerSaveMode:noop,notifyActivity:noop,slowBlink:noop,destroy:noop,
+        petHappy:()=>events.push('happy'),anger:()=>events.push('angry'),
         getWokContext:()=>context,setWokBridge:cb=>{bridge=cb;}};
     }}
   };
@@ -47,6 +54,7 @@ async function shop(t,mode){
     scene.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     view=camera;
+    seat=cat.parent;
   }};
   function frame(dt=1/30){
     ms+=dt*1000;
@@ -62,10 +70,41 @@ async function shop(t,mode){
   assert.ok(fixture.isMesh&&fixture.geometry.type!=='PlaneGeometry');
   const projection=()=>new THREE.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
     .multiply(fixture.matrixWorld).toArray();
-  return {frame,stage,head,wokTargets,quiet,projection,get round(){return round;},restart(){round=order();}};
+  const pick=node=>{
+    const p=node.position.clone().applyMatrix4(seat.matrixWorld).project(view);
+    const part=stage.pickCat(p.x,p.y);
+    assert.equal(cat.parent,home);
+    return part;
+  };
+  return {frame,stage,head,wokTargets,quiet,projection,tail,pick,S,events,torso,
+    get round(){return round;},restart(){round=order();}};
 }
 
 for(const mode of ['wok','coffee']){
+  test(mode+' picks only visible cat surfaces, preserves the outfit and keeps reactions separate from orders',async t=>{
+    const {frame,stage,head,tail,pick,S,events,torso,quiet,round}=await shop(t,mode);
+    assert.equal(torso.children.length,0,'no automatic costume');
+    assert.equal(pick(head),'head');
+    assert.equal(pick(tail),'tail');
+    quiet.matches=true;
+    stage.turn(.52);frame();
+    assert.equal(pick(head),'head');
+    assert.equal(pick(tail),'tail');
+    const shield=new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.12));
+    shield.position.copy(tail.position);shield.position.z+=.25;
+    torso.add(shield);
+    assert.equal(pick(tail),null);
+    shield.visible=false;
+    assert.equal(pick(tail),'tail');
+    const receipt=JSON.stringify(round);
+    stage.keyPulse();
+    assert.equal(S.rate,1);
+    stage.react('tail');stage.react('head');
+    assert.equal(S.rate,0);
+    assert.deepEqual(events,['wake','angry','happy']);
+    assert.equal(JSON.stringify(round),receipt);
+  });
+
   test(mode+' idle and wake events leave both paws, head and hanging fixture steady',async t=>{
     const {frame,stage,head,wokTargets,quiet,projection}=await shop(t,mode);
     for(let i=0;i<90;i++)frame();

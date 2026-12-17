@@ -1,7 +1,7 @@
 import { group, point, clamp, mix, disposeTree, instances } from '../fishing/shapes.js';
 import { sceneCat } from '../scene-cat.js';
 import { nightMarket } from './craft.js';
-import { europeanCafe, baristaApron } from './bistro.js';
+import { europeanCafe } from './bistro.js';
 import { createWok } from './wok.js';
 import { createCafe } from './cafe.js';
 
@@ -139,6 +139,50 @@ function steam(parent) {
   };
 }
 
+// Keep the reaction in the 3D render, so it follows the head during a turn
+// and the desktop's transparent hit mask sees exactly the frame on screen.
+function reactionMark(head){
+  const maps=new Map();
+  const mark=new T.Sprite(new T.SpriteMaterial({depthWrite:false,depthTest:false,transparent:true}));
+  mark.visible=false;
+  mark.renderOrder=1000;
+  head.add(mark);
+  let last='',since=0;
+  function texture(kind){
+    if(maps.has(kind))return maps.get(kind);
+    const angry=kind==='angry',canvas=document.createElement('canvas');
+    canvas.width=canvas.height=100;
+    const ctx=canvas.getContext('2d');
+    const path=new Path2D(angry?
+      'M21 12C33 27 67 27 79 12M10 27C25 39 25 61 10 73M90 27C75 39 75 61 90 73M21 88C33 73 67 73 79 88':
+      'M50 86C43 80 9 58 9 35C9 10 37 5 50 26C63 5 91 10 91 35C91 58 57 80 50 86Z');
+    ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle='#fffbf3';ctx.lineWidth=angry?19:10;ctx.stroke(path);
+    ctx.lineWidth=10;ctx.strokeStyle='#ed4932';
+    if(angry)ctx.stroke(path);
+    else{
+      ctx.fillStyle='#ff6285';ctx.fill(path);
+      ctx.strokeStyle='#ffcbd2';ctx.lineWidth=6;ctx.stroke(new Path2D('M21 35Q23 25 31 25'));
+    }
+    const map=new T.CanvasTexture(canvas);
+    map.encoding=T.sRGBEncoding;maps.set(kind,map);return map;
+  }
+  return {
+    tick(kind,t,quiet){
+      if(kind!==last){
+        last=kind;since=t;mark.visible=!!kind;
+        if(kind)mark.material.map=texture(kind);
+      }
+      if(!kind)return;
+      const a=t-since,angry=kind==='angry';
+      const beat=quiet?0:angry?Math.sin(a*16):Math.sin(Math.min(1,a*3)*Math.PI);
+      mark.scale.setScalar(.34+beat*.044);
+      mark.material.rotation=(angry?.18:-.18)+beat*.08;
+      mark.position.set(-.75,.55+(quiet||angry?0:Math.min(.26,a*.3)),.27);
+    },
+    dispose(){head.remove(mark);mark.material.dispose();maps.forEach(map=>map.dispose());}
+  };
+}
+
 export function kitchenStage(host,initial,getRound,onFrame,mask){
   const scene=new T.Scene(),world=group(scene);
   const camera=new T.OrthographicCamera(-4,4,3,-3,.05,80);
@@ -162,7 +206,7 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
   let angle=home,w=0,h=0,t=0,settling=false,activeAt=0,rig,lookedAt=-4;
   const ray=new T.Raycaster();
   world.rotation.y=home;
-  let result,visible=true;
+  let result,visible=true,heartUntil=0;
   function prepare(dt){
     onFrame(dt);
     t+=Math.min(dt,.066);
@@ -212,19 +256,23 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
     gaze.lerp(aim,follow);
     glints(round,result,t,quiet);
     wisps.tick(t,result,quiet,round.done);
+    const angry=S.anger>.16;
+    if(angry)heartUntil=0;
+    mark.tick(angry?'angry':ms<heartUntil?'happy':'',t,quiet);
     rig.draw(seat,renderer,scene,camera);
     const changing=Math.abs(angleGap)>.003||ms-activeAt<1050;
     if(!changing&&settling)mask.invalidate();
     mask.send(c,ms,changing);
     settling=changing;
   }
-  rig=sceneCat(host,initial,frame,()=>performance.now()-activeAt<1560||getRound().brewing);
+  rig=sceneCat(host,initial,frame,()=>performance.now()-activeAt<1560||getRound().brewing,coffee?'coffee':'wok');
   if(!rig){
     disposeTree(world);mat.dispose();wisps.dispose();facade.dispose();
     throw Error('设备未能启动 3D 加速');
   }
-  const apron=coffee?baristaApron(rig.api,mat):null;
-  const {cat,head,paws,wokTargets}=rig.api.getWokContext();
+  const ctx=rig.api.getWokContext();
+  const {cat,head,tail,paws,wokTargets,S}=ctx;
+  const mark=reactionMark(head);
   rig.base=seat.position;
   rig.scale=seat.scale.x*cat.scale.x;
   rig.foot=(key,p)=>p.copy(paws[key].foot.position).multiply(cat.scale).applyQuaternion(cat.quaternion)
@@ -240,14 +288,64 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
       gaze.x+idle*head.rotation.y,idle*head.rotation.z);
   });
   function wake(){activeAt=performance.now();rig.api.notifyActivity();}
-  function pause(){rig.api.setPreviewPaused(!visible||document.hidden);}
+  function pause(){
+    if(!visible||document.hidden)S.rate=0;
+    rig.api.setPreviewPaused(!visible||document.hidden);
+  }
+  function pickCat(x,y){
+    // Use the same parent and orthographic camera as draw(). Only the front
+    // surface counts: tapping a tool in front of the tail must still work.
+    return rig.withCat(seat,()=>{
+      seat.updateWorldMatrix(true,true);
+      tail.geometry.computeBoundingSphere();
+      const solids=[];
+      world.traverseVisible(node=>{
+        if(node.isMesh&&!node.isInstancedMesh&&node.material.visible&&node.material.opacity>.2)solids.push(node);
+      });
+      function surface(u,v){
+        ray.setFromCamera({x:u,y:v},camera);
+        const hit=ray.intersectObjects(solids,false)[0];
+        for(let node=hit?.object;node&&node!==cat;node=node.parent){
+          if(node===head)return 'head';
+          if(node===tail)return 'tail';
+        }
+        return hit?'prop':null;
+      }
+      const part=surface(x,y);
+      if(part)return part==='prop'?null:part;
+      // Allow a few CSS pixels on the outline of a swinging tail. Never
+      // reach through the grinder, a paw or the counter to do so.
+      const dx=8/host.clientWidth,dy=8/host.clientHeight;
+      if(dx>0&&dy>0&&(surface(x+dx,y)==='tail'||surface(x-dx,y)==='tail'||
+         surface(x,y+dy)==='tail'||surface(x,y-dy)==='tail'))return 'tail';
+      return null;
+    });
+  }
   document.addEventListener('visibilitychange',pause);
   return {
-    wake,
+    wake,pickCat,
+    keyPulse(){
+      wake();
+      ctx.wake(activeAt);
+      ctx.noteTyping(activeAt);
+    },
+    react(part){
+      if(part!=='head'&&part!=='tail')return;
+      wake();
+      lookedAt=-4;
+      if(part==='tail'){
+        heartUntil=0;
+        rig.api.anger();
+      }else{
+        S.rate=0;
+        heartUntil=activeAt+1250;
+        rig.api.petHappy();
+      }
+    },
     setVisible(on){visible=!!on;pause();if(on)wake();},
     serve(){
       lookedAt=-4;
-      if(!reduced.matches)rig.api.slowBlink();
+      if(!reduced.matches&&S.anger<=.16&&performance.now()>=heartUntil)rig.api.slowBlink();
       wake();
     },
     hitSign(x,y){
@@ -259,14 +357,14 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
     reset(){angle=home;wake();},
     setCat(prefs){
       if(!rig.setCat(prefs))return;
-      apron?.fit();
       refit=true;
       wake();
     },
     dispose(){
       document.removeEventListener('visibilitychange',pause);
       delete wokTargets.beforePaws;
-      apron?.dispose();rig.api.destroy();disposeTree(world);mat.dispose();wisps.dispose();facade.dispose();
+      mark.dispose();
+      rig.api.destroy();disposeTree(world);mat.dispose();wisps.dispose();facade.dispose();
     }
   };
 }
