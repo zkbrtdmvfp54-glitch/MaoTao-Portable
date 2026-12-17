@@ -11,7 +11,7 @@ export const HABITATS = {
     'peach_jelly', 'comb_jelly', 'hermit_crab', 'sakura_crab', 'jade_crab',
     'puffer', 'peach_puffer', 'strawberry_puf', 'matcha_boxfish', 'rainbow_puffer',
     'coral_seahorse', 'weedy_dragon', 'mint_seahorse', 'jade_dragon', 'astral_seahorse',
-    'sakura_octo',
+    'sakura_octo', 'green_turtle', 'hammerhead', 'eagle_ray', 'blue_marlin',
   ],
   summer: [
     'midnight_clown', 'coral_goby', 'neon_dotty', 'banggai_card', 'starlight_reef',
@@ -20,7 +20,7 @@ export const HABITATS = {
     'abyss_jelly', 'immortal_jelly', 'dream_jelly', 'sand_crab', 'blue_crab',
     'amethyst_crab', 'green_puffer', 'sky_puffer', 'lavender_puf', 'star_puffer',
     'violet_seahorse', 'octopus', 'dumbo_octo', 'coral_octo', 'midnight_octo',
-    'sky_squid', 'galaxy_kraken',
+    'sky_squid', 'galaxy_kraken', 'hawksbill', 'whale_shark', 'blue_spot_ray', 'yellowfin',
   ],
   autumn: [
     'tomato_clown', 'maroon_clown', 'gold_clown', 'flame_hawk', 'sunburst_fish',
@@ -29,7 +29,7 @@ export const HABITATS = {
     'imperial_koi', 'golden_jelly', 'rose_jelly', 'sun_jelly', 'crab',
     'golden_crab', 'king_crab', 'pumpkin_crab', 'crown_king_crab', 'yellow_boxfish',
     'pea_puffer', 'seahorse', 'leafy_dragon', 'crimson_seahorse', 'amber_seahorse',
-    'solar_dragon', 'golden_octo',
+    'solar_dragon', 'golden_octo', 'loggerhead', 'reef_shark', 'sailfish',
   ],
   winter: [
     'royal_gramma', 'cardinal_fish', 'aurora_clown', 'blue_tang', 'powder_blue',
@@ -38,7 +38,7 @@ export const HABITATS = {
     'aurora_jelly', 'snow_crab', 'mint_crab', 'obsidian_crab', 'crystal_crab',
     'porcupine_fish', 'mint_puffer', 'snow_puffer', 'pygmy_seahorse', 'sky_seahorse',
     'pearl_seahorse', 'blue_ring_octo', 'mint_octo', 'nautilus_pink', 'snow_octo',
-    'crystal_octo',
+    'crystal_octo', 'great_white', 'manta', 'swordfish',
   ]
 };
 export const HOME = Object.fromEntries(Object.entries(HABITATS)

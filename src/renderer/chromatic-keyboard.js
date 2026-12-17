@@ -1,4 +1,4 @@
-import { SPECIES_IDS, TOTAL_SPECIES_COUNT } from './fishing-catalog.js';
+import { REWARD_SPECIES_IDS } from './fishing-catalog.js';
 
 export const FISHING_KEY = 'maotao.fishing.v2';
 export const NEON_UNLOCK_KEY = 'maotao.chromaticKeyboardUnlocked';
@@ -20,10 +20,10 @@ function readDex() {
 
 export function keyboardReward(discovered = readDex()) {
   let count = 0;
-  for (const id of SPECIES_IDS) if (discovered.has(id + ':chromatic')) count++;
+  for (const id of REWARD_SPECIES_IDS) if (discovered.has(id + ':chromatic')) count++;
   let owned = false;
   try { owned = localStorage.getItem(NEON_UNLOCK_KEY) === '1'; } catch {}
-  const total = TOTAL_SPECIES_COUNT;
+  const total = REWARD_SPECIES_IDS.length;
   return {count, total, remaining: total - count, complete: count === total, owned};
 }
 

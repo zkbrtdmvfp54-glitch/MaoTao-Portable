@@ -67,7 +67,7 @@ export function fishingControls({engine,desktop,resize,enterMode,closePanels,inv
     $('confirmQuit').onclick=()=>{close();quit();};
   }
   function changed() {
-    const idle=engine.autoMode, toggle=$('auto');
+    const idle=engine.autoMode&&!body.classList.contains('is-tank'), toggle=$('auto');
     body.classList.toggle('camping',idle);
     const parent=idle?$('dock'):$('sessionBox');
     if($('session').parentElement!==parent) {
@@ -87,7 +87,7 @@ export function fishingControls({engine,desktop,resize,enterMode,closePanels,inv
   // The WebGL canvas includes transparent space under the controls. Measure
   // their actual bounds once per layout change, never on an animation tick.
   function framing(reading) {
-    if(engine.autoMode)return null;
+    if(engine.autoMode&&!body.classList.contains('is-tank'))return null;
     const r=$('island').getBoundingClientRect();
     if(!r.width || !r.height)return null;
     const side=$('dock').getBoundingClientRect().left-4;

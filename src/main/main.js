@@ -17,7 +17,12 @@ const PET_URL = ORIGIN + '/src/renderer/index.html';
 const TRY_URL = ORIGIN + '/src/renderer/typing.html';
 const NOTES_URL = ORIGIN + '/src/renderer/notes.html';
 const WARDROBE_URL = ORIGIN + '/src/renderer/wardrobe.html';
-const FISHING_URL = ORIGIN + '/src/renderer/fishing.html';
+const SCENES = [
+  ['fishing','毛桃 · 四季钓鱼岛','fishing.html'],
+  ['wok','毛桃夜市 · 猫猫小炒','kitchen.html?mode=wok'],
+  ['coffee','毛桃 · 猫爪咖啡','kitchen.html?mode=coffee'],
+  ['desk-tank','毛桃 · 桌面鱼缸','desk-tank.html']
+];
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
 const STUDIO_PREVIEW_URL = ORIGIN + '/src/renderer/studio-preview.html';
 const APP_DIR = path.join(__dirname, '../..');
@@ -41,7 +46,8 @@ function resolveLocalPath(rawUrl) {
   const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
   const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
   const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
-  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && resource !== '/src/wok/cat-hoods.js') ||
+  const recipeData=resource==='/src/wok/wok-recipes.json'||resource==='/src/renderer/kitchen/coffee.json';
+  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && !recipeData && resource !== '/src/wok/cat-hoods.js') ||
       segments.some(segment => segment === '.' || segment === '..')) {
     return null;
   }
@@ -58,7 +64,16 @@ function serveLocal(request) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let wardrobeWin, fishing, pet, tray, store, hook, typing, notes, menu, menuWin, quitting = false, wardrobeTrial = null;
+  let wardrobeWin, activeScene, pet, tray, store, hook, typing, notes, menu, menuWin, quitting = false, wardrobeTrial = null;
+  const scenes = new Map();
+  function adoptScene(next) {
+    const previous=activeScene;
+    activeScene=next;
+    if(previous?.ready&&previous!==next) {
+      next.restore=previous.restore;
+      previous.leave(false);
+    }
+  }
   function effectivePetPrefs() {
     const prefs = wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
     return { ...prefs, petViewport: pet?.viewport, previewHead: !!wardrobeTrial?.itemKey?.startsWith('head:') };
@@ -84,7 +99,7 @@ if (!app.requestSingleInstanceLock()) {
           pomodoro.remainingSec = (store.prefs.breakMinutes || 5) * 60;
           store.set('focusMode', false);
           store.earnFish(3);
-          fishing?.pushState();
+          activeScene?.pushState();
           pet?.send('pet:preferences', effectivePetPrefs());
           pet?.send('pet:action', 'yarn');
         } else {
@@ -175,7 +190,7 @@ if (!app.requestSingleInstanceLock()) {
         rounds: pomodoro.rounds
       },
       listening: hook?.active ?? false,
-      visible: fishing?.ready || !!pet?.win?.isVisible(),
+      visible: activeScene?.ready || !!pet?.win?.isVisible(),
       unavailableReason: inputUnavailableReason(),
       version: pkg.version,
       waylandSession
@@ -187,10 +202,11 @@ if (!app.requestSingleInstanceLock()) {
   }
   function updateMenu() {
     if (!pet || !tray || quitting) return;
-    menu = buildMenu(store, actions, hook?.active ?? false, fishing?.ready || pet.win.isVisible(), inputUnavailableReason());
+    menu = buildMenu(store, actions, hook?.active ?? false, activeScene?.ready || pet.win.isVisible(), inputUnavailableReason());
     menuWin?.pushState();
     refreshWardrobe();
-    fishing?.pushState();
+    activeScene?.pushState();
+    scenes.get('desk-tank')?.pushState();
   }
   function sendPrefs() {
     pet.send('pet:preferences', effectivePetPrefs());
@@ -242,6 +258,18 @@ if (!app.requestSingleInstanceLock()) {
       sendPrefs();
     },
     openMenu() { activateGame('keyboard'); updateMenu(); menuWin?.showNear(); },
+    scene(mode) {
+      const scene=scenes.get(mode);
+      if(!scene)throw Error('未知场景');
+      if(!scene.tank) {
+        activateGame('keyboard');
+        for(const pending of scenes.values()) {
+          if(pending!==scene&&!pending.tank&&pending.win&&!pending.ready)pending.leave(false);
+        }
+      }
+      menuWin?.hide();
+      scene.open();
+    },
     dock(side) {
       store.set('dock', side);
       store.set('position', null);
@@ -259,7 +287,7 @@ if (!app.requestSingleInstanceLock()) {
       pet.show();
     },
     toggle() {
-      if (fishing?.win) { fishing.leave(false); pet.hide(); }
+      if (activeScene?.win) { activeScene.leave(false); pet.hide(); }
       else if (pet.win.isVisible()) pet.hide();
       else pet.show();
     },
@@ -276,7 +304,7 @@ if (!app.requestSingleInstanceLock()) {
             (process.platform === 'darwin' ? '\n首次使用需在 macOS 的“隐私与安全性 → 输入监控”中授权。' : ''),
           buttons: ['暂停', '开启联动'], defaultId: 0, cancelId: 0, noLink: true
         });
-        if (response === 1 && pet.win.isVisible() && !quitting && !store.prefs.standbyMode) {
+        if (response === 1 && (activeScene?.ready || pet.win.isVisible()) && !quitting && !store.prefs.standbyMode) {
           try {
             hook.start();
             pet.globalInput = true;
@@ -320,7 +348,7 @@ if (!app.requestSingleInstanceLock()) {
     deactivateGame('keyboard');
     clearPomodoroTimer();
     try { globalShortcut.unregisterAll(); } catch {}
-    fishing?.leave(false);
+    for(const scene of scenes.values())scene.leave(false,true);
     wardrobeWin?.destroy();
     menuWin?.destroy();
     pet?.destroy();
@@ -357,7 +385,10 @@ if (!app.requestSingleInstanceLock()) {
     }, actions.quit);
     pet.win.on('focus', () => activateGame('keyboard'));
     tray = setupTray(actions);
-    fishing = new FishingWindow(FISHING_URL,pet,getMenuState,updateMenu);
+    for(const [mode,title,page] of SCENES){
+      const url=ORIGIN+'/src/renderer/'+page;
+      scenes.set(mode,new FishingWindow(mode,title,url,pet,getMenuState,updateMenu,adoptScene));
+    }
     let studioPreviewWin = new StudioPreviewWindow(STUDIO_PREVIEW_URL);
     menuWin = new MenuWindow(MENU_URL, getMenuState, () => {
       studioPreviewWin?.hide();
@@ -367,6 +398,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
     tray.on('right-click', () => { updateMenu(); tray.popUpContextMenu(menu); });
+    if(store.tankLayout?.pinned===true)scenes.get('desk-tank').open();
     try {
       const { InputHook } = require('./input-hook');
       hook = new InputHook(
@@ -376,9 +408,9 @@ if (!app.requestSingleInstanceLock()) {
           const before = store.wardrobe.fish;
           store.count(input.kind === 'mouse' ? 'clicks' : 'keys');
           if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
-          if (fishing.ready) {
-            if (store.wardrobe.fish !== before) fishing.pushState();
-            if (input.kind !== 'mouse') fishing.send('fishing:activity');
+          if (activeScene?.ready) {
+            if (store.wardrobe.fish !== before) activeScene.pushState();
+            if (input.kind !== 'mouse') activeScene.send('fishing:activity');
           } else pet.send('pet:input', input);
         },
         () => Boolean(store?.prefs?.privacyMode)
@@ -397,14 +429,17 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('pet:claim-input-owner', event => {
       if (fromWindow(event, pet?.win, PET_URL)) activateGame('keyboard');
     });
-    const onIsland = event => fromWindow(event, fishing.win, FISHING_URL);
+    const sceneFor = event => {
+      for(const scene of scenes.values())if(fromWindow(event,scene.win,scene.url))return scene;
+    };
+    const onIsland = event => !!sceneFor(event);
     const inWardrobe=event=>fromWindow(event,wardrobeWin,WARDROBE_URL);
     ipcMain.on('wardrobe:open',(event,target)=>{
       if(!onIsland(event) && !fromWindow(event,menuWin?.win,MENU_URL))return;
       if(typeof target!=='string'||!['desk','mug','presets','rod','desk:neon'].includes(target)
           && !(/^(desk|rod):/.test(target)&&Object.hasOwn(WARDROBE_PRICES,target)))target=null;
       menuWin.hide();
-      if(target==='desk:neon' && fishing.win)fishing.leave();
+      if(target==='desk:neon' && activeScene?.win)activeScene.leave();
       if(!wardrobeWin||wardrobeWin.isDestroyed()) {
         const win=wardrobeWin=new BrowserWindow({
           width:964,height:704,minWidth:640,minHeight:434,show:false,autoHideMenuBar:true,
@@ -430,26 +465,37 @@ if (!app.requestSingleInstanceLock()) {
       else show();
     });
     ipcMain.on('fishing:open',event=>{
-      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!inWardrobe(event))return;
+      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!inWardrobe(event)&&!sceneFor(event)?.tank)return;
       if(inWardrobe(event))wardrobeWin.minimize();
-      menuWin.hide();
-      fishing.open();
+      actions.scene('fishing');
     });
-    ipcMain.handle('fishing:mask',(event,bytes)=>{if(onIsland(event))fishing.setMask(bytes);});
+    ipcMain.handle('scene:open',(event,mode)=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!onIsland(event))throw Error('无效的场景入口');
+      actions.scene(mode);
+    });
+    ipcMain.handle('kitchen:order',(event,order)=>{
+      const mode=sceneFor(event)?.mode;
+      if(mode!=='coffee'&&mode!=='wok')throw Error('请在小炒或咖啡窗口操作');
+      const status=store.kitchenOrder(mode,order);
+      if(order)updateMenu();
+      return status;
+    });
+    ipcMain.handle('fishing:mask',(event,bytes)=>sceneFor(event)?.setMask(bytes));
     ipcMain.handle('fishing:resize',(event,percent)=>{
-      if(!onIsland(event))throw Error('only the fishing window can resize');
-      return fishing.resize(percent);
+      const scene=sceneFor(event);
+      if(!scene)throw Error('无效的场景窗口');
+      return scene.resize(percent);
     });
     ipcMain.handle('fishing:trade',(event,id,amount)=>{
-      if(!onIsland(event))throw Error('only the fishing window can trade');
+      if(sceneFor(event)?.mode!=='fishing')throw Error('only the fishing window can trade');
       const result=store.fishingTrade(id,amount);
       updateMenu();
       return result;
     });
-    ipcMain.on('fishing:hold',(event,held)=>{if(onIsland(event))fishing.held=!!held;});
-    ipcMain.on('fishing:drag',event=>{if(onIsland(event))fishing.startDrag();});
-    ipcMain.on('fishing:stop',event=>{if(onIsland(event))fishing.release();});
-    ipcMain.on('fishing:close',event=>{if(onIsland(event))fishing.leave();});
+    ipcMain.on('fishing:hold',(event,held)=>{const scene=sceneFor(event);if(scene)scene.held=!!held;});
+    ipcMain.on('fishing:drag',event=>sceneFor(event)?.startDrag());
+    ipcMain.on('fishing:stop',event=>sceneFor(event)?.release());
+    ipcMain.on('fishing:close',event=>sceneFor(event)?.leave());
     ipcMain.on('pet:menu',event=>{if(onIsland(event))actions.openMenu();});
     ipcMain.handle('menu:state', event =>
       fromWindow(event, menuWin?.win, MENU_URL) || onIsland(event) || inWardrobe(event) ? getMenuState() : null);
@@ -599,6 +645,7 @@ if (!app.requestSingleInstanceLock()) {
       'pet:drag-start': point => pet.startDrag(point),
       'pet:edge-peek-drag-start': () => pet.startDragFromEdgePeek(),
       'pet:edge-peek-press': held => pet.setEdgePeekPress(Boolean(held)),
+      'pet:hold': held => { pet.captureUntil = held ? Date.now() + 45000 : 0; },
       'pet:drag-end': span => pet.endDrag(span),
       'pet:edge-peek-exit': () => pet.exitEdgePeek(),
       'pet:menu': () => { updateMenu(); menuWin.toggleNear(); },

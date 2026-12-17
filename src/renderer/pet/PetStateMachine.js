@@ -50,6 +50,7 @@ export class PetStateMachine {
     this.fsmState = 'IDLE_BREATHE';
   }
   onSystemResume(now = performance.now()) {
+    this.playtime?.stop();
     this.lastActivity = now;
     this.lastCursorMoveAt = now;
     this.lastIdleTickAt = now;
@@ -94,6 +95,7 @@ export class PetStateMachine {
     return letter;
   }
   onGamepadInput(label) {
+    if (this.playtime?.input(false)) return;
     if (typeof label !== 'string' || !label || this.standbyMode || this.dragging || this.edgePeek) return;
     if (!this.prefs.keyboard || this.prefs.showKeyChips === false || this.prefs.privacyMode) return;
     const now = performance.now();
@@ -210,6 +212,7 @@ export class PetStateMachine {
     this.status(`${this.petName()}醒来啦`);
   }
   setSleep(manual = false) {
+    this.playtime?.stop();
     this.manualSleep = Boolean(manual);
     this.model?.trigger(manual ? 'manual-sleep' : 'sleep');
     this.sleeping = true;
@@ -219,6 +222,8 @@ export class PetStateMachine {
     this.status(`${this.petName()}睡着了`);
   }
   perform(action) {
+    if (this.playtime?.start(action)) return;
+    if (action !== 'input-on' && action !== 'input-off') this.playtime?.stop();
     switch (action) {
       case 'pet': this.pet(true); break;
       case 'poke': this.poked('nose'); break;
@@ -324,7 +329,7 @@ export class PetStateMachine {
     this.status(`${this.petName()}打了个大哈欠`);
   }
   cursor(x, y, followMouse) {
-    if (this.edgePeek) return;
+    if (this.edgePeek || this.playtime?.active) return;
     const now = performance.now();
     if (this.dragging) return;
     const moved = !this.lastPointer || Math.hypot(x - this.lastPointer.x, y - this.lastPointer.y) >= 1;

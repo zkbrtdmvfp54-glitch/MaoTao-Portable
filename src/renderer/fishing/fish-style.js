@@ -130,6 +130,20 @@ const styles={
   snow_octo:'fbf4ec 609cc9 plain',
   crystal_octo:'77e5ff c08cfb diamond',
   galaxy_kraken:'5b47b6 fc79cf stars',
+  green_turtle:'66b787 376453 green',
+  hawksbill:'f1ad53 74362d amber',
+  loggerhead:'db7850 793e35 ochre',
+  reef_shark:'61abc6 153757 blacktip',
+  hammerhead:'52acb4 21617a hammer',
+  great_white:'688ab0 2c426b white',
+  whale_shark:'406c9e 243963 constellation',
+  blue_spot_ray:'d6c069 139ca4 lagoon',
+  eagle_ray:'476c93 fae5ac eagle',
+  manta:'364279 78cadd manta',
+  yellowfin:'218eae ffd342 tuna',
+  swordfish:'527da1 253662 sword',
+  blue_marlin:'198cce 283674 marlin',
+  sailfish:'28bfdf 294492 sail',
 };
 export function styleFor(fish) {
   const tpl=FISH_CATALOG[fish.speciesId];

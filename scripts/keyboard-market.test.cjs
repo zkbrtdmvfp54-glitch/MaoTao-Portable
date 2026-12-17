@@ -38,11 +38,11 @@ test('Eight free workshop schemes equip on either layout without repainting the 
 });
 
 test('Chromatic eligibility counts unique recognized fish, requires confirmation and honors legacy users',async()=>{
-  const {SPECIES_IDS}=await import('../src/renderer/fishing-catalog.js');
+  const {REWARD_SPECIES_IDS:SPECIES_IDS}=await import('../src/renderer/fishing-catalog.js');
   const {FISHING_KEY,NEON_UNLOCK_KEY,keyboardReward,equipReward}=await import('../src/renderer/chromatic-keyboard.js');
   const discovered=SPECIES_IDS.slice(0,-1).map(id=>id+':chromatic');
   assert.equal(SPECIES_IDS.length,126);
-  discovered.push(discovered[0],'unknown:chromatic',SPECIES_IDS.at(-1)+':normal');
+  discovered.push(discovered[0],'unknown:chromatic','whale_shark:chromatic',SPECIES_IDS.at(-1)+':normal');
   local.setItem(FISHING_KEY,JSON.stringify({discovered}));
   const state={prefs:{},wardrobe:{unlocked:[],fish:8}};
   const calls=[];

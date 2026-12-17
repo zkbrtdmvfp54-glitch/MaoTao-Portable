@@ -133,6 +133,23 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .pet-daydream.visible { display: inline-flex; align-items: center; gap: 4px; }
 @keyframes maotao-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 #pet { position: absolute; inset: 0; z-index: 1; }
+#play-prompt {
+  position: absolute; left: 50%; bottom: 12.7%; transform: translateX(-50%); z-index: 22;
+  display: flex; align-items: center; overflow: hidden; padding: .5cqw .7cqw .5cqw 2.9cqw;
+  width: 45%; height: 9%; color: #51352c; background: #fffcf5;
+  border: 1px solid #dfcdb4; border-radius: 999px; box-shadow: 0 2px 5px #33211524;
+  font-size: 3.2cqw; font-weight: 700; white-space: nowrap;
+}
+#play-prompt[hidden] { display: none; }
+#play-prompt i { position: absolute; inset: 0; background: #b8eee1; transform-origin: left; }
+[data-play="treat"] #play-prompt i { background: #ffcfb2; }
+#play-prompt span { position: relative; flex: 1; text-align: center; }
+#play-prompt button {
+  position: relative; margin-left: 1.2cqw; height: 6.3cqw; width: 6.3cqw; padding: 0;
+  background: #50362214; border-radius: 50%; color: inherit; font: 600 4.72cqw/1 sans-serif;
+  border: 0; cursor: pointer;
+}
+#play-prompt button:hover { background: #5036222a; }
 #status { display: none; }
 .zzz { display: none; position: absolute; z-index: 3; top: 8%; right: 25%; color: #8495a5;
   font: 700 clamp(12px, 6.3vw, 28px)/1 "Segoe UI", sans-serif; pointer-events: none; }

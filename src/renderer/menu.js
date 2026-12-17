@@ -169,7 +169,7 @@ function render(state) {
   // 5-icon grid
   $('tile-rest').classList.toggle('active', Boolean(p.standbyMode));
   $('tile-snow').classList.toggle('active', Boolean(p.snowEnabled));
-  $('tile-snow').title=p.snowMode==='local'?'仅在小猫周围飘雪':'全屏飘雪，移动鼠标滚雪球，长按后甩出';
+  $('tile-snow').title='在积雪上左右滚出两个雪球，长按拖到一起堆雪人，也可以甩出雪球';
   $('snow-scope').hidden=!p.snowEnabled;
   for(const b of document.querySelectorAll('[data-snow-mode]')){
     b.classList.toggle('active',b.dataset.snowMode===(p.snowMode||'screen'));
@@ -715,6 +715,21 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   $('btn-open-fishing')?.addEventListener('click', () => {
     api?.openFishing?.();
   });
+  for(const b of document.querySelectorAll('[data-scene]')){
+    b.onclick=async()=>{
+      try{await api.openScene(b.dataset.scene);}
+      catch{b.title='场景正在打开，请稍后再试';}
+    };
+  }
+  for(const b of document.querySelectorAll('[data-play]')) {
+    b.onclick=()=>{
+      api.menuCommand({type:'perform',value:b.dataset.play});
+      api.closeMenu?.();
+    };
+  }
+  const idlePlay=$('chk-idle-play');
+  idlePlay.checked=localStorage.getItem('maotao.idlePlay')!=='off';
+  idlePlay.onchange=()=>localStorage.setItem('maotao.idlePlay',idlePlay.checked?'on':'off');
   const chkFishAuto = $('chk-fishing-auto');
   const txtFishAuto = $('txt-fishing-auto');
   const lblFishAuto = $('lbl-fishing-auto');
@@ -767,6 +782,11 @@ $('chk-note-envelope')?.addEventListener('change', e => {
   $('tile-nap').addEventListener('click', () => api?.menuCommand?.({ type: 'perform', value: 'sleep' }));
   $('tile-show').addEventListener('click', () => api?.menuCommand?.({ type: 'perform', value: 'spin' }));
   $('tile-snow').addEventListener('click', () => setPref('snowEnabled', !currentState?.prefs?.snowEnabled));
+  $('clear-snowmen').onclick=()=>{
+    const snow=new BroadcastChannel('maotao.desktop.snow');
+    snow.postMessage({kind:'clearPlay'});
+    snow.close();
+  };
   for(const b of document.querySelectorAll('[data-snow-mode]')){
     b.onclick=()=>setPref('snowMode',b.dataset.snowMode);
   }

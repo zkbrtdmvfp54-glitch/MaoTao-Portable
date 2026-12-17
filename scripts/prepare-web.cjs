@@ -30,6 +30,7 @@ copyDir(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws'), path.join(OUT,
 // 颈饰（伊丽莎白圈 / 甜甜圈颈圈）用到的头套模块：键盘小猫端只接管颈饰
 fs.mkdirSync(path.join(OUT, 'src', 'wok'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'src', 'wok', 'cat-hoods.js'), path.join(OUT, 'src', 'wok', 'cat-hoods.js'));
+fs.copyFileSync(path.join(ROOT, 'src', 'wok', 'wok-recipes.json'), path.join(OUT, 'src', 'wok', 'wok-recipes.json'));
 for (const sharedFile of ['desktop-wardrobe.js', 'ui-tokens.css', 'shared-wardrobe-trial.mjs']) {
   const s = path.join(ROOT, 'src', sharedFile);
   if (fs.existsSync(s)) fs.copyFileSync(s, path.join(OUT, 'src', sharedFile));

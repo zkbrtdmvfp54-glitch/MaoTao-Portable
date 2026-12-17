@@ -25,6 +25,31 @@ const open = (api={fishingTrade:async(id,n)=>[true,wallet+=n]}) => {
   return e;
 };
 
+test('pinned view projects the collection without touching storage, sanitizes weights and reuses unchanged models',async()=>{
+  const {readResidents}=await import('../src/renderer/fishing/residents.js');
+  const records=Array.from({length:22},(_,i)=>({
+    uid:'one-'+i,speciesId:i%2?'whale_shark':'green_turtle',variant:i%2?'normal':'chromatic',
+    weightKg:i===0?'broken':i===1?'-25':'11.25'
+  }));
+  const data={inventory:[null,records[0],{...records[1],variant:'broken'},...records],
+    aquariumUids:records.map(f=>f.uid),tankClock:1,featured:records[0].uid};
+  const raw=JSON.stringify(data);
+  const view=readResidents(raw);
+  assert.equal(view.demo,false);
+  assert.equal(view.aquarium.length,18);
+  assert.equal(view.featured,records[0].uid);
+  assert.equal(view.tankClock,1);
+  assert.deepEqual(view.aquarium.slice(0,3).map(f=>f.weightKg),[0,0,11.25]);
+  const again=readResidents(raw,false,view.aquarium);
+  assert.equal(again.aquarium[0],view.aquarium[0]);
+  const empty=readResidents(JSON.stringify({...data,aquariumUids:[]}));
+  assert.equal(empty.featured,'');assert.equal(empty.aquarium.length,0);
+  assert.equal(empty.demo,false);
+  assert.ok(readResidents('invalid').demo);
+  assert.ok(readResidents(raw,true).demo);
+  assert.equal(saved.size,0);
+});
+
 test('existing v2 catches, variants, tank, clock and rod survive travel and relaunch',()=>{
   const old = open();
   const bonus = old.createFishInstance('clownfish','chromatic',true);
@@ -202,13 +227,17 @@ test('full bag pauses without losing old fish, consumes no bait and resumes afte
   assert.equal(reload.state,'BITE');
 });
 
-test('all 126 species have exactly one habitat, with all rarities and all eight families on each island',()=>{
+test('all 140 species have exactly one habitat, with all rarities and the original eight families on each island',()=>{
   const all=Object.values(rules.HABITATS).flat();
-  assert.equal(all.length,126);
+  assert.equal(all.length,140);
+  assert.equal(catalog.TOTAL_SPECIES_COUNT,all.length);
+  assert.equal(catalog.REWARD_SPECIES_IDS.length,126);
+  assert.equal(new Set(all.map(id=>catalog.FISH_CATALOG[id].arch)).size,12);
   assert.deepEqual(all.sort(),catalog.SPECIES_IDS.slice().sort());
   for(const {id} of SEASONS) {
     const stock=rules.HABITATS[id].map(s=>catalog.FISH_CATALOG[s]);
-    assert.equal(new Set(stock.map(f=>f.arch)).size,8);
+    assert.equal(new Set(stock.filter(f=>catalog.REWARD_SPECIES_IDS.includes(f.id)).map(f=>f.arch)).size,8);
+    assert.ok(stock.some(f=>f.arch==='shark'));
     for(const tier of rules.RARITIES)assert.ok(stock.some(f=>f.rarity===tier));
   }
 });

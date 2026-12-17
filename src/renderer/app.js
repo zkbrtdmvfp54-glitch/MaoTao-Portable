@@ -10,6 +10,7 @@ import { InteractionController } from './interaction/InteractionController.js';
 import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
 import { PetEventBus } from './pet/PetEventBus.js';
+import { createPlaytime } from './pet/playtime.js';
 import { createUpdateChecker } from './update-checker.js';
 
 // 启用 cat-hoods.js 中的全部最新重制 3D 头套模型（鲨鱼/熊猫/小黄鸡/咸鱼/兔/熊/蛙/狗/圣诞星 + 全部 13 款果蔬美食恐龙头套 + 颈饰）
@@ -135,7 +136,7 @@ async function start() {
       if (revision !== maskRevision || !model) return;
       const regions = model.regions();
       if (regions[3]) keyboard.setBox(regions[3]);
-      api.setHitMask(renderer.silhouette());
+      snow.setMask(renderer.silhouette());
     }));
   };
   const notes = createNoteEnvelope({
@@ -143,7 +144,7 @@ async function start() {
     onComplete: () => model?.petHappy?.(1400),
     onLayoutChange() {
       if (model) refreshMask();
-      else api.setHitMask(renderer.silhouette());
+      else snow.setMask(renderer.silhouette());
       scheduleBounds();
     }
   });
@@ -178,7 +179,7 @@ async function start() {
     scheduleBounds();
     if (updateMask) {
       if (model) refreshMask();
-      else api.setHitMask(renderer.silhouette());
+      else snow.setMask(renderer.silhouette());
     }
   };
   const measureCanvasBounds = () => {
@@ -242,10 +243,11 @@ async function start() {
       petBounds = null;
     }
     const silhouette = measureCanvasBounds();
-    if (silhouette) petBounds = petBounds ? unionRect(petBounds, silhouette) : silhouette;
+    const playBounds = state.playtime?.bounds;
+    if (silhouette && !playBounds) petBounds = petBounds ? unionRect(petBounds, silhouette) : silhouette;
     // Transient notes must not enlarge the pet window after they are closed.
     const parts = [model && petBounds ? pickupBounds(petBounds) : petBounds, measureOverlayBounds(),
-      snow.configure(prefs,petBounds)];
+      snow.configure(prefs,petBounds), playBounds, playBounds && silhouette];
     if (state.focusMode) {
       parts.push({ left: 170, top: 288, right: 250, bottom: 316 });
     }
@@ -284,6 +286,10 @@ async function start() {
     scheduleBounds();
   });
   setInterval(() => refreshBounds(), 2000);
+  state.playtime = createPlaytime(state, canvas, () => {
+    refreshMask();
+    scheduleBounds();
+  }, refreshMask);
   configure(prefs);
   startBackgroundUpdateCheck();
   api.onPreferences(configure);
@@ -302,11 +308,12 @@ async function start() {
         const regions = model.regions();
         if (regions[3]) keyboard.setBox(regions[3]);
       }
-      api.setHitMask(renderer.silhouette());
+      snow.setMask(renderer.silhouette());
     }, 260);
   });
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('maotao:gamepad-input', onGamepadInput);
+    state.playtime?.destroy();
     snow.configure({snowEnabled:false});
     model?.destroy();
   }, { once: true });
@@ -344,17 +351,18 @@ async function start() {
     // restarting the interval at every slightly-late animation frame.
     previous = scheduleElapsed > interval * 2 ? now : previous + interval;
     state.update(Math.min(0.085, elapsed / 1000), now);
+    state.playtime?.tick(now);
     lastUpdateAt = now;
     renderer.draw(now);
     snow.tick(now);
     const inEdgeTrans = Boolean(state.edgePeekTransition);
     if (previousEdgeTransition && !inEdgeTrans) {
-      api.setHitMask(renderer.silhouette());
+      snow.setMask(renderer.silhouette());
     }
     previousEdgeTransition = inEdgeTrans;
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
+    if (document.hidden) { state.playtime?.stop(); return; }
     const now = performance.now();
     previous = now;
     lastUpdateAt = now;

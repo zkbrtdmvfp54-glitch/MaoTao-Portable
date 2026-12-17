@@ -500,8 +500,20 @@ pub struct UpdateNoticeState {
     pub latest: Option<UpdateRelease>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TankLayout {
+    pub pinned: bool,
+    pub x: i32,
+    pub y: i32,
+    pub percent: u16,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 struct PersistedFile {
+    #[serde(default)]
+    tank_layout: Option<TankLayout>,
+    #[serde(default)]
+    kitchen: [crate::kitchen::Book; 2],
     #[serde(default)]
     fishing_receipt: Option<(String, i64)>,
     #[serde(default)]
@@ -531,6 +543,8 @@ pub fn local_date() -> String {
 }
 
 pub struct SettingsStore {
+    pub tank_layout: Option<TankLayout>,
+    kitchen: [crate::kitchen::Book; 2],
     file: PathBuf,
     fishing_receipt: Option<(String, i64)>,
     pub prefs: Preferences,
@@ -551,6 +565,8 @@ impl SettingsStore {
         let mut update_notice = UpdateNoticeState::default();
         let mut had_wardrobe = false;
         let mut fishing_receipt = None;
+        let mut kitchen = Default::default();
+        let mut tank_layout = None;
 
         if let Ok(raw) = fs::read_to_string(&file) {
             if let Ok(parsed) = serde_json::from_str::<PersistedFile>(&raw) {
@@ -567,6 +583,8 @@ impl SettingsStore {
                 presets = parsed.presets;
                 update_notice = parsed.update_notice;
                 fishing_receipt = parsed.fishing_receipt;
+                kitchen = parsed.kitchen;
+                tank_layout = parsed.tank_layout;
             }
         }
 
@@ -611,6 +629,8 @@ impl SettingsStore {
         let mut store = Self {
             file,
             fishing_receipt,
+            kitchen,
+            tank_layout,
             prefs,
             stats,
             wardrobe,
@@ -1200,11 +1220,33 @@ impl SettingsStore {
         Ok(true)
     }
 
+    pub fn kitchen_order(
+        &mut self,
+        mode: usize,
+        order: Option<crate::kitchen::Order>,
+        today: &str,
+    ) -> Result<(crate::kitchen::Statement, bool), String> {
+        let mut book = self.kitchen.get(mode).ok_or("无效的厨房")?.today(today);
+        let old = self.wardrobe.fish;
+        let Some(order) = order else { return Ok((book.statement(old), false)) };
+        let Some(paid) = book.apply(mode, order)? else { return Ok((book.statement(old), false)) };
+        self.wardrobe.fish = old.checked_add(u64::from(paid)).ok_or("钱包已满")?;
+        let previous = std::mem::replace(&mut self.kitchen[mode], book);
+        if self.try_flush().is_err() {
+            self.wardrobe.fish = old;
+            self.kitchen[mode] = previous;
+            return Err("未能保存成品和钱包，请重试".into());
+        }
+        Ok((self.kitchen[mode].clone().statement(self.wardrobe.fish), paid > 0))
+    }
+
     fn try_flush(&self) -> std::io::Result<()> {
         if let Some(parent) = self.file.parent() {
             fs::create_dir_all(parent)?;
         }
         let payload = PersistedFile {
+            tank_layout: self.tank_layout.clone(),
+            kitchen: self.kitchen.clone(),
             fishing_receipt: self.fishing_receipt.clone(),
             prefs: self.prefs.clone(),
             stats: Some(self.stats.clone()),
@@ -1353,6 +1395,24 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
 #[cfg(test)]
 mod desktop_style_tests {
     use super::*;
+    #[test]
+    fn kitchen_rolls_back_failed_save_before_retry() {
+        let dir = std::env::temp_dir().join(format!("maotao-cafe-{}", std::process::id()));
+        let mut store = SettingsStore::load(&dir);
+        let balance = store.wardrobe.fish;
+        let finish = serde_json::from_str(r#"{"seq":1,"action":"finish","stars":2,"recipe":"latte"}"#).unwrap();
+        let sell = || serde_json::from_str(r#"{"seq":2,"action":"sell","stars":2,"recipe":"latte"}"#).unwrap();
+        store.kitchen_order(1, Some(finish), &local_date()).unwrap();
+        let file = store.file.clone();
+        store.file = file.join("bad.json");
+        assert!(store.kitchen_order(1, Some(sell()), &local_date()).is_err());
+        assert_eq!(store.wardrobe.fish, balance);
+        store.file = file;
+        assert!(store.kitchen_order(1, Some(sell()), &local_date()).unwrap().1);
+        assert_eq!(store.wardrobe.fish, balance + 7);
+        let _ = fs::remove_file(dir.join("preferences.json"));
+        let _ = fs::remove_dir(dir);
+    }
     #[test]
     fn fishing_persists_receipt_with_wallet_and_rolls_back_failed_saves() {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();

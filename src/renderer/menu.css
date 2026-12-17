@@ -82,6 +82,16 @@ input:checked+.qc-switch::after{transform:translateX(13px)}
 .qc-bar{margin-top:3px}
 .qc-bar-fill{background:#e99b3e;transition:width .22s var(--rise)}
 .qc-list{padding:0 11px}
+.qc-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;border-top:1px solid var(--edge);min-height:37px;font-size:11.5px}
+.qc-scenes button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:31px;border-radius:9px;white-space:nowrap;font-weight:600}
+.qc-scenes button:hover{background:var(--warm,#fff2df);color:var(--accent)}
+.qc-scenes .mt-icon{width:17px;height:17px;color:#b15d28}
+.qc-scenes [data-scene="coffee"] .mt-icon{color:#866248}
+.qc-scenes [data-scene="desk-tank"] .mt-icon,.qc-care [data-play="bath"] .mt-icon{color:#36838b}
+.qc-care{grid-template-columns:1fr 1.2fr 1fr 1.45fr}
+.qc-care [data-play="chase"] .mt-icon{color:#a76b99}
+.qc-care .qc-fish-auto{gap:3px;white-space:nowrap}
+@media(max-width:310px){.qc-scenes{font-size:11px}.qc-scenes .mt-icon{width:14px;height:14px}}
 .qc-note-row{height:37px;width:100%;justify-content:space-between;cursor:default}
 .qc-note-row+.qc-note-row{border-top:1px solid #eee8df}
 button.qc-note-row{cursor:pointer}

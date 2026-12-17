@@ -1,5 +1,6 @@
 import { SnowField } from './snow-field.js';
 import { snowPainter } from './snow-paint.js';
+import { paintSnowPlay } from './snow-play.js';
 
 // The roof is a one-dimensional, normalised projection of the visible head
 // and anything parented to it. No screenshots or GPU readbacks are needed.
@@ -69,13 +70,70 @@ export function localSnowRect(prefs, silhouette) {
 export function petSnow(api, renderer, scene) {
   const screenSnow=desktopSnow(api,renderer);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let local=null;
+  let local=null, ballKey='', capture=null;
+  const control=typeof BroadcastChannel==='function'?new BroadcastChannel('maotao.desktop.snow'):null;
+  if(control)control.onmessage=({data})=>{
+    if(data?.kind==='clearPlay')local?.field.clearPlay();
+  };
+  window.addEventListener('pagehide',()=>control?.close(),{once:true});
+  // The local snow canvas is non-interactive. Add just the active ball to
+  // the current 4px hit grid, leaving the pet silhouette and scale intact.
+  function setMask(mask) {
+    if(!mask)return;
+    const b=local?.field.ball;
+    if(!b||b.phase==='flying'||renderer.edgePeekClip()) {
+      ballKey='';
+      api.setHitMask(mask);
+      return;
+    }
+    const x=local.left+(b.phase==='held'?b.homeX:b.x);
+    const y=local.top+(b.phase==='held'?b.homeY:b.y);
+    const r=b.r+2, copy=mask.slice();
+    for(let j=Math.max(0,Math.floor((y-r)/4));j<85&&j*4<=y+r;j++)
+      for(let i=Math.max(0,Math.floor((x-r)/4));i<105&&i*4<=x+r;i++)
+        if(Math.hypot(i*4+2-x,j*4+2-y)<=r)copy[j*105+i]=1;
+    api.setHitMask(copy);
+  }
+  const target=renderer.canvas;
+  const point=e=>{
+    const rect=local.canvas.getBoundingClientRect();
+    return [(e.clientX-rect.left)*local.width/rect.width,(e.clientY-rect.top)*local.height/rect.height];
+  };
+  target.addEventListener('pointerdown',e=>{
+    if(!local||e.button!==0||renderer.edgePeekClip()||capture!==null)return;
+    const [x,y]=point(e);
+    local.field.selectAt(x,y);
+    const b=local.field.ball;
+    if(b?.phase!=='ready'||Math.hypot(x-b.x,y-b.y)>b.r+3)return;
+    capture=e.pointerId;
+    target.setPointerCapture(capture);
+    e.stopImmediatePropagation();
+    local.field.press(performance.now());
+  },true);
+  for(const type of ['pointermove','pointerup','pointercancel','lostpointercapture']){
+    target.addEventListener(type,e=>{
+      if(capture!==e.pointerId)return;
+      e.stopImmediatePropagation();
+      const now=performance.now();
+      if(type==='pointermove') {
+        if(local)local.field.pointer(...point(e),now);
+        return;
+      }
+      local?.field.release(now,type!=='pointerup');
+      capture=null;
+    },true);
+  }
+  api.onCursor?.(({x,y})=>{
+    if(!local||capture!==null||renderer.state.dragging||renderer.edgePeekClip())return;
+    local.field.pointer(x-local.left,y-local.top,performance.now());
+  });
   function configure(prefs, silhouette) {
     const rect=localSnowRect(prefs,silhouette);
     screenSnow.configure(!!prefs.snowEnabled && !rect);
     if (!rect) {
       local?.canvas.remove();
       local=null;
+      if(ballKey)setMask(renderer.mask);
       return null;
     }
     if (!local) {
@@ -92,11 +150,12 @@ export function petSnow(api, renderer, scene) {
     const key=[left,top,width,height,dpr,reduced.matches].join('/');
     if (key!==local.key) {
       const resize=local.width!==width || local.dpr!==dpr || local.field.reduced!==reduced.matches;
-      Object.assign(local,{key,width,height,dpr});
+      Object.assign(local,{key,width,height,dpr,left,top});
       Object.assign(local.canvas.style,{left:left/420*100+'%',top:top/340*100+'%',
         width:width/420*100+'%',height:height/340*100+'%'});
       if (resize) {
         local.field.reduced=reduced.matches;
+        local.field.setWindows([],width,height-1);
         local.painter.resize(width,height,(width===124?20:46)*(reduced.matches ? .45 : 1),dpr);
       }
     }
@@ -113,8 +172,13 @@ export function petSnow(api, renderer, scene) {
     field.update(dt,now,width,height);
     ctx.clearRect(0,0,width,height);
     painter.paint(dt,now);
+    if(!renderer.edgePeekClip())paintSnowPlay(ctx,field,now,width,height);
+    const b=field.ball;
+    const key=b&&b.phase!=='flying'&&!renderer.edgePeekClip()?
+      [b.phase==='held'?b.homeX:b.x,b.phase==='held'?b.homeY:b.y,b.r].map(n=>Math.round(n/2)).join('/'):'';
+    if(key!==ballKey){ballKey=key;setMask(renderer.mask);}
   }
-  return {configure,tick};
+  return {configure,tick,setMask};
 }
 
 export function desktopSnow(api, renderer) {

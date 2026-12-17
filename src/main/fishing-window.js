@@ -1,15 +1,38 @@
-// Electron 22 compatibility build. Match Tauri's transparent hit mask and
-// keep the existing pet alive until the island's first frame is ready.
+// Shared transparent scene window. Only a primary activity replaces the
+// pet after its first valid frame. The pinned aquarium is a separate view.
 const { BrowserWindow, screen } = require('electron');
 const { restrictContents, webOptions } = require('./window');
 
 const COLS=80, ROWS=66;
 class FishingWindow {
-  constructor(url, pet, getState, refresh) {
-    Object.assign(this,{url,pet,getState,refresh});
+  constructor(mode,title,url,pet,getState,refresh,activate) {
+    Object.assign(this,{mode,title,url,pet,getState,refresh,activate});
+    this.tank=mode==='desk-tank';
     this.win=null;
     this.ready=false;
-    pet.win.on('show',()=>this.leave(false));
+    if(!this.tank)pet.win.on('show',()=>this.leave(false));
+  }
+  saveTank(pinned) {
+    if(!this.tank||!this.ready||!this.win||this.win.isDestroyed())return;
+    const {x,y}=this.win.getBounds();
+    this.pet.store.tankLayout={x,y,percent:this.percent,pinned};
+    this.pet.store.schedule();
+  }
+  initialBounds() {
+    const anchor=this.pet.win.getBounds();
+    const scale=Number(this.pet.store.prefs.scale)||1;
+    const normal=this.mode==='coffee'?74*scale:this.mode==='wok'?68*scale:100;
+    this.percent=Math.max(60,Math.min(160,Math.round(normal)));
+    if(!this.tank)return this.bounds(anchor,this.percent);
+    const saved=this.pet.store.tankLayout;
+    const valid=saved&&[saved.x,saved.y,saved.percent].every(Number.isSafeInteger)
+      &&Math.max(Math.abs(saved.x),Math.abs(saved.y))<100000&&saved.percent>=60&&saved.percent<=160;
+    this.percent=valid?saved.percent:80;
+    const {width,height}=this.bounds(anchor,this.percent);
+    const left=anchor.x-screen.getDisplayMatching(anchor).workArea.x>=width;
+    const x=valid?saved.x:left?anchor.x-width:anchor.x+anchor.width;
+    const y=valid?saved.y:anchor.y+anchor.height-height;
+    return this.bounds({x,y,width,height},this.percent);
   }
   bounds(anchor,percent) {
     const area=screen.getDisplayMatching(anchor).workArea;
@@ -24,20 +47,22 @@ class FishingWindow {
     const b=this.bounds(this.win.getBounds(),percent);
     this.win.setBounds(b);
     this.percent=percent;
+    this.saveTank(true);
     return Math.round(b.width*100/536);
   }
   open() {
     if(this.win) {this.win.focus();return;}
-    this.percent=100;
+    if(!this.tank)this.pet.exitEdgePeek();
     const win=this.win=new BrowserWindow({
-      ...this.bounds(this.pet.win.getBounds(),this.percent),show:false,transparent:true,frame:false,resizable:false,hasShadow:false,
+      ...this.initialBounds(),show:false,transparent:true,frame:false,resizable:false,hasShadow:false,
       maximizable:false,minimizable:false,fullscreenable:false,skipTaskbar:true,
-      backgroundColor:'#00000000',title:'毛桃 · 四季钓鱼岛',webPreferences:webOptions()
+      backgroundColor:'#00000000',title:this.title,webPreferences:webOptions()
     });
-    this.restore=this.pet.win.isVisible();
+    this.restore=!this.tank&&this.pet.win.isVisible();
     this.mask=this.drag=null;
     this.ignored=this.held=false;
     restrictContents(win);
+    win.on('close',()=>this.saveTank(false));
     win.on('closed',()=>{
       clearInterval(this.timer);
       clearTimeout(this.timeout);
@@ -50,7 +75,8 @@ class FishingWindow {
     this.timeout=setTimeout(()=>{if(!win.isDestroyed()&&!this.ready)win.destroy();},15000);
     win.loadURL(this.url).catch(()=>{if(!win.isDestroyed())win.destroy();});
   }
-  leave(restore=this.restore) {
+  leave(restore=this.restore,quitting=false) {
+    this.saveTank(quitting);
     this.restore=restore;
     this.win?.destroy();
   }
@@ -64,14 +90,22 @@ class FishingWindow {
     this.send('menu:state',state);
   }
   setMask(bytes) {
-    if(!(bytes instanceof Uint8Array) || bytes.length!==COLS*ROWS/8)return;
+    if(!(bytes instanceof Uint8Array) || bytes.length!==COLS*ROWS/8||!bytes.some(Boolean))throw Error('无效的窗口轮廓');
     this.mask=bytes;
     if(this.ready)return;
     clearTimeout(this.timeout);
     this.ready=true;
-    this.win.show();
-    this.pet.win.hide();
+    if(this.tank){
+      this.win.showInactive();
+      this.saveTank(true);
+    }else{
+      this.activate(this);
+      this.win.show();
+      this.pet.win.hide();
+      this.pet.setIgnored(true);
+    }
     this.refresh();
+    this.poll();
     this.timer=setInterval(()=>this.poll(),24);
   }
   startDrag() {

@@ -26,15 +26,14 @@ async function main() {
       }
       const output={};
       cv.width=480;cv.height=288;renderer.setSize(960,576);
-      for (const rod of RODS) {
+      for (const rod of rodOnly==='fish'?[]:RODS) {
         ctx.clearRect(0,0,cv.width,cv.height);
         paint(rod,0,0,cv.width,cv.height);
         output['rod-'+rod.id]=cv.toDataURL('image/webp',.965);
       }
-      if (!rodOnly) {
-        if(SPECIES_IDS.length!==126)throw Error('Update fish sheet dimensions');
+      if (rodOnly!=='rod') {
         const cell=112;
-        cv.width=14*cell;cv.height=9*cell;renderer.setSize(2*cell,2*cell);
+        cv.width=14*cell;cv.height=Math.ceil(SPECIES_IDS.length/14)*cell;renderer.setSize(2*cell,2*cell);
         for(const variant of ['normal','shiny','chromatic']) {
           ctx.clearRect(0,0,cv.width,cv.height);
           SPECIES_IDS.forEach((speciesId,i)=>paint({speciesId,variant},(i%14)*cell,Math.floor(i/14)*cell,cell,cell));
@@ -43,7 +42,7 @@ async function main() {
       }
       stage.dispose();renderer.dispose();
       return output;
-    },process.argv[2]==='rod');
+    },process.argv[2]);
     for(const [name,data] of Object.entries(files)) {
       if (!data.startsWith('data:image/webp;base64,'))throw Error('WebP not available');
       const bytes=Buffer.from(data.split(',')[1],'base64');

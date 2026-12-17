@@ -104,6 +104,7 @@ function sync() {
   Array.from($('places').children).forEach((el,i)=>el.setAttribute('aria-pressed', String(SEASONS[i]===p)));
   $('clock').hidden=!aquarium;
   $('tank').hidden=aquarium;
+  $('auto').hidden=aquarium;
   $('clock').firstElementChild.innerHTML=glyph(['moon','dusk','sun'][engine.tankClock]);
   $('clock').lastElementChild.textContent=CLOCK[engine.tankClock];
   meters.sync(aquarium);
@@ -160,10 +161,10 @@ function frame(dt,ms) {
     dayCheckAt=ms+10000;
     if(!engine.pending && engine.log.day!==localDay()) {engine.refreshDay();sync();}
   }
-  if (engine.autoMode || engine.state==='CAUGHT_SHOW' ||
+  if ((engine.autoMode&&!aquarium) || engine.state==='CAUGHT_SHOW' ||
       (!aquarium && !journal.current && $('map').hidden && !controls.open())) engine.tick(dt);
   meters.update();
-  if (engine.autoMode && ms-lastActivity>2400 && !drag && !controls.open() && $('map').hidden &&
+  if (engine.autoMode && !aquarium && ms-lastActivity>2400 && !drag && !controls.open() && $('map').hidden &&
       !body.classList.contains('quiet') && !document.querySelector('#dock button:focus-visible')) {
     body.classList.add('quiet');
     mask.invalidate();
@@ -210,6 +211,21 @@ $('season').onclick = ()=>{
 };
 $('exit').onclick = exit;
 $('exhibit').onclick=()=>panel('exhibit');
+$('pinTank').hidden=!api?.openScene;
+$('pinTank').onclick=async()=>{
+  engine.save();
+  try { await api.openScene('desk-tank'); exit(); }
+  catch { toast('鱼缸暂时无法打开，请重试'); }
+};
+function displayTank() {
+  const key='maotao.showTank';
+  const request=Number(localStorage.getItem(key));
+  if(request&&Math.abs(Date.now()-request)<30000) {
+    localStorage.removeItem(key);
+    showTank(true).then(()=>panel('exhibit'));
+  }
+}
+window.addEventListener('storage',e=>{if(e.key==='maotao.showTank')displayTank();});
 $('wallet').onclick=()=>engine.pending||!api?.openWardrobe?panel('gear'):api.openWardrobe('rod');
 function cast() {
   if (engine.pending) {panel('gear');return;}
@@ -415,6 +431,7 @@ async function init() {
   }
   if (engine.pending) engine.trade();
   sync();
+  displayTank();
   try {
     const {createStage} = await import('./fishing/stage.js');
     stage = createStage(host,prefs,engine,frame,(c,ms,moving,settled)=>{

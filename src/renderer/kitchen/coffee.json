@@ -1,0 +1,14 @@
+{
+  "recipes": [
+    {"id":"latte","name":"猫爪拿铁","description":"双份浓缩，热牛奶托起一朵肉垫。","bean":"榛果拼配","finish":"奶泡","art":"paw","cream":"#c68149","cup":"#508f81"},
+    {"id":"cappuccino","name":"云顶卡布","description":"厚奶泡加一圈可可粉，轻得像一朵云。","bean":"深烘拼配","finish":"厚奶泡","art":"heart","cream":"#a96540","cup":"#dc674d"},
+    {"id":"flat_white","name":"白桃馥芮白","description":"细腻的薄奶泡，勾出一枝叶子。","bean":"桃香拼配","finish":"薄奶泡","art":"leaf","cream":"#ae653b","cup":"#e7a59e"},
+    {"id":"mocha","name":"榛果摩卡","description":"在巧克力牛奶上画一圈榛果糖浆。","bean":"坚果拼配","finish":"巧克力奶","art":"spiral","cream":"#794531","cup":"#7a99ae"},
+    {"id":"macchiato","name":"焦糖玛奇朵","description":"焦糖淋面和热牛奶分层，香甜绵密。","bean":"焦糖拼配","finish":"焦糖牛奶","art":"lattice","cream":"#ce9053","cup":"#e8b759"},
+    {"id":"americano","name":"晴空冰美式","description":"在清透的冰块间注入带油脂的咖啡。","bean":"柑橘拼配","finish":"冰水","art":"ice","cream":"#69351f","cup":"#75aec7"},
+    {"id":"matcha","name":"抹茶脏脏","description":"抹茶牛奶在浓缩里晕开一道小山脊。","bean":"浅烘拼配","finish":"抹茶奶","art":"leaf","cream":"#88a457","cup":"#f5e9c8"},
+    {"id":"rose","name":"玫瑰燕麦拿铁","description":"玫瑰燕麦奶，顶上一颗爱心。","bean":"花香拼配","finish":"玫瑰燕麦奶","art":"heart","cream":"#ca816d","cup":"#bd6176"},
+    {"id":"coconut","name":"椰香厚拿铁","description":"椰乳和深焙咖啡，印一枚白爪印。","bean":"深烘拼配","finish":"椰乳","art":"paw","cream":"#ba744c","cup":"#60979b"},
+    {"id":"honey","name":"蜂蜜肉桂咖啡","description":"肉桂和蜂蜜奶拉出温暖的金色旋纹。","bean":"蜂蜜拼配","finish":"蜂蜜奶","art":"spiral","cream":"#b76b32","cup":"#ab7e54"}
+  ]
+}
