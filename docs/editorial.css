@@ -116,7 +116,6 @@ body { background: var(--bg); color: var(--ink); transition: background-color 35
   z-index: 1;
   inset: 64px var(--gutter) 0;
   pointer-events: none;
-  border-inline: 1px solid var(--rule);
   background: linear-gradient(90deg,transparent calc(41% - .5px),var(--rule) 41%,transparent calc(41% + .5px)),
     linear-gradient(0deg,transparent calc(23% - .5px),var(--rule) 23%,transparent calc(23% + .5px));
 }
