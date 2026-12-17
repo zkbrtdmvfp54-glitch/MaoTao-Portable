@@ -1,100 +1,108 @@
-// Load the real fishing scene only when its workbench approaches the viewport.
-// A same-origin frame keeps the game's hotkeys, pointer capture and styles scoped.
+// Keep the home page light. Each preview starts on demand, stays mounted
+// across switches and is paused when the dialog or the page is hidden.
 export function mountIsland(look) {
-  const section=document.getElementById('fishing');
-  const frame=section.querySelector('iframe');
-  const busy=section.querySelector('#fishing-busy');
+  const root=document.getElementById('fishing');
+  const dialog=root.querySelector('#scene-window');
+  const busy=root.querySelector('#fishing-busy');
   const retry=busy.querySelector('button');
-  const enlarge=section.querySelector('#fishing-enlarge');
-  const gear=section.querySelector('#island-gear');
-  const choices=Array.from(section.querySelectorAll('[data-island]'));
-  const label=section.querySelector('#fishing-label');
-  let player,visible=false,timer,expanded=false,requested,focusRewards=0;
-  const outside=[];
-  function expand(on) {
-    if (on===expanded) return;
-    expanded=on;
-    section.classList.toggle('is-expanded',on);
-    document.documentElement.classList.toggle('island-expanded',on);
-    enlarge.querySelector('span').textContent=on?'收起试玩':'放大试玩';
-    enlarge.setAttribute('aria-expanded',String(on));
-    if (on) {
-      for (const parent of [section,section.parentElement]) {
-        for (const other of parent.parentElement.children) {
-          if(other===parent || other.inert || other.matches('script,style,link')) continue;
-          other.inert=true;
-          outside.push(other);
+  const gear=root.querySelector('#island-gear');
+  const modes=[...root.querySelectorAll('[data-mode]')];
+  const choices=[...root.querySelectorAll('[data-island]')];
+  const entries=new Map([...root.querySelectorAll('[data-player]')].map(frame=>
+    [frame.dataset.player,{frame,player:null,failed:false}]));
+  const pond=entries.get('fishing');
+  let current,focusRewards=0;
+
+  function status(){
+    if(!current)return;
+    gear.disabled=!pond.player;
+    for(const button of choices)button.disabled=!pond.player||!!pond.flat;
+    busy.hidden=!!current.player;
+    retry.hidden=!current.failed;
+    busy.firstElementChild.textContent=current.failed?'场景加载失败，请检查网络与浏览器的图形加速设置':'小猫准备中…';
+  }
+  function visible(){
+    for(const entry of entries.values()){
+      const on=entry===current&&dialog.open&&!document.hidden;
+      entry.player?.setVisible(on);
+    }
+  }
+  function launch(entry){
+    clearTimeout(entry.timer);
+    entry.failed=false;
+    function error(){
+      if(entry.player)return;
+      entry.failed=true;
+      if(entry===current)status();
+    }
+    const bridge={
+      look,error,leave:()=>dialog.close(),
+      back(){
+        dialog.close();
+        window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      },
+      connect(player){
+        if(entry.frame.maotaoFishing!==bridge)return;
+        clearTimeout(entry.timer);
+        entry.player=player;
+        entry.failed=false;
+        if(entry===pond&&focusRewards){player.focusReward(focusRewards);focusRewards=0;}
+        player.setVisible(dialog.open&&entry===current&&!document.hidden);
+        if(entry===current)status();
+      },
+      update({island,rod,flat,tank}){
+        pond.flat=flat;
+        for(const button of choices){
+          button.setAttribute('aria-pressed',String(button.dataset.island===island&&!tank));
+          button.disabled=flat;
         }
+        root.querySelector('#fishing-label').textContent=flat?'像素钓鱼 · 兼容模式':tank?'水族馆':'选择钓点';
+        gear.querySelector('strong').textContent=rod;
       }
-      enlarge.focus({preventScroll:true});
-    } else {
-      outside.splice(0).forEach(element=>{element.inert=false;});
-      section.scrollIntoView({block:'center',behavior:'instant'});
-      enlarge.focus({preventScroll:true});
+    };
+    entry.frame.maotaoFishing=bridge;
+    entry.timer=setTimeout(error,25000);
+    entry.frame.src=entry.frame.dataset.src;
+    status();
+  }
+  function choose(mode){
+    current=entries.get(mode);
+    dialog.dataset.active=mode;
+    for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode));
+    for(const entry of entries.values())entry.frame.hidden=entry!==current;
+    if(!dialog.open){
+      document.documentElement.classList.add('island-expanded');
+      dialog.showModal();
     }
+    if(!current.frame.hasAttribute('src'))launch(current);
+    visible();
+    status();
+    // The framed page owns keyboard input and all its own shortcuts.
+    current.frame.focus({preventScroll:true});
   }
-  function error() {
-    if(player) return;
-    busy.hidden=false;
-    busy.firstElementChild.textContent='暂时没能打开钓鱼岛';
-    retry.hidden=false;
-  }
-  function load() {
-    clearTimeout(timer);
-    busy.hidden=false;
-    retry.hidden=true;
-    busy.firstElementChild.textContent='正在布置钓鱼岛…';
-    timer=setTimeout(error,25000);
-    frame.src=frame.dataset.src;
-  }
-  function command(run) {
-    if(player) run(player);
-    else {
-      requested=run;
-      if(!frame.hasAttribute('src') || !retry.hidden) load();
-    }
-  }
-  frame.maotaoFishing={
-    look,error,
-    back() {
-      if (expanded) expand(false);
-      window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-    },
-    leave() { if(expanded) expand(false); else enlarge.focus({preventScroll:true}); },
-    connect(controller) {
-      clearTimeout(timer);
-      player=controller;
-      busy.hidden=true;
-      player.setVisible(visible);
-      if(focusRewards) {player.focusReward(focusRewards);focusRewards=0;}
-      requested?.(player);
-      requested=null;
-    },
-    update({island,rod,flat,tank}) {
-      for(const button of choices) {
-        button.setAttribute('aria-pressed',String(button.dataset.island===island && !tank));
-        button.disabled=flat;
-      }
-      label.textContent=flat?'像素钓鱼 · 兼容模式':tank?'水族馆 · 3D 试玩':'四季钓鱼岛 · 3D 试玩';
-      gear.querySelector('strong').textContent=rod;
-    }
-  };
-  for(const button of choices) button.onclick=()=>command(p=>p.choose(button.dataset.island));
-  gear.onclick=()=>command(p=>{
-    p.gear();
-    const rect=frame.getBoundingClientRect();
-    if(!expanded && (rect.top<85 || rect.bottom>innerHeight))
-      frame.scrollIntoView({block:'center',behavior:'instant'});
+  root.querySelectorAll('[data-open]').forEach(button=>button.onclick=()=>choose(button.dataset.open));
+  modes.forEach(button=>button.onclick=()=>choose(button.dataset.mode));
+  for(const button of choices)button.onclick=()=>pond.player?.choose(button.dataset.island);
+  gear.onclick=()=>pond.player?.gear();
+  retry.onclick=()=>launch(current);
+  dialog.querySelector('.scene-close').onclick=()=>dialog.close();
+  dialog.addEventListener('click',event=>{
+    if(event.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();
   });
-  enlarge.onclick=()=>{command(()=>{});expand(!expanded);};
-  document.addEventListener('keydown',e=>{if(expanded && e.key==='Escape')expand(false);});
-  retry.onclick=load;
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    document.documentElement.classList.remove('island-expanded');
+    visible();
+  });
+  dialog.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||e.target.closest('input,select,textarea,[contenteditable]'))return;
+    if((e.code==='Space'||e.code==='Enter')&&e.target.closest('button,a'))return;
+    if(e.key.length===1||['Enter','Backspace','Delete'].includes(e.key))current?.player?.pulse?.();
+  });
+  document.addEventListener('visibilitychange',visible);
   return {
-    setVisible(on) {
-      visible=on;
-      if(on && !frame.hasAttribute('src')) load();
-      player?.setVisible(on);
-    },
-    focusReward() { if (player) player.focusReward(); else focusRewards++; }
+    focusReward(){if(pond.player)pond.player.focusReward();else focusRewards++;}
   };
 }

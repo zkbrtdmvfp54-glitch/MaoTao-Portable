@@ -996,15 +996,19 @@ const torso = new THREE.Group(); upper.add(torso);
 let NECK_W = 1, SHOULDER_W = 1, builtNeck = -1;
 const bodyMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x101010, side: THREE.DoubleSide })); torso.add(bodyMesh); M.body = bodyMesh.material;
 let bodyFurShells = [];
+function bodySection(y) {
+  const width = (1 + (NECK_W - 1) * smooth(1.2, 2.0, y)) *
+    (1 + (SHOULDER_W - 1) * smooth(0.55, 1.4, y) * (1 - smooth(1.6, 2.25, y)));
+  return { x: halfW(y) * width, z: halfD(y) * (1 + (width - 1) * .3), center: midZ(y) };
+}
 function buildBody() {
   if (builtNeck === NECK_W + SHOULDER_W * 100) return; builtNeck = NECK_W + SHOULDER_W * 100; bodyMesh.geometry.dispose();
   bodyMesh.geometry = new THREE.ParametricGeometry((u, v, out) => {
     const y = v * BODY_H, a = u * Math.PI * 2;
     const close = Math.sqrt(1 - (1 - Math.min(1, y / 0.12)) ** 2);
-    const f = (1 + (NECK_W - 1) * smooth(1.2, 2.0, y)) * (1 + (SHOULDER_W - 1) * smooth(0.55, 1.4, y) * (1 - smooth(1.6, 2.25, y)));
-    const g = 1 + (f - 1) * 0.3;
+    const section = bodySection(y);
     const top = 1 - 0.82 * smooth(2.14, 2.44, y);
-    out.set(Math.cos(a) * halfW(y) * f * close * top, y, midZ(y) + 0.08 * (1 - top) + Math.sin(a) * halfD(y) * g * close * top);
+    out.set(Math.cos(a) * section.x * close * top, y, section.center + 0.08 * (1 - top) + Math.sin(a) * section.z * close * top);
   }, 56, 44);
   bodyMesh.geometry.computeVertexNormals();
   bodyMesh.geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(bodyMesh.geometry.attributes.position.count*3).fill(1),3));
@@ -7346,6 +7350,7 @@ function frame() {
   }
 
   // paws
+  wokTargets.beforePaws?.(dt);
   for (const side of ['L', 'R']) {
     const p = paws[side], since = t - p.tapAt;
     const visible = edgePeekBlend < 0.995;
@@ -7370,7 +7375,8 @@ function frame() {
       if (!p.landed) land(p, t);
       if (wokTargets[side]) {
         p.mode = 'wok';
-        p.pos.lerp(wokTargets[side], ease(26));
+        if (wokTargets.beforePaws) p.pos.copy(wokTargets[side]);
+        else p.pos.lerp(wokTargets[side], ease(26));
       }
       else if (p.held) { p.pos.x += (p.to.x - p.pos.x) * ease(30); p.pos.z += (p.to.z - p.pos.z) * ease(30); p.pos.y += (p.to.y - 0.04 - p.pos.y) * ease(30); }
       else if (side === MOUSE_PAW && mouseOn && since > STRIKE + 110) {
@@ -7896,7 +7902,7 @@ return {
     if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
   },
   getWokContext() {
-    return { THREE, scene, camera, cat, paws, head, torso, S, wokTargets, wake };
+    return { THREE, scene, camera, cat, paws, head, torso, S, wokTargets, wake, bodySection, bodyProfile: builtNeck };
   },
   slowBlink() {
     const t = performance.now();

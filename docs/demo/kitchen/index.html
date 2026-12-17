@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>毛桃 · 小店试玩</title>
+<link rel="stylesheet" href="catalog.css">
+<link rel="stylesheet" href="play.css">
+</head>
+<body>
+<main id="shop">
+  <header>
+    <button id="open" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12"/></svg>
+      图鉴 <span id="total"></span>
+    </button>
+    <button id="audio" type="button" aria-label="音效" aria-pressed="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 8h3l5-4v12l-5-4H2Z"/>
+        <path class="off" d="m14 8 4 4m0-4-4 4"/><path class="on" d="M13 7q3 3 0 6m3-8q5 5 0 10"/></svg>
+    </button>
+  </header>
+  <div id="stage" tabindex="0" aria-label="打字或点击制作，拖动旋转视角，双击回正"></div>
+  <div id="feedback" role="status"></div>
+  <footer>
+    <div class="meter">
+      <div><strong id="order"></strong><span id="amount"></span></div>
+      <div id="track" role="progressbar" aria-label="制作进度" aria-valuemin="0" aria-valuemax="100"><i id="fill"></i><i id="zone"></i><i id="pin"></i></div>
+    </div>
+    <button id="action" type="button" disabled>准备中</button>
+    <p id="tip">敲键盘或点按制作 · 拖动旋转</p>
+  </footer>
+</main>
+<dialog id="book">
+  <div class="top"><div><strong id="label"></strong><span id="count"></span></div>
+    <button type="button" id="back" aria-label="收起图鉴"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
+  </div>
+  <section class="album"></section>
+</dialog>
+<script src="../three.min.js"></script>
+<script src="../design-engine.js"></script>
+<script src="../7paws.js?v=225"></script>
+<script src="../cat-hoods.js"></script>
+<script type="module" src="play.js"></script>
+</body>
+</html>
