@@ -2083,6 +2083,10 @@ const accessoriesGroup = new THREE.Group(); head.add(accessoriesGroup);
 const neckAccessoriesGroup = new THREE.Group(); torso.add(neckAccessoriesGroup);
 const accessoryMap = {};
 const accTintable = { head: {}, neck: {} }; // slot -> id -> [{ mat, defaultHex, darken }]
+// Read the wardrobe model and original colour map once per knitting session.
+function knitPattern({slot, id}) {
+  return {model:accessoryMap[id], tints:accTintable[slot]?.[id] || []};
+}
 const registerTint = (id, mat, defaultHex, darken = 0, slot = 'head') => {
   (accTintable[slot][id] = accTintable[slot][id] || []).push({ mat, defaultHex, darken });
 };
@@ -8004,7 +8008,7 @@ return {
     if (!wokHook) { wokTargets.L = null; wokTargets.R = null; }
   },
   getWokContext() {
-    return { THREE, scene, camera, cat, paws, head, whiskerGroup, torso, tail, S, wokTargets, wake, noteTyping, bodySection, bodyProfile: builtNeck };
+    return { THREE, scene, camera, cat, paws, head, whiskerGroup, torso, tail, S, wokTargets, wake, noteTyping, bodySection, bodyProfile: builtNeck, knitPattern };
   },
   slowBlink() {
     const t = performance.now();

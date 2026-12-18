@@ -246,6 +246,9 @@ pub struct Preferences {
     pub gamepad_deadzone: f64,
     pub snow_enabled: bool,
     pub snow_mode: String,
+    pub snow_buddies: [u8; 6],
+    pub snow_plow: String,
+    pub snow_sleigh: bool,
     pub key_bubble_style: String,
     pub cursor_enabled: bool,
     pub cursor_style: String,
@@ -324,6 +327,9 @@ impl Default for Preferences {
             gamepad_deadzone: 0.15,
             snow_enabled: false,
             snow_mode: "screen".into(),
+            snow_buddies: [0, 1, 1, 0, 0, 0],
+            snow_plow: "yellow".into(),
+            snow_sleigh: true,
             key_bubble_style: "classic".into(),
             cursor_enabled: false,
             cursor_style: "mochi".into(),
@@ -928,6 +934,13 @@ impl SettingsStore {
                 .map(|v| self.prefs.gamepad_deadzone = v)
                 .is_some(),
             "snowEnabled" => value.as_bool().map(|v| self.prefs.snow_enabled = v).is_some(),
+            "snowBuddies" => serde_json::from_value::<[u8; 6]>(value.clone()).ok()
+                .filter(|v| v.iter().all(|&n| n <= 3))
+                .map(|v| self.prefs.snow_buddies = v).is_some(),
+            "snowPlow" => value.as_str()
+                .filter(|v| matches!(*v, "off" | "yellow" | "red" | "ginger" | "ice"))
+                .map(|v| self.prefs.snow_plow = v.into()).is_some(),
+            "snowSleigh" => value.as_bool().map(|v| self.prefs.snow_sleigh = v).is_some(),
             "snowMode" => value.as_str()
                 .filter(|v| matches!(*v, "local" | "screen"))
                 .map(|v| self.prefs.snow_mode = v.into()).is_some(),
@@ -1344,6 +1357,10 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.snow_mode.as_str(), "local" | "screen") {
         p.snow_mode = d.snow_mode;
     }
+    p.snow_buddies.iter_mut().for_each(|n| *n = (*n).min(3));
+    if !matches!(p.snow_plow.as_str(), "off" | "yellow" | "red" | "ginger" | "ice") {
+        p.snow_plow = d.snow_plow;
+    }
     if !valid_coat(&p.companion_coat) {
         p.companion_coat = d.companion_coat;
     }
@@ -1480,6 +1497,19 @@ mod desktop_style_tests {
         assert_eq!(restored.scale, old.scale);
         local.snow_mode = "unknown".into();
         assert_eq!(sanitize_prefs(local), old);
+    }
+
+    #[test]
+    fn winter_cast_is_bounded_and_round_trips_separately_from_snow() {
+        let mut prefs = Preferences::default();
+        prefs.snow_buddies = [0, 3, 4, 1, 2, 0];
+        prefs.snow_plow = "ice".into();
+        prefs.snow_sleigh = false;
+        let json = serde_json::to_string(&prefs).unwrap();
+        let restored = sanitize_prefs(serde_json::from_str(&json).unwrap());
+        assert_eq!(restored.snow_buddies, [0, 3, 3, 1, 2, 0]);
+        assert_eq!(restored.snow_plow, "ice");
+        assert!(!restored.snow_sleigh && !restored.snow_enabled);
     }
 
     #[test]

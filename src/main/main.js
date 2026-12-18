@@ -37,7 +37,7 @@ activateGame('keyboard');
 if (!app.isPackaged && process.env.MAOTAO_DEV_PROFILE) {
   app.setPath('userData', path.resolve(process.env.MAOTAO_DEV_PROFILE));
 }
-// This local application synthesizes short sounds for explicitly enabled input.
+// This local application plays local sounds for explicitly enabled input.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function resolveLocalPath(rawUrl) {
@@ -46,7 +46,7 @@ function resolveLocalPath(rawUrl) {
   const segments = resource.split('/').filter(Boolean);
   const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
   const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
-  const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
+  const petResource = resource === '/assets/pet/audio/keyboard-v1.wav' || /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
   const pianoSample=/^\/src\/renderer\/piano\/(samples\/[0-9]{2}\.mp3|scores\/[a-z0-9-]+\.mid)$/.test(resource);
   const recipeData=resource==='/src/wok/wok-recipes.json'||resource==='/src/renderer/kitchen/coffee.json';
   if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && !pianoSample && !recipeData && resource !== '/src/wok/cat-hoods.js') ||

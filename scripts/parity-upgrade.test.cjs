@@ -95,7 +95,7 @@ test('M3: Effects object pools enforce hard limits and recycle released particle
   assert.ok(fx._mousePool.length > 0);
 });
 
-test('M3: SoundManager caches noise buffers and caps max concurrent voices at 4', async () => {
+test('M3: SoundManager caches its PCM bank and caps max concurrent voices at 4', async () => {
   const { SoundManager } = await import(pathToFileURL(path.join(root, 'src/renderer/audio/SoundManager.js')).href);
   const sm = new SoundManager();
   let createdBuffers = 0;
@@ -108,19 +108,15 @@ test('M3: SoundManager caches noise buffers and caps max concurrent voices at 4'
       const data = new Float32Array(len);
       return { getChannelData: () => data };
     },
-    createOscillator() {
-      return { type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() { return this; }, start() {}, stop() {}, onended: null };
-    },
     createGain() {
-      return { gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() { return this; } };
+      return { gain: { setTargetAtTime() {} }, connect() {}, disconnect() {} };
     },
     createBufferSource() {
-      return { buffer: null, connect() { return this; }, start() {} };
-    },
-    createBiquadFilter() {
-      return { type: '', frequency: { setValueAtTime() {} }, Q: { setValueAtTime() {} }, connect() { return this; } };
+      return { playbackRate: {}, connect() {}, disconnect() {}, start() {}, stop() {} };
     }
   };
+  const bank = fs.readFileSync(path.join(root, 'assets/pet/audio/keyboard-v1.wav'));
+  sm.keyBytes = bank.buffer.slice(bank.byteOffset, bank.byteOffset + bank.byteLength);
   sm.output = { gain: { setTargetAtTime() {} }, connect() {} };
   sm.configure({ sound: true, keySound: true, keySwitch: 'brown', volume: 0.7 });
 
@@ -130,7 +126,7 @@ test('M3: SoundManager caches noise buffers and caps max concurrent voices at 4'
     sm.playKeyClick(0, 2, false);
   }
   assert.equal(sm.activeVoices, 4);
-  assert.equal(createdBuffers, 1, 'noise buffer must be created once and cached per switch profile');
+  assert.equal(createdBuffers, 1, 'the shared PCM buffer must be created only once');
 });
 
 test('M4: SettingsStore defaults and persists easterEggsEnabled and idleFpsThrottle', () => {

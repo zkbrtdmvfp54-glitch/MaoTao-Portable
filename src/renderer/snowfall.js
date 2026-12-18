@@ -20,9 +20,8 @@ resize();
 addEventListener('resize',resize);
 reduced.addEventListener('change',resize);
 function paintBall(now) {
-  const b = field.ball;
-  const active = b && b.phase !== 'flying';
-  const pos = active ? (b.phase==='held' ? [b.homeX,b.homeY,b.r] : [b.x,b.y,b.r]) : null;
+  const b=field.target();
+  const pos=b?[b.x,b.y,b.r]:null;
   const key = pos ? pos.map(Math.round).join(',') : '';
   if (key !== lastBall || (key && now-lastTarget>800)) {
     channel.postMessage({kind:'target', ball:pos});
@@ -35,13 +34,12 @@ function paintBall(now) {
 function frame(now) {
   if (now-latest>2600) {
     ctx.clearRect(0,0,innerWidth,innerHeight);
-    field.clearPlay(); field.rows=[]; field.fragments.length=0;
-    field.setHead([0,0,0,0],[]);
-    paintBall(now); surfaceKey=''; running=false;
+    field.reset();
+    paintBall(now); surfaceKey=''; windows=[]; frameId=-1; last=0; running=false;
     return;
   }
   requestAnimationFrame(frame);
-  const fps = field.ball ? 55 : field.reduced ? 16 : 36;
+  const fps = field.ball || field.friends.drag ? 55 : field.reduced ? 16 : 36;
   if (now-last < 1000/fps-1) return;
   const elapsed = last ? Math.min(1.25,(now-last)/1000) : 1/fps;
   const dt = Math.min(.11,elapsed);
@@ -59,6 +57,7 @@ channel.onmessage = ({data}) => {
   const now = performance.now();
   if (data?.kind==='pointer') { field.pointer(data.x,data.y,now); return; }
   if (data?.kind==='clearPlay') { field.clearPlay(); paintBall(now); return; }
+  if (data?.kind==='launch') { field.festival.launch(data.event); return; }
   if (data?.kind==='press') { field.press(now); return; }
   if (data?.kind==='release' || data?.kind==='cancel') { field.release(now,data.kind==='cancel'); return; }
   if (!Array.isArray(data?.bounds) || !Array.isArray(data.roof)) return;
@@ -70,6 +69,7 @@ channel.onmessage = ({data}) => {
     field.setWindows(windows,innerWidth,floor);
     surfaceKey=key;
   }
+  field.festival.configure(data.festival);
   latest = now;
   if (!running) { running=true; requestAnimationFrame(frame); }
 };

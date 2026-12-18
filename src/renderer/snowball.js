@@ -1,4 +1,5 @@
-// This window only covers a settled snowball. The large snow canvas stays click-through.
+// A single small window follows a snowball or the hovered figure. Only the
+// overlay simulation owns the target, so a captured drag stays in one window.
 const button = document.querySelector('button');
 const snow = new BroadcastChannel('maotao.desktop.snow');
 let pointer = null;

@@ -1,9 +1,10 @@
+import { SnowFestival } from './snow-festival.js';
+import { SnowFriends, HALF_SPAN, RISE } from './snow-friends.js';
+
 // Snow depths are measured in display CSS pixels, independent of native DPI.
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const STEP = 5;
 export const HOLD_MS = 320;
-// Allow for the plush mittens and the brief bounce of the knitted hat.
-const HALF_SPAN=1.58, RISE=4.45;
 
 // Frames arrive in front-to-back order. Split lower ledges where another
 // window covers them. A maximised window can occlude without collecting snow.
@@ -91,6 +92,8 @@ export class SnowField {
     this.ball = null;
     this.base = null;
     this.snowmen = [];
+    this.friends = new SnowFriends(this);
+    this.festival = new SnowFestival(this);
     this.cursor = null;
     this.nextShake = 0;
   }
@@ -106,14 +109,12 @@ export class SnowField {
     });
     // A ledge can disappear at any time. Drop the held-together figure
     // onto the next real support instead of leaving it floating in air.
-    for(const figure of this.snowmen) {
-      figure.r=Math.min(figure.r,width/(2*HALF_SPAN),floor/RISE);
-      const margin=HALF_SPAN*figure.r;
-      figure.x=clamp(figure.x,margin,width-margin);
-      const row=this.rows.filter(r=>r.left+figure.r<=figure.x && r.right-figure.r>=figure.x &&
-        r.top>=figure.top-2).sort((a,b)=>a.top-b.top)[0]||this.rows[0];
-      figure.top=row.top;
+    if(old.length && old[0].width!==width){
+      for(const m of this.friends.cast){
+        if(this.friends.drag?.target.m!==m)m.x*=width/old[0].width;
+      }
     }
+    this.friends.settle(width,floor);
     if(this.base&&!this.resettle(this.base)) {
       this.burst(this.base.x,this.base.y,9,60);
       this.base=null;
@@ -137,6 +138,19 @@ export class SnowField {
   clearPlay() {
     this.ball=this.base=this.cursor=null;
     this.snowmen.length=0;
+    this.friends.clear();
+  }
+
+  // Losing the owner must leave the desktop completely transparent.
+  // Clearing player-built snow in the menu keeps configured buddies.
+  reset() {
+    this.friends.buddies.length=0;
+    this.festival.reset();
+    this.clearPlay();
+    this.rows=[];
+    this.fragments.length=0;
+    this.releaseAt=this.nextShake=0;
+    this.setHead([0,0,0,0],[]);
   }
 
   // Only one native mouse target is needed. Hovering either of the two
@@ -163,16 +177,9 @@ export class SnowField {
   }
 
   makeSnowman(next) {
-    // Pick once, after the snap. Repainting, blinking and falling off a
-    // moving window must never re-roll a finished snowman's appearance.
-    let style=Math.floor(this.random()*12);
-    if(this.snowmen.at(-1)?.style===style)style=(style+1)%12;
-    this.snowmen=this.snowmen.filter(m=>Math.abs(m.top-next.top)>m.r*3.55||Math.abs(m.x-next.x)>m.r+next.r);
-    if(this.snowmen.length>=8)this.snowmen.shift();
-    this.snowmen.push({...next,age:0,y:next.top,vy:0,style});
+    this.friends.add(next);
     this.burst(next.x,next.top-2*next.r,this.reduced?4:18,89);
     this.ball=this.base=null;
-    this.cursor=null;
   }
 
   setHead(bounds, roof) {
@@ -219,6 +226,7 @@ export class SnowField {
   pointer(x, y, now) {
     const prev = this.cursor;
     this.cursor = {x, y, now};
+    if(this.friends.drag){this.friends.move(x,y,now);return;}
     this.selectAt(x,y);
     const b = this.ball;
     if (b?.phase === 'held') {
@@ -226,6 +234,7 @@ export class SnowField {
       return;
     }
     if ((b && b.phase !== 'ready') || !prev || now - prev.now > 420) return;
+    if(this.friends.cast.length&&this.friends.target(x,y)&&(!b||b.parked))return;
     const dx = x - prev.x;
     if (Math.abs(dx) < 1.6 || Math.abs(dx) > 165 || Math.abs(dx) < Math.abs(y - prev.y) * .8) return;
     // The ball and its small input window stay above the title bar / taskbar.
@@ -258,10 +267,29 @@ export class SnowField {
     this.ball = {x:cx, y:row.top - r, r, row, phase:'ready', age:0, turn:(rolling ? b.turn : 0) + dx / r};
   }
 
-  press(now) {
-    const b = this.ball;
-    if (!b || b.phase !== 'ready') return;
-    Object.assign(b, { phase:'held', down:now, homeX:b.x, homeY:b.y, vx:0, vy:0, moved:now });
+  // Share the single, bounded input target between balls and a snowman
+  // under the pointer. A drag never moves this window out of capture.
+  target() {
+    const b=this.ball;
+    if(b?.phase==='held')return {x:b.homeX,y:b.homeY,r:b.r};
+    if(this.friends.drag)return this.friends.drag.target;
+    const p=this.cursor;
+    if(b?.phase==='ready'&&(!p||Math.hypot(p.x-b.x,p.y-b.y)<=b.r+3))return b;
+    const friend=p&&this.friends.cast.length&&this.friends.target(p.x,p.y);
+    return friend||(b?.phase==='ready'?b:null);
+  }
+
+  press(now,x,y) {
+    if(this.friends.drag||this.ball?.phase==='held')return false;
+    if(Number.isFinite(x)&&Number.isFinite(y)){
+      this.cursor={x,y,now};
+      this.selectAt(x,y);
+    }
+    const hit=this.target();
+    if(!hit||(Number.isFinite(x)&&Math.hypot(x-hit.x,y-hit.y)>hit.r+3))return false;
+    if(hit.m)this.friends.press(hit,this.cursor.x,this.cursor.y,now);
+    else Object.assign(hit,{phase:'held',down:now,homeX:hit.x,homeY:hit.y,vx:0,vy:0,moved:now});
+    return true;
   }
 
   aim(x, y, now) {
@@ -273,6 +301,7 @@ export class SnowField {
   }
 
   release(now, cancel = false) {
+    if(this.friends.drag){this.friends.release(now,cancel);return;}
     const b = this.ball;
     if (b?.phase !== 'held') return;
     if (cancel || now - b.down < HOLD_MS) {
@@ -298,12 +327,10 @@ export class SnowField {
   }
 
   update(dt, now, width, height) {
-    for(const m of this.snowmen){
-      m.age+=dt;
-      m.vy+=730*dt;
-      m.y=Math.min(m.top,m.y+m.vy*dt);
-      if(m.y===m.top)m.vy=0;
-    }
+    const friends=this.friends;
+    if(friends.cast.length||friends.shots.length||friends.sparkles.length||friends.fireworks.length)
+      friends.step(dt,now,width);
+    this.festival.step(dt,width);
     const h = this.head;
     if (h.depth.length) {
       h.age += dt;
@@ -348,12 +375,12 @@ export class SnowField {
     if (b.phase==='held' && now-b.down>14000) this.release(now,true);
     if (b.phase==='ready' && b.age>(this.base||b.parked?75:40)) { this.burst(b.x,b.y,8,56); this.ball=null; }
     if (b.phase!=='flying') return;
-    const y=b.y;
+    const x=b.x,y=b.y;
     b.vy+=830*dt;
     b.x+=b.vx*dt; b.y+=b.vy*dt; b.turn+=b.vx*dt/b.r;
     if (b.x<b.r || b.x>width-b.r) { b.x=clamp(b.x,b.r,width-b.r); b.vx*=-.64; }
     if (b.y<b.r) { b.y=b.r; b.vy=Math.abs(b.vy)*.42; }
-    if ((b.vy>0 && this.hit(b.x,y+b.r,b.y+b.r,b.r)) || b.y+b.r>=height || b.age>4) {
+    if (this.friends.collide(b,x,y) || (b.vy>0 && this.hit(b.x,y+b.r,b.y+b.r,b.r)) || b.y+b.r>=height || b.age>4) {
       this.burst(b.x,b.y,Math.ceil(b.r*1.8),175);
       this.ball=null;
     }

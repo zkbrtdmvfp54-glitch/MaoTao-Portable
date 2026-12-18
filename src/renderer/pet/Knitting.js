@@ -1,14 +1,13 @@
-import {piece, group, point, mix} from '../fishing/shapes.js';
-import {pawPrint} from '../kitchen/craft.js';
+import {piece, group, point, mix, blend} from '../fishing/shapes.js';
 import {smooth, knitDuration} from './PlaySession.js';
 
 const {sin, cos, PI} = Math;
-const wool = '#e45660', cream = '#fff1cb', pine = '#258280';
-const rowHeight = .074, rowCount = 11;
+const cream = '#fff1cb', pine = '#258280';
 
 // Two belts of yarn cross a third winding on the back of the ball.
-function yarn(s) {
-  s.blob([0,0,0], .341, '#ba3852', -1);
+function yarn(s, wool) {
+  const shade=blend(wool,'#40182b',.28), light=blend(wool,'#fff4df',.27);
+  s.blob([0,0,0], .341, shade, -1);
   for (const [tilt, first, last, radius] of [[-.64,-5,5,.335],[.81,-4,1,.35],[-.64,1,4,.36]]) {
     for (let i=first;i<=last;i++) {
       const y=i*.054, r=Math.sqrt(radius*radius-y*y);
@@ -16,7 +15,7 @@ function yarn(s) {
         const a=k*PI/13, x=r*cos(a);
         return [x*cos(tilt)-y*sin(tilt), x*sin(tilt)+y*cos(tilt), r*sin(a)];
       });
-      s.tube(path,.028,i%2?'#ff8580':'#f9696d',6);
+      s.tube(path,.028,i%2?light:wool,6);
     }
   }
 }
@@ -30,49 +29,82 @@ function needle(s) {
   s.blob([-.392,.036,.055],.018,cream,1);
 }
 
-// Build the stitches bottom up in a single batch. Revealing more rows moves
-// the hem down without stretching the yarn or rebuilding the mesh per frame.
-function makeScarf(root,mat) {
-  const counts=[];
-  const scarf=piece(root,mat,s=>{
-    for(let j=-3;j<=3;j++){
-      const x=j*.092;
-      s.pole([x,0,0],[x*1.08,-.117+.016*(j%2),.024],.028,cream,.042,7);
-    }
-    for(let i=0;i<rowCount;i++){
-      const y=(i+.5)*rowHeight;
-      const color=i===1||i===9?cream:i===0||i===10?pine:wool;
-      s.box([0,y,0],[.627,rowHeight+.003,.066],color);
-      for(let j=-3;j<=3;j++){
-        const x=j*.094;
-        s.tube([[x-.039,y+.031,.033],[x,y-.016,.047],[x+.039,y+.031,.033]],
-          .022,color===wool?'#fb7670':color,5);
+// Bake the selected wearable once, in its own coordinate space. Hidden
+// wardrobe meshes may already have a custom tint from another worn item.
+// Reverse the outline faces to keep both the ink and the fill in one draw.
+function workpiece(root, mat, THREE, {model,tints}) {
+  const colors=new Map(tints.map(({mat,defaultHex})=>[mat,defaultHex]));
+  const cut={value:0};
+  const cloth=mat.clone();
+  cloth.side=THREE.FrontSide;
+  cloth.userData.islandOwned=true;
+  cloth.onBeforeCompile=shader=>{
+    shader.uniforms.knitCut=cut;
+    shader.vertexShader='varying float stitchY;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n stitchY = position.y;');
+    shader.fragmentShader='varying float stitchY; uniform float knitCut;\n'+shader.fragmentShader.replace(
+      '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (stitchY>knitCut) discard;');
+  };
+  const item=piece(root,cloth,s=>{
+    function visit(node, parent) {
+      const local=new THREE.Matrix4().compose(node===model?point():node.position,node.quaternion,node.scale);
+      if(parent)local.premultiply(parent);
+      if(node.isMesh){
+        const {index,attributes:{position}}=node.geometry;
+        const tone=colors.get(node.material)||node.material.color;
+        const back=node.material.side===THREE.BackSide;
+        const n=index?.count||position.count;
+        const count=node.material.side===THREE.DoubleSide?n*2:n;
+        for(let i=0;i<count;i++){
+          const j=back||i>=n?i%n+2-2*(i%3):i;
+          const p=s.v.fromBufferAttribute(position,index?index.getX(j):j).applyMatrix4(local);
+          s.vertices.push(p.x,p.y,p.z);
+          s.tint(tone,1);
+        }
       }
-      if(i===7)pawPrint(s,0,.405,.075,.192,cream);
-      counts.push(s.vertices.length/3);
+      for(const child of node.children)visit(child,local);
     }
+    visit(model,null);
   });
-  return {scarf,counts};
+  const g=item.geometry;
+  g.computeBoundingBox();
+  const extent=g.boundingBox.getSize(point()), mid=g.boundingBox.getCenter(point());
+  const k=Math.min(1.03/extent.x,.85/extent.y,.86/extent.z);
+  g.translate(-mid.x,-g.boundingBox.min.y,-mid.z);
+  g.scale(k,k,k);
+  item.name='knit-workpiece';
+  return {item,cut,fullHeight:extent.y*k};
 }
 
-export function makeKnit(root,mat) {
+export function makeKnit(root,mat,session,context) {
+  const {slot,id}=session.garment;
+  const pattern=(slot==='head'&&window.CatHoods?.knitPattern(id,context.THREE))||context.knitPattern(session.garment);
+  const wool=pattern.tints[0]?.defaultHex||pattern.model.children[0].material.color;
   const tools=group(root);
+  const work=workpiece(tools,mat,context.THREE,pattern);
+  pattern.dispose?.();
+  const stitches=piece(tools,mat,s=>{
+    for(let j=-3;j<=3;j++) {
+      const x=j*.084;
+      s.tube([[x-.036,.021,0],[x,-.022,.018],[x+.036,.021,0]],.019,blend(wool,cream,.18),5);
+    }
+  });
   const strand=piece(tools,mat,s=>{
     s.tube(Array.from({length:17},(_,i)=>{
       const u=i/16;
       return [u,-.15*sin(PI*u),.036*sin(PI*u)];
-    }),.023,'#ed6065',6);
+    }),.023,wool,6);
   });
   return {
-    ball:piece(root,mat,yarn),tools,strand,
+    ball:piece(root,mat,s=>yarn(s,wool)),tools,strand,stitches,
     needles:[piece(tools,mat,needle),piece(tools,mat,needle)],
-    ...makeScarf(tools,mat),
+    ...work,
     axis:point(1,0,0),delta:point()
   };
 }
 
 export function knit(props,pose,session,motion) {
-  const {ball,tools,needles,scarf,counts,strand,axis,delta}=props;
+  const {ball,tools,needles,item,cut,fullHeight,stitches,strand,axis,delta}=props;
   const {age:t,strength:s,endAge:end}=session;
   const cradle=smooth(.08,.71,t), roll=smooth(.77,1.58,t);
   const reach=smooth(1.14,1.84,t), work=reach*(1-smooth(5.82,6.39,t));
@@ -112,12 +144,15 @@ export function knit(props,pose,session,motion) {
     stick.scale.setScalar(size);
   }
   if(!tools.visible)return;
-  const rows=1+(rowCount-1)*smooth(1.83,6.08,t);
-  scarf.geometry.setDrawRange(0,counts[Math.ceil(rows)-1]);
-  scarf.position.set(center,height-rowHeight*rows*size,1.207);
-  scarf.rotation.z=.064*beat;
-  scarf.scale.setScalar(size);
-
+  // The working edge stays between the needle tips as the fabric descends.
+  // Uncover the whole piece before the cat lifts it to show the result.
+  const knitted=smooth(1.83,5.88,t);
+  cut.value=(.05+.95*knitted)*fullHeight+.001;
+  item.position.set(center,height-cut.value*size,1.335);
+  item.rotation.set(.12*lift,.13*beat,.064*beat);
+  item.scale.setScalar(size);
+  stitches.position.set(center,height,1.32);
+  stitches.scale.setScalar(size*(1-smooth(5.35,5.94,t)));
   strand.position.copy(ball.position);
   delta.set(center-.224,height-.02,1.226).sub(strand.position);
   strand.scale.set(delta.length(),size,size);
