@@ -23,10 +23,17 @@ pub fn build_tray_menu<R: Runtime>(
     menu.append(&open_console)?;
     menu.append(&open_wardrobe)?;
     menu.append(&open_notes)?;
-    menu.append(&open_fishing)?;
-    for (id, title) in [("wok", "猫猫小炒…"), ("coffee", "猫爪咖啡…"), ("desk-tank", "桌面鱼缸…")] {
-        menu.append(&MenuItem::with_id(app, format!("action:{id}"), title, true, None::<&str>)?)?;
+    let skills = Submenu::new(app, "小猫技能", true)?;
+    skills.append(&open_fishing)?;
+    for (id, title) in [
+        ("wok", "猫猫小炒…"),
+        ("coffee", "猫爪咖啡…"),
+        ("piano", "猫爪钢琴与音游…"),
+        ("desk-tank", "桌面鱼缸…"),
+    ] {
+        skills.append(&MenuItem::with_id(app, format!("action:{id}"), title, true, None::<&str>)?)?;
     }
+    menu.append(&skills)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
 
     // 花色子菜单

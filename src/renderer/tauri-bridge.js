@@ -69,6 +69,7 @@
     openNotes: () => { invoke('open_notes_window').catch(() => {}); },
     openFishing: () => { invoke('open_fishing_window').catch(() => {}); },
     openScene: mode => invoke('open_scene', { mode }),
+    openSkillPlaza: () => invoke('open_skill_plaza'),
     kitchenOrder: order => invoke('kitchen_order', { order:order || null }),
     fishingMask: bytes => invoke('fishing_mask', { mask: Array.from(bytes) }),
     resizeFishing: percent => invoke('fishing_resize', { percent }),

@@ -1,6 +1,9 @@
+import { sceneReminders } from './skills/reminders.js';
+
 // Pointer capture keeps the same surface active when a stroke or a slider
 // crosses transparent pixels. The host still forwards all untouched pixels.
 export function sceneControls(api,mask,{readSize,writeSize,close,onWake=()=>{}}) {
+  sceneReminders();
   let request,active=false,grab=null,moving=false,n=readSize();
   const clamp=x=>Math.max(60,Math.min(160,Math.round(x)));
   async function resize(x) {

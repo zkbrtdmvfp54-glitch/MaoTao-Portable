@@ -840,7 +840,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         return false;
     }
     if key == "top" {
-        for label in ["fishing", "wok", "coffee", "desk-tank", "pet"] {
+        for label in ["fishing", "wok", "coffee", "piano", "desk-tank", "pet"] {
             if let Some(win) = app.get_webview_window(label) {
                 let _ = win.set_always_on_top(top_val);
             }
@@ -1140,6 +1140,16 @@ fn run_command(
         "toggleInput" => return toggle_input(app),
         "perform" => {
             if let Some(action) = value.and_then(|v| v.as_str().map(String::from)) {
+                // Showing the keyboard pet would destroy the active scene and its round.
+                if action == "spin" {
+                    if let Some(label) = fishing::current(app) {
+                        let _ = app.emit_to(label, "pet:action", action);
+                        if let Some(menu) = app.get_webview_window("menu") {
+                            let _ = menu.hide();
+                        }
+                        return true;
+                    }
+                }
                 show_pet(app);
                 let _ = app.emit_to("pet", "pet:action", action);
                 return true;
@@ -1763,7 +1773,7 @@ fn try_key(app: AppHandle, input: TryKeyArg) {
 #[tauri::command]
 fn menu_get_state(app: AppHandle, window: WebviewWindow) -> MenuStateSnapshot {
     let mut state = build_menu_state(&app);
-    if matches!(window.label(), "fishing" | "wok" | "coffee") && state.wardrobe_trial.is_some() {
+    if matches!(window.label(), "fishing" | "wok" | "coffee" | "piano") && state.wardrobe_trial.is_some() {
         state.prefs = resolve_wardrobe_preview(&state.prefs, state.wardrobe_trial.as_ref());
     }
     state
@@ -1786,6 +1796,36 @@ fn is_safe_https_url(url: &str) -> bool {
     }
     let authority = rest.split(|ch| ch == '/' || ch == '?' || ch == '#').next().unwrap_or_default();
     !authority.is_empty() && !authority.contains('@') && !authority.contains('\\')
+}
+
+// The side-by-side tester serves a bundled copy of the same website.
+// The normal desktop package only navigates to this fixed HTTPS address.
+#[tauri::command]
+async fn open_skill_plaza(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    if window.label() != "menu" {
+        return Err("请从技能栏打开技能广场".into());
+    }
+    if app.config().identifier != "studio.maotao.desktop.pet.preview" {
+        return open_external_url("https://maotao-desk.top/skills.html".into());
+    }
+    let site = match app.get_webview_window("skill-plaza") {
+        Some(w) => w,
+        None => WebviewWindowBuilder::new(
+            &app,
+            "skill-plaza",
+            WebviewUrl::App("/skill-preview/skills.html".into()),
+        )
+        .title("毛桃 · 技能广场（本机体验）")
+        .inner_size(1080.0, 760.0)
+        .min_inner_size(360.0, 460.0)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?,
+    };
+    window.hide().ok();
+    site.unminimize().ok();
+    site.show().map_err(|e| e.to_string())?;
+    site.set_focus().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -2274,7 +2314,7 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
                 let h = app.clone();
                 tauri::async_runtime::spawn(async move { let _ = fishing::open_fishing_window(h).await; });
             }
-            "wok" | "coffee" | "desk-tank" => {
+            "wok" | "coffee" | "piano" | "desk-tank" => {
                 let h = app.clone();
                 let mode = act.to_owned();
                 tauri::async_runtime::spawn(async move { let _ = fishing::open_scene(h, mode).await; });
@@ -2535,6 +2575,7 @@ fn main() {
             menu_set_update_notice,
             menu_command,
             open_external_url,
+            open_skill_plaza,
             menu_set_autostart,
             menu_drag_start,
             menu_drag_end,

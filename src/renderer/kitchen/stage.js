@@ -1,5 +1,6 @@
 import { group, point, clamp, mix, disposeTree, instances } from '../fishing/shapes.js';
-import { sceneCat } from '../scene-cat.js';
+import { showcase } from '../scene-showcase.js';
+import { sceneCat, crownHeight } from '../scene-cat.js';
 import { nightMarket } from './craft.js';
 import { europeanCafe } from './bistro.js';
 import { createWok } from './wok.js';
@@ -53,26 +54,6 @@ function guidePaws(service){
     return result;
   }
   return {left,right,tick,grip:service.grip};
-}
-
-// Project visible accessory bounds in counter coordinates, once per outfit.
-// Hidden wardrobe pieces share this rig and must not affect the framing.
-function crownHeight(cat,head,seat,pitch) {
-  cat.updateWorldMatrix(true,true);
-  seat.updateMatrix();
-  const local=new T.Matrix4().copy(cat.parent.matrixWorld).invert().premultiply(seat.matrix);
-  const m=new T.Matrix4(),box=new T.Box3();
-  let top=0;
-  head.traverseVisible(node=>{
-    const geo=node.geometry;
-    if(!node.isMesh||!geo||node.material?.visible===false)return;
-    if(!geo.boundingBox)geo.computeBoundingBox();
-    if(!geo.boundingBox||geo.boundingBox.isEmpty())return;
-    m.multiplyMatrices(local,node.matrixWorld);
-    box.copy(geo.boundingBox).applyMatrix4(m);
-    top=Math.max(top,box.max.y-Math.tan(pitch)*box.min.z);
-  });
-  return top;
 }
 
 // Four short-lived glints per beat, batched into a single draw call.
@@ -203,7 +184,8 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
   const home=coffee?-.113:.092;
   const pitch=coffee?.196:.312;
   let refit=true,extra=0;
-  let angle=home,w=0,h=0,t=0,settling=false,activeAt=0,rig,lookedAt=-4;
+  const show=showcase(wake);
+  let facing=home,angle=home,w=0,h=0,t=0,settling=false,activeAt=0,rig,lookedAt=-4;
   const ray=new T.Raycaster();
   world.rotation.y=home;
   let result,visible=true,heartUntil=0;
@@ -229,9 +211,10 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
       mask.invalidate();
     }
     const quiet=reduced.matches;
-    const angleGap=angle-world.rotation.y;
+    const angleGap=angle-facing;
     const ease=quiet?1:1-Math.exp(-dt*12.8);
-    world.rotation.y+=angleGap*ease;
+    facing+=angleGap*ease;
+    world.rotation.y=facing+show.angle(ms);
     // The rear canopy finial and the feet trace different arcs in the
     // orthographic view. Keep both in frame, including at diagonal angles.
     const yaw=world.rotation.y,s=Math.abs(Math.sin(yaw)),v=Math.abs(Math.cos(yaw));
@@ -260,12 +243,12 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
     if(angry)heartUntil=0;
     mark.tick(angry?'angry':ms<heartUntil?'happy':'',t,quiet);
     rig.draw(seat,renderer,scene,camera);
-    const changing=Math.abs(angleGap)>.003||ms-activeAt<1050;
+    const changing=show.active||Math.abs(angleGap)>.003||ms-activeAt<1050;
     if(!changing&&settling)mask.invalidate();
     mask.send(c,ms,changing);
     settling=changing;
   }
-  rig=sceneCat(host,initial,frame,()=>performance.now()-activeAt<1560||getRound().brewing,coffee?'coffee':'wok');
+  rig=sceneCat(host,initial,frame,()=>show.active||performance.now()-activeAt<1560||getRound().brewing,coffee?'coffee':'wok');
   if(!rig){
     disposeTree(world);mat.dispose();wisps.dispose();facade.dispose();
     throw Error('设备未能启动 3D 加速');
@@ -323,7 +306,7 @@ export function kitchenStage(host,initial,getRound,onFrame,mask){
   }
   document.addEventListener('visibilitychange',pause);
   return {
-    wake,pickCat,
+    wake,pickCat,showcase:show.start,
     keyPulse(){
       wake();
       ctx.wake(activeAt);

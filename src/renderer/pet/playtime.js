@@ -168,10 +168,11 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   return {
     start,stop,tick,down,move,up,input,destroy,
     get active(){return Boolean(session);},
+    get drinking(){return session?.type==='drink';},
     get care(){return Boolean(session?.care);},
     get bounds(){
       if(!session)return null;
-      if(session.type==='knit')return {left:106,top:48,right:311,bottom:295};
+      if(session.type==='knit'||session.type==='drink')return {left:106,top:48,right:311,bottom:295};
       return {left:session.care?104:76,top:58,right:session.care?316:344,bottom:session.care?299:272};
     }
   };

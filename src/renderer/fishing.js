@@ -7,6 +7,7 @@ import { CLOCK, SEASONS, seasonFor } from './fishing/seasons.js';
 import { createJournal, fishName, sprite } from './fishing/journal.js';
 import { orders, localDay } from './fishing/fishery.js';
 import { createHitMask } from './fishing/hit-mask.js';
+import { sceneReminders } from './skills/reminders.js';
 
 const $ = id => document.getElementById(id);
 const api = window.maotao;
@@ -17,6 +18,7 @@ const mask = createHitMask(api,()=>controls.restore());
 const canvas = $('pixelCanvas');
 const host = $('island');
 const body = document.body;
+sceneReminders();
 const controls=fishingControls({
   engine,desktop:true,enterMode,closePanels:()=>panel(''),invalidate:mask.invalidate,
   resize(n) {
@@ -424,6 +426,7 @@ async function useFallback() {
 async function init() {
   let lastState;
   api?.onMenuState?.(s=>{lastState=s;desktop(s);});
+  api?.onAction?.(action=>{if(action==='spin')stage?.showcase();});
   api?.onFishingActivity?.(()=>engine.onKeyPress(true));
   if (api?.getMenuState) {
     const state = await api.getMenuState().catch(()=>null);
