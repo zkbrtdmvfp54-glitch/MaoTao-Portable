@@ -150,6 +150,27 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   border: 0; cursor: pointer;
 }
 #play-prompt button:hover { background: #5036222a; }
+#knit-bubble:not([hidden]) {
+  position: absolute; top: 2.2%; left: 50%; z-index: 23; pointer-events: none;
+  display: flex; align-items: center; gap: 1cqw; padding: 1.38cqw 2.85cqw 1.38cqw 2.2cqw;
+  transform: translateX(-50%); transform-origin: center bottom;
+  font: 700 3.55cqw/1.28 "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  white-space: nowrap; color: #573228; background: #fffaf0;
+  border: .36cqw solid #edc7a9; border-radius: 10cqw; box-shadow: 0 .4cqw .9cqw #53261924;
+  animation: knit-reveal .32s cubic-bezier(.2,1.5,.46,1);
+}
+#knit-bubble svg { width: 4.8cqw; height: 4.8cqw; }
+#knit-bubble::after {
+  content: ""; position: absolute; left: 48%; bottom: -1.25cqw; transform: rotate(45deg);
+  width: 2cqw; height: 2cqw; background: inherit; border-right: inherit; border-bottom: inherit;
+}
+#knit-bubble:not([hidden]) ~ :is(.pet-note-cloud, .pet-daydream) { display: none; }
+@keyframes knit-reveal {
+  from { opacity: 0; transform: translate(-50%, 1cqw) scale(.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #knit-bubble:not([hidden]) { animation: none; }
+}
 #status { display: none; }
 .zzz { display: none; position: absolute; z-index: 3; top: 8%; right: 25%; color: #8495a5;
   font: 700 clamp(12px, 6.3vw, 28px)/1 "Segoe UI", sans-serif; pointer-events: none; }

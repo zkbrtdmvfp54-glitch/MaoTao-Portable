@@ -1,7 +1,8 @@
 // Logical scene coordinates are shared by the native hit map and the rig.
 // A tap is always an alternative to continuous rubbing or holding a treat.
-export const activities=['bath','treat','mouse','butterfly'];
+export const activities=['bath','treat','mouse','butterfly','knit'];
 export const isChase=type=>type==='mouse'||type==='butterfly';
+export const knitDuration=7.2;
 const sat=n=>Math.max(0,Math.min(1,n));
 export function smooth(a,b,x){
   const k=sat((x-a)/(b-a));
@@ -11,7 +12,7 @@ export class PlaySession {
   constructor(type,automatic=false){
     this.type=type;
     this.automatic=automatic;
-    this.care=!isChase(type);
+    this.care=type==='bath'||type==='treat';
     this.age=this.progress=this.lastAction=0;
     this.finishAt=null;
     this.contact=false;
@@ -80,7 +81,8 @@ export class PlaySession {
     const elapsed=Math.max(0,Math.min(.1,dt));
     this.age+=elapsed;
     if(this.feeding)this.gain(elapsed/2.1);
-    if(!this.care&&!this.finished&&this.age>=(this.type==='mouse'?6.14:7.08))this.gain(1);
+    if(this.type==='knit')this.gain(elapsed/knitDuration);
+    if(isChase(this.type)&&!this.finished&&this.age>=(this.type==='mouse'?6.14:7.08))this.gain(1);
   }
 }
 

@@ -1,9 +1,10 @@
 import {group,point,clamp,mix,disposeTree} from '../fishing/shapes.js';
 import {makeBath,makeTreat,makeMouse,makeButterfly} from './PlayProps.js';
+import {makeKnit,knit} from './Knitting.js';
 import {smooth} from './PlaySession.js';
 
 const {PI,sin,cos,abs}=Math;
-const builders={bath:makeBath,treat:makeTreat,mouse:makeMouse,butterfly:makeButterfly};
+const builders={bath:makeBath,treat:makeTreat,mouse:makeMouse,butterfly:makeButterfly,knit:makeKnit};
 const glide=(a,b,t)=>mix(a,b,smooth(0,1,t));
 
 function bath(props,pose,session,aim,motion,dt){
@@ -176,7 +177,8 @@ export function playMotion(context,session,reduced){
     step(dt){
       delta=dt;session.step(dt);
       root.visible=session.strength>.003;
-      if(!session.care)chase(props,this,session,motion);
+      if(session.type==='knit')knit(props,this,session,motion);
+      else if(!session.care)chase(props,this,session,motion);
       else if(session.type==='bath')bath(props,this,session,aim,motion,dt);
     },
     place(){
