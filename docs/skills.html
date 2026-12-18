@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="给毛桃桌宠添加喝水提醒、护眼、打字战绩等小技能。查看猫爪钢琴、钓鱼、炒菜和咖啡玩法。">
+<link rel="icon" href="data:,">
+<title>技能广场 · 毛桃桌宠</title>
+<link rel="stylesheet" href="./plaza.css?v=skills28">
+<link rel="stylesheet" href="./demo/auth.css?v=219a">
+<link rel="stylesheet" href="./skills.css?v=skills28">
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="cat" viewBox="0 0 24 24"><path d="M3 12V4l6 3q3-1 6 0l6-3v8c3 12-21 12-18 0Z"/><path d="M8 13v1m8-1v1m-5 2h2"/></symbol>
+  <symbol id="board" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5 9h.1M9 9h.1M13 9h.1M17 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></symbol>
+  <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 4q0-1 1-1h12q1 0 1 1v17l-7-5-7 5Z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C8 17 2 14 2 8a5.4 5.4 0 0 1 10-2 5.4 5.4 0 0 1 10 2c0 6-6 9-10 13Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  <symbol id="star" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M16 0Q17 15 32 16Q17 17 16 32Q15 17 0 16Q15 15 16 0"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M10 4Q10 12 18 13Q10 14 10 22Q9 14 2 13Q9 12 10 4ZM19 2v6m-3-3h6"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 15q-2 0-2-2V6q0-3 3-3h7q2 0 2 2"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 10h.1m4 0h.1m4 0h.1m4 0h.1M7 14h10"/></symbol>
+</svg>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./index.html" aria-label="毛桃桌宠首页"><svg viewBox="0 0 32 32"><path fill="#231f1b" stroke="none" d="M3 21 5 5Q6 2 13 9Q16 8 19 9Q27 2 27 6L29 20C29 32 3 32 3 21Z"/><g fill="#ffcd84" stroke="none"><ellipse cx="11" cy="18" rx="2" ry="3"/><ellipse cx="21" cy="18" rx="2" ry="3"/></g></svg><span>MAOTAO DESK</span></a>
+    <nav><a data-section="pet" href="./plaza.html"><svg><use href="#cat"/></svg>小猫广场</a>
+    <a data-section="keyboard" href="./plaza.html?type=keyboard"><svg><use href="#board"/></svg>键盘广场</a><a href="./skills.html" aria-current="page"><svg><use href="#spark"/></svg>技能广场</a></nav>
+    <div class="actions"><button id="light" aria-label="切换日夜"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg></button>
+      <a class="primary" href="./index.html#download">下载桌宠</a>
+      <span data-auth-slot></span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="music-shelf" aria-label="猫爪钢琴试听">
+    <svg viewBox="0 0 1180 300" preserveAspectRatio="none" class="staff-lines" aria-hidden="true">
+      <defs><path id="staff" d="M 360 371 C 604 305 635 124 843 149 S 1113 154 1209 2"/></defs>
+      <g><use href="#staff" y="-52"/><use href="#staff" y="-32"/><use href="#staff" y="-12"/><use href="#staff" y="8"/><use href="#staff" y="28"/></g>
+    </svg>
+    <div class="music-copy">
+      <h1>技能广场<svg aria-hidden="true"><use href="#spark"/></svg></h1>
+      <p id="skill-intro">下载喜欢的技能，在桌宠的「技能」里找到它。</p>
+      <div class="listen">
+        <div id="listen-keys" aria-label="试听猫爪钢琴">
+          <button type="button" data-pitch="60" aria-label="试听 C">D</button>
+          <button type="button" data-pitch="64" aria-label="试听 E">F</button>
+          <button type="button" data-pitch="67" aria-label="试听 G">J</button>
+          <button type="button" data-pitch="72" aria-label="试听高音 C">K</button>
+        </div>
+        <span>按键试听猫爪钢琴</span>
+      </div>
+    </div>
+    <div class="piano-illustration" aria-hidden="true">
+      <svg class="star-a"><use href="#star"/></svg><svg class="star-b"><use href="#star"/></svg>
+      <svg class="star-c"><use href="#star"/></svg><svg class="star-d"><use href="#star"/></svg>
+      <span class="note-one">♪</span><span class="note-two">♫</span>
+      <img src="skills-art/piano.webp" width="512" height="384" alt="">
+      <div id="piano-fx"></div>
+    </div>
+  </section>
+
+  <div class="shelf-options">
+    <div id="categories" role="group" aria-label="技能分类"></div>
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" id="query" aria-label="搜索技能" placeholder="搜索技能或技能码" maxlength="32">
+    </label>
+  </div>
+  <section class="collection" id="downloads" aria-labelledby="downloads-title">
+    <div class="shelf-heading"><h2 id="downloads-title">可添加的技能</h2><small id="sync-state"></small></div>
+    <div id="skill-list" class="skill-list"></div>
+  </section>
+  <section class="collection" id="builtins" aria-labelledby="builtins-title">
+    <div class="shelf-heading"><h2 id="builtins-title">内置玩法</h2><small>打开桌宠，在「技能」里直接玩</small></div>
+    <div id="builtin-list" class="skill-list"></div>
+  </section>
+  <div id="no-results" hidden>没有找到相关技能。<button id="clear-search">查看全部</button></div>
+  <details id="help">
+    <summary>怎么把技能放到我的小猫上？</summary>
+    <div id="sync-help">
+      <p>在官网和 v2.1.28 或以上的毛桃桌宠登录同一账号。点击下载后，右键小猫，打开「技能」即可。</p>
+      <p>没登录也可以复制技能码，粘贴到「技能」底部，点「添加」。从本机移除后，回这里再次下载就能恢复。</p>
+    </div>
+  </details>
+  <div class="skill-toast" hidden id="status" role="status" aria-live="polite"></div>
+  <footer><a href="./index.html">毛桃桌宠</a><span>小技能，陪你过日常。</span></footer>
+</main>
+<noscript>需要开启 JavaScript 才能浏览技能和试听钢琴。</noscript>
+<script type="module" src="./demo/skills.js?v=skills28"></script>
+</body>
+</html>
