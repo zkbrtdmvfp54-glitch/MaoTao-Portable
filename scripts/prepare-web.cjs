@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, 'dist-web');
+const OUT = path.join(ROOT, process.argv.includes('--skills-preview') ? 'dist-web-skills' : 'dist-web');
 
 function copyDir(src, dst) {
   if (!fs.existsSync(src)) return;

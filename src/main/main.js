@@ -21,6 +21,7 @@ const SCENES = [
   ['fishing','毛桃 · 四季钓鱼岛','fishing.html'],
   ['wok','毛桃夜市 · 猫猫小炒','kitchen.html?mode=wok'],
   ['coffee','毛桃 · 猫爪咖啡','kitchen.html?mode=coffee'],
+  ['piano','毛桃 · 猫爪钢琴','piano.html'],
   ['desk-tank','毛桃 · 桌面鱼缸','desk-tank.html']
 ];
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
@@ -46,8 +47,9 @@ function resolveLocalPath(rawUrl) {
   const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
   const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
   const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
+  const pianoSample=/^\/src\/renderer\/piano\/(samples\/[0-9]{2}\.mp3|scores\/[a-z0-9-]+\.mid)$/.test(resource);
   const recipeData=resource==='/src/wok/wok-recipes.json'||resource==='/src/renderer/kitchen/coffee.json';
-  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && !recipeData && resource !== '/src/wok/cat-hoods.js') ||
+  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && !pianoSample && !recipeData && resource !== '/src/wok/cat-hoods.js') ||
       segments.some(segment => segment === '.' || segment === '..')) {
     return null;
   }
@@ -325,7 +327,14 @@ if (!app.requestSingleInstanceLock()) {
         updateMenu();
       }
     },
-    perform(action) { activateGame('keyboard'); pet.show(); pet.send('pet:action', action); },
+    perform(action) {
+      if (action === 'spin' && activeScene?.ready) {
+        activeScene.send('pet:action', action);
+        menuWin?.hide();
+        return;
+      }
+      activateGame('keyboard'); pet.show(); pet.send('pet:action', action);
+    },
     typing() {
       activateGame('keyboard');
       pet.show();
@@ -475,6 +484,10 @@ if (!app.requestSingleInstanceLock()) {
       if(!fromWindow(event,menuWin?.win,MENU_URL)&&!inWardrobe(event)&&!sceneFor(event)?.tank)return;
       if(inWardrobe(event))wardrobeWin.minimize();
       actions.scene('fishing');
+    });
+    ipcMain.handle('skills:plaza',event=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL))throw Error('请从技能栏打开技能广场');
+      return require('electron').shell.openExternal('https://maotao-desk.top/skills.html');
     });
     ipcMain.handle('scene:open',(event,mode)=>{
       if(!fromWindow(event,menuWin?.win,MENU_URL)&&!onIsland(event))throw Error('无效的场景入口');

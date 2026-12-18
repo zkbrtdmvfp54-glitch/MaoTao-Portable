@@ -21,7 +21,7 @@ class FishingWindow {
   initialBounds() {
     const anchor=this.pet.win.getBounds();
     const scale=Number(this.pet.store.prefs.scale)||1;
-    const normal=this.mode==='coffee'?74*scale:this.mode==='wok'?68*scale:100;
+    const normal=({coffee:74,wok:68,piano:84}[this.mode]||0)*scale||100;
     this.percent=Math.max(60,Math.min(160,Math.round(normal)));
     if(!this.tank)return this.bounds(anchor,this.percent);
     const saved=this.pet.store.tankLayout;

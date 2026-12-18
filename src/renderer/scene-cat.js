@@ -1,6 +1,6 @@
 import { sameConfig } from './cat-config.js';
 
-// All three scenes use the same live desktop cat, including a custom
+// All scenes use the same live desktop cat, including a custom
 // painted coat and wardrobe try-ons. Desk-only components stay at home.
 function appearance(p) {
   return {
@@ -11,6 +11,27 @@ function appearance(p) {
     neckAccessory:p.neckAccessory || 'none', neckColor:p.neckColor || 'auto',
     powerSaveMode:Boolean(p.powerSave), previewHead:Boolean(p.previewHead)
   };
+}
+
+// Project visible accessory bounds in counter coordinates, once per outfit.
+// Hidden wardrobe pieces share this rig and must not affect the framing.
+export function crownHeight(cat,head,seat,pitch) {
+  const T=window.THREE;
+  cat.updateWorldMatrix(true,true);
+  seat.updateMatrix();
+  const local=new T.Matrix4().copy(cat.parent.matrixWorld).invert().premultiply(seat.matrix);
+  const m=new T.Matrix4(),box=new T.Box3();
+  let top=0;
+  head.traverseVisible(node=>{
+    const geo=node.geometry;
+    if(!node.isMesh||!geo||node.material?.visible===false)return;
+    if(!geo.boundingBox)geo.computeBoundingBox();
+    if(!geo.boundingBox||geo.boundingBox.isEmpty())return;
+    m.multiplyMatrices(local,node.matrixWorld);
+    box.copy(geo.boundingBox).applyMatrix4(m);
+    top=Math.max(top,box.max.y-Math.tan(pitch)*box.min.z);
+  });
+  return top;
 }
 
 export function sceneCat(host,prefs,renderDiorama,activeDiorama,counterMode) {

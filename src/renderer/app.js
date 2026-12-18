@@ -11,6 +11,8 @@ import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
 import { PetEventBus } from './pet/PetEventBus.js';
 import { createPlaytime } from './pet/playtime.js';
+import { receiveReminder } from './skills/reminders.js';
+import { icon as reminderIcon } from './desk-ui.js';
 import { KnitWardrobe } from './pet/KnitWardrobe.js';
 import { createUpdateChecker } from './update-checker.js';
 
@@ -218,7 +220,7 @@ async function start() {
     const sceneRect = scene.getBoundingClientRect();
     if (sceneRect.width <= 0 || sceneRect.height <= 0) return null;
     let rect = null;
-    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible .pet-note-tag, .pet-note-envelope.visible, .pet-note-actions:not([hidden]), #knit-bubble:not([hidden])')) {
+    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible .pet-note-tag, .pet-note-envelope.visible, .pet-note-actions:not([hidden]), #knit-bubble:not([hidden]), #skill-bubble:not([hidden])')) {
       const box = element.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) continue;
       const next = {
@@ -233,6 +235,7 @@ async function start() {
   };
   let boundsEpochKey = '';
   const knitBubble = document.getElementById('knit-bubble');
+  const notice = document.getElementById('skill-bubble');
   let lastReportAt = 0;
   let lastReported = '';
   let reporting = false;
@@ -247,11 +250,12 @@ async function start() {
       petBounds = null;
     }
     const silhouette = measureCanvasBounds();
-    if (!knitBubble.hidden && silhouette) {
+    const message = !knitBubble.hidden ? knitBubble : notice;
+    if (!message.hidden && silhouette) {
       // Anchor above the actual ears/hat. Ignore breathing and small head tilts.
       const top = Math.max(7, silhouette.top - 52);
-      if (Math.abs(parseFloat(knitBubble.style.top || '0') * SCENE_HEIGHT / 100 - top) > 5) {
-        knitBubble.style.top = (100 * top / SCENE_HEIGHT) + '%';
+      if (Math.abs(parseFloat(message.style.top || '0') * SCENE_HEIGHT / 100 - top) > 5) {
+        message.style.top = (100 * top / SCENE_HEIGHT) + '%';
       }
     }
     const playBounds = state.playtime?.bounds;
@@ -301,6 +305,26 @@ async function start() {
     refreshMask();
     scheduleBounds();
   }, refreshMask, wardrobe, () => configure(wardrobe.source));
+  let noticeTimeout;
+  const clearNotice = () => {
+    clearTimeout(noticeTimeout);
+    if (!notice.hidden) { notice.hidden=true; scheduleBounds(); }
+  };
+  const offReminder=receiveReminder(def=>{
+    if (state.dragging || state.edgePeek || state.standbyMode || state.playtime?.bounds ||
+        state.focusMode || state.sleeping || model?.isHandoverActive?.() || !knitBubble.hidden || activePreferences?.privacyMode) return;
+    if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(def.id==='water')state.playtime?.start('drink',true);
+      else if(def.id==='eyes')model?.playSlowBlink?.();
+      else if(def.id==='stretch')model?.playYawn?.();
+    }
+    notice.innerHTML=reminderIcon(def.icon);
+    notice.append(document.createTextNode(def.text));
+    notice.hidden=false;
+    scheduleBounds();
+    clearTimeout(noticeTimeout);
+    noticeTimeout=setTimeout(clearNotice,5800);
+  });
   configure(prefs);
   startBackgroundUpdateCheck();
   api.onPreferences(configure);
@@ -324,6 +348,7 @@ async function start() {
   });
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('maotao:gamepad-input', onGamepadInput);
+    offReminder();clearTimeout(noticeTimeout);
     state.playtime?.destroy();
     snow.configure({snowEnabled:false});
     model?.destroy();
@@ -363,6 +388,7 @@ async function start() {
     previous = scheduleElapsed > interval * 2 ? now : previous + interval;
     state.update(Math.min(0.085, elapsed / 1000), now);
     state.playtime?.tick(now);
+    if(!notice.hidden && (state.edgePeek||state.standbyMode||state.playtime?.active&&!state.playtime.drinking||!knitBubble.hidden))clearNotice();
     lastUpdateAt = now;
     renderer.draw(now);
     snow.tick(now);

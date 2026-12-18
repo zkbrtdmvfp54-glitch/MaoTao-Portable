@@ -1,6 +1,6 @@
 // Logical scene coordinates are shared by the native hit map and the rig.
 // A tap is always an alternative to continuous rubbing or holding a treat.
-export const activities=['bath','treat','mouse','butterfly','knit'];
+export const activities=['bath','treat','mouse','butterfly','knit','drink'];
 export const isChase=type=>type==='mouse'||type==='butterfly';
 export const knitDuration=7.2;
 const sat=n=>Math.max(0,Math.min(1,n));
@@ -82,6 +82,7 @@ export class PlaySession {
     this.age+=elapsed;
     if(this.feeding)this.gain(elapsed/2.1);
     if(this.type==='knit')this.gain(elapsed/knitDuration);
+    if(this.type==='drink')this.gain(elapsed/4.21);
     if(isChase(this.type)&&!this.finished&&this.age>=(this.type==='mouse'?6.14:7.08))this.gain(1);
   }
 }

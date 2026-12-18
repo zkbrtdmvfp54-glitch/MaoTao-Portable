@@ -90,6 +90,7 @@ fn place(win: &WebviewWindow, anchor: &WebviewWindow, percent: u16) -> Result<u1
 fn scene_percent(label: &str, pet_scale: f64) -> u16 {
     let base = match label {
         "coffee" => 74.,
+        "piano" => 84.,
         "wok" => 68.,
         _ => return 100,
     };
@@ -99,6 +100,7 @@ fn scene_percent(label: &str, pet_scale: f64) -> u16 {
 fn scene(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match label {
         "fishing" => ("fishing", "毛桃 · 四季钓鱼岛", "/src/renderer/fishing.html"),
+        "piano" => ("piano", "毛桃 · 猫爪钢琴", "/src/renderer/piano.html"),
         "wok" => (
             "wok",
             "毛桃夜市 · 猫猫小炒",
@@ -548,6 +550,9 @@ mod tests {
     #[test]
     fn counter_defaults_follow_pet_scale_but_keep_fishing_size() {
         assert_eq!(scene_percent("coffee", 1.), 74);
+        assert_eq!(scene_percent("piano", 1.), 84);
+        assert_eq!(scene_percent("piano", 3.), 160);
+        assert_eq!(super::scene("piano").unwrap().2, "/src/renderer/piano.html");
         assert_eq!(scene_percent("wok", 1.), 68);
         assert_eq!(scene_percent("coffee", 0.5), 60);
         assert_eq!(scene_percent("wok", 1.5), 102);

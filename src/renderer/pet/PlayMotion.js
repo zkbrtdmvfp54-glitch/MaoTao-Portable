@@ -1,10 +1,11 @@
 import {group,point,clamp,mix,disposeTree} from '../fishing/shapes.js';
 import {makeBath,makeTreat,makeMouse,makeButterfly} from './PlayProps.js';
 import {makeKnit,knit} from './Knitting.js';
+import {makeCup,drink} from '../skills/drink.js';
 import {smooth} from './PlaySession.js';
 
 const {PI,sin,cos,abs}=Math;
-const builders={bath:makeBath,treat:makeTreat,mouse:makeMouse,butterfly:makeButterfly,knit:makeKnit};
+const builders={bath:makeBath,treat:makeTreat,mouse:makeMouse,butterfly:makeButterfly,knit:makeKnit,drink:makeCup};
 const glide=(a,b,t)=>mix(a,b,smooth(0,1,t));
 
 function bath(props,pose,session,aim,motion,dt){
@@ -178,11 +179,12 @@ export function playMotion(context,session,reduced){
       delta=dt;session.step(dt);
       root.visible=session.strength>.003;
       if(session.type==='knit')knit(props,this,session,motion);
-      else if(!session.care)chase(props,this,session,motion);
+      else if(session.type!=='drink'&&!session.care)chase(props,this,session,motion);
       else if(session.type==='bath')bath(props,this,session,aim,motion,dt);
     },
     place(){
       if(session.type==='treat')treat(props,this,session,aim,motion,delta);
+      if(session.type==='drink')drink(props,this,session,aim,motion);
     },
     dispose(){disposeTree(root);mat.dispose();}
   };

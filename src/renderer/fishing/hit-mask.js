@@ -20,6 +20,13 @@ export function createHitMask(api,onReady) {
     ctx.clearRect(0,0,COLS,ROWS);
     const rect = source.getBoundingClientRect();
     ctx.drawImage(source,rect.x*sx,rect.y*sy,rect.width*sx,rect.height*sy);
+    // Shaped controls such as the piano runway have transparent corners.
+    // Read their cached canvas only when the layout changes.
+    for (const layer of document.querySelectorAll('canvas[data-hit-shape]')) {
+      if (!layer.getClientRects().length || getComputedStyle(layer).pointerEvents === 'none') continue;
+      const box = layer.getBoundingClientRect();
+      ctx.drawImage(layer,box.x*sx,box.y*sy,box.width*sx,box.height*sy);
+    }
     for (const el of document.querySelectorAll('[data-hit]')) {
       if (!el.getClientRects().length || getComputedStyle(el).pointerEvents === 'none') continue;
       const box = el.getBoundingClientRect();

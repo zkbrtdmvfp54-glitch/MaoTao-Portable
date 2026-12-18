@@ -387,6 +387,11 @@ async function init(){
   start();
   setLook(state||look);updateStatus();
   stage=kitchenStage(host,state.prefs,()=>round,frame,mask);
+  api.onAction?.(action=>{
+    if(action!=='spin')return;
+    if(tab)hideBook();
+    stage.showcase();
+  });
   api.onFishingActivity?.(pulse);
 }
 init().catch(showFailure);

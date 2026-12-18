@@ -8,6 +8,7 @@
 <title>毛桃桌面宠物 · 快捷卡片</title>
 <link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="menu.css">
+<link rel="stylesheet" href="skills/menu.css">
 <link rel="stylesheet" href="auth.css">
 </head>
 <body>
@@ -33,7 +34,13 @@
       <span id="auth-label">登录</span>
     </button>
   </header>
+  <nav class="qc-tabs" role="tablist" aria-label="快捷卡片">
+    <button type="button" role="tab" id="tab-main" aria-selected="true" aria-controls="pane-main"><i data-icon="paw"></i>菜单</button>
+    <button type="button" role="tab" id="tab-skills" aria-selected="false" aria-controls="pane-skills" tabindex="-1"><i data-icon="sparkle"></i>技能</button>
+    <button type="button" role="tab" id="tab-system" aria-selected="false" aria-controls="pane-system" tabindex="-1"><i data-icon="settings"></i>系统</button>
+  </nav>
   <div class="qc-scroll" id="qc-scroll">
+  <section class="qc-panel" id="pane-main" role="tabpanel" aria-labelledby="tab-main">
   <div class="qc-appearance" aria-label="快速调整猫咪外观">
     <select id="sel-eye-style" aria-label="瞳孔样式" title="瞳孔样式">
       <option value="auto">瞳形 跟随</option>
@@ -139,24 +146,6 @@
     </label>
   </div>
 
-  <!-- Four-season fishing island and aquarium -->
-  <div class="qc-note-row qc-fish-row">
-    <button type="button" class="qc-note-left" id="btn-open-fishing" title="打开四季钓鱼岛与水族馆">
-      <i data-icon="fish"></i>
-      <strong>四季钓鱼</strong>
-      <span class="qc-note-sub">水族馆</span>
-    </button>
-    <label class="qc-fish-auto" id="lbl-fishing-auto" title="钓鱼岛上自动收竿，关闭后可手动收竿">
-      <span id="txt-fishing-auto">自动钓</span>
-      <input type="checkbox" id="chk-fishing-auto" checked>
-      <span class="qc-switch"></span>
-    </label>
-  </div>
-  <nav class="qc-scenes" aria-label="桌面玩法">
-    <button type="button" data-scene="wok" title="毛桃夜市 · 打字翻炒，点招牌换菜和出售"><i data-icon="wok"></i>猫猫小炒</button>
-    <button type="button" data-scene="coffee" title="猫爪咖啡 · 打字冲咖啡，点招牌换单和出售"><i data-icon="mug"></i>猫爪咖啡</button>
-    <button type="button" data-scene="desk-tank" title="将水族馆单独摆在桌面上"><i data-icon="tank"></i>桌面鱼缸</button>
-  </nav>
   <div class="qc-scenes qc-care" aria-label="小猫互动">
     <button type="button" data-play="bath" title="拖动海绵，给小猫洗澡"><i data-icon="bath"></i>洗澡</button>
     <button type="button" data-play="treat" title="把猫条送到小猫嘴边"><i data-icon="treat"></i>喂猫条</button>
@@ -166,7 +155,54 @@
 
   </div>
 
-  <!-- Row 6: 4-Row Grouped Quick Controls -->
+  </section>
+
+  <section class="qc-panel" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
+    <nav class="scene-grid" aria-label="内置技能">
+      <button type="button" class="sc-piano" data-scene="piano" title="猫爪钢琴 · 弹奏 · 音游">
+        <img alt="" width="88" height="66" src="skills/art/piano.webp">
+        <strong>猫爪钢琴</strong><small>弹奏 · 音游</small>
+      </button>
+      <button type="button" class="sc-fishing" id="btn-open-fishing" title="四季钓鱼 · 小岛 · 水族馆">
+        <img alt="" width="88" height="66" src="skills/art/fishing.webp">
+        <strong>四季钓鱼</strong><small>小岛 · 水族馆</small>
+      </button>
+      <button type="button" class="sc-wok" data-scene="wok" title="猫猫小炒 · 毛桃夜市">
+        <img alt="" width="88" height="66" src="skills/art/wok.webp">
+        <strong>猫猫小炒</strong><small>毛桃夜市</small>
+      </button>
+      <button type="button" class="sc-coffee" data-scene="coffee" title="猫爪咖啡 · 手冲 · 拉花">
+        <img alt="" width="88" height="66" src="skills/art/coffee.webp">
+        <strong>猫爪咖啡</strong><small>手冲 · 拉花</small>
+      </button>
+    </nav>
+    <div class="qc-note-row skill-fish">
+      <button type="button" class="qc-note-left" data-scene="desk-tank" title="将水族馆单独摆在桌面上"><i data-icon="tank"></i><strong>桌面鱼缸</strong></button>
+      <label class="qc-fish-auto" id="lbl-fishing-auto" title="在钓鱼岛自动收竿">
+        <span id="txt-fishing-auto">自动钓</span>
+        <input type="checkbox" id="chk-fishing-auto" checked>
+        <span class="qc-switch"></span>
+      </label>
+    </div>
+    <div class="shelf-bar">
+      <h2>我的技能<span id="skill-total"></span></h2>
+      <button type="button" id="skill-sync" title="同步官网已下载的技能" aria-label="同步技能"><i data-icon="sync"></i></button>
+      <button type="button" id="open-plaza">技能广场<i data-icon="out"></i></button>
+    </div>
+    <div id="skill-rows"></div>
+    <div id="skill-empty" hidden>
+      <i data-icon="paw"></i><p>让咪学个新本领</p>
+      <small>去技能广场挑一个，下载后会出现在这里。</small>
+    </div>
+    <div class="skill-input">
+      <input id="skill-code" aria-label="技能码" placeholder="输入技能码" maxlength="32" autocomplete="off" spellcheck="false">
+      <button type="button" id="skill-add">添加</button>
+    </div>
+    <div class="skill-msg" role="status" aria-live="polite" id="skill-status"></div>
+  </section>
+
+  <section class="qc-panel" id="pane-system" role="tabpanel" aria-labelledby="tab-system" hidden>
+    <h2>桌面偏好</h2>
   <section class="qc-controls">
     <div class="qc-ctrl-row">
       <label class="qc-ctrl-lbl" for="quick-scale">大小</label>
@@ -208,7 +244,24 @@
       </div>
     </div>
   </section>
-
+    <h2>运行设置</h2>
+    <div class="qc-list system-list">
+      <label class="qc-fish-auto">
+        <i data-icon="desk"></i><span><b>全局键鼠联动</b><small>在其他窗口打字，猫咪也跟着拍键</small></span>
+        <input type="checkbox" id="sys-listen"><span class="qc-switch"></span>
+      </label>
+      <label class="qc-fish-auto">
+        <i data-icon="moon"></i><span><b>省电模式</b><small>空闲时降低画面刷新频率</small></span>
+        <input type="checkbox" id="sys-power"><span class="qc-switch"></span>
+      </label>
+      <label class="qc-fish-auto">
+        <i data-icon="screen"></i><span><b>开机启动</b><small>登录电脑时让咪来报到</small></span>
+        <input type="checkbox" id="sys-boot"><span class="qc-switch"></span>
+      </label>
+    </div>
+    <div class="system-version"><span id="sys-version"></span><button type="button" id="sys-quit"><i data-icon="exit"></i>退出毛桃</button></div>
+    <div role="status" id="sys-note"></div>
+  </section>
   </div>
   <!-- Keep the footer reachable when the work area is shorter than the settings. -->
   <footer class="qc-footer">
@@ -218,7 +271,7 @@
       <i class="qc-update-dot" aria-hidden="true"></i>
     </button>
     <button type="button" class="qc-donate-btn" id="btn-donate" title="查看赞赏码" aria-label="查看赞赏码"><i data-icon="heart"></i></button>
-    <button type="button" class="qc-quit-btn" id="btn-quit" title="收起菜单，保留桌宠">退出</button>
+    <button type="button" class="qc-quit-btn" id="btn-quit" title="收起菜单，保留桌宠">收起</button>
   </footer>
 </div>
 <div class="qc-donate-backdrop" id="clockout-modal" hidden>

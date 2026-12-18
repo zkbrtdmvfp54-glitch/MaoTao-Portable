@@ -1,5 +1,6 @@
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo, icon, token } from './desk-ui.js';
 import { MaoAuth } from './auth.js';
+import { createSkillMenu } from './skills/menu.js';
 import { createUpdateChecker } from './update-checker.js';
 import { downloadIndex, syncDownloads } from './download-store.js';
 
@@ -132,6 +133,7 @@ function bindCoatGrid() {
 function render(state) {
   if (!state || !state.prefs) return;
   currentState = state;
+  skillMenu.update(state);
   const p = state.prefs;
   const stats = state.stats || { keys: 0, clicks: 0 };
   const w = state.wardrobe || { fish: 0, keyProgress: 0 };
@@ -891,6 +893,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
 }
 
 decorate();
+const skillMenu=createSkillMenu({api,setPref,closeCoats});
 bindEvents();
 
 const SKINS_KEY = 'maotao.syncedSkins.v1';
