@@ -1,25 +1,16 @@
 // Keep the same slot IDs as the wardrobe. Only the host can add items to
 // ownedWearables. The idle scene never sends a purchase or a settings command.
-const scarves = new Set(['scarf', 'xmasscarf']);
-const hats = new Set(['xmas', 'birthday', 'beret', 'wizard', 'egg', 'xmas_star']);
+// Only items whose actual silhouette is a scarf or hat can go on the needles.
+const patterns = new Map([
+  ['neck:scarf', '红围巾'], ['neck:xmasscarf', '圣诞飘逸围巾'],
+  ['head:xmas', '圣诞小红帽'], ['head:beret', '画家贝雷帽'],
+  ['head:birthday', '生日派对帽'], ['head:wizard', '魔法巫师帽'],
+  ['head:xmas_star', '圣诞星树帽']
+]);
 const slots = [
   {name:'head', item:'accessory', color:'accessoryColor'},
   {name:'neck', item:'neckAccessory', color:'neckColor'}
 ];
-
-function choices(owned, wearing, allowHead) {
-  const groups = [[], [], []];
-  for (const key of owned) {
-    const [slot, id] = key.split(':');
-    if (!id || id === 'none') continue;
-    if (slot === 'neck' && id !== wearing.neckAccessory) {
-      groups[scarves.has(id) ? 0 : 2].push(key);
-    } else if (allowHead && slot === 'head' && id !== wearing.accessory) {
-      groups[hats.has(id) ? 1 : 2].push(key);
-    }
-  }
-  return groups;
-}
 
 export class KnitWardrobe {
   constructor() {
@@ -56,19 +47,39 @@ export class KnitWardrobe {
   }
 
   options(allowHead) {
-    return choices(this.tryingOn ? [] : this.source?.ownedWearables || [], this.current, allowHead);
+    const groups = [[], []];
+    if (this.tryingOn) return groups;
+    for (const key of this.source?.ownedWearables || []) {
+      if (!patterns.has(key)) continue;
+      const [slot, id] = key.split(':');
+      if (slot === 'neck' && id !== this.current.neckAccessory) groups[0].push(key);
+      if (slot === 'head' && allowHead && id !== this.current.accessory) groups[1].push(key);
+    }
+    return groups;
   }
 
-  // Pick a category first so a large collection of headpieces doesn't
-  // drown out the two scarves. Occasionally surprise the player.
-  dress(allowHead, random = Math.random) {
-    const [scarves, hats, other] = this.options(allowHead);
-    const favorites = [scarves, hats].filter(group => group.length);
+  // Lock one actual wardrobe item before the first stitch. Selecting a
+  // category first keeps scarves as likely as hats in a large collection.
+  plan(allowHead, random = Math.random) {
+    const pools = this.options(allowHead).filter(group => group.length);
+    if (!pools.length) return null;
     const pick = items => items[Math.floor(random()*items.length)];
-    const pool = favorites.length && (!other.length || random() < .9) ? pick(favorites) : other;
-    if (!pool.length) return false;
-    const [slot, id] = pick(pool).split(':');
-    this.worn[slot] = id;
+    const key = pick(pick(pools));
+    const [slot,id] = key.split(':');
+    return Object.freeze({slot, id, name:patterns.get(key), revision:this.revision});
+  }
+
+  available(plan, allowHead) {
+    if (!plan || this.tryingOn || plan.revision !== this.revision) return false;
+    const key = plan.slot + ':' + plan.id;
+    if (!patterns.has(key) || !this.source?.ownedWearables?.includes(key)) return false;
+    return plan.slot === 'head' ? allowHead && plan.id !== this.current.accessory :
+      plan.id !== this.current.neckAccessory;
+  }
+
+  dress(plan, allowHead) {
+    if (!this.available(plan, allowHead)) return false;
+    this.worn[plan.slot] = plan.id;
     return true;
   }
 }

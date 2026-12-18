@@ -39,8 +39,9 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
     layoutChanged();
   }
   function finishKnit(){
-    if(!wardrobe.dress(allowHat()))return;
+    if(!wardrobe.dress(session.garment,allowHat()))return;
     applyOutfit();
+    bubble.querySelector('span').textContent='织好啦！'+session.garment.name;
     bubble.hidden=false;
     bubbleTimer=setTimeout(hideBubble,3800);
     layoutChanged();
@@ -62,7 +63,8 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   function start(type,automatic=false){
     if(type==='chase')type=nextChase;
     if(!activities.includes(type))return false;
-    if(type==='knit'&&!canKnit())return false;
+    const garment=type==='knit'?wardrobe.plan(allowHat()):null;
+    if(type==='knit'&&!garment)return false;
     if(state.dragging||state.edgePeek)return true;
     if(session)stop();
     hideBubble();
@@ -74,6 +76,7 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
       nextChase=type==='mouse'?'butterfly':'mouse';
       if(automatic)chasesBeforeKnit=Math.max(0,chasesBeforeKnit-1);
     }else if(type==='knit'){
+      session.garment=garment;
       knitRevision=wardrobe.revision;
       chasesBeforeKnit=1+Math.floor(Math.random()*2);
     }
@@ -110,7 +113,8 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
     }
     if(session.expired||state.sleeping||state.dragging||state.edgePeek||model.isSleeping()||
        model.isHandoverActive()||session.automatic&&(state.standbyMode||state.focusMode||reduce.matches)||
-       session.type==='knit'&&(wardrobe.tryingOn||knitRevision!==wardrobe.revision)){
+       session.type==='knit'&&(wardrobe.tryingOn||knitRevision!==wardrobe.revision||
+         (!rewarded&&!wardrobe.available(session.garment,allowHat())))){
       stop();return;
     }
     updatePrompt();

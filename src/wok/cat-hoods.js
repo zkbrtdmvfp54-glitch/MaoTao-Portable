@@ -2082,6 +2082,12 @@
     DESKTOP_HEAD_IDS: DESKTOP_HEAD_IDS.slice(),
     NECK: NECK_ORDER.map(function (id) { return { id: id, name: NECK_DEFS[id].name }; }),
     has: function (id) { return !!DEFS[id]; },
+    // Some desktop hats override a 7paws mesh with the same ID.
+    knitPattern: function (id, T) {
+      if (!headEnabled(id) || !DEFS[id]) return null;
+      var model = DEFS[id].build(T);
+      return {model: model, tints: [], dispose: function () { disposeGroup(model); }};
+    },
     name: function (id) { return DEFS[id] ? DEFS[id].name : ''; },
     hasNeck: function (id) { return !!NECK_DEFS[id]; },
     neckTintable: function (id) { return !!(NECK_DEFS[id] && NECK_DEFS[id].tintable); },

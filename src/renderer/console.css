@@ -205,11 +205,34 @@ button{border:0;background:none;font-size:12.5px}
 
 /* Grids */
 .switch-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.key-audition { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; font-size:12px; line-height:1.5 }
+.key-audition span { color:var(--sub); font-size:11px }
+.sound-credits { color:var(--sub); font-size:11px; line-height:1.6; user-select:text; overflow-wrap:anywhere }
+.sound-credits summary { cursor:pointer; font-size:12px; user-select:none }
 .switch-grid button {
   height: 34px; border: 1px solid #e5ddd0; border-radius: 10px; background: #fffdf9;
   font-weight:600;font-size:12px;line-height:1.3; color: #3d372e; cursor: pointer;
 }
 .switch-grid button.active { background: #141311; color: #fff; border-color: #141311; }
+.winter-options{border-block:1px solid var(--line,#eee8de);padding:10px 0}
+.winter-options summary{cursor:pointer;font-weight:600;font-size:13px}
+.winter-options summary span{float:right;font-size:11.5px;font-weight:500;color:var(--sub)}
+.winter-controls{display:grid;gap:11px;padding-top:13px}
+.winter-controls .row-toggle>div:first-child{flex:1}
+.winter-controls button:disabled{opacity:.46;cursor:default}
+#snow-quiet{font-size:11.5px;color:var(--sub);text-decoration:underline;text-underline-offset:3px}
+.snow-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+#snow-trucks{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(42px,.7fr)}
+.snow-choices button{position:relative;display:grid;place-items:center;align-content:center;gap:4px;
+  padding:6px 2px;border:1px solid var(--line,#e7dfd2);border-radius:10px;font-size:11px;min-width:0;
+  background:#f8f6f0;color:var(--sub);transition:background .16s,border-color .16s}
+.snow-choices button:hover{border-color:#ba9162}
+.snow-choices button[aria-pressed=true]{background:#fff1d7;border-color:#e59946;color:#3e2611}
+.snow-choices b:not(:empty){position:absolute;top:3px;right:3px;border-radius:50%;width:15px;
+  font-size:10px;line-height:15px;color:#fff;background:#643715}
+.snow-choices canvas{width:100%;max-width:44px;filter:drop-shadow(0 1px 1px #856a4738)}
+#snow-trucks canvas{max-width:62px}
+@media(max-width:610px){#snow-crew{grid-template-columns:repeat(3,minmax(0,1fr))}#snow-trucks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .demo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .color-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 12.5px; }
 .color-grid label {

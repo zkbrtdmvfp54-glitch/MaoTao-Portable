@@ -1,19 +1,5 @@
-export const KEY_SWITCH_PROFILES = Object.freeze({
-  blue: Object.freeze({ pitch: 1.08, bodyGain: 0.12, bodyEnd: 126, bodyDuration: 0.052, clickGain: 0.145, clickFrequency: 2550, clickQ: 2.5, noiseTail: 0.2 }),
-  brown: Object.freeze({ pitch: 1, bodyGain: 0.13, bodyEnd: 112, bodyDuration: 0.048, clickGain: 0.09, clickFrequency: 1950, clickQ: 1.9, noiseTail: 0.25 }),
-  red: Object.freeze({ pitch: 0.92, bodyGain: 0.12, bodyEnd: 92, bodyDuration: 0.043, clickGain: 0.045, clickFrequency: 1380, clickQ: 1.35, noiseTail: 0.34 }),
-  silentRed: Object.freeze({ pitch: 0.84, bodyGain: 0.075, bodyEnd: 78, bodyDuration: 0.038, clickGain: 0.018, clickFrequency: 920, clickQ: 1.1, noiseTail: 0.45 }),
-  silver: Object.freeze({ pitch: 1.22, bodyGain: 0.12, bodyEnd: 142, bodyDuration: 0.038, clickGain: 0.11, clickFrequency: 3150, clickQ: 2.8, noiseTail: 0.16 }),
-  starPink: Object.freeze({ pitch: 1.04, bodyGain: 0.11, bodyEnd: 138, bodyDuration: 0.058, clickGain: 0.085, clickFrequency: 2860, clickQ: 2.2, noiseTail: 0.3, sparkle: true }),
-  typewriter: Object.freeze({ pitch: 1.16, bodyGain: 0.14, bodyEnd: 155, bodyDuration: 0.055, clickGain: 0.18, clickFrequency: 3400, clickQ: 2.8, noiseTail: 0.15 }),
-  paw: Object.freeze({ pitch: 0.72, bodyGain: 0.16, bodyEnd: 68, bodyDuration: 0.055, clickGain: 0.012, clickFrequency: 720, clickQ: 1.0, noiseTail: 0.48 }),
-  bubble: Object.freeze({ pitch: 1.12, bodyGain: 0.11, bodyEnd: 480, bodyDuration: 0.048, clickGain: 0.015, clickFrequency: 1200, clickQ: 1.2, noiseTail: 0.3, bubble: true }),
-  musicbox: Object.freeze({ pitch: 1.0, bodyGain: 0.04, bodyEnd: 220, bodyDuration: 0.045, clickGain: 0.01, clickFrequency: 2400, clickQ: 1.5, noiseTail: 0.25, chime: true }),
-  mahjong: Object.freeze({ pitch: 0.88, bodyGain: 0.15, bodyEnd: 165, bodyDuration: 0.046, clickGain: 0.115, clickFrequency: 1720, clickQ: 2.3, noiseTail: 0.22 }),
-  woodenfish: Object.freeze({ pitch: 0.94, bodyGain: 0.14, bodyEnd: 310, bodyDuration: 0.062, clickGain: 0.025, clickFrequency: 1120, clickQ: 3.1, noiseTail: 0.18 }),
-  piano: Object.freeze({ pitch: 1.0, bodyGain: 0.05, bodyEnd: 196, bodyDuration: 0.055, clickGain: 0.012, clickFrequency: 1650, clickQ: 1.4, noiseTail: 0.28, chime: true }),
-  meowKey: Object.freeze({ pitch: 1.18, bodyGain: 0.09, bodyEnd: 520, bodyDuration: 0.068, clickGain: 0.014, clickFrequency: 1480, clickQ: 1.6, noiseTail: 0.32, bubble: true })
-});
+import { KEY_SWITCH_PROFILES, fetchKeyBank, readKeyBank, keySlot } from './key-bank.js';
+export { KEY_SWITCH_PROFILES };
 
 export const MOUSE_SOUND_PROFILES = Object.freeze({
   off: null,
@@ -25,7 +11,7 @@ export const MOUSE_SOUND_PROFILES = Object.freeze({
 });
 
 export class SoundManager {
-  constructor() {
+  constructor({ preloadHandover = true } = {}) {
     this.enabled = true;
     this.ctx = null;
     this.lastPurr = -Infinity;
@@ -41,10 +27,15 @@ export class SoundManager {
     this.volume = 0.7;
     this.activeVoices = 0;
     this.maxVoices = 4;
-    this.noiseBuffers = new Map();
+    this.keyBank = null;
+    this.keyBytes = null;
+    this.keyLoading = null;
+    this.keyVoices = new Set();
+    this.keyRequest = 0;
+    this.stroke = 0;
     this.handoverAudio = null;
     this.handoverAudioReady = false;
-    if (typeof Audio !== 'undefined') {
+    if (preloadHandover && typeof Audio !== 'undefined') {
       try {
         const src = new URL('../../../assets/pet/audio/handover-laowu.mp3', import.meta.url).href;
         const audio = new Audio(src);
@@ -83,116 +74,105 @@ export class SoundManager {
   configure(prefs) {
     this.enabled = prefs.sound;
     this.keyEnabled = prefs.keySound;
-    this.keySwitch = KEY_SWITCH_PROFILES[prefs.keySwitch] ? prefs.keySwitch : 'brown';
+    this.volume = Number.isFinite(prefs.volume) ? Math.max(0, Math.min(1, prefs.volume)) : 0.7;
+    const selection = Object.hasOwn(KEY_SWITCH_PROFILES, prefs.keySwitch) ? prefs.keySwitch : 'brown';
+    if (selection !== this.keySwitch || !this.enabled || !this.keyEnabled || !this.volume) {
+      this.stopKeys();
+      this.stroke = 0;
+    }
+    this.keySwitch = selection;
     this.keyPitch = Number.isFinite(prefs.keyPitch) ? Math.max(-0.25, Math.min(0.25, prefs.keyPitch)) : 0;
     this.mouseSound = Object.hasOwn(MOUSE_SOUND_PROFILES, prefs.mouseSound) ? prefs.mouseSound : 'crisp';
     this.purrEnabled = prefs.purrSound !== false;
-    this.volume = prefs.volume;
     if (this.output) this.output.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.012);
+    // Read ahead without opening an AudioContext before a user gesture.
+    if (typeof window !== 'undefined' && this.enabled && this.keyEnabled && this.volume &&
+        !this.keyBank && !this.keyBytes && !this.keyLoading) this.loadKeys();
   }
 
-  getNoiseBuffer(profileKey, noiseTail) {
-    const cacheKey = `${profileKey}:${this.ctx.sampleRate}`;
-    let buf = this.noiseBuffers.get(cacheKey);
-    if (!buf) {
-      const bufLen = Math.max(1, Math.floor(this.ctx.sampleRate * 0.024));
-      buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * noiseTail));
-      }
-      this.noiseBuffers.set(cacheKey, buf);
+  loadKeys() {
+    if (!this.keyLoading) {
+      this.keyLoading = fetchKeyBank().then(bytes => {
+        this.keyBytes = bytes;
+        return true;
+      }).catch(() => {
+        this.keyLoading = null;
+        return false;
+      });
     }
-    return buf;
+    return this.keyLoading;
   }
 
-  /** 选定键轴的机械声，按键位置会带来轻微音高变化。 */
-  playKeyClick(normX = 0, row = 2, isSpace = false) {
-    if (!this.enabled || !this.keyEnabled || performance.now() - this.lastKey < 36) return;
-    if (this.activeVoices >= this.maxVoices) return;
-    this.lastKey = performance.now();
+  releaseKey(voice, fade) {
+    if (!this.keyVoices.delete(voice)) return;
+    this.activeVoices--;
+    if (fade) {
+      const t = this.ctx.currentTime;
+      voice.gain.gain.setTargetAtTime(0, t, 0.002);
+      voice.source.stop(Math.min(t + 0.009, voice.end));
+    }
+  }
+
+  stopKeys() {
+    ++this.keyRequest;
+    this.lastKey = -Infinity;
+    for (const voice of this.keyVoices) this.releaseKey(voice, true);
+  }
+
+  playKeyClick(normX = 0, row = 2, isSpace = false, preview = false) {
+    if (!this.enabled || !this.keyEnabled || !this.volume) return false;
+    const profile = KEY_SWITCH_PROFILES[this.keySwitch];
+    const now = performance.now();
+    if (preview) this.stopKeys();
+    if (now - this.lastKey < (profile.interval || 36)) return false;
     this.ensure();
-    if (!this.ctx) return;
-
-    this.activeVoices++;
-    const now = this.ctx.currentTime;
-    const profileKey = KEY_SWITCH_PROFILES[this.keySwitch] ? this.keySwitch : 'brown';
-    const profile = KEY_SWITCH_PROFILES[profileKey];
-    const pitchMul = 1 + (this.keyPitch || 0);
-    const baseFreq = (isSpace ? 205 : (265 + normX * 42 + (2 - row) * 14)) * profile.pitch * pitchMul;
-    const jitter = 0.96 + Math.random() * 0.08;
-
-    // 1) Low body. Profiles change pitch, attack weight and decay for each switch family.
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(baseFreq * jitter, now);
-    osc.frequency.exponentialRampToValueAtTime(isSpace ? profile.bodyEnd * 0.72 : profile.bodyEnd, now + profile.bodyDuration);
-
-    gain.gain.setValueAtTime(isSpace ? profile.bodyGain * 1.24 : profile.bodyGain, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + profile.bodyDuration + 0.006);
-
-    osc.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
-    osc.connect(gain).connect(this.output);
-    osc.start(now);
-    osc.stop(now + profile.bodyDuration + 0.01);
-
-    // 2) Filtered contact noise (pre-allocated per switch profile to eliminate GC churn).
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = this.getNoiseBuffer(profileKey, profile.noiseTail);
-
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime((isSpace ? profile.clickFrequency * 0.72 : profile.clickFrequency) * jitter, now);
-    filter.Q.setValueAtTime(profile.clickQ, now);
-
-    const nGain = this.ctx.createGain();
-    nGain.gain.setValueAtTime(isSpace ? profile.clickGain * 0.7 : profile.clickGain, now);
-    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
-
-    noise.connect(filter).connect(nGain).connect(this.output);
-    noise.start(now);
-
-    if (profile.sparkle) {
-      const tone = this.ctx.createOscillator();
-      const toneGain = this.ctx.createGain();
-      tone.type = 'sine';
-      tone.frequency.setValueAtTime((isSpace ? 760 : 980 + normX * 90) * jitter, now);
-      tone.frequency.exponentialRampToValueAtTime(520, now + 0.085);
-      toneGain.gain.setValueAtTime(isSpace ? 0.018 : 0.026, now);
-      toneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      tone.connect(toneGain).connect(this.output);
-      tone.start(now);
-      tone.stop(now + 0.095);
+    if (!this.ctx) return false;
+    this.lastKey = now;
+    const request = ++this.keyRequest;
+    if (!this.keyBank && !this.keyBytes) {
+      // Slow disk on first key: skip stale presses instead of replaying a backlog.
+      return this.loadKeys().then(ok => {
+        if (!ok || request !== this.keyRequest || (!preview && performance.now() - now > 180)) return false;
+        return this.strike(profile, normX, row, isSpace);
+      });
     }
-    if (profile.bubble) {
-      const bOsc = this.ctx.createOscillator();
-      const bGain = this.ctx.createGain();
-      bOsc.type = 'sine';
-      bOsc.frequency.setValueAtTime((isSpace ? 320 : 420 + normX * 80) * jitter, now);
-      bOsc.frequency.exponentialRampToValueAtTime((isSpace ? 680 : 920 + normX * 110) * jitter, now + 0.065);
-      bGain.gain.setValueAtTime(0.06, now);
-      bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-      bOsc.connect(bGain).connect(this.output);
-      bOsc.start(now);
-      bOsc.stop(now + 0.08);
-    }
-    if (profile.chime) {
-      const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
-      const idx = Math.max(0, Math.min(notes.length - 1, Math.floor((normX + 1) * 0.5 * notes.length)));
-      const cOsc = this.ctx.createOscillator();
-      const cGain = this.ctx.createGain();
-      cOsc.type = 'triangle';
-      cOsc.frequency.setValueAtTime((isSpace ? notes[0] : notes[idx]) * jitter, now);
-      cGain.gain.setValueAtTime(0.055, now);
-      cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-      cOsc.connect(cGain).connect(this.output);
-      cOsc.start(now);
-      cOsc.stop(now + 0.20);
-    }
+    return this.strike(profile, normX, row, isSpace);
   }
 
-  /** 轻柔鼠标微动点击声（支持 5 种音色档位） */
+  strike(profile, x, row, space) {
+    if (!this.keyBank) {
+      try {
+        this.keyBank = readKeyBank(this.keyBytes, this.ctx);
+        this.keyBytes = null;
+      } catch { return false; }
+    }
+    // Preserve new attacks during trills. Only retire a keyboard voice, never
+    // steal the mouse or a pet reaction, and never keep a chorus of meows.
+    if (this.keyVoices.size >= (profile.limit || this.maxVoices) || this.activeVoices >= this.maxVoices) {
+      if (!this.keyVoices.size) return false;
+      this.releaseKey(this.keyVoices.values().next().value, true);
+    }
+    const slot = keySlot(profile, x, row, space, this.stroke++, this.keyPitch);
+    const t = this.ctx.currentTime;
+    const source = this.ctx.createBufferSource();
+    const gain = this.ctx.createGain();
+    source.buffer = this.keyBank;
+    source.playbackRate.value = slot.rate;
+    source.connect(gain);
+    gain.connect(this.output);
+    const voice = { source, gain, end: t + slot.duration / slot.rate };
+    this.keyVoices.add(voice);
+    this.activeVoices++;
+    source.onended = () => {
+      this.releaseKey(voice, false);
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start(t, slot.offset);
+    source.stop(voice.end);
+    return true;
+  }
+
   playMouseClick() {
     const profile = MOUSE_SOUND_PROFILES[this.mouseSound];
     if (!this.enabled || !profile || performance.now() - this.lastClick < 42 || this.activeVoices >= this.maxVoices) return;

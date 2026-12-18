@@ -151,7 +151,7 @@ export function playMotion(context,session,reduced){
   const mat=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
   const root=group(cat);
   root.visible=false;
-  const props=builders[session.type](root,mat);
+  const props=builders[session.type](root,mat,session,context);
   const view=point(),from=point(),motion=reduced?.16:1;
   const aim={
     target:point(),temp:point(),lips:point(),down:point(0,-1,.256),

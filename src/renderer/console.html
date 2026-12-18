@@ -475,7 +475,7 @@
 
       <!-- TAB 5: 声音手感 -->
       <section class="con-panel" data-panel="sound">
-        <div class="panel-head"><h2>声音手感</h2><span>14 款轴体音色、音调微调与鼠标呼噜音</span></div>
+        <div class="panel-head"><h2>声音手感</h2><span>14 款按键音色、音调微调与鼠标呼噜音</span></div>
         <div class="card">
           <div class="row-toggle">
             <div><strong>全局音效总开关</strong></div>
@@ -491,6 +491,7 @@
             <strong id="vol-val">70%</strong>
           </div>
           <div class="divider"></div>
+          <div class="key-audition"><strong id="key-listen" role="status"></strong><span id="key-tip">点击音色试听</span></div>
           <div class="sub-label">机械轴体（7 款）</div>
           <div class="switch-grid" id="grid-mech">
             <button type="button" data-key-switch="brown">茶轴</button>
@@ -534,6 +535,14 @@
             <div><strong>摸头呼噜声</strong><small>长按抚摸小猫头部时发出温柔呼噜</small></div>
             <label class="switch"><input type="checkbox" id="chk-purr"><i></i></label>
           </div>
+          <details class="sound-credits">
+            <summary>声音来源</summary>
+            Keyboard sounds from Mechvibes (https://mechvibes.com)<br>
+            Copyright (c) Hai Nguyen · CC BY 4.0<br>
+            https://creativecommons.org/licenses/by/4.0/<br>
+            轴体录音经过剪辑、调音及混音。打字机、猫叫和钢琴采样来自
+            yottasounds、felipeborges、Keskaowl 和 Simon Dalzell（VSCO 2 CE），均为 CC0。
+          </details>
         </div>
       </section>
 
@@ -578,6 +587,25 @@
               <button type="button" data-snow-mode="screen">全屏飘雪</button>
             </div>
           </div>
+          <details class="winter-options">
+            <summary>冬日玩伴 <span id="crew-count"></span></summary>
+            <div class="winter-controls">
+              <div class="row-toggle"><span class="sub-label">点按玩偶调整数量，每种 0–3 只</span>
+                <button type="button" id="snow-quiet">只留飘雪</button>
+              </div>
+              <div class="snow-choices" id="snow-crew" role="group" aria-label="桌面玩偶"></div>
+              <div class="row-toggle"><div><strong>推雪机</strong><small>积雪堆满后自动出车</small></div>
+                <button type="button" class="btn-outline" id="send-plow">现在出车</button>
+              </div>
+              <div class="snow-choices" id="snow-trucks" role="group" aria-label="推雪机涂装"></div>
+              <div class="row-toggle">
+                <div><strong>麋鹿雪橇</strong><small>飞过时撒下礼物，玩偶会拆开</small></div>
+                <button type="button" class="btn-outline" id="send-sleigh">飞一圈</button>
+                <label class="switch"><input type="checkbox" id="snow-sleigh" aria-label="麋鹿雪橇"><i></i></label>
+              </div>
+              <div class="muted-note"><span id="winter-tip"></span><br>靠近会招手，点一下看动作，连点三次一起庆祝。试试把玩偶抛高！</div>
+            </div>
+          </details>
           <div class="row-toggle">
             <div><strong>快捷彩蛋互动</strong><small>Ctrl+C/V/S/Z 与连击退格触发专属动作与表情</small></div>
             <label class="switch"><input type="checkbox" id="chk-easter"><i></i></label>

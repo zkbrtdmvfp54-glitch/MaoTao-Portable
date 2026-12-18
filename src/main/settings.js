@@ -146,6 +146,7 @@ const defaults = Object.freeze({
   stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
   keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
   autoEdgeSnap: true, snowEnabled: false, snowMode: 'screen', showNoteFab: true, keyBubbleStyle: 'classic',
+  snowBuddies: [0,1,1,0,0,0], snowPlow: 'yellow', snowSleigh: true,
   cursorEnabled: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
@@ -166,6 +167,7 @@ const choices = {
   furLength: ['auto', 'short', 'long'],
   companionFurLength: ['auto', 'short', 'long'],
   snowMode: ['local', 'screen'],
+  snowPlow: ['off', 'yellow', 'red', 'ginger', 'ice'],
   pawGloves: ['auto', 'white', 'black', 'pink'],
   eyeColor: ['auto', 'gold', 'emerald', 'blue', 'amber', 'odd', 'violet', 'rose'],
   eyeHighlight: ['none', 'classic', 'sparkle'],
@@ -203,6 +205,9 @@ function validate(key, value) {
   if (key === 'mugColor') return typeof value === 'string' && (value === 'auto' || /^#[0-9a-f]{6}$/i.test(value));
   if (typeof defaults[key] === 'boolean') return typeof value === 'boolean';
   if (key === 'volume') return Number.isFinite(value) && value >= 0 && value <= 1;
+  if (key === 'keyPitch') return Number.isFinite(value) && Math.abs(value) <= .25;
+  if (key === 'snowBuddies') return Array.isArray(value) && value.length === 6 &&
+    value.every(v => Number.isInteger(v) && v >= 0 && v <= 3);
   if (key === 'petOpacity') return Number.isFinite(value) && value >= 0.2 && value <= 1;
   if (key === 'passThroughOpacity') return Number.isFinite(value) && value >= 0 && value <= 1;
   if (key === 'scale') return Number.isFinite(value) && value >= 0.75 && value <= 1.5;

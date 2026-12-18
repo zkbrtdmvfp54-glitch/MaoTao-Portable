@@ -171,7 +171,7 @@ function render(state) {
   // 5-icon grid
   $('tile-rest').classList.toggle('active', Boolean(p.standbyMode));
   $('tile-snow').classList.toggle('active', Boolean(p.snowEnabled));
-  $('tile-snow').title='在积雪上左右滚出两个雪球，长按拖到一起堆雪人，也可以甩出雪球';
+  $('tile-snow').title='滚两个雪球，长按拖到一起堆雪人。点按雪人或玩偶看动作，连点三次一起庆祝。可在交互显示中选玩偶和推雪机';
   $('snow-scope').hidden=!p.snowEnabled;
   for(const b of document.querySelectorAll('[data-snow-mode]')){
     b.classList.toggle('active',b.dataset.snowMode===(p.snowMode||'screen'));

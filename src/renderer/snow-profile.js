@@ -1,3 +1,4 @@
+import { snowOptions } from './snow-festival.js';
 import { SnowField } from './snow-field.js';
 import { snowPainter } from './snow-paint.js';
 import { paintSnowPlay } from './snow-play.js';
@@ -74,20 +75,21 @@ export function petSnow(api, renderer, scene) {
   const control=typeof BroadcastChannel==='function'?new BroadcastChannel('maotao.desktop.snow'):null;
   if(control)control.onmessage=({data})=>{
     if(data?.kind==='clearPlay')local?.field.clearPlay();
+    if(data?.kind==='launch')local?.field.festival.launch(data.event);
   };
   window.addEventListener('pagehide',()=>control?.close(),{once:true});
-  // The local snow canvas is non-interactive. Add just the active ball to
+  // The local snow canvas is non-interactive. Add only the live hit circle to
   // the current 4px hit grid, leaving the pet silhouette and scale intact.
   function setMask(mask) {
     if(!mask)return;
-    const b=local?.field.ball;
-    if(!b||b.phase==='flying'||renderer.edgePeekClip()) {
+    const b=local?.field.target();
+    if(!b||renderer.edgePeekClip()) {
       ballKey='';
       api.setHitMask(mask);
       return;
     }
-    const x=local.left+(b.phase==='held'?b.homeX:b.x);
-    const y=local.top+(b.phase==='held'?b.homeY:b.y);
+    const x=local.left+b.x;
+    const y=local.top+b.y;
     const r=b.r+2, copy=mask.slice();
     for(let j=Math.max(0,Math.floor((y-r)/4));j<85&&j*4<=y+r;j++)
       for(let i=Math.max(0,Math.floor((x-r)/4));i<105&&i*4<=x+r;i++)
@@ -102,13 +104,10 @@ export function petSnow(api, renderer, scene) {
   target.addEventListener('pointerdown',e=>{
     if(!local||e.button!==0||renderer.edgePeekClip()||capture!==null)return;
     const [x,y]=point(e);
-    local.field.selectAt(x,y);
-    const b=local.field.ball;
-    if(b?.phase!=='ready'||Math.hypot(x-b.x,y-b.y)>b.r+3)return;
+    if(!local.field.press(performance.now(),x,y))return;
     capture=e.pointerId;
     target.setPointerCapture(capture);
     e.stopImmediatePropagation();
-    local.field.press(performance.now());
   },true);
   for(const type of ['pointermove','pointerup','pointercancel','lostpointercapture']){
     target.addEventListener(type,e=>{
@@ -129,7 +128,8 @@ export function petSnow(api, renderer, scene) {
   });
   function configure(prefs, silhouette) {
     const rect=localSnowRect(prefs,silhouette);
-    screenSnow.configure(!!prefs.snowEnabled && !rect);
+    const options=snowOptions(prefs);
+    screenSnow.configure(!!prefs.snowEnabled && !rect,options);
     if (!rect) {
       local?.canvas.remove();
       local=null;
@@ -159,6 +159,7 @@ export function petSnow(api, renderer, scene) {
         local.painter.resize(width,height,(width===124?20:46)*(reduced.matches ? .45 : 1),dpr);
       }
     }
+    local.field.festival.configure(options);
     return rect;
   }
   function tick(now) {
@@ -173,9 +174,9 @@ export function petSnow(api, renderer, scene) {
     ctx.clearRect(0,0,width,height);
     painter.paint(dt,now);
     if(!renderer.edgePeekClip())paintSnowPlay(ctx,field,now,width,height);
-    const b=field.ball;
-    const key=b&&b.phase!=='flying'&&!renderer.edgePeekClip()?
-      [b.phase==='held'?b.homeX:b.x,b.phase==='held'?b.homeY:b.y,b.r].map(n=>Math.round(n/2)).join('/'):'';
+    const b=field.target();
+    const key=b&&!renderer.edgePeekClip()?
+      [b.x,b.y,b.r].map(n=>Math.round(n/2)).join('/'):'';
     if(key!==ballKey){ballKey=key;setMask(renderer.mask);}
   }
   return {configure,tick,setMask};
@@ -233,7 +234,9 @@ export function desktopSnow(api, renderer) {
     previousPoint = { x, y };
     channel.postMessage({kind:'pointer', x, y});
   }
-  function configure(on) {
+  let festival;
+  function configure(on,options) {
+    festival=options;
     if (enabled === on) return;
     enabled = on;
     if (enabled) {
@@ -278,7 +281,7 @@ export function desktopSnow(api, renderer) {
     // Send the full window list on change and periodically for late-joining overlays.
     const withFrames = frameId !== sentId || now - sentAt >= 1000;
     if (withFrames) { sentId = frameId; sentAt = now; }
-    channel.postMessage({kind:'profile', bounds, floor, frames: withFrames ? frames : undefined, frameId,
+    channel.postMessage({kind:'profile', bounds, floor, festival, frames: withFrames ? frames : undefined, frameId,
       roof:headProfile(renderer.model, renderer.edgePeekClip())});
   }
   function forceSync() {

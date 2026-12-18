@@ -1,5 +1,7 @@
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo } from './desk-ui.js';
 import { bindDesk } from './console-desk.js';
+import { bindSnowOptions } from './console-snow.js';
+import { KEY_SWITCH_PROFILES, SoundManager } from './audio/SoundManager.js';
 import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
 import { MaoAuth } from './auth.js';
 import { createCatStudio } from './cat-studio.js';
@@ -94,7 +96,7 @@ function createBrowserPreviewState() {
     coat: 'maotao', scale: 1, stickerOutline: true, keyboardMaterial: 'matte', furLength: 'auto',
     eyeColor: 'auto', eyeStyle: 'auto', eyeHighlight: 'sparkle', pawGloves: 'auto',
     showWhiskers: true, showMug: true, keyboardRgbMode: 'wave', personality: 'balanced',
-    sleepMinutes: 5, volume: 0.7, keySwitch: 'brown', mouseSound: 'crisp',
+    sleepMinutes: 5, sound: true, keySound: true, volume: 0.7, keySwitch: 'brown', mouseSound: 'crisp',
     keyBubbleStyle: 'classic', showNoteFab: true, easterEggsEnabled: true,
     gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
     idleFpsThrottle: true, autoEdgeSnap: true
@@ -114,6 +116,24 @@ const pitchLabel = value => value === 0 ? '标准' : `${value > 0 ? '+' : ''}${v
 
 let stateCache = api ? null : createBrowserPreviewState();
 const desk = bindDesk({api,getState:()=>stateCache,setPref});
+const renderSnowOptions = bindSnowOptions(setPref);
+const audition = new SoundManager({ preloadHandover: false });
+window.addEventListener('pagehide', () => {
+  audition.stopKeys();
+  audition.ctx?.close();
+  audition.ctx = null;
+  audition.output = null;
+});
+
+function listenToKey() {
+  if (!audition.enabled || !audition.keyEnabled || !audition.volume) return;
+  const selected = audition.keySwitch;
+  Promise.resolve(audition.playKeyClick(0, 2, false, true)).then(ok => {
+    if (!ok && selected === audition.keySwitch && audition.enabled && audition.keyEnabled && audition.volume) {
+      $('key-listen').textContent = '本地音效暂时无法播放，请再点一次试听';
+    }
+  });
+}
 const catStudio = createCatStudio({
   api,
   getPrefs: () => stateCache?.prefs || {},
@@ -278,7 +298,17 @@ function render(state) {
   $('chk-keysound').checked = Boolean(p.keySound);
   const vol = Math.round(Number(p.volume ?? 0.7) * 100);
   renderSlider('vol', vol);
-  document.querySelectorAll('[data-key-switch]').forEach(b => b.classList.toggle('active', b.dataset.keySwitch === (p.keySwitch || 'brown')));
+  audition.configure(p);
+  const tone = KEY_SWITCH_PROFILES[audition.keySwitch];
+  const tip = !p.sound ? '开启全局音效后试听' : !p.keySound ? '开启键盘音效后试听' : !vol ? '调高音量后试听' : '点击音色试听';
+  $('key-listen').textContent = `${tone.name} · ${tone.description}`;
+  $('key-tip').textContent = tip;
+  document.querySelectorAll('[data-key-switch]').forEach(b => {
+    const selected = b.dataset.keySwitch === audition.keySwitch;
+    b.classList.toggle('active', selected);
+    b.setAttribute('aria-pressed', String(selected));
+    b.title = KEY_SWITCH_PROFILES[b.dataset.keySwitch].description + ' · ' + tip;
+  });
   const pitchPct = Math.round(Number(p.keyPitch || 0) * 100);
   renderSlider('key-pitch', pitchPct, pitchLabel);
   document.querySelectorAll('[data-mouse-sound]').forEach(b => b.classList.toggle('active', b.dataset.mouseSound === (p.mouseSound || 'crisp')));
@@ -290,6 +320,7 @@ function render(state) {
   $('chk-privacy').checked = Boolean(p.privacyMode);
   $('chk-note-fab').checked = p.showNoteFab !== false;
   $('chk-snow').checked = Boolean(p.snowEnabled);
+  renderSnowOptions(p);
   for (const b of document.querySelectorAll('[data-snow-mode]')) {
     const active=b.dataset.snowMode===(p.snowMode||'screen');
     b.classList.toggle('active',active);
@@ -397,8 +428,12 @@ function bindEvents() {
   $('chk-sound').addEventListener('change', e => setPref('sound', e.target.checked));
   $('chk-keysound').addEventListener('change', e => setPref('keySound', e.target.checked));
   bindSlider('vol', 'volume');
-  document.querySelectorAll('[data-key-switch]').forEach(b => b.addEventListener('click', () => setPref('keySwitch', b.dataset.keySwitch)));
+  document.querySelectorAll('[data-key-switch]').forEach(b => b.addEventListener('click', () => {
+    if (stateCache?.prefs.keySwitch !== b.dataset.keySwitch) setPref('keySwitch', b.dataset.keySwitch);
+    listenToKey();
+  }));
   bindSlider('key-pitch', 'keyPitch', pitchLabel);
+  $('key-pitch-slider').addEventListener('change', listenToKey);
   document.querySelectorAll('[data-mouse-sound]').forEach(b => b.addEventListener('click', () => setPref('mouseSound', b.dataset.mouseSound)));
   $('chk-purr').addEventListener('change', e => setPref('purrSound', e.target.checked));
 

@@ -11,7 +11,7 @@ async function bake() {
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const sheet=document.createElement('canvas'),ctx=sheet.getContext('2d');
-  sheet.width=6*192;sheet.height=4*192;
+  sheet.width=6*192;sheet.height=20*192;
   ctx.imageSmoothingQuality='high';
   const camera=new T.OrthographicCamera(-2.02,2.02,2.02,-2.02,.05,40);
   camera.position.set(0,2.55,9);
@@ -117,6 +117,7 @@ async function bake() {
     const head=make(base,0,1.756,0);
     head.rotation.z=(alt?.074:-.054)+.037*Math.sin(kind);
     oval(head,[0,0,0],[1.056,.839,.924],snow);
+    const paws=[],arms=[];
     // Cheek colour fades into the snow, with pinpoints of reflected light.
     for(const k of [-1,1]){
       const blush=oval(head,[.535*k,-.206,.766],[.18,.091,.026],'#ffa9a3');
@@ -124,6 +125,8 @@ async function bake() {
       blush.rotation.x=.259;
       ball(head,[.513*k,-.177,.804],.017,milk);
       const paw=make(base,.851*k,.682+(alt&&k>0?.265:0),.363);
+      paws.push(paw);
+      arms.push(oval(base,[0,0,0],[.174,.19,.178],snow));
       paw.rotation.z=-k*(alt&&k>0?.462:.924);
       oval(paw,[0,.038,0],[.243,.304,.244],wool,true);
       oval(paw,[-.139*k,.021,.114],[.134,.173,.117],wool,true,k*.413);
@@ -206,10 +209,44 @@ async function bake() {
       }
       ball(badge,[0,0,.025],.045,'#ffbd61');
     }
-    for(let blink=0;blink<2;blink++){
+    // Keep the original twelve outfits. Bake the joints with their cast
+    // shadows here so the transparent desktop needs no extra WebGL context.
+    const resting=base.rotation.y, tilt=head.rotation.z, slant=hat.rotation.z;
+    // blink, look, head tilt, L/R mitten lift, scarf swing, hat follow-through
+    const poses=[
+      [0,0,0,0,0,0,0], [1,0,0,0,0,0,0],
+      [0,.09,.055,0,.42,-.11,.07], // wave up
+      [0,.15,.125,0,.87,-.2,.11],
+      [1,.10,.093,.12,1,.02,-.09],
+      [1,0,-.07,-.13,-.13,.27,-.12], // crouch
+      [1,0,0,.91,.91,-.41,.04], // cheer
+      [0,-.39,.185,.75,-.08,.35,-.15], // load
+      [0,.39,-.17,-.12,.73,-.42,.19], // throw
+      [1,-.1,-.15,.41,.41,.23,-.15] // tuck
+    ];
+    for (const [index,[blink,look,nod,left,right,swish,lag]] of poses.entries()) {
+      base.rotation.y=resting+look;
+      head.rotation.z=tilt+nod;
+      head.rotation.x=index===5||index===9?.155:0;
+      hat.rotation.z=slant+lag;
+      flap.rotation.z=.33+swish;
+      for (const [i,lift] of [left,right].entries()){
+        const k=i?1:-1;
+        const tuck=index===9,reach=index===8&&i;
+        const high=alt&&i&&lift===0;
+        paws[i].position.set(k*(tuck?.55:.851+.315*lift),.682+(high?.265:lift*.85),
+          tuck?.923:reach?.83:.363+lift*.28);
+        paws[i].rotation.z=k*(high?-.462:-.924+1.19*lift);
+        const shoulder=new T.Vector3(.61*k,.855,.355);
+        const delta=paws[i].position.clone().sub(shoulder);
+        arms[i].visible=lift>0||high;
+        arms[i].position.copy(shoulder).addScaledVector(delta,.47);
+        arms[i].scale.y=delta.length()*.57+.035;
+        arms[i].quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
+      }
       eyes.visible=!blink;closed.visible=!!blink;
       renderer.render(scene,camera);
-      ctx.drawImage(renderer.domElement,variant%6*192,(Math.floor(variant/6)+2*blink)*192,192,192);
+      ctx.drawImage(renderer.domElement,variant%6*192,(Math.floor(variant/6)+2*index)*192,192,192);
     }
     scene.traverse(n=>{if(n.geometry&&n.geometry!==sphere&&n.geometry!==tuft)n.geometry.dispose();});
     materials.forEach(m=>m.dispose());
