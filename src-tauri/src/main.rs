@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use settings::{
     resolve_wardrobe_preview, wardrobe_price, MenuStateSnapshot, PomodoroState, Position,
-    Preferences, SettingsStore, UpdateNoticeState, WardrobeTrial, CHROMATIC_KEYBOARD,
+    PetPreferences, Preferences, SettingsStore, UpdateNoticeState, WardrobeTrial, CHROMATIC_KEYBOARD,
 };
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -117,6 +117,7 @@ struct InnerState {
     pet_layout: Option<PetLayout>,
     pomodoro: PomodoroState,
     wardrobe_trial: Option<WardrobeTrial>,
+    outfit_revision: [u32; 2],
     island: Option<fishing::Island>,
     pending_scene: Option<&'static str>,
     tank: Option<fishing::Island>,
@@ -136,6 +137,22 @@ struct InnerState {
 }
 
 struct AppState(Mutex<InnerState>);
+
+impl InnerState {
+    fn pet_preferences(&self) -> PetPreferences {
+        self.store.pet_preferences(self.wardrobe_trial.as_ref(), self.outfit_revision)
+    }
+
+    // Selecting the already saved item must also take a knitted item off.
+    fn outfit_selected(&mut self, slot: &str) {
+        let index = match slot {
+            "head" | "accessory" | "accessoryColor" => 0,
+            "neck" | "neckAccessory" | "neckColor" => 1,
+            _ => return,
+        };
+        self.outfit_revision[index] = self.outfit_revision[index].wrapping_add(1);
+    }
+}
 
 #[derive(Clone, Copy, Serialize)]
 struct PetLayout {
@@ -720,13 +737,13 @@ fn push_menu_state(app: &AppHandle) {
 }
 
 fn send_prefs(app: &AppHandle) {
-    let prefs = {
+    let snapshot = {
         let st = app.state::<AppState>();
         let guard = st.0.lock().unwrap();
-        resolve_wardrobe_preview(&guard.store.prefs, guard.wardrobe_trial.as_ref())
+        guard.pet_preferences()
     };
-    input_hook::set_privacy(prefs.privacy_mode);
-    let _ = app.emit_to("pet", "pet:preferences", &prefs);
+    input_hook::set_privacy(snapshot.prefs.privacy_mode);
+    let _ = app.emit_to("pet", "pet:preferences", &snapshot);
     push_menu_state(app);
 }
 
@@ -811,6 +828,9 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         let st = app.state::<AppState>();
         let mut guard = st.0.lock().unwrap();
         let changed = guard.store.set_value(key, value);
+        if changed {
+            guard.outfit_selected(key);
+        }
         if key == "focusMinutes" && guard.pomodoro.phase == "idle" {
             guard.pomodoro.remaining_sec = guard.store.prefs.focus_minutes.max(1) * 60;
         }
@@ -1294,8 +1314,9 @@ fn run_command(
                     };
                     if unlocked {
                         g.wardrobe_trial = None;
-                        if let Some(cid) = color_id {
-                            if let Some((slot, _)) = item_key.split_once(':') {
+                        if let Some((slot, _)) = item_key.split_once(':') {
+                            g.outfit_selected(slot);
+                            if let Some(cid) = color_id {
                                 match slot {
                                     "head" => {
                                         g.store
@@ -1376,10 +1397,10 @@ fn pet_ready(app: AppHandle) {
 }
 
 #[tauri::command]
-fn pet_get_preferences(app: AppHandle) -> Preferences {
+fn pet_get_preferences(app: AppHandle) -> PetPreferences {
     let st = app.state::<AppState>();
     let g = st.0.lock().unwrap();
-    resolve_wardrobe_preview(&g.store.prefs, g.wardrobe_trial.as_ref())
+    g.pet_preferences()
 }
 
 // Return the pet rectangle in CSS pixels relative to the display overlay.
@@ -2421,12 +2442,12 @@ fn start_pomodoro_thread(app: AppHandle) {
                     g.pomodoro.remaining_sec = g.store.prefs.break_minutes.max(1) * 60;
                     g.store.set_value("focusMode", Value::Bool(false));
                     g.store.earn_fish(5);
-                    (true, true, true, Some(g.store.prefs.clone()))
+                    (true, true, true, Some(g.pet_preferences()))
                 } else {
                     g.pomodoro.phase = "focus".into();
                     g.pomodoro.remaining_sec = g.store.prefs.focus_minutes.max(1) * 60;
                     g.store.set_value("focusMode", Value::Bool(true));
-                    (true, true, false, Some(g.store.prefs.clone()))
+                    (true, true, false, Some(g.pet_preferences()))
                 }
             } else {
                 (true, false, false, None)
@@ -2566,6 +2587,7 @@ fn main() {
                 pet_layout: None,
                 pomodoro: PomodoroState::new(focus_min),
                 wardrobe_trial: None,
+                outfit_revision: [0; 2],
                 island: None,
                 tank: None,
                 pending_scene: None,

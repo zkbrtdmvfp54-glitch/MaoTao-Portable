@@ -74,9 +74,14 @@ if (!app.requestSingleInstanceLock()) {
       previous.leave(false);
     }
   }
+  const outfitRevision = [0, 0];
   function effectivePetPrefs() {
     const prefs = wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
-    return { ...prefs, petViewport: pet?.viewport, previewHead: !!wardrobeTrial?.itemKey?.startsWith('head:') };
+    const previewSlot = wardrobeTrial?.itemKey?.split(':')[0] || null;
+    const ownedWearables = store.wardrobe.unlocked.filter(key =>
+      /^(head|neck):/.test(key) && !key.endsWith(':none') && Object.hasOwn(WARDROBE_PRICES, key));
+    return { ...prefs, petViewport: pet?.viewport, previewHead: previewSlot === 'head',
+      ownedWearables, previewSlot, outfitRevision: [...outfitRevision] };
   }
   const pomodoro = { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0, timer: null };
   function clearPomodoroTimer() {
@@ -244,6 +249,8 @@ if (!app.requestSingleInstanceLock()) {
       const viewportChanged = ['keyboard', 'numpad', 'companionEnabled', 'showNoteFab'].includes(key) && store.prefs[key] !== value;
       if (viewportChanged && !store.prefs.position) store.set('position', pet.sceneOrigin());
       store.set(key, value);
+      if (key === 'accessory' || key === 'accessoryColor') outfitRevision[0]++;
+      if (key === 'neckAccessory' || key === 'neckColor') outfitRevision[1]++;
       if (key === 'focusMinutes') syncPomodoroIdleDuration();
       if (key === 'top') pet.setTopmost(value);
       if (key === 'autoEdgeSnap' && !value) pet.exitEdgePeek();
@@ -626,6 +633,8 @@ if (!app.requestSingleInstanceLock()) {
             if (res.ok) {
               wardrobeTrial = null;
               const [slot] = itemKey.split(':');
+              if (slot === 'head') outfitRevision[0]++;
+              if (slot === 'neck') outfitRevision[1]++;
               if (typeof cmd.colorId === 'string') {
                 if (slot === 'head') store.set('accessoryColor', cmd.colorId);
                 else if (slot === 'neck') store.set('neckColor', cmd.colorId);

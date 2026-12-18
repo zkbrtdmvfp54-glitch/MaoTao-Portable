@@ -433,6 +433,18 @@ pub struct WardrobeTrial {
     pub color_id: String,
 }
 
+// The live pet receives a read-only subset of the wardrobe. The outfit it
+// chooses exists only in its renderer, outside saved settings and backups.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PetPreferences {
+    #[serde(flatten)]
+    pub prefs: Preferences,
+    owned_wearables: Vec<String>,
+    preview_slot: Option<String>,
+    outfit_revision: [u32; 2],
+}
+
 pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTrial>) -> Preferences {
     let mut out = prefs.clone();
     if let Some(t) = trial {
@@ -556,6 +568,20 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
+    pub fn pet_preferences(&self, trial: Option<&WardrobeTrial>, outfit_revision: [u32; 2]) -> PetPreferences {
+        let owned_wearables = self.wardrobe.unlocked.iter()
+            .filter(|key| key.starts_with("head:") || key.starts_with("neck:"))
+            .filter(|key| !key.ends_with(":none") && wardrobe_price(key).is_some())
+            .cloned()
+            .collect();
+        PetPreferences {
+            prefs: resolve_wardrobe_preview(&self.prefs, trial),
+            owned_wearables,
+            preview_slot: trial.and_then(|t| t.item_key.split_once(':')).map(|(slot, _)| slot.into()),
+            outfit_revision,
+        }
+    }
+
     pub fn load(dir: &Path) -> Self {
         let file = dir.join("preferences.json");
         let mut prefs = Preferences::default();
@@ -1496,6 +1522,40 @@ mod desktop_style_tests {
         }
         prefs.companion_coat = "invalid".into();
         assert_eq!(sanitize_prefs(prefs).companion_coat, "calico");
+    }
+
+    #[test]
+    fn knitting_uses_owned_wearables_without_persisting_the_pet_view() {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("maotao-knit-{}-{stamp}", std::process::id()));
+        let mut store = SettingsStore::load(&dir);
+        store.prefs.accessory = "crown".into();
+        store.prefs.neck_accessory = "bell".into();
+        store.wardrobe.fish = 137;
+        store.wardrobe.unlocked.push("head:beret".into());
+        store.wardrobe.unlocked.push("neck:invalid".into());
+        let trial = WardrobeTrial { item_key: "neck:scarf".into(), color_id: "auto".into() };
+        let view = serde_json::to_value(store.pet_preferences(Some(&trial), [4, 9])).unwrap();
+        assert_eq!(view["accessory"], "crown");
+        assert_eq!(view["neckAccessory"], "scarf");
+        assert_eq!(view["previewSlot"], "neck");
+        assert_eq!(view["outfitRevision"], serde_json::json!([4, 9]));
+        let items = view["ownedWearables"].as_array().unwrap();
+        for key in ["head:xmas", "head:beret", "neck:xmasscarf"] {
+            assert!(items.iter().any(|v| v == key));
+        }
+        for key in ["head:none", "neck:none", "desk:cream", "rod:sprout", "neck:scarf", "neck:invalid"] {
+            assert!(!items.iter().any(|v| v == key));
+        }
+        store.flush();
+        let backup: Value = serde_json::from_str(&store.export_backup_json().unwrap()).unwrap();
+        assert_eq!(backup["config"]["neckAccessory"], "bell");
+        assert!(backup["config"].get("ownedWearables").is_none());
+        let restored = SettingsStore::load(&dir);
+        assert_eq!(restored.prefs, store.prefs);
+        assert_eq!(restored.wardrobe.fish, 137);
+        assert_eq!(restored.pet_preferences(None, [0, 0]).prefs.neck_accessory, "bell");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

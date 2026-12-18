@@ -11,6 +11,7 @@ import { SoundManager } from './audio/SoundManager.js';
 import { SevenPawsRenderer } from './pet/SevenPawsRenderer.js';
 import { PetEventBus } from './pet/PetEventBus.js';
 import { createPlaytime } from './pet/playtime.js';
+import { KnitWardrobe } from './pet/KnitWardrobe.js';
 import { createUpdateChecker } from './update-checker.js';
 
 // 启用 cat-hoods.js 中的全部最新重制 3D 头套模型（鲨鱼/熊猫/小黄鸡/咸鱼/兔/熊/蛙/狗/圣诞星 + 全部 13 款果蔬美食恐龙头套 + 颈饰）
@@ -148,7 +149,9 @@ async function start() {
       scheduleBounds();
     }
   });
-  const configure = next => {
+  const wardrobe = new KnitWardrobe();
+  const configure = source => {
+    const next = wardrobe.update(source);
     const companionChanged = next.companionEnabled !== state.prefs.companionEnabled ||
       (next.companionEnabled && next.companionCoat !== state.prefs.companionCoat);
     const updateMask = !renderer.mask || companionChanged || ['keyboard','keyboardStyle','keyboardNeon','view','leftMouse','numpad','coat','furLength','accessory','neckAccessory','showMug','mugStyle'].some(key => next[key] !== state.prefs[key]);
@@ -215,7 +218,7 @@ async function start() {
     const sceneRect = scene.getBoundingClientRect();
     if (sceneRect.width <= 0 || sceneRect.height <= 0) return null;
     let rect = null;
-    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible .pet-note-tag, .pet-note-envelope.visible, .pet-note-actions:not([hidden])')) {
+    for (const element of scene.querySelectorAll('.anger-mark.visible, .tail-impact.hit, .zzz.visible, .pet-note-cloud.visible .pet-note-tag, .pet-note-envelope.visible, .pet-note-actions:not([hidden]), #knit-bubble:not([hidden])')) {
       const box = element.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) continue;
       const next = {
@@ -229,6 +232,7 @@ async function start() {
     return rect;
   };
   let boundsEpochKey = '';
+  const knitBubble = document.getElementById('knit-bubble');
   let lastReportAt = 0;
   let lastReported = '';
   let reporting = false;
@@ -243,6 +247,13 @@ async function start() {
       petBounds = null;
     }
     const silhouette = measureCanvasBounds();
+    if (!knitBubble.hidden && silhouette) {
+      // Anchor above the actual ears/hat. Ignore breathing and small head tilts.
+      const top = Math.max(7, silhouette.top - 52);
+      if (Math.abs(parseFloat(knitBubble.style.top || '0') * SCENE_HEIGHT / 100 - top) > 5) {
+        knitBubble.style.top = (100 * top / SCENE_HEIGHT) + '%';
+      }
+    }
     const playBounds = state.playtime?.bounds;
     if (silhouette && !playBounds) petBounds = petBounds ? unionRect(petBounds, silhouette) : silhouette;
     // Transient notes must not enlarge the pet window after they are closed.
@@ -289,7 +300,7 @@ async function start() {
   state.playtime = createPlaytime(state, canvas, () => {
     refreshMask();
     scheduleBounds();
-  }, refreshMask);
+  }, refreshMask, wardrobe, () => configure(wardrobe.source));
   configure(prefs);
   startBackgroundUpdateCheck();
   api.onPreferences(configure);
