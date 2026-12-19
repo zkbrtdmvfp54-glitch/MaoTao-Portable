@@ -17,7 +17,6 @@ function powder(c,x,y,r,angle=0) {
     disc(c,x+Math.cos(a)*d,y+Math.sin(a)*d,r*.044,j%2?'#b1cce288':'#ffffffb0');
   }
 }
-let atlas;
 const PI=Math.PI;
 function arc(t,start,duration) {
   const p=(t-start)/duration;
@@ -26,7 +25,7 @@ function arc(t,start,duration) {
 
 // Pose indices correspond to the joint poses in scripts/render-snowmen.cjs.
 // The feet stay planted on the ledge even as the hat and mittens move.
-function figure(c,m,field,width,ghost=false) {
+function figure(c,m,field,width,atlas,ghost=false) {
   const {x,r,style=0,time:t=0,age=0}=m;
   const y=m.y??m.top, quiet=ghost||field.reduced;
   const held=field.friends.drag?.target.m===m;
@@ -104,7 +103,7 @@ function figure(c,m,field,width,ghost=false) {
     c.translate(x,y-lift-1.76*r);c.rotate(angle);c.translate(0,1.76*r);
     c.scale(m.dir*scale*(1-.61*stretch),-scale*(1+stretch));
     drawBuddy(c,m.kind,quiet?0:age,paw,quiet?0:m.stride,-.43*angle);
-  }else if(atlas?.naturalWidth) {
+  }else if(atlas?.complete && atlas.naturalWidth) {
     // Centre a somersault, keeping the mittens inside even a 124px field.
     const margin=Math.min(width/2,r*(1.54+.69*Math.abs(Math.sin(angle))));
     c.translate(Math.max(margin,Math.min(width-margin,x)),y-h*.447-lift);
@@ -156,13 +155,11 @@ function paintEffects(c,friends) {
   }
 }
 
-export function paintSnowPlay(c,field,now,width,height) {
+export function paintSnowPlay(c,field,now,width,height,atlas) {
   c.save();c.globalAlpha=1;
-  if(!atlas&&(field.ball||field.snowmen.length)){
-    atlas=new Image();
-    atlas.src=new URL('wardrobe-assets/snow-friends.webp?v=220w',import.meta.url).href;
-  }
-  for(const m of field.friends.cast)figure(c,m,field,width);
+  // Dimensions may arrive before the full WebP. Keep the two snowballs
+  // visible until drawImage can display the finished figure.
+  for(const m of field.friends.cast)figure(c,m,field,width,atlas);
   field.festival.paint(c);
   field.festival.paintPrizes(c);
   paintEffects(c,field.friends);
@@ -171,7 +168,7 @@ export function paintSnowPlay(c,field,now,width,height) {
   if(!b){c.restore();return;}
   const progress=b.phase==='held'?Math.min(1,(now-b.down)/HOLD_MS):0;
   const snap=field.preview();
-  if(snap)figure(c,snap,field,width,true);
+  if(snap)figure(c,snap,field,width,atlas,true);
   const r=b.r*(1+.07*progress);
   powder(c,b.x,b.y,r,b.turn);
   if(progress) {

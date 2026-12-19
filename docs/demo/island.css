@@ -143,6 +143,14 @@ html.island-expanded,html.island-expanded body { overflow:hidden; }
 
 [data-open=cannon],#scene-window[data-active=cannon] { --wash:#f8dce3; --floor:#af5170; }
 #scene-window[data-active=cannon] { width:min(900px,96vw); }
+#scene-window[data-active=cannon] #fishing-busy:not([hidden]) {
+  color:#603249;
+  background:radial-gradient(ellipse at center,#fff9ec,#f9dce5);
+}
+#scene-window[data-active=cannon] #fishing-busy:not([hidden])::before {
+  content:''; height:min(25vh,160px); aspect-ratio:4/3;
+  background:url('../skills-art/cannon.webp') center/contain no-repeat;
+}
 #scene-window:not([data-active=cannon]) .cannon-note,
 #scene-window[data-active=cannon] .fishing-note:not(.cannon-note) { display:none; }
 [data-open=cannon] .scene-illustration img { height:90%; }

@@ -1,13 +1,13 @@
 import { SnowField } from './snow-field.js?v=220w';
 import { snowPainter } from './snow-paint.js';
-import { paintSnowPlay } from './snow-play.js?v=220w';
+import { paintSnowPlay } from './snow-play.js?v=220w2';
 import { headProfile } from './head-profile.js';
 import { winterControls } from './winter-controls.js?v=220w';
 import { buddyNames } from './snowtale-art.js';
 
 // Keep the full-screen WebGL flakes. The foreground shares its two banks,
 // snowballs, snowmen, vehicles and toys with the desktop snow simulation.
-export function mountHomeSnow(api, viewport, dock, notify) {
+export function mountHomeSnow(api, viewport, dock, notify, atlas) {
   const model = {api, canvas:viewport.querySelector('#pet-stage canvas')};
   const rig = api?.getWokContext();
   const center = rig && new rig.THREE.Vector3();
@@ -169,7 +169,7 @@ export function mountHomeSnow(api, viewport, dock, notify) {
     if (paintedRoof) field.head.surface = paintedRoof;
     try { painter.paint(dt,now); }
     finally { field.head.surface = surface; }
-    paintSnowPlay(ctx,field,now,width,height);
+    paintSnowPlay(ctx,field,now,width,height,atlas);
     syncTargets();
   }
 
