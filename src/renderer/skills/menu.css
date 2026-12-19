@@ -25,6 +25,8 @@
 .scene-grid button:hover img{transform:translateY(-2px) scale(1.05)}
 .scene-grid strong{font-size:12px;letter-spacing:.06em;line-height:1.44;font-weight:700}
 .scene-grid small{color:#5c534a;font-size:10px;line-height:1.42}
+.sc-wand{--bg:linear-gradient(150deg,#fff6ec,#fce9eb);--rim:#efd3ce}
+.sc-cannon{--bg:linear-gradient(150deg,#fff9df,#ddf6ee);--rim:#cde4d8}
 .sc-piano{--bg:linear-gradient(150deg,#f6f0fe,#e5e4f9);--rim:#dad7ee}
 .sc-fishing{--bg:linear-gradient(150deg,#edfaff,#dff0f5);--rim:#cfe2e9}
 .sc-wok{--bg:linear-gradient(150deg,#fff6e9,#f8e3d2);--rim:#eed2bd}

@@ -138,6 +138,7 @@ const defaults = Object.freeze({
   showMug: true, mugStyle: 'auto', mugColor: 'auto', showWhiskers: true, pawGloves: 'auto', theme: 'cream',
   coat: 'silvertabby', furLength: 'auto', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
   accessory: 'crown', accessoryColor: 'auto', neckAccessory: 'none', neckColor: 'auto',
+  mouthAccessory: 'none', ambientEffect: 'none',
   companionEnabled: false, companionCoat: 'calico', companionFurLength: 'auto', customCat: DEFAULT_CUSTOM_CAT,
   personality: 'balanced', sleepMinutes: 5, leftMouse: false, numpad: false, showKeyChips: true,
   privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
@@ -155,12 +156,25 @@ const COAT_LIST = [
   'silvertabby', 'solidblack', 'black', 'orange', 'bluegrey', 'white', 'calico', 'siamese', 'ragdoll',
   'lihua', 'goldenshaded', 'silvershaded', 'mainecoon', 'devon', 'maotao', 'custom'
 ];
+const WARDROBE_PRICES = Object.freeze(require('../renderer/wardrobe-prices.json'));
+const idsFor = slot => Object.keys(WARDROBE_PRICES).filter(k => k.startsWith(slot+':')).map(k => k.slice(slot.length+1));
+// In older saves these two props were paid for as hats.
+function migrateMouth(prefs, inventory) {
+  if (prefs?.accessory === 'fish' || prefs?.accessory === 'rose') {
+    if (!prefs.mouthAccessory || prefs.mouthAccessory === 'none') prefs.mouthAccessory = prefs.accessory;
+    prefs.accessory = 'none';
+  }
+  if (Array.isArray(inventory?.unlocked)) {
+    inventory.unlocked = [...new Set(inventory.unlocked.map(k =>
+      k === 'head:fish' || k === 'head:rose' ? 'mouth:'+k.slice(5) : k))];
+  }
+}
 const choices = {
   size: ['small', 'medium', 'large'],
   dock: ['left', 'right'],
   view: ['cat', 'mirror'],
   keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'xmas', 'custom'],
-  mugStyle: ['auto', 'paw', 'matcha', 'ocean', 'berry', 'cocoa', 'night'],
+  mugStyle: ['auto', 'paw', 'matcha', 'ocean', 'berry', 'cocoa', 'night', 'moonbun', 'puddingcat', 'berrycream', 'gelato', 'cloudcocoa', 'fairyhouse', 'musicbox', 'sail', 'ghostlamp'],
   mouseStyle: ['classic', 'cheese', 'ladybug', 'orange', 'bone', 'seed', 'gift'],
   coat: COAT_LIST,
   companionCoat: COAT_LIST,
@@ -172,9 +186,11 @@ const choices = {
   eyeColor: ['auto', 'gold', 'emerald', 'blue', 'amber', 'odd', 'violet', 'rose'],
   eyeHighlight: ['none', 'classic', 'sparkle'],
   eyeStyle: ['auto', 'cat', 'ring', 'round', 'slit', 'sleepy', 'star'],
-  accessory: ['none', 'crown', 'headphones', 'retro', 'fish', 'wizard', 'star', 'shades', 'glasses', 'beret', 'sprout', 'flower', 'xmas', 'antler', 'birthday', 'halo', 'dizzy', 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish', 'crystalcrown', 'hollybow', 'heartarrow', 'rose', 'xmas_star', 'toastring', 'chickenring', 'applegreen', 'applered', 'chestnutring', 'toasthood', 'dragonyellow', 'dragonpink', 'pighood', 'orangehood', 'persimmonhood', 'trashbaghood', 'carrothood'],
+  accessory: idsFor('head'),
   accessoryColor: ['auto', 'crimson', 'sage', 'obsidian', 'cream', 'caramel', 'mist', 'sakura'],
-  neckAccessory: ['none', 'bell', 'bowtie', 'bib', 'lace', 'pearl', 'scarf', 'xmasscarf', 'tie', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'cone', 'donut', 'xmas_tree'],
+  neckAccessory: idsFor('neck'),
+  mouthAccessory: idsFor('mouth'),
+  ambientEffect: idsFor('aura'),
   neckColor: ['auto', 'crimson', 'mist', 'sakura', 'sage', 'obsidian', 'cream', 'caramel'],
   personality: ['balanced', 'aloof', 'clingy', 'feisty', 'timid'],
   theme: ['cream', 'mint', 'night', 'green'],
@@ -192,10 +208,10 @@ const choices = {
 const STARTER_UNLOCKED = [
   'rod:sprout',
   'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:antler', 'head:birthday',
+  'mouth:none', 'mouth:lolly', 'aura:none', 'neck:bag-bear',
   'neck:none', 'neck:bell', 'neck:xmascape', 'neck:xmasscarf',
   'desk:cream', 'desk:matcha', 'desk:custom'
 ];
-const WARDROBE_PRICES = Object.freeze(require('../renderer/wardrobe-prices.json'));
 function localDate(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map(value => String(value).padStart(2, '0')).join('-');
@@ -221,6 +237,7 @@ function validate(key, value) {
   );
   return false;
 }
+const {activityFor, countActivity, checkedIn} = require('./activity');
 class SettingsStore {
   constructor(directory) {
     this.file = path.join(directory, 'preferences.json');
@@ -228,6 +245,7 @@ class SettingsStore {
     try {
       data = JSON.parse(fs.readFileSync(this.file, 'utf8')) || {};
     } catch {}
+    migrateMouth(data.prefs, data.wardrobe);
     this.prefs = { ...defaults, customCat: { ...DEFAULT_CUSTOM_CAT }, keyboardCustom: { ...DEFAULT_KEYBOARD_CUSTOM } };
     for (const key of Object.keys(defaults)) {
       if (key === 'customCat') {
@@ -252,6 +270,7 @@ class SettingsStore {
       this.prefs.accessory = 'none';
     }
     this.stats = data.stats;
+    this.activity = activityFor(localDate(), data.activity);
     this.rollover();
     this.fishingReceipt = data.fishingReceipt || null;
     this.kitchen = Array.isArray(data.kitchen)?data.kitchen.slice(0,2):[];
@@ -266,6 +285,8 @@ class SettingsStore {
     if(this.prefs.keyboardNeon)unlockedSet.add('desk:neon');
     unlockedSet.add(`head:${this.prefs.accessory}`);
     unlockedSet.add(`neck:${this.prefs.neckAccessory}`);
+    unlockedSet.add(`mouth:${this.prefs.mouthAccessory}`);
+    unlockedSet.add(`aura:${this.prefs.ambientEffect}`);
     unlockedSet.add(`desk:${this.prefs.keyboardStyle}`);
     const today = localDate();
     let fish = Number.isSafeInteger(rawW.fish) && rawW.fish >= 0 ? rawW.fish : 15;
@@ -326,6 +347,7 @@ class SettingsStore {
     this._pushHistory();
     const keepPos = this.prefs.position;
     const nextPrefs = { ...structuredClone(defaults), position: keepPos };
+    migrateMouth(parsed.config, parsed.inventory);
     for (const [k, v] of Object.entries(parsed.config)) {
       if (k !== 'position' && validate(k, v)) {
         nextPrefs[k] = k === 'customCat' ? sanitizeCustomCat(v) : k === 'keyboardCustom' ? sanitizeKeyboardCustom(v) : v;
@@ -339,8 +361,9 @@ class SettingsStore {
     this.flush();
     return true;
   }
-  rollover() {
-    const date = localDate();
+  rollover(now=new Date()) {
+    const date = localDate(now);
+    if (this.activity?.date !== date) this.activity = activityFor(date, this.activity);
     if (this.stats?.date !== date || !['keys', 'clicks'].every(key =>
       Number.isSafeInteger(this.stats[key]) && this.stats[key] >= 0)) {
       this.stats = { date, keys: 0, clicks: 0 };
@@ -356,8 +379,28 @@ class SettingsStore {
         : value;
     this.schedule();
   }
-  count(key) {
+  checkIn(date, level=1) {
     this.rollover();
+    if (date!==this.activity.date) throw Error('日期已更新，请重新打开小票');
+    const prior={...this.activity}, balance=this.wardrobe.fish;
+    if (!checkedIn(this.activity,level)) return false;
+    this.wardrobe.fish=Math.min(Number.MAX_SAFE_INTEGER,balance+10);
+    if (!this.flush()) {
+      this.activity=prior;
+      this.wardrobe.fish=balance;
+      throw Error('保存失败，请重试');
+    }
+    return true;
+  }
+  tick(focus=false) {
+    this.rollover();
+    this.activity.companionSec++;
+    if (focus) this.activity.focusSec++;
+    if (this.activity.companionSec % 60 === 0) this.schedule();
+  }
+  count(key,now=new Date()) {
+    this.rollover(now);
+    countActivity(this.activity,key,now);
     if (key === 'keys' || key === 'clicks') {
       this.stats[key] = Math.min(Number.MAX_SAFE_INTEGER, this.stats[key] + 1);
       if (key === 'keys') {
@@ -418,6 +461,8 @@ class SettingsStore {
     }
     if (slot === 'head') this.set('accessory', id);
     else if (slot === 'neck') this.set('neckAccessory', id);
+    else if (slot === 'mouth') this.set('mouthAccessory', id);
+    else if (slot === 'aura') this.set('ambientEffect', id);
     else if (slot === 'desk') { this.set('keyboardStyle', id); this.prefs.keyboardNeon = false; }
     this.schedule();
     return { ok: true, unlockedNow: !already, fish: this.wardrobe.fish };
@@ -483,7 +528,7 @@ class SettingsStore {
     this.pending = null;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, wardrobe: this.wardrobe, presets: this.presets, fishingReceipt: this.fishingReceipt, kitchen:this.kitchen, tankLayout:this.tankLayout }, null, 2));
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ prefs: this.prefs, stats: this.stats, activity:this.activity, wardrobe: this.wardrobe, presets: this.presets, fishingReceipt: this.fishingReceipt, kitchen:this.kitchen, tankLayout:this.tankLayout }, null, 2));
       fs.renameSync(this.file + '.tmp', this.file);
       return true;
     } catch (error) {
@@ -502,6 +547,10 @@ function resolveWardrobePreview(basePrefs, trial) {
   } else if (slot === 'neck') {
     next.neckAccessory = id;
     if (typeof trial.colorId === 'string' && choices.neckColor.includes(trial.colorId)) next.neckColor = trial.colorId;
+  } else if (slot === 'mouth') {
+    next.mouthAccessory = id;
+  } else if (slot === 'aura') {
+    next.ambientEffect = id;
   } else if (slot === 'desk') {
     next.keyboardStyle = id;
   }

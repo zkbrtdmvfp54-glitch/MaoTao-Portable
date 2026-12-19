@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 function on(channel, callback) {
   if (typeof callback !== 'function') return;
@@ -8,6 +8,10 @@ function on(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('maotao', Object.freeze({
+  cannon: (op,token,id=0) => ipcRenderer.invoke('pet:cannon',op,token,id),
+  onCannonDrop: callback => on('pet:cannon-drop',callback),
+  wideStage: wide => ipcRenderer.invoke('pet:wide-stage',wide),
+  hunt: (op,token,x=0,y=0) => ipcRenderer.invoke('pet:hunt',op,token,x,y),
   snowScreen: enabled => ipcRenderer.invoke('pet:snow-screen', enabled),
   snowWindows: () => ipcRenderer.invoke('pet:snow-windows'),
   snowBall: ball => ipcRenderer.invoke('pet:snow-ball', ball),
@@ -50,6 +54,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
     }
   },
   getMenuState: () => ipcRenderer.invoke('menu:state'),
+  checkIn: (date,level=1) => ipcRenderer.invoke('menu:check-in', date,level),
   setAutostart: enabled => ipcRenderer.invoke('menu:autostart', Boolean(enabled)),
   exportCustomCat: jsonStr => ipcRenderer.invoke('menu:export-custom-cat', jsonStr),
   importCustomCat: () => ipcRenderer.invoke('menu:import-custom-cat'),
@@ -77,3 +82,15 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   onInput: callback => on('pet:input', callback),
   onAction: callback => on('pet:action', callback)
 }));
+
+if(typeof window!=='undefined'&&window.addEventListener){
+  for(const type of ['dragover','drop'])window.addEventListener(type,e=>{
+    if(!e.isTrusted||document.getElementById('pet-scene')?.dataset.play!=='cannon')return;
+    e.preventDefault();
+    if(type==='drop'){
+      const files=e.dataTransfer?.files;
+      const path=files?.length===1?webUtils?.getPathForFile(files[0]):null;
+      ipcRenderer.send('pet:cannon-native-drop',path?[path]:[]);
+    }
+  });
+}

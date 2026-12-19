@@ -24,7 +24,18 @@ export function bindDesk({api, getState, setPref}) {
     return (!item.price && !item.limitedUntil) || getState()?.wardrobe?.unlocked?.includes('desk:'+item.id);
   };
 
-  for (const [id,mug] of Object.entries(mugs)) menu.add(new Option(mug.name,id));
+  const ornaments=$('kb-figures');
+  for (const [id,mug] of Object.entries(mugs)) {
+    menu.add(new Option(mug.name,id));
+    if(!mug.figure) continue;
+    const button=document.createElement('button');
+    button.type='button';button.dataset.figure=id;
+    button.title=mug.name;button.setAttribute('aria-label',mug.name);
+    const picture=new Image(90,54);
+    picture.alt='';picture.src='wardrobe-assets/mug-'+id+'.webp';
+    button.appendChild(picture);
+    ornaments.appendChild(button);
+  }
   for (const color of palette) {
     const swatch = document.createElement('button');
     swatch.type='button';swatch.dataset.mugColor=color;
@@ -54,6 +65,8 @@ export function bindDesk({api, getState, setPref}) {
     const mug=mugs[p.mugStyle]||mugs.auto;
     const color=colorDraft||p.mugColor||'auto';
     menu.value=p.mugStyle||'auto';
+    $('kb-cup-colors').hidden=!!mug.figure;
+    for(const b of ornaments.children)b.setAttribute('aria-pressed',String(p.showMug!==false && b.dataset.figure===p.mugStyle));
     picker.value=color==='auto'?mug.color:color;
     picker.parentElement.style.setProperty('--cup',picker.value);
     for (const b of panel.querySelectorAll('[data-mug-color]')) b.setAttribute('aria-pressed',String(b.dataset.mugColor===color));
@@ -122,7 +135,7 @@ export function bindDesk({api, getState, setPref}) {
   watchKeyboardReward(()=>{reward=keyboardReward();render()});
   async function editCup(key,value) {
     colorDraft=null;
-    if (key==='mugStyle' && prefs().mugColor && prefs().mugColor!=='auto') await setPref('mugColor','auto');
+    if (key==='mugStyle' && !mugs[value]?.figure && !mugs[prefs().mugStyle]?.figure && prefs().mugColor && prefs().mugColor!=='auto') await setPref('mugColor','auto');
     await setPref(key,value);
     if(prefs().showMug===false) await setPref('showMug',true);
   }
@@ -130,6 +143,7 @@ export function bindDesk({api, getState, setPref}) {
     const d=e.target.closest('button')?.dataset;
     if (!d) return;
     if (d.kbStyle) selectTheme(themes.find(x=>x.id===d.kbStyle));
+    if (d.figure) editCup('mugStyle',d.figure);
     if (d.mugColor) editCup('mugColor',d.mugColor);
     if (d.mat2) setPref('keyboardMaterial',d.mat2);
     if (d.layout2) setPref('numpad',d.layout2==='104');

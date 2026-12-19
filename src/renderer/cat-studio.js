@@ -174,6 +174,7 @@ export function createCatStudio({ api, getPrefs, setPref }) {
       customCat: copyCustom(draft), eyeHighlight: p.eyeHighlight || 'sparkle', eyeStyle: p.eyeStyle || 'auto',
       furLength: 'auto', pawGloves: p.pawGloves || 'auto', showWhiskers: p.showWhiskers !== false,
       accessory: p.accessory || 'none', accessoryColor: p.accessoryColor || 'auto',
+      mouthAccessory: p.mouthAccessory || 'none',
       neckAccessory: p.neckAccessory || 'none', neckColor: p.neckColor || 'auto'
     };
   }
@@ -441,6 +442,9 @@ export function createCatStudio({ api, getPrefs, setPref }) {
       const x = (u + offset) * PAINT_SIZE, y = (1 - v) * PAINT_SIZE;
       if (x < -radius * 2 || x > PAINT_SIZE + radius * 2) continue;
       ctx.save();
+      if (paintState.slot === 'body') {
+        ctx.translate(x,y);ctx.scale(studioCatApi?.bodyBrushAspect?.(u,1-v) ?? 1,1);ctx.translate(-x,-y);
+      }
       ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
       ctx.globalAlpha = alpha;
       if (soft <= 0.05) {
@@ -463,6 +467,7 @@ export function createCatStudio({ api, getPrefs, setPref }) {
       const x = (u + offset) * PAINT_SIZE, y = (1 - v) * PAINT_SIZE;
       if (x < -radius * 3 || x > PAINT_SIZE + radius * 3) continue;
       ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+      if(paintState.slot==='body')ctx.scale(studioCatApi?.bodyBrushAspect?.(u,1-v) ?? 1,1);
       if (stamp === 'beauty_mark') {
         const grad = ctx.createRadialGradient(0, 0, radius * 0.25, 0, 0, radius * 0.72);
         grad.addColorStop(0, color); grad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -489,7 +494,8 @@ export function createCatStudio({ api, getPrefs, setPref }) {
     let du = to.u - from.u;
     if (du > 0.5) du -= 1; else if (du < -0.5) du += 1;
     const dv = to.v - from.v;
-    const distance = Math.hypot(du * PAINT_SIZE, dv * PAINT_SIZE);
+    const aspect=paintState.slot==='body'?(studioCatApi?.bodyBrushAspect?.(to.u,1-to.v) ?? 1):1;
+    const distance = Math.hypot(du * PAINT_SIZE / aspect, dv * PAINT_SIZE);
     const steps = Math.min(64, Math.max(1, Math.ceil(distance / Math.max(2, paintState.size * 0.25))));
     for (let i = 0; i <= steps; i++) {
       const f = i / steps, u = ((from.u + du * f) % 1 + 1) % 1, v = Math.max(0, Math.min(1, from.v + dv * f));

@@ -8,6 +8,7 @@
 <title>毛桃桌面宠物 · 快捷卡片</title>
 <link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="menu.css">
+<link rel="stylesheet" href="receipt/dialog.css">
 <link rel="stylesheet" href="skills/menu.css">
 <link rel="stylesheet" href="auth.css">
 </head>
@@ -159,6 +160,14 @@
 
   <section class="qc-panel" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
     <nav class="scene-grid" aria-label="内置技能">
+      <button type="button" class="sc-wand" data-play="wand" title="移动鼠标摇动羽毛，靠近脸颊安抚小猫">
+        <img alt="" width="88" height="66" src="skills/art/wand.webp">
+        <strong>逗猫棒</strong><small>追羽毛 · 扑空会生气</small>
+      </button>
+      <button type="button" class="sc-cannon" data-play="cannon" title="发射果冻猫爪烟花，也可选中桌面文件，确认后移入回收站">
+        <img alt="" width="88" height="66" src="skills/art/cannon.webp">
+        <strong>果冻爪炮</strong><small>放烟花 · 回收文件</small>
+      </button>
       <button type="button" class="sc-piano" data-scene="piano" title="猫爪钢琴 · 弹奏 · 音游">
         <img alt="" width="88" height="66" src="skills/art/piano.webp">
         <strong>猫爪钢琴</strong><small>弹奏 · 音游</small>
@@ -275,51 +284,37 @@
   </footer>
 </div>
 <div class="qc-donate-backdrop" id="clockout-modal" hidden>
-  <div class="qc-clockout-dialog" role="dialog" aria-modal="true" aria-labelledby="clockout-title">
-    <button type="button" class="qc-donate-close" id="btn-close-clockout" aria-label="关闭">×</button>
-    <div class="co-theme-bar" id="co-themes">
-      <button type="button" class="co-theme active" data-ctheme="cream">暖白潮玩</button>
-      <button type="button" class="co-theme" data-ctheme="ink">热敏炭黑</button>
-      <button type="button" class="co-theme" data-ctheme="matcha">抹茶手账</button>
-    </div>
-    <!-- Mini Designer-Toy Printer Slot -->
-    <div class="co-printer-slot">
-      <span class="co-led"></span>
-      <span class="co-slot-label">MAOTAO PRINT LAB</span>
-      <span class="co-slot-mouth"></span>
-    </div>
-    <!-- Animated Extruding Thermal Receipt -->
-    <div class="co-paper-clip">
-      <div class="co-receipt theme-cream" id="co-receipt">
-        <div class="co-top-brand">
-          <div class="co-cat-sticker"><img id="co-cat-logo-img" alt="毛桃猫头"></div>
-          <div class="co-brand-txt">
-            <strong id="clockout-title">毛桃 · 陪伴小票</strong>
-            <span id="clockout-date">2026.12.14 · NO.20261214</span>
-          </div>
-          <span class="co-mood-pill" id="co-mood-pill">摸鱼冠军</span>
-        </div>
-        <div class="co-divider"></div>
-        <div class="co-grid">
-          <div class="co-row"><span>⌨️ 真实敲键</span><strong id="co-keys">0 次</strong></div>
-          <div class="co-row"><span>🖱️ 鼠标点击</span><strong id="co-clicks">0 次</strong></div>
-          <div class="co-row"><span>🍅 番茄专注</span><strong id="co-focus">0 轮</strong></div>
-          <div class="co-row"><span>🎣 摸鱼上钩</span><strong id="co-caught">0 尾</strong></div>
-          <div class="co-row"><span><i class="mt-token" aria-hidden="true"></i> 小鱼干余额</span><strong id="co-fish">0</strong></div>
-        </div>
-        <div class="co-divider"></div>
-        <div class="co-stamp" id="co-stamp" hidden>OFF DUTY · 已打卡 ✓</div>
-        <p class="co-quote" id="co-msg">“今天也很努力，收工早点钻被窝～”</p>
-        <div class="co-barcode" aria-hidden="true"></div>
-        <div class="co-foot-tag">MAOTAO LAB · 桌上有伴，久坐不孤单</div>
+  <section class="qc-clockout-dialog" role="dialog" aria-modal="true" aria-labelledby="clockout-title">
+    <header><strong id="clockout-title">今日复盘</strong>
+      <button type="button" id="co-switch" aria-controls="co-collection">成就册</button>
+      <button type="button" id="btn-close-clockout" aria-label="关闭小票">×</button>
+    </header>
+    <div id="co-front">
+      <div id="co-edition" aria-live="polite"></div>
+      <div class="co-paper">
+        <canvas width="1200" height="1760" role="img" id="co-receipt"></canvas>
+        <div id="co-hours" role="slider" tabindex="0" aria-label="查看每小时敲键和点击" aria-valuemin="0" aria-valuemax="23"></div>
+        <output id="co-hour-value" hidden></output>
+        <div id="co-wrap" hidden aria-hidden="true"><i></i><b>毛桃陪伴小票</b><small>DAILY EDITION</small></div>
       </div>
     </div>
-    <input type="text" class="co-note-input" id="co-note-input" maxlength="40" placeholder="写一句今日小结印在小票上（可选）…">
-    <div class="co-actions">
-      <button type="button" class="co-btn-primary" id="btn-do-clockout">打卡下班 +10</button>
-      <button type="button" class="co-btn-sub" id="btn-save-receipt">保存 PNG</button>
+    <div id="co-collection" hidden>
+      <strong id="co-progress"></strong>
+      <progress id="co-meter" aria-label="成就收集进度"></progress>
+      <span id="co-next"></span>
+      <p id="co-odds"></p>
+      <div id="co-album" aria-label="已收集的小票"></div>
+      <ol id="co-list"></ol>
     </div>
-  </div>
+    <div id="co-bottom">
+      <input type="text" id="co-note-input" aria-label="自写今日小结" maxlength="40" placeholder="写一句小结，替换票上的猫猫寄语">
+      <div class="co-actions">
+        <button type="button" id="btn-do-clockout">打卡下班 +10</button>
+        <button type="button" id="btn-save-receipt">保存 PNG</button>
+      </div>
+    </div>
+    <output id="co-status" aria-live="polite"></output>
+  </section>
 </div>
 <details hidden id="mt-device-tools">
     <summary>本机皮肤与版本</summary>

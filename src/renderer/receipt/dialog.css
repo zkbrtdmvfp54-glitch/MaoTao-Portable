@@ -1,0 +1,70 @@
+#clockout-modal{padding:5px;z-index:85;backdrop-filter:blur(9px)}
+.qc-clockout-dialog{display:flex;flex-direction:column;position:relative;width:min(340px,100%);min-width:0;max-height:calc(100dvh - 10px);border-radius:19px;background:#f4f0ea;color:#28242b;box-shadow:0 12px 34px #2218354d,inset 0 1px 1px white;padding:8px;font:12px "PingFang SC","Microsoft YaHei UI",sans-serif;overflow:hidden}
+.qc-clockout-dialog [hidden]{display:none!important}
+.qc-clockout-dialog button{border:0;color:inherit;font:inherit;cursor:pointer;background:transparent}
+.qc-clockout-dialog button:disabled{cursor:default}
+.qc-clockout-dialog :focus-visible{outline:2px solid #596ece;outline-offset:-2px}
+.qc-clockout-dialog header{display:flex;align-items:center;gap:6px;padding:0 1px 6px 5px}
+.qc-clockout-dialog header strong{margin-right:auto;font-size:14px}
+#co-switch,#btn-close-clockout{background:#fffdfa;border:1px solid #e3dcd4;border-radius:18px;line-height:26px;height:28px}
+#co-switch{padding:0 10px;font-weight:650;color:#5c4950;font-variant-numeric:tabular-nums}
+#btn-close-clockout{width:28px;font-size:19px;padding:0}
+#co-front{overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin}
+#co-edition{display:flex;align-items:center;margin:1px 5px 7px;padding:5px 6px;font-weight:600;font-size:11px;justify-content:space-between;color:#71666d}
+#co-edition strong{font-size:12px;color:#4d3841}
+#co-edition:before{content:'✦';color:#b55743;font-size:15px;margin:0 4px 0 0}
+#co-edition span{margin-left:auto}
+#co-album{display:flex;gap:6px;padding:4px 0 12px}
+#co-album span{display:grid;place-items:center;flex:1;aspect-ratio:.8;border:1px dashed #d8cdbe;border-radius:6px;color:#ad9e91;font:800 12px Bahnschrift,"Segoe UI",sans-serif}
+#co-album [data-card]{color:#413039;border:1px solid #482e391f;box-shadow:0 2px 3px #4b253016,inset 0 1px 3px #fffa}
+#co-album [data-card=ink]{background:#23232e;color:white}
+#co-album [data-card=cream]{background:#fffaf0}
+#co-album [data-card=matcha]{background:#b7dbb8}
+#co-album [data-card=steel]{background:linear-gradient(120deg,#8993a6,#fff,#8094ad,#fff)}
+#co-album [data-card=prism]{background:linear-gradient(125deg,#9d8bff,#adfff3,#ffffae,#ffa0db,#a293ff)}
+#co-album [data-card=vinyl]{background:linear-gradient(155deg,#fff2ae,#ffb273,#fb7691 70%,#bc3259 72%)}
+#co-album [data-card=aurora]{background:linear-gradient(125deg,#25295b,#684099,#2d8f92,#282a52);color:white}
+.co-paper{position:relative;perspective:950px;isolation:isolate;margin:1px auto 7px;width:min(100%,299px);filter:drop-shadow(0 3px 2px #25152219)}
+#co-receipt{display:block;width:100%;height:auto;aspect-ratio:600/880}
+#co-hours{position:absolute;left:6%;right:6%;top:60.5%;height:14%;cursor:crosshair;border-radius:3px}
+#co-hour-value,#co-status{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;background:#292333ef;color:white;padding:5px 9px;border-radius:9px;font-size:11px;pointer-events:none}
+#co-hour-value{bottom:39.5%;font-variant-numeric:tabular-nums}
+#co-wrap{display:grid;position:absolute;inset:0;align-content:center;justify-items:center;border-radius:16px;background:radial-gradient(circle at 18% 23%,#efb29940,transparent 40%),radial-gradient(circle at 91% 80%,#3c98cb9e,transparent 50%),repeating-linear-gradient(45deg,#fff1 0 2px,transparent 2px 8px),#373050;color:#fff8de;box-shadow:inset 0 0 0 4px #d8c6a4,inset 0 0 0 8px #483760,inset 0 0 0 9px #faeed5;z-index:4;pointer-events:none}
+#co-wrap i:after{content:'✦';font:normal 74px Georgia}
+#co-wrap b{font-size:20px;letter-spacing:2px}
+#co-wrap small{font:700 10px Consolas,monospace;letter-spacing:5px;margin-top:6px}
+@media(prefers-reduced-motion:no-preference){
+  .co-paper:not([data-rank=N],[data-rank=sealed]) #co-receipt{transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out}
+  .co-paper:not([data-rank=N],[data-rank=sealed]):after{
+    content:'';position:absolute;pointer-events:none;inset:1% 1.5%;border-radius:12px;
+    background:linear-gradient(116deg,transparent 37%,#8fe3fd25 44%,#fffdeb 49%,#fff2 51%,#ffc9ec88 53%,transparent 60%);
+    background-size:440% 100%;background-position:var(--glare,15%) center;opacity:.1;
+    mix-blend-mode:screen;transition:background-position .26s,opacity .25s
+  }
+  .co-paper[data-rank=R]:hover:after{opacity:.18}
+  .co-paper:is([data-rank=SR],[data-rank=SSR],[data-rank=UR]):hover:after{opacity:.26}
+  .co-paper.reveal:after{animation:co-glint 1.1s ease-out both}
+  @keyframes co-glint{0%{background-position:100% center;opacity:0}38%{opacity:.64}100%{background-position:0% center;opacity:0}}
+}
+#co-status{bottom:86px;text-align:center}
+#co-status:empty{display:none}
+#co-bottom{padding-top:3px}
+#co-note-input{font:inherit;width:100%;color:inherit;background:#fffdfa;border:1px solid #e0dad2;border-radius:10px;height:32px;padding:0 10px;user-select:text}
+.co-actions{display:flex;gap:6px;margin-top:6px}
+.co-actions button{height:36px;background:white;border-radius:12px;padding:0 15px;font-weight:650;white-space:nowrap}
+#btn-do-clockout{display:flex;align-items:center;justify-content:center;gap:4px;flex:1;background:#27222d;color:white}
+#btn-do-clockout:disabled{background:#276956}
+#btn-save-receipt:disabled{opacity:.58}
+#co-collection{min-height:0;display:flex;flex-direction:column;padding:10px 3px 0}
+#co-progress{font-size:18px}
+#co-meter{width:100%;height:9px;margin:7px 0;accent-color:#ce5b43}
+#co-next{font-weight:700;color:#a04028}
+#co-collection p{margin:7px 0 10px;color:#6a6064;font-size:11px;line-height:1.65}
+#co-list{list-style:none;margin:0;padding:0;overflow-y:auto;scrollbar-width:thin}
+#co-list li{display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 10px;border-bottom:1px dashed #d9cfc4;color:#706872}
+#co-list li.found{background:#fffdf9;color:#302830}
+#co-list li.found span{color:#a34730}
+#co-list li small{grid-column:span 2;margin-top:3px;font-size:11px}
+#co-list li span{font-size:10px}
+@media(max-height:445px){#co-bottom{display:grid;gap:3px}.co-actions{margin:0}#co-note-input{height:26px}.co-actions button{height:30px}}
+@media(hover:hover){.qc-clockout-dialog button:hover:enabled{filter:brightness(.93)}}

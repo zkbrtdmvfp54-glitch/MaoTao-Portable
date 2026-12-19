@@ -10,6 +10,9 @@
 
   window.maotao = Object.freeze({
     notifyReady: () => { invoke('pet_ready').catch(() => {}); },
+    cannon: (op,token,id=0) => invoke('pet_cannon',{op,token,id}),
+    onCannonDrop: callback => on('pet:cannon-drop',callback),
+    hunt: (op,token,x=0,y=0) => invoke('pet_hunt',{op,token,x,y}),
     snowScreen: enabled => invoke('pet_snow_screen', { enabled }),
     snowWindows: () => invoke('pet_snow_windows'),
     snowBall: ball => invoke('pet_snow_ball', { ball }),
@@ -53,6 +56,7 @@
     setUpdateNotice: state => invoke('menu_set_update_notice', { state }),
     openExternalUrl: url => invoke('open_external_url', { url: String(url || '') }),
     setAutostart: enabled => invoke('menu_set_autostart', { enabled: Boolean(enabled) }),
+    checkIn: (date,level=1) => invoke('menu_check_in', {date,level}),
     onMenuState: callback => on('menu:state', callback),
     menuCommand: cmd => {
       if (cmd && typeof cmd.type === 'string') {

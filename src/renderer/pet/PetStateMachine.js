@@ -328,7 +328,12 @@ export class PetStateMachine {
     this.model?.playYawn?.();
     this.status(`${this.petName()}打了个大哈欠`);
   }
-  cursor(x, y, followMouse) {
+  cursor(x, y, followMouse, nativePoint) {
+    if (this.playtime?.tool) {
+      this.playtime.aim(nativePoint || {x,y});
+      this.lastActivity=this.lastVisual=performance.now();
+      return;
+    }
     if (this.edgePeek || this.playtime?.active) return;
     const now = performance.now();
     if (this.dragging) return;
@@ -601,7 +606,7 @@ export class PetStateMachine {
     this.effects.update(dt, now);
   }
   frameInterval(now) {
-    const active = this.dragging || this.poke || this.petEnergy || this.typeEnergy
+    const active = this.dragging || this.playtime?.tool || this.poke || this.petEnergy || this.typeEnergy
       || this.edgePeekTransition
       || this.focusMode || this.model?.isHandoverActive?.()
       || this.leftPaw.timer || this.rightPaw.timer || this.lean > 0.08 || now < this.wakeUntil

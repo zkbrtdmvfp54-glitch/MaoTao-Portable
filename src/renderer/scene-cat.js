@@ -8,6 +8,7 @@ function appearance(p) {
     eyeColor:p.eyeColor || 'auto', eyeHighlight:p.eyeHighlight || 'sparkle',
     eyeStyle:p.eyeStyle || 'auto', showWhiskers:p.showWhiskers !== false, pawGloves:p.pawGloves || 'auto',
     accessory:p.accessory || 'none', accessoryColor:p.accessoryColor || 'auto',
+    mouthAccessory:p.mouthAccessory || 'none',
     neckAccessory:p.neckAccessory || 'none', neckColor:p.neckColor || 'auto',
     powerSaveMode:Boolean(p.powerSave), previewHead:Boolean(p.previewHead)
   };

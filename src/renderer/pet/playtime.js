@@ -1,9 +1,14 @@
 import {activities,PlaySession,idleReady,isChase} from './PlaySession.js';
+import {WandSession,wandMotion} from './Wand.js';
+import {wandView} from './Feather.js';
+import {CannonSession} from './Cannon.js';
+import {cannonMotion} from './CannonModel.js';
+import {cannonView} from './CannonView.js';
 import {playMotion} from './PlayMotion.js';
 
 // Owned only by the live pet. The wardrobe, fishery, kitchen and preview
 // renderers never start idle scenes or listen for desktop pointer input.
-export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,applyOutfit) {
+export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,applyOutfit,screen) {
   const model=state.model,api=model?.api;
   if(!api?.setPlayPose)return null;
   const stage=model.host;
@@ -11,7 +16,21 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   const bubble=document.getElementById('knit-bubble');
   const hint=prompt.querySelector('span'),fill=prompt.querySelector('i');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let session=null,pose=null,pointer=null,enabled=true;
+  let session=null,pose=null,pointer=null,enabled=true,wandUI=null,cannonUI=null;
+  function aim(point,tap=false){
+    if(cannonUI&&pointer!==null)session.move(point);
+    if(wandUI){
+      const local=session.path.local(point);
+      const top=session.hudY??261;
+      if(local.y>=top-2 && local.y<=top+56 && Math.abs(local.x-(session.hudX??session.chest.x))<98 && !session.path.goal){
+        // Reaching for the close button must never trigger a new pounce.
+        session.engaged=session.eager=false;
+        session.charge=0;
+        return;
+      }
+      session.move(point,tap);
+    }
+  }
   let nextChase=Math.random()<.5?'mouse':'butterfly';
   let chasesBeforeKnit=Math.floor(Math.random()*2);
   let knitRevision=0,bubbleTimer=0;
@@ -51,6 +70,8 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   }
 
   function updatePrompt(){
+    if(cannonUI){cannonUI.update();return}
+    if(wandUI){if(!session.path.returning)wandUI.update(session);return}
     if(!session.care)return;
     if(hint.textContent!==session.hint)hint.textContent=session.hint;
     const value=Math.round(session.progress*100);
@@ -62,7 +83,10 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   }
   function start(type,automatic=false){
     if(type==='chase')type=nextChase;
-    if(!activities.includes(type))return false;
+    const wand=type==='wand',cannon=type==='cannon';
+    if(cannon&&cannonUI){stop();return true}
+    if(wand && wandUI){returnHome();return true}
+    if(!wand && !cannon && !activities.includes(type))return false;
     const garment=type==='knit'?wardrobe.plan(allowHat()):null;
     if(type==='knit'&&!garment)return false;
     if(state.dragging||state.edgePeek)return true;
@@ -71,7 +95,8 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
     if(!automatic)state.wake();
     state.clearPaws();
     model.clearInput();
-    session=new PlaySession(type,automatic);
+    session=cannon?new CannonSession(window.maotao,reduce.matches,state.sound):
+      wand?new WandSession(reduce.matches,window.maotao):new PlaySession(type,automatic);
     if(isChase(type)){
       nextChase=type==='mouse'?'butterfly':'mouse';
       if(automatic)chasesBeforeKnit=Math.max(0,chasesBeforeKnit-1);
@@ -80,21 +105,44 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
       knitRevision=wardrobe.revision;
       chasesBeforeKnit=1+Math.floor(Math.random()*2);
     }
-    pose=playMotion(api.getWokContext(),session,reduce.matches);
+    const rig=api.getWokContext();
+    if(cannon){
+      pose=cannonMotion(rig,session);
+      cannonUI=cannonView(stage,screen,session,stop);
+    }else if(wand){
+      pose=wandMotion(rig,session);
+      wandUI=wandView(stage,screen,state,returnHome);
+      session.path.connect();
+    }else pose=playMotion(rig,session,reduce.matches);
     api.setPlayPose(pose);
     stage.dataset.play=type;
-    prompt.hidden=!session.care;
+    prompt.hidden=wand||cannon||!session.care;
     lastProgress=-1;lastMask=performance.now();rewarded=false;
     updatePrompt();
     layoutChanged();
     return true;
   }
+  function returnHome(){
+    if(!wandUI)return stop();
+    if(session.path.returning)return;
+    wandUI.destroy();
+    session.returnHome();
+    refreshMask();
+  }
   function stop(){
     if(!session)return;
-    if(pointer!==null&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
-    pointer=null;
+    const held=pointer;pointer=null;
+    if(held!==null&&canvas.hasPointerCapture(held))canvas.releasePointerCapture(held);
+    if(cannonUI){
+      cannonUI.destroy();cannonUI=null;
+      state.lastActivity=performance.now();
+    }
     canvas.style.cursor='';
     prompt.hidden=true;
+    if(wandUI){
+      if(!session.path.returning)wandUI.destroy();wandUI=null;
+      state.lastActivity=performance.now();
+    }
     delete stage.dataset.play;
     api.setPlayPose(null);
     pose.dispose();pose=null;session=null;
@@ -117,6 +165,7 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
          (!rewarded&&!wardrobe.available(session.garment,allowHat())))){
       stop();return;
     }
+    if(wandUI && !session.path.returning && session.age-session.lastMove>=45)returnHome();
     updatePrompt();
     if(session.type==='knit'&&session.finished&&!rewarded){
       rewarded=true;
@@ -135,8 +184,14 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   }
   function down(event,point){
     if(!session)return false;
+    if(wandUI){
+      aim(point,true);
+      state.wake();
+      return true;
+    }
     if(!session.care){stop();return false;}
-    if(session.start(point)){
+    if(pointer!==null)return true;
+    if(cannonUI?session.begin(point):session.start(point)){
       canvas.setPointerCapture(event.pointerId);
       pointer=event.pointerId;
       canvas.style.cursor='grabbing';
@@ -146,6 +201,7 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   }
   function move(event,point){
     if(!session?.care)return false;
+    if(wandUI){aim(point);return true;}
     if(event.pointerId===pointer)session.move(point);
     else canvas.style.cursor='grab';
     return true;
@@ -170,12 +226,15 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   }
   prompt.querySelector('button').onclick=stop;
   return {
-    start,stop,tick,down,move,up,input,destroy,
+    start,stop,returnHome,tick,down,move,up,input,destroy,aim,
+    get wand(){return Boolean(wandUI);},
+    get tool(){return Boolean(wandUI||cannonUI);},
     get active(){return Boolean(session);},
     get drinking(){return session?.type==='drink';},
     get care(){return Boolean(session?.care);},
     get bounds(){
       if(!session)return null;
+      if(wandUI||cannonUI)return {left:4,top:3,right:416,bottom:337};
       if(session.type==='knit'||session.type==='drink')return {left:106,top:48,right:311,bottom:295};
       return {left:session.care?104:76,top:58,right:session.care?316:344,bottom:session.care?299:272};
     }

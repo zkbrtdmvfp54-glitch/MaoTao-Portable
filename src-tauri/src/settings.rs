@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use chrono::Local;
+use crate::activity::Activity;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fs;
@@ -167,7 +168,8 @@ impl Default for KeyboardCustomConfig {
 }
 
 fn mug_style(value: &str) -> bool {
-    matches!(value, "auto" | "paw" | "matcha" | "ocean" | "berry" | "cocoa" | "night")
+    matches!(value, "auto" | "paw" | "matcha" | "ocean" | "berry" | "cocoa" | "night"
+        | "moonbun" | "puddingcat" | "berrycream" | "gelato" | "cloudcocoa" | "fairyhouse" | "musicbox" | "sail" | "ghostlamp")
 }
 
 fn mug_color(value: &str) -> bool {
@@ -209,6 +211,8 @@ pub struct Preferences {
     pub accessory: String,
     pub accessory_color: String,
     pub neck_accessory: String,
+    pub mouth_accessory: String,
+    pub ambient_effect: String,
     pub neck_color: String,
     pub mouse_style: String,
     pub companion_enabled: bool,
@@ -290,6 +294,8 @@ impl Default for Preferences {
             accessory: "crown".into(),
             accessory_color: "auto".into(),
             neck_accessory: "none".into(),
+            mouth_accessory: "none".into(),
+            ambient_effect: "none".into(),
             neck_color: "auto".into(),
             mouse_style: "classic".into(),
             companion_enabled: false,
@@ -396,6 +402,10 @@ const STARTER_UNLOCKED: &[&str] = &[
     "head:xmas",
     "head:antler",
     "head:birthday",
+    "mouth:none",
+    "mouth:lolly",
+    "aura:none",
+    "neck:bag-bear",
     "neck:none",
     "neck:bell",
     "neck:xmascape",
@@ -417,6 +427,22 @@ pub fn wardrobe_price(item_key: &str) -> Option<u64> {
             .expect("invalid bundled wardrobe prices")
     });
     prices.get(item_key).copied()
+}
+
+fn valid_item(slot: &str, id: &str) -> bool {
+    id.len() <= 40 && wardrobe_price(&format!("{slot}:{id}")).is_some()
+}
+
+// The first release charged for the dried fish and rose in the head slot.
+fn migrate_mouth_inventory(items: &mut Vec<String>) {
+    for id in ["fish", "rose"] {
+        let old = format!("head:{id}");
+        let new = format!("mouth:{id}");
+        if items.iter().any(|k| k == &old) {
+            items.retain(|k| k != &old);
+            if !items.contains(&new) { items.push(new); }
+        }
+    }
 }
 
 impl Default for WardrobeState {
@@ -466,6 +492,8 @@ pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTria
                     out.neck_accessory = id.into();
                     out.neck_color = col.into();
                 }
+                "mouth" => out.mouth_accessory = id.into(),
+                "aura" => out.ambient_effect = id.into(),
                 "desk" => {
                     out.keyboard_style = id.into();
                 }
@@ -481,6 +509,7 @@ pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTria
 pub struct MenuStateSnapshot {
     pub prefs: Preferences,
     pub stats: Stats,
+    pub activity: Activity,
     pub wardrobe: WardrobeState,
     pub wardrobe_trial: Option<WardrobeTrial>,
     pub pomodoro: PomodoroState,
@@ -537,6 +566,8 @@ struct PersistedFile {
     #[serde(default)]
     prefs: Preferences,
     stats: Option<Stats>,
+    #[serde(default, deserialize_with = "deserialize_activity")]
+    activity: Activity,
     wardrobe: Option<WardrobeState>,
     #[serde(default)]
     presets: Vec<Value>,
@@ -556,6 +587,11 @@ pub struct BackupArchive {
     pub presets: Vec<Value>,
 }
 
+// A malformed optional receipt cannot invalidate the rest of preferences.json.
+fn deserialize_activity<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Activity, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(d)?).unwrap_or_default())
+}
+
 pub fn local_date() -> String {
     Local::now().format("%Y-%m-%d").to_string()
 }
@@ -567,6 +603,7 @@ pub struct SettingsStore {
     fishing_receipt: Option<(String, i64)>,
     pub prefs: Preferences,
     pub stats: Stats,
+    pub activity: Activity,
     pub wardrobe: WardrobeState,
     pub presets: Vec<Value>,
     pub update_notice: UpdateNoticeState,
@@ -592,6 +629,7 @@ impl SettingsStore {
         let file = dir.join("preferences.json");
         let mut prefs = Preferences::default();
         let mut stats = Stats::today();
+        let mut activity = Activity::default();
         let mut wardrobe = WardrobeState::default();
         let mut presets = Vec::new();
         let mut update_notice = UpdateNoticeState::default();
@@ -603,6 +641,7 @@ impl SettingsStore {
         if let Ok(raw) = fs::read_to_string(&file) {
             if let Ok(parsed) = serde_json::from_str::<PersistedFile>(&raw) {
                 prefs = sanitize_prefs(parsed.prefs);
+                activity = parsed.activity;
                 if let Some(s) = parsed.stats {
                     if s.date == local_date() {
                         stats = s;
@@ -628,6 +667,7 @@ impl SettingsStore {
         wardrobe.last_daily_bonus = today;
         wardrobe.key_progress %= 120;
         wardrobe.pet_progress %= 5;
+        migrate_mouth_inventory(&mut wardrobe.unlocked);
         let mut clean_unlocked: Vec<String> = Vec::new();
         for k in STARTER_UNLOCKED {
             if !clean_unlocked.iter().any(|existing| existing == k) {
@@ -647,6 +687,8 @@ impl SettingsStore {
         for equipped in [
             format!("head:{}", prefs.accessory),
             format!("neck:{}", prefs.neck_accessory),
+            format!("mouth:{}", prefs.mouth_accessory),
+            format!("aura:{}", prefs.ambient_effect),
             format!("desk:{}", prefs.keyboard_style),
         ] {
             if wardrobe_price(&equipped).is_some() && !clean_unlocked.iter().any(|e| e == &equipped) {
@@ -665,6 +707,7 @@ impl SettingsStore {
             tank_layout,
             prefs,
             stats,
+            activity,
             wardrobe,
             presets,
             update_notice,
@@ -678,7 +721,11 @@ impl SettingsStore {
     }
 
     pub fn rollover(&mut self) {
-        let today = local_date();
+        self.rollover_at(local_date());
+    }
+
+    fn rollover_at(&mut self, today: String) {
+        self.activity.rollover(&today);
         if self.stats.date != today {
             self.stats = Stats {
                 date: today,
@@ -688,8 +735,29 @@ impl SettingsStore {
         }
     }
 
-    pub fn count(&mut self, kind: &str) {
+    pub fn check_in(&mut self, date: &str, level: u8) -> Result<bool, String> {
         self.rollover();
+        if self.activity.date != date {
+            return Err("日期已更新，请重新打开小票".into());
+        }
+        let old = self.activity.clone();
+        let balance = self.wardrobe.fish;
+        if !self.activity.check_in(level) {
+            return Ok(false);
+        }
+        self.wardrobe.fish = balance.saturating_add(10);
+        if self.try_flush().is_err() {
+            self.activity = old;
+            self.wardrobe.fish = balance;
+            return Err("保存失败，请重试".into());
+        }
+        Ok(true)
+    }
+
+    pub fn count(&mut self, kind: &str) {
+        let now = Local::now();
+        self.rollover_at(now.format("%Y-%m-%d").to_string());
+        self.activity.count(kind, now);
         match kind {
             "keys" => {
                 self.stats.keys = self.stats.keys.saturating_add(1);
@@ -778,6 +846,8 @@ impl SettingsStore {
                 }
                 "head" => self.prefs.accessory = id.into(),
                 "neck" => self.prefs.neck_accessory = id.into(),
+                "mouth" => self.prefs.mouth_accessory = id.into(),
+                "aura" => self.prefs.ambient_effect = id.into(),
                 "desk" => {
                     self.prefs.keyboard_style = id.into();
                     self.prefs.keyboard_neon = false;
@@ -850,6 +920,7 @@ impl SettingsStore {
         self.push_undo_snapshot(before);
         self.stats = parsed.stats;
         self.wardrobe = parsed.inventory;
+        migrate_mouth_inventory(&mut self.wardrobe.unlocked);
         if self.prefs.keyboard_neon && !self.wardrobe.unlocked.iter().any(|k| k == CHROMATIC_KEYBOARD) {
             self.wardrobe.unlocked.push(CHROMATIC_KEYBOARD.into());
         }
@@ -1095,59 +1166,8 @@ impl SettingsStore {
                 })
                 .map(|v| self.prefs.eye_color = v.into())
                 .is_some(),
-            "accessory" => value
-                .as_str()
-                .filter(|v| {
-                    matches!(
-                        *v,
-                        "none"
-                            | "crown"
-                            | "headphones"
-                            | "retro"
-                            | "fish"
-                            | "wizard"
-                            | "star"
-                            | "flower"
-                            | "glasses"
-                            | "shades"
-                            | "beret"
-                            | "sprout"
-                            | "xmas"
-                            | "birthday"
-                            | "halo"
-                            | "dizzy"
-                            | "shark"
-                            | "bunny"
-                            | "bear"
-                            | "egg"
-                            | "panda"
-                            | "chick"
-                            | "frog"
-                            | "puppy"
-                            | "saltedfish"
-                            | "crystalcrown"
-                            | "hollybow"
-                            | "heartarrow"
-                            | "rose"
-                            | "xmas_star"
-                            | "toastring"
-                            | "chickenring"
-                            | "applegreen"
-                            | "applered"
-                            | "chestnutring"
-                            | "toasthood"
-                            | "dragonyellow"
-                            | "dragonpink"
-                            | "pighood"
-                            | "orangehood"
-                            | "persimmonhood"
-                            | "trashbaghood"
-                            | "carrothood"
-                            | "antler"
-                    )
-                })
-                .map(|v| self.prefs.accessory = v.into())
-                .is_some(),
+            "accessory" => value.as_str().filter(|v| valid_item("head", v))
+                .map(|v| self.prefs.accessory = v.into()).is_some(),
             "accessoryColor" => value
                 .as_str()
                 .filter(|v| {
@@ -1158,35 +1178,12 @@ impl SettingsStore {
                 })
                 .map(|v| self.prefs.accessory_color = v.into())
                 .is_some(),
-            "neckAccessory" => value
-                .as_str()
-                .filter(|v| {
-                    matches!(
-                        *v,
-                        "none"
-                            | "bell"
-                            | "bowtie"
-                            | "bib"
-                            | "lace"
-                            | "pearl"
-                            | "scarf"
-                            | "xmasscarf"
-                            | "tie"
-                            | "omamori"
-                            | "workbadge"
-                            | "camera"
-                            | "magiccape"
-                            | "xmascape"
-                            | "butterflywings"
-                            | "snowwings"
-                            | "angelwings"
-                            | "cone"
-                            | "donut"
-                            | "xmas_tree"
-                    )
-                })
-                .map(|v| self.prefs.neck_accessory = v.into())
-                .is_some(),
+            "neckAccessory" => value.as_str().filter(|v| valid_item("neck", v))
+                .map(|v| self.prefs.neck_accessory = v.into()).is_some(),
+            "mouthAccessory" => value.as_str().filter(|v| valid_item("mouth", v))
+                .map(|v| self.prefs.mouth_accessory = v.into()).is_some(),
+            "ambientEffect" => value.as_str().filter(|v| valid_item("aura", v))
+                .map(|v| self.prefs.ambient_effect = v.into()).is_some(),
             "neckColor" => value
                 .as_str()
                 .filter(|v| {
@@ -1289,6 +1286,7 @@ impl SettingsStore {
             fishing_receipt: self.fishing_receipt.clone(),
             prefs: self.prefs.clone(),
             stats: Some(self.stats.clone()),
+            activity: self.activity.clone(),
             wardrobe: Some(self.wardrobe.clone()),
             presets: self.presets.clone(),
             update_notice: self.update_notice.clone(),
@@ -1395,26 +1393,14 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.sleep_minutes, 2 | 5 | 10) {
         p.sleep_minutes = d.sleep_minutes;
     }
-    if !matches!(
-        p.accessory.as_str(),
-        "none" | "crown" | "headphones" | "retro" | "fish" | "wizard" | "star" | "flower"
-            | "glasses" | "shades" | "beret" | "sprout" | "xmas" | "antler" | "birthday" | "halo" | "dizzy"
-            | "shark" | "bunny" | "bear" | "egg" | "panda" | "chick" | "frog" | "puppy"
-            | "saltedfish" | "crystalcrown" | "hollybow" | "heartarrow" | "rose" | "xmas_star"
-            | "toastring" | "chickenring" | "applegreen" | "applered" | "chestnutring"
-            | "toasthood" | "dragonyellow" | "dragonpink" | "pighood" | "orangehood"
-            | "persimmonhood" | "trashbaghood" | "carrothood"
-    ) {
-        p.accessory = d.accessory;
+    if matches!(p.accessory.as_str(), "fish" | "rose") {
+        if p.mouth_accessory == "none" { p.mouth_accessory = p.accessory.clone(); }
+        p.accessory = "none".into();
     }
-    if !matches!(
-        p.neck_accessory.as_str(),
-        "none" | "bell" | "bowtie" | "bib" | "lace" | "pearl" | "scarf" | "xmasscarf" | "tie"
-            | "omamori" | "workbadge" | "camera" | "magiccape" | "xmascape"
-            | "butterflywings" | "snowwings" | "angelwings" | "cone" | "donut" | "xmas_tree"
-    ) {
-        p.neck_accessory = d.neck_accessory;
-    }
+    if !valid_item("head", &p.accessory) { p.accessory = d.accessory; }
+    if !valid_item("neck", &p.neck_accessory) { p.neck_accessory = d.neck_accessory; }
+    if !valid_item("mouth", &p.mouth_accessory) { p.mouth_accessory = d.mouth_accessory; }
+    if !valid_item("aura", &p.ambient_effect) { p.ambient_effect = d.ambient_effect; }
     if !matches!(p.eye_style.as_str(), "auto" | "cat" | "ring" | "round" | "slit" | "sleepy" | "star") {
         p.eye_style = d.eye_style;
     }
@@ -1615,8 +1601,50 @@ mod desktop_style_tests {
     }
 
     #[test]
+    fn wardrobe_preserves_owned_mouth_items_and_shoulder_bags() {
+        let mut old = Preferences::default();
+        old.accessory = "rose".into();
+        old.neck_accessory = "bag-teddy".into();
+        old.ambient_effect = "letters".into();
+        let saved = sanitize_prefs(old);
+        assert_eq!(saved.accessory, "none");
+        assert_eq!(saved.mouth_accessory, "rose");
+        assert_eq!(saved.neck_accessory, "bag-teddy");
+        assert_eq!(saved.ambient_effect, "letters");
+        let mut owned = vec!["head:fish".into(), "mouth:fish".into(), "head:rose".into()];
+        migrate_mouth_inventory(&mut owned);
+        migrate_mouth_inventory(&mut owned);
+        assert_eq!(owned, vec!["mouth:fish", "mouth:rose"]);
+    }
+
+    #[test]
+    fn daily_receipt_is_persisted_once_and_failed_saves_are_reversible() {
+        let dir = std::env::temp_dir().join(format!("maotao-receipt-{}-{}", std::process::id(), fastrand::u64(..)));
+        let mut store = SettingsStore::load(&dir);
+        let balance = store.wardrobe.fish;
+        let file = store.file.clone();
+        let date = local_date();
+        store.try_flush().unwrap();
+        store.file = file.join("bad.json");
+        assert!(store.check_in(&date, 5).is_err());
+        assert_eq!(store.wardrobe.fish, balance);
+        assert!(serde_json::to_value(&store.activity).unwrap()["draw"].is_null());
+        store.file = file;
+        assert!(store.check_in(&date, 3).unwrap());
+        let mut restored = SettingsStore::load(&dir);
+        assert!(!restored.check_in(&date, 5).unwrap());
+        assert_eq!(restored.wardrobe.fish, balance + 10);
+        let saved = serde_json::to_value(&restored.activity).unwrap();
+        assert_eq!(saved["days"], 1);
+        assert_eq!(saved["draw"]["level"], 3);
+        assert_eq!(saved["draw"], serde_json::to_value(&store.activity).unwrap()["draw"]);
+    }
+
+    #[test]
     fn mug_styles_and_colors_are_limited_to_supported_values() {
-        for style in ["auto","paw","matcha","ocean","berry","cocoa","night"] { assert!(mug_style(style)); }
+        for style in ["auto","paw","matcha","ocean","berry","cocoa","night",
+            "moonbun","puddingcat","berrycream","gelato","cloudcocoa","fairyhouse",
+            "musicbox","sail","ghostlamp"] { assert!(mug_style(style)); }
         for color in ["auto","#261f12","#fFaa99"] { assert!(mug_color(color)); }
         for color in ["garbage","123456","#ffee33aa","#中文","#BB-444"] { assert!(!mug_color(color)); }
         assert!(!mug_style("unknown"));

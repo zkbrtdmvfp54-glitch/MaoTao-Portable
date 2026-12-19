@@ -163,7 +163,8 @@ export function petSnow(api, renderer, scene) {
     return rect;
   }
   function tick(now) {
-    if (!local) return screenSnow.tick(now);
+    screenSnow.tick(now);
+    if (!local) return;
     const {field,width,height,ctx,canvas,last,painter}=local;
     if (now-last < 1000/(field.reduced?15:30)-1) return;
     const dt=last ? Math.min(.11,(now-last)/1000) : 1/30;
@@ -179,7 +180,7 @@ export function petSnow(api, renderer, scene) {
       [b.x,b.y,b.r].map(n=>Math.round(n/2)).join('/'):'';
     if(key!==ballKey){ballKey=key;setMask(renderer.mask);}
   }
-  return {configure,tick,setMask};
+  return {configure,tick,setMask,wand:screenSnow.wand,cannon:screenSnow.cannon};
 }
 
 export function desktopSnow(api, renderer) {
@@ -187,16 +188,83 @@ export function desktopSnow(api, renderer) {
   let enabled = false, busy = false, surveying = false, positioning = false;
   let lastSync = -Infinity, lastFrame = -Infinity, lastSurvey = -Infinity, movedAt = -Infinity;
   let left, top, frames = [], frameId = 0, sentId = -1, sentAt = -Infinity, pendingBall, lastTarget = 0;
+  // Snow and the feather can independently borrow the same display-wide,
+  // click-through window. Opening a toy must never turn snowfall on.
+  let playing=false,wandChannel=null,overlayReady=false,lastPing=-Infinity;
+  const wanted=()=>enabled||playing;
+  function wand(toy){
+    if(!toy){
+      if(!playing)return false;
+      playing=false;
+      wandChannel.postMessage({kind:'wandEnd'});
+      wandChannel.close();wandChannel=null;
+      if(!enabled){display=null;sync()}
+      return false;
+    }
+    if(!api.snowScreen||typeof BroadcastChannel!=='function')return false;
+    if(!playing){
+      playing=true;
+      overlayReady=false;
+      lastPing=-Infinity;
+      wandChannel=new BroadcastChannel('maotao.desktop.wand');
+      wandChannel.onmessage=({data})=>{if(data?.kind==='wandReady')overlayReady=true};
+      sync();
+    }
+    if(!display?.bounds)return false;
+    if(!overlayReady){
+      const now=performance.now();
+      if(now-lastPing>120){wandChannel.postMessage({kind:'wandPing'});lastPing=now}
+      return false;
+    }
+    if(toy.warm)return true;
+    if(Number.isFinite(toy.screenX)&&Number.isFinite(toy.screenY)&&display.origin){
+      const {origin,scale}=display;
+      wandChannel.postMessage({kind:'wand',...toy,x:(toy.screenX-origin[0])/scale,
+        y:(toy.screenY-origin[1])/scale,scale:toy.unit/scale});
+      return true;
+    }
+    const [x,y,w,h]=display.bounds;
+    const rect=renderer.canvas.getBoundingClientRect();
+    const sx=w/Math.max(1,window.innerWidth),sy=h/Math.max(1,window.innerHeight);
+    wandChannel.postMessage({kind:'wand',...toy,
+      x:x+sx*(rect.left+toy.x*rect.width/420), y:y+sy*(rect.top+toy.y*rect.height/340),
+      scale:sx*rect.width/420});
+    return true;
+  }
+  // The cannon uses the feather's transparent, click-through surface.
+  // Translate the cropped pet canvas, never assume its origin is (0,0).
+  function cannon(frame){
+    if(!frame)return wand(null);
+    if(!playing||!overlayReady||!display?.bounds){
+      wand({warm:true});
+      return null;
+    }
+    const [left,top,w,h]=display.bounds;
+    const [width,height]=display.area||[window.screen.width,window.screen.height];
+    const rect=renderer.canvas.getBoundingClientRect();
+    const sx=w/Math.max(1,innerWidth),sy=h/Math.max(1,innerHeight);
+    const x=left+sx*rect.left,y=top+sy*rect.top;
+    const scale=sx*rect.width/420;
+    if(!(scale>0)||!width||!height)return null;
+    if(!frame.quiet)wandChannel.postMessage({kind:'cannon',x,y,scale,frame});
+    const anchor=display.origin,unit=display.scale||1;
+    return {desktop:true,left:-x/scale,top:-y/scale,right:(width-x)/scale,
+      bottom:((display.floor||height)-y)/scale,
+      fromScreen(p){
+        if(!anchor||!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))return null;
+        return {x:((p[0]-anchor[0])/unit-x)/scale,y:((p[1]-anchor[1])/unit-y)/scale};
+      }};
+  }
   function sync() {
     if (busy || !api.snowScreen) return;
-    const request = enabled;
+    const request = wanted();
     busy = true;
     api.snowScreen(request).then(result => {
-      if (request !== enabled) return;
+      if (request !== wanted()) return;
       display = Array.isArray(result) ? { bounds:result, origin:[screenX,screenY], scale:1 } : result;
     }).catch(() => { display = null; }).finally(() => {
       busy = false;
-      if (request !== enabled) sync();
+      if (request !== wanted()) sync();
     });
   }
   async function survey() {
@@ -257,7 +325,9 @@ export function desktopSnow(api, renderer) {
       }).catch(() => {});
     } else {
       cursorOff?.(); cursorOff = null;
-      channel?.close(); channel = null; display = null;
+      if(playing)channel?.postMessage({kind:'stopSnow'});
+      channel?.close(); channel = null;
+      if(!playing)display=null;
       frames = []; frameId++; previousPoint = null;
       if (lastTarget) target(null);
       lastTarget = 0;
@@ -267,12 +337,13 @@ export function desktopSnow(api, renderer) {
     sync();
   }
   function tick(now) {
-    if (!enabled || now-lastFrame < 50) return;
+    if (!wanted() || now-lastFrame < 50) return;
     lastFrame = now;
-    if (left !== window.screenX || top !== window.screenY || now-lastSync > 1100) {
+    if (((!playing||enabled) && (left !== window.screenX || top !== window.screenY)) || now-lastSync > 1100) {
       left = window.screenX; top = window.screenY; lastSync = now;
       sync();
     }
+    if(!enabled)return;
     if (lastTarget && now - lastTarget > 1800) { lastTarget = 0; target(null); }
     if (!display) return;
     // Track moving windows more closely, returning to idle cadence once settled.
@@ -285,9 +356,9 @@ export function desktopSnow(api, renderer) {
       roof:headProfile(renderer.model, renderer.edgePeekClip())});
   }
   function forceSync() {
-    if (!enabled) return;
+    if (!enabled && !playing) return;
     lastSync = performance.now();
     sync();
   }
-  return {configure,tick,forceSync};
+  return {configure,tick,forceSync,wand,cannon};
 }

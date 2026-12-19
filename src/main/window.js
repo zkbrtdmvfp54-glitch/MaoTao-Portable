@@ -54,7 +54,7 @@ class PetWindow {
       else onQuit();
     });
     this.win.on('blur', () => { this.captureUntil=0; this.endDrag(); });
-    this.win.on('hide', () => { this.snow?.hide(); this.ball?.hide(); this.endDrag(); });
+    this.win.on('hide', () => { this.cancelHunt(); this.snow?.hide(); this.ball?.hide(); this.endDrag(); });
     this.win.on('closed', () => this.snowScreen(false));
     this.win.on('closed', () => clearInterval(this.timer));
     this.win.loadURL('maotao://app/src/renderer/index.html');
@@ -65,9 +65,11 @@ class PetWindow {
     }
   }
   place(mode) {
+    this.cancelHunt();
     if (this.edgePeek) this.exitEdgePeek();
     const saved = this.store.prefs.position;
     const viewport = petViewportFor(this.store.prefs);
+    this.wideStage = false;
     this.viewport = viewport;
     const rawScale = Number.isFinite(this.store.prefs.scale) ? this.store.prefs.scale : (sizes[this.store.prefs.size] || 1);
     const requestedScale = rawScale * (this.store.prefs.keyboard ? KEYBOARD_WINDOW_SCALE : 1);
@@ -127,7 +129,65 @@ class PetWindow {
     this.mask = mask;
     this.pollMouse();
   }
+  // Extra room is transient. Keep the original scene origin and scale so a
+  // hidden keyboard or a narrow companion crop never clips the returning paws.
+  setWideStage(wide) {
+    if(this.win.isDestroyed()||this.drag||this.edgePeek||!this.viewport)return null;
+    if(wide!==this.wideStage){
+      const old=this.win.getBounds(),scale=old.width/this.viewport.width;
+      const origin=sceneOriginFromWindow(old,this.viewport);
+      const next=wide?{x:0,y:0,width:WIDTH,height:HEIGHT}:petViewportFor(this.store.prefs);
+      if(wide)this.beforeStage={bounds:old,origin,scale};
+      const prior=this.beforeStage;
+      const target=!wide&&prior&&Math.abs(prior.origin.x-origin.x)<=1&&Math.abs(prior.origin.y-origin.y)<=1
+        ?prior.bounds:{x:Math.round(origin.x+next.x*scale),y:Math.round(origin.y+next.y*scale),
+          width:Math.round(next.width*scale),height:Math.round(next.height*scale)};
+      this.win.setBounds(target,false);
+      this.viewport=next;
+      this.wideStage=wide;
+      this.lastPoint=null;
+      if(!wide)this.beforeStage=null;
+    }
+    const {x,y,width,height}=this.viewport;
+    return {viewport:[x,y,width,height]};
+  }
+  cancelHunt(notify=true) {
+    if (!this.huntAnchor) return;
+    const {x,y}=this.huntAnchor;
+    this.huntAnchor=null;
+    if(this.win.isDestroyed())return;
+    this.win.setPosition(x,y,false);
+    this.lastPoint=null;
+    if(notify)this.send('pet:action','wand-cancel');
+  }
+  hunt(op,token,x,y) {
+    if(!Number.isSafeInteger(token)||this.win.isDestroyed())return null;
+    if(op==='begin'){
+      if(this.drag||this.edgePeek||!this.win.isVisible())return null;
+      this.cancelHunt(false);
+      if(!this.setWideStage(true))return null;
+      const bounds=this.win.getContentBounds();
+      const area=screen.getDisplayMatching(bounds).workArea;
+      const origin=this.sceneOrigin();
+      const unit=bounds.width/this.viewport.width;
+      const l=(area.x-origin.x)/unit,t=(area.y-origin.y)/unit;
+      const work=[l,t,l+area.width/unit,t+area.height/unit];
+      this.huntAnchor={...bounds,unit,work,token,origin};
+      this.lastPoint=null;
+      return {origin:[origin.x,origin.y],unit,work};
+    }
+    const a=this.huntAnchor;
+    if(!a||a.token!==token)return null;
+    if(op==='end'){this.cancelHunt(false);return true;}
+    if(op!=='move'||![x,y].every(Number.isFinite))return null;
+    const [l,t,r,b]=a.work;
+    const clamp=(v,min,max)=>Math.max(Math.min(0,min),Math.min(v,Math.max(0,max)));
+    this.win.setPosition(Math.round(a.x+clamp(x,l-210,r-210)*a.unit),
+      Math.round(a.y+clamp(y,t-180,b-180)*a.unit),false);
+    return true;
+  }
   sceneOrigin() {
+    if(this.huntAnchor)return this.huntAnchor.origin;
     return sceneOriginFromWindow(this.win.getBounds(), this.viewport || viewportFor(this.store.prefs.keyboard));
   }
   snowScreen(enabled) {
@@ -164,7 +224,7 @@ class PetWindow {
     const work = screen.getDisplayMatching(pet).workArea;
     return {
       bounds: [pet.x-area.x, pet.y-area.y, pet.width, pet.height],
-      origin: [area.x, area.y], scale: 1, floor: work.y-area.y+work.height
+      origin: [area.x, area.y], area: [area.width, area.height], scale: 1, floor: work.y-area.y+work.height
     };
   }
   snowWindows() {
@@ -333,12 +393,12 @@ class PetWindow {
       try { this.win.setOpacity(Math.max(0.05, targetOpacity)); } catch {}
     }
     if (this.lastPoint?.x === x && this.lastPoint?.y === y) return;
-    this.lastPoint = { x, y };
     const now = Date.now();
     if (now - (this.lastSent ?? 0) < 16) {
       return;
     }
     this.lastSent = now;
+    this.lastPoint = { x, y };
     this.send('pet:cursor', { x, y, inside: insidePet, screenX: point.x, screenY: point.y });
   }
   destroy() {

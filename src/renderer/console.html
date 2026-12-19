@@ -337,7 +337,7 @@
       <section class="con-panel" data-panel="keyboard">
         <div class="panel-head library-head"><h2>键盘工坊</h2><button type="button" class="btn-outline sm" data-downloads="keyboard">官网键盘 <b hidden></b></button><button type="button" id="desk-publish" class="btn-outline sm" hidden>发布当前键盘</button><button type="button" class="btn-black" data-creator="keyboard"><i data-icon="paint"></i>逐键 DIY 与发布</button></div>
         <div class="kb-setup">
-          <div id="kb-desk-preview" class="mt-turntable" aria-label="键盘、鼠标和咖啡杯 3D 预览，可拖动旋转"></div>
+          <div id="kb-desk-preview" class="mt-turntable" aria-label="键盘、鼠标和桌面摆件 3D 预览，可拖动旋转"></div>
           <div class="kb-hint"><span id="kb-setup-name"></span><small>拖动旋转</small></div>
           <div class="mt-turn-actions">
             <button type="button" data-turn="spin" aria-pressed="false" title="自动旋转" aria-label="自动旋转"><i data-icon="rotate"></i></button>
@@ -369,10 +369,11 @@
           </div>
           <div class="divider"></div>
           <div class="row-inline">
-            <label for="kb-mug-style">咖啡杯</label>
-            <div class="kb-cup-row"><select id="kb-mug-style"></select><label class="switch"><input type="checkbox" id="chk-mug" aria-label="显示咖啡杯"><i></i></label></div>
+            <label for="kb-mug-style">桌面摆件</label>
+            <div class="kb-cup-row"><select id="kb-mug-style"></select><label class="switch"><input type="checkbox" id="chk-mug" aria-label="显示桌面摆件"><i></i></label></div>
           </div>
-          <div class="row-inline">
+          <div id="kb-figures" role="group" aria-label="童话摆件"></div>
+          <div class="row-inline" id="kb-cup-colors">
             <span>杯身颜色</span>
             <div class="kb-cup-row">
               <button class="con-link" type="button" data-mug-color="auto">原色</button>
@@ -713,6 +714,7 @@
   </main>
 </div>
 <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
 <script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
 <script src="../../assets/pet/third-party/7paws/plaza-data.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>

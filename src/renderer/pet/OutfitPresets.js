@@ -6,6 +6,7 @@
 export const OUTFIT_KEYS = Object.freeze([
   'coat', 'furLength', 'eyeColor', 'eyeHighlight', 'eyeStyle',
   'accessory', 'accessoryColor', 'neckAccessory', 'neckColor',
+  'mouthAccessory', 'ambientEffect', 'mugStyle', 'mugColor',
   'keyboardStyle', 'mouseStyle', 'pawGloves'
 ]);
 
@@ -17,6 +18,10 @@ export function extractOutfitFromPrefs(prefs = {}) {
     if (typeof prefs[key] === 'string' && prefs[key].length > 0 && prefs[key].length <= 40) {
       out[key] = prefs[key];
     }
+  }
+  if (out.accessory === 'fish' || out.accessory === 'rose') {
+    out.mouthAccessory ||= out.accessory;
+    out.accessory = 'none';
   }
   return out;
 }
@@ -114,6 +119,12 @@ export function applyOutfitToApi(outfit, unlockedList, api) {
     }
     if (key === 'neckAccessory' && value !== 'none' && unlocked.size > 0 && !unlocked.has(`neck:${value}`)) {
       skipped.push(`neck:${value}`);
+      continue;
+    }
+    if (key === 'mouthAccessory' && !['none','lolly'].includes(value) &&
+        !unlocked.has(`mouth:${value}`) &&
+        !(['fish','rose'].includes(value) && unlocked.has(`head:${value}`))) {
+      skipped.push(`mouth:${value}`);
       continue;
     }
     if (key === 'keyboardStyle' && value !== 'custom' && unlocked.size > 0 && !unlocked.has(`desk:${value}`)) {
