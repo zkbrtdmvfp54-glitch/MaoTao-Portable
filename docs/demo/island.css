@@ -140,3 +140,18 @@ html.island-expanded,html.island-expanded body { overflow:hidden; }
   #fishing .island-views button { display:grid; padding:3px; gap:1px; }
 }
 @media(prefers-reduced-motion:reduce){.scene-illustration img,.scene-caption svg {transition:none}}
+
+[data-open=cannon],#scene-window[data-active=cannon] { --wash:#f8dce3; --floor:#af5170; }
+#scene-window[data-active=cannon] { width:min(900px,96vw); }
+#scene-window:not([data-active=cannon]) .cannon-note,
+#scene-window[data-active=cannon] .fishing-note:not(.cannon-note) { display:none; }
+[data-open=cannon] .scene-illustration img { height:90%; }
+@media (min-width:960px) { .scene-row { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:661px) and (max-width:959px) { .scene-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:465px) {
+  #fishing .scene-tabs button { padding:8px clamp(4px,1.8vw,9px); font-size:clamp(11px,3.1vw,12px); }
+  .scene-bar { padding-inline:6px; gap:3px; }
+  #fishing .scene-close { width:30px; height:34px; }
+  .scene-tabs { gap:0; }
+}
+@media (max-height:570px) { #scene-window[data-active=cannon] { width:100vw; } }

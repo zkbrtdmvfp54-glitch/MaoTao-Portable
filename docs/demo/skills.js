@@ -1,5 +1,5 @@
 import { MaoAuth } from './auth.js?v=skills28';
-import { catalogue, builtIns } from './skill-catalog.js?v=skills28';
+import { catalogue, builtIns } from './skill-catalog.js?v=220w';
 
 const $=id=>document.getElementById(id);
 const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
@@ -130,12 +130,26 @@ function card(def,installed){
   const node=document.createElement('article');
   node.className='skill-card';
   node.dataset.kind=def.id;
+  if(installed)node.id=def.id;
   node.dataset.category=installed?'内置玩法':def.category;
-  node.dataset.words=[def.name,def.description,def.code||'',def.detail||'',def.id].join(' ').toLowerCase();
+  node.dataset.words=[def.name,def.description,def.code||'',def.detail||'',def.keywords||'',def.id].join(' ').toLowerCase();
   // Static catalogue, shipped alongside the client. No profile text or server HTML.
   node.innerHTML='<div class="illustration"><img alt="" width="512" height="384" src="skills-art/'+def.id+'.webp">'+
     (installed?'':'<span>'+def.category+'</span>')+'</div>'+
     '<div class="card-copy"><h3>'+def.name+'</h3><p>'+def.description+'</p></div>';
+  if(def.since){
+    const mark=document.createElement('span');
+    mark.textContent='v'+def.since;
+    node.querySelector('.illustration').append(mark);
+  }
+  if(def.id==='cannon'){
+    const play=document.createElement('a');
+    play.href='./index.html#cannon';
+    play.className='play-cannon';
+    play.setAttribute('aria-label','试玩果冻爪炮，放烟花');
+    play.innerHTML=symbol('spark')+'放烟花';
+    node.append(play);
+  }
   if(!installed){
     const actions=document.createElement('div');
     actions.className='skill-actions';
@@ -149,6 +163,7 @@ function card(def,installed){
 }
 for(const s of catalogue)$('skill-list').append(card(s,false));
 for(const s of builtIns)$('builtin-list').append(card(s,true));
+if(location.hash==='#cannon'||location.hash==='#wand')$(location.hash.slice(1)).scrollIntoView({block:'center'});
 filter();mark();
 MaoAuth.onChange(refresh);MaoAuth.ready.then(refresh);
 

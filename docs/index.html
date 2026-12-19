@@ -871,16 +871,16 @@
 </style>
 <link rel="stylesheet" href="./flagship.css?v=226">
 <link rel="stylesheet" href="./workbench.css?v=226">
-<link rel="stylesheet" href="./editorial.css?v=226d">
+<link rel="stylesheet" href="./editorial.css?v=220w">
 <link rel="stylesheet" href="./collection.css?v=226">
 <link rel="stylesheet" href="./demo/auth.css?v=219a">
-<link rel="stylesheet" href="./demo/island.css?v=226">
+<link rel="stylesheet" href="./demo/island.css?v=220w">
 <link rel="modulepreload" href="./demo/sound.js?v=226">
 <link rel="modulepreload" href="./demo/hero-key-bubbles.js?v=226">
 <link rel="modulepreload" href="./demo/desk-audio.js?v=226">
 <link rel="modulepreload" href="./demo/studio-workbench.js?v=219a">
 <link rel="modulepreload" href="./demo/collection-ui.js?v=226d">
-<link rel="modulepreload" href="./demo/island.js?v=226">
+<link rel="modulepreload" href="./demo/island.js?v=220w">
 <link rel="modulepreload" href="./demo/web-wallet.js">
 <link rel="modulepreload" href="./demo/key-effects.js?v=226">
 <style>
@@ -995,14 +995,27 @@
           <div class="dock" role="group" aria-label="舞台控制台">
             <button class="dock-btn" type="button" data-pop="pop-coat"><span class="dock-dot" id="active-coat-dot" style="background:#cfd5dc"></span><span>花色</span></button>
             <button class="dock-btn" type="button" data-pop="pop-wardrobe">配饰</button>
-            <button class="dock-btn" type="button" id="stage-snow-toggle" aria-pressed="false" title="全屏飘雪，在控制条上滚雪球、堆雪人">
+            <button class="dock-btn" type="button" id="stage-snow-toggle" aria-pressed="false" title="开启全屏飘雪，在首屏底边或控制条上滚雪球、堆雪人">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path id="snow-axis" d="M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3"/>
                 <use href="#snow-axis" transform="rotate(60 12 12)"/><use href="#snow-axis" transform="rotate(120 12 12)"/>
               </svg>飘雪
             </button>
+            <button class="dock-btn" type="button" data-pop="pop-snow" id="snow-more" hidden aria-label="飘雪设置" title="冬日玩伴、推雪机和麋鹿雪橇">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>
+            </button>
             <button class="dock-btn" type="button" data-act="focus" id="btn-focus" aria-pressed="false">专注 25:00</button>
             <button class="dock-btn" type="button" data-pop="pop-interact">动作</button>
+          </div>
+
+          <div class="popover" id="pop-snow" role="dialog" aria-label="飘雪设置">
+            <div class="winter-title"><strong>冬日玩伴</strong><button type="button" id="snow-quiet">只留飘雪</button></div>
+            <div class="winter-line"><span>桌面玩偶</span><small>点按调整数量，每种最多 3 只</small></div>
+            <div id="snow-crew" class="winter-choices" role="group" aria-label="选择桌面玩偶"></div>
+            <div class="winter-line"><span>推雪机</span><button type="button" id="send-plow">出发推雪</button></div>
+            <div id="snow-trucks" class="winter-choices" role="group" aria-label="选择推雪机"></div>
+            <div class="winter-line winter-ride"><label><input type="checkbox" id="snow-sleigh">麋鹿雪橇</label><button type="button" id="send-sleigh">派送礼物</button></div>
+            <p>沿底边或控制栏的积雪左右滑动，滚出两个雪球。长按拖到一起堆雪人，连点三下试试。</p>
           </div>
 
           <div class="popover" id="pop-coat" role="dialog" aria-label="切换花色">
@@ -1119,10 +1132,14 @@
 
   <section class="section reveal" id="fishing" aria-labelledby="fishing-title">
     <div class="section-head">
-      <div><span class="section-label">3D 场景试玩</span><h2 id="fishing-title">小猫的三种日常</h2></div>
+      <div><span class="section-label">3D 场景试玩</span><h2 id="fishing-title">小猫的四种玩法</h2></div>
       <a class="bench-link" href="#preview">换钓鱼小猫 ↑</a>
     </div>
     <div class="scene-row">
+        <button type="button" data-open="cannon" aria-haspopup="dialog" aria-label="试玩果冻爪炮">
+          <span class="scene-illustration"><img loading="lazy" decoding="async" width="512" height="384" src="./skills-art/cannon.webp" alt=""></span>
+          <span class="scene-caption"><strong>果冻爪炮</strong><span>试玩<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
+        </button>
         <button type="button" data-open="fishing" aria-haspopup="dialog" aria-label="试玩四季钓鱼">
           <span class="scene-illustration"><img loading="lazy" decoding="async" width="880" height="684" src="./assets/scenes/fishing.webp" alt=""></span>
           <span class="scene-caption"><strong>四季钓鱼</strong><span>试玩<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span>
@@ -1139,6 +1156,7 @@
     <dialog id="scene-window" aria-label="小猫场景试玩">
       <div class="scene-bar">
         <div class="scene-tabs" role="group" aria-label="切换场景">
+          <button type="button" data-mode="cannon">果冻爪炮</button>
           <button type="button" data-mode="fishing">四季钓鱼</button>
           <button type="button" data-mode="wok">猫猫小炒</button>
           <button type="button" data-mode="coffee">猫爪咖啡</button>
@@ -1147,6 +1165,7 @@
       </div>
       <div class="scene-play">
         <div id="fishing-stage">
+          <iframe hidden title="果冻爪炮，点击夜空或拖动瞄准，松手放烟花" data-player="cannon" data-src="./demo/cannon/index.html?v=220w" referrerpolicy="no-referrer"></iframe>
           <iframe hidden id="fishing-player" title="四季钓鱼，点击金色鱼群抛竿，左右拖动旋转视角" data-player="fishing" data-src="./demo/fishing/index.html?v=226" referrerpolicy="no-referrer"></iframe>
           <iframe hidden title="猫猫小炒，打字或点击翻炒" data-player="wok" data-src="./demo/kitchen/index.html?mode=wok&amp;v=226" referrerpolicy="no-referrer"></iframe>
           <iframe hidden title="猫爪咖啡，打字或点击制作饮品" data-player="coffee" data-src="./demo/kitchen/index.html?mode=coffee&amp;v=226" referrerpolicy="no-referrer"></iframe>
@@ -1169,6 +1188,7 @@
       </aside>
       </div>
       <p class="fishing-note">试玩进度保存在此浏览器，与桌宠存档分开。</p>
+      <p class="fishing-note cannon-note">网页只放烟花。桌面版可选文件，确认后命中才会移入回收站。</p>
     </dialog>
   </section>
 
@@ -1334,7 +1354,7 @@ import { createKeyBubbles } from './demo/hero-key-bubbles.js?v=226';
 import { DeskAudio } from './demo/desk-audio.js?v=226';
 import { mountStudio } from './demo/studio-workbench.js?v=219a';
 import { mountCollection } from './demo/collection-ui.js?v=226d';
-import { mountIsland } from './demo/island.js?v=226';
+import { mountIsland } from './demo/island.js?v=220w';
 import { readWallet, saveWallet, watchWallet } from './demo/web-wallet.js';
 
 const COATS = [
@@ -1876,6 +1896,9 @@ function openPop(id) {
   closePops();
   const panel = document.getElementById(id);
   panel.classList.add('open');
+  if (id === 'pop-snow' && panel.getBoundingClientRect().top < 84) {
+    stageViewport.scrollIntoView({block:'end',behavior:'instant'});
+  }
   const trigger = dockBtns.find(button => button.dataset.pop === id);
   trigger?.classList.add('active');
   trigger?.setAttribute('aria-expanded', 'true');
@@ -2575,22 +2598,36 @@ let snowSurface, snowRequest = 0;
 snowToggle.onclick = async () => {
   const enabled = snowToggle.getAttribute('aria-pressed') !== 'true';
   const request = ++snowRequest;
+  const more = document.getElementById('snow-more');
+  more.hidden = true;
+  closePops();
   catApi?.setWebSnow(enabled);
   stageViewport.classList.toggle('is-snow', enabled);
+  if (enabled && stageViewport.getBoundingClientRect().bottom > innerHeight + 1) {
+    stageViewport.scrollIntoView({block:'end',behavior:'instant'});
+  }
   snowToggle.setAttribute('aria-pressed', String(enabled));
   if (!enabled) {
     snowSurface?.remove();
     snowSurface = null;
     return;
   }
-  if (!catApi) return;
   try {
-    const { mountHomeSnow } = await import('./demo/snow/home-snow.js?v=226');
+    const { mountHomeSnow } = await import('./demo/snow/home-snow.js?v=220w');
     if (request !== snowRequest) return;
-    snowSurface = mountHomeSnow(catApi,stageViewport,document.querySelector('.hero .stage-console'));
-    catApi.setWebSnow(true,snowSurface.tick);
+    snowSurface = mountHomeSnow(catApi,stageViewport,document.querySelector('.hero .stage-console'),showToast);
+    more.hidden = false;
+    catApi?.setWebSnow(true, snowSurface.tick);
+    showToast('沿底边或控制栏左右滑动，滚雪球吧');
   } catch (error) {
-    if (request === snowRequest) showToast('积雪暂时没加载好，重新打开飘雪试试');
+    if (request !== snowRequest) return;
+    snowSurface?.remove();
+    snowSurface = null;
+    more.hidden = true;
+    catApi?.setWebSnow(false);
+    stageViewport.classList.remove('is-snow');
+    snowToggle.setAttribute('aria-pressed', 'false');
+    showToast('积雪暂时没加载好，重新打开飘雪试试');
     console.warn('Snow playground unavailable',error);
   }
 };
@@ -2652,8 +2689,15 @@ const island = mountIsland(() => ({
   neckAccessory: currentNeckAccessory, neckColor: currentNeckColor,
   design: createdLook?.active && !createdLook.boardOnly ? createdLook.data : null
 }));
+// Suspend the covered 3D stage and its snow simulation during a scene trial.
+const sceneDialog = document.getElementById('scene-window');
+let stageInView = true;
+function syncStageVisibility() {
+  catApi?.setPreviewPaused(!stageInView || sceneDialog.open);
+}
+new MutationObserver(syncStageVisibility).observe(sceneDialog,{attributes:true,attributeFilter:['open']});
 const scenes = new Map([
-  [stageViewport, visible => catApi?.setPreviewPaused(!visible)],
+  [stageViewport, visible => {stageInView = visible; syncStageVisibility();}],
   [document.getElementById('studio-view'), studio.setVisible]
 ]);
 if ('IntersectionObserver' in window) {

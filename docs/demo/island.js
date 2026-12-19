@@ -102,6 +102,14 @@ export function mountIsland(look) {
     if(e.key.length===1||['Enter','Backspace','Delete'].includes(e.key))current?.player?.pulse?.();
   });
   document.addEventListener('visibilitychange',visible);
+  function openCannon(){
+    if(location.hash==='#cannon')choose('cannon');
+  }
+  window.addEventListener('hashchange',openCannon);
+  dialog.addEventListener('close',()=>{
+    if(!dialog.open&&location.hash==='#cannon')history.replaceState(history.state,'',location.pathname+location.search);
+  });
+  openCannon();
   return {
     focusReward(){if(pond.player)pond.player.focusReward();else focusRewards++;}
   };
