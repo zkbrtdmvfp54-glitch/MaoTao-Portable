@@ -874,7 +874,7 @@
 <link rel="stylesheet" href="./editorial.css?v=220w">
 <link rel="stylesheet" href="./collection.css?v=226">
 <link rel="stylesheet" href="./demo/auth.css?v=219a">
-<link rel="stylesheet" href="./demo/island.css?v=220w">
+<link rel="stylesheet" href="./demo/island.css?v=220w2">
 <link rel="modulepreload" href="./demo/sound.js?v=226">
 <link rel="modulepreload" href="./demo/hero-key-bubbles.js?v=226">
 <link rel="modulepreload" href="./demo/desk-audio.js?v=226">
@@ -1165,7 +1165,7 @@
       </div>
       <div class="scene-play">
         <div id="fishing-stage">
-          <iframe hidden title="果冻爪炮，点击夜空或拖动瞄准，松手放烟花" data-player="cannon" data-src="./demo/cannon/index.html?v=220w" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="果冻爪炮，点击夜空或拖动瞄准，松手放烟花" data-player="cannon" data-src="./demo/cannon/index.html?v=220w2" referrerpolicy="no-referrer"></iframe>
           <iframe hidden id="fishing-player" title="四季钓鱼，点击金色鱼群抛竿，左右拖动旋转视角" data-player="fishing" data-src="./demo/fishing/index.html?v=226" referrerpolicy="no-referrer"></iframe>
           <iframe hidden title="猫猫小炒，打字或点击翻炒" data-player="wok" data-src="./demo/kitchen/index.html?mode=wok&amp;v=226" referrerpolicy="no-referrer"></iframe>
           <iframe hidden title="猫爪咖啡，打字或点击制作饮品" data-player="coffee" data-src="./demo/kitchen/index.html?mode=coffee&amp;v=226" referrerpolicy="no-referrer"></iframe>
@@ -2594,7 +2594,7 @@ loadVersionInfo();
 })();
 
 const snowToggle = document.getElementById('stage-snow-toggle');
-let snowSurface, snowRequest = 0;
+let snowSurface, snowAtlas, snowRequest = 0;
 snowToggle.onclick = async () => {
   const enabled = snowToggle.getAttribute('aria-pressed') !== 'true';
   const request = ++snowRequest;
@@ -2613,9 +2613,15 @@ snowToggle.onclick = async () => {
     return;
   }
   try {
-    const { mountHomeSnow } = await import('./demo/snow/home-snow.js?v=220w');
+    // Fetch the poses in parallel with the snow code, only after opt-in.
+    if (!snowAtlas || (snowAtlas.complete && !snowAtlas.naturalWidth)) {
+      snowAtlas = new Image();
+      snowAtlas.decoding = 'async';
+      snowAtlas.src = './demo/snow/wardrobe-assets/snow-friends.webp?v=220w';
+    }
+    const { mountHomeSnow } = await import('./demo/snow/home-snow.js?v=220w2');
     if (request !== snowRequest) return;
-    snowSurface = mountHomeSnow(catApi,stageViewport,document.querySelector('.hero .stage-console'),showToast);
+    snowSurface = mountHomeSnow(catApi,stageViewport,document.querySelector('.hero .stage-console'),showToast,snowAtlas);
     more.hidden = false;
     catApi?.setWebSnow(true, snowSurface.tick);
     showToast('沿底边或控制栏左右滑动，滚雪球吧');
