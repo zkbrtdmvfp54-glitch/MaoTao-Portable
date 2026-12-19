@@ -405,6 +405,7 @@ pub(super) fn fishing_mask(
         }
     }
     let pet = app.get_webview_window("pet").ok_or("桌宠窗口不可用")?;
+    super::hunt::cancel(&app, true);
     let visible = pet.is_visible().unwrap_or(false);
     let previous = {
         let mut g = st.0.lock().unwrap();

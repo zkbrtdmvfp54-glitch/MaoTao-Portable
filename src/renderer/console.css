@@ -406,6 +406,11 @@ button{border:0;background:none;font-size:12.5px}
 .kb-choices .seg-inline button.active{background:white;color:var(--ink);box-shadow:0 1px 3px #46220e22}
 .kb-choices .seg-inline button:hover{color:var(--ink)}
 .kb-choices .row-inline{font-size:12.5px;font-weight:550}
+#kb-figures {display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:5px;padding:6px 0 10px}
+#kb-figures button{border:1px solid var(--edge);border-radius:12px;background:var(--paper);min-width:0;padding:0;overflow:hidden;cursor:pointer;display:grid;place-items:center}
+#kb-figures button:hover,#kb-figures button[aria-pressed=true]{background:var(--cream);border-color:#db934e}
+#kb-figures img{width:160%;height:48px;object-fit:contain;max-width:none;pointer-events:none}
+#kb-cup-colors[hidden]{display:none}
 .kb-cup-row,#kb-mug-swatches{display:flex;align-items:center;gap:10px}
 .kb-cup-row select{background:var(--paper);border:1px solid var(--edge);border-radius:8px;font-size:12px;color:var(--ink);padding:4px 7px;cursor:pointer}
 .kb-cup-row .con-link{padding:0 5px;border-radius:7px}

@@ -1,3 +1,4 @@
+import {cannonSound} from './cannon-sound.js';
 import { KEY_SWITCH_PROFILES, fetchKeyBank, readKeyBank, keySlot } from './key-bank.js';
 export { KEY_SWITCH_PROFILES };
 
@@ -299,6 +300,26 @@ export class SoundManager {
   }
 
   /** 抚摸时的柔和呼噜声，用低频共鸣与轻微喉音脉动合成。 */
+  playCannon(kind) {
+    if (!this.enabled || !this.volume || this.activeVoices >= this.maxVoices) return;
+    this.ensure();
+    const ctx = this.ctx;
+    if (!ctx?.createBuffer || !this.output) return;
+    const cache = this.cannonBuffers ??= new Map();
+    if (!cache.has(kind)) {
+      const samples = cannonSound(kind);
+      const buffer = ctx.createBuffer(1, samples.length, 44100);
+      buffer.getChannelData(0).set(samples);
+      cache.set(kind, buffer);
+    }
+    const voice = ctx.createBufferSource();
+    voice.buffer = cache.get(kind);
+    voice.connect(this.output);
+    this.activeVoices++;
+    voice.onended = () => { this.activeVoices = Math.max(0, this.activeVoices-1); voice.disconnect(); };
+    voice.start();
+  }
+
   playPurr() {
     if (!this.enabled || !this.purrEnabled) return;
     const t = performance.now();

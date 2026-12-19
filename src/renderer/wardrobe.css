@@ -33,7 +33,7 @@ h1{font-size:22px;letter-spacing:-.04em;font-weight:720}
 .wd-tryon-btn,.wd-btn-black,.wd-dock-btn,.wd-btn-outline{display:inline-flex;justify-content:center;height:35px;padding:0 14px;border-radius:11px;gap:6px;font-size:12px;font-weight:600;white-space:nowrap}
 .wd-tryon-btn,.wd-btn-outline,.wd-dock-btn{border:1px solid #e2d8ca;background:var(--white);box-shadow:0 1px 2px #30200f08}
 .wd-tryon-btn[aria-pressed=true],.wd-btn-outline:hover,.wd-tryon-btn:hover{background:var(--cream);border-color:#ebcba5;color:var(--accent)}
-.wd-equipped-bar{display:flex;align-items:center;gap:5px;min-height:41px;padding:6px 9px 6px 12px;background:#f4f0e8;border-radius:12px;font-size:11px;flex:none;overflow:hidden}
+.wd-equipped-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:41px;padding:6px 9px 6px 12px;background:#f4f0e8;border-radius:12px;font-size:11px;flex:none;overflow:hidden}
 .wd-equipped-bar>span{color:#746b60;white-space:nowrap;margin-right:5px}
 .wd-eq-chip{min-width:0;background:#fffdfa;line-height:1;border-radius:8px;box-shadow:0 1px 2px #59452c09}
 .wd-eq-chip button{gap:4px;min-width:0;padding:0 6px;height:27px;font-size:11px}
@@ -89,7 +89,7 @@ h1{font-size:22px;letter-spacing:-.04em;font-weight:720}
 .wd-preview-well:before{content:"";position:absolute;bottom:41px;height:28px;left:18%;width:64%;background:radial-gradient(ellipse closest-side,#613e2125,transparent)}
 .wd-preview-stage{position:absolute;inset:7px 15px 43px}
 .wd-preview-stage canvas{position:absolute;inset:0}
-.wd-preview-stage[data-wear=true] canvas:not(.wear-model),.wd-preview-stage[data-wear=false] .wear-model,.wd-preview-stage>:not(canvas){display:none!important}
+.wd-preview-stage[data-wear=true] canvas:not(.wear-model,.maotao-aura),.wd-preview-stage[data-wear=false] :is(.wear-model,.maotao-aura),.wd-preview-stage>:not(canvas){display:none!important}
 .wd-preview-well .mt-turn-actions{position:absolute;bottom:10px;right:11px}
 .wd-preview-hint{position:absolute;bottom:17px;left:14px;color:var(--sub);font-size:11px}
 .wd-checkout{display:grid;gap:13px}

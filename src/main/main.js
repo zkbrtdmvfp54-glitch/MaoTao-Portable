@@ -101,6 +101,8 @@ if (!app.requestSingleInstanceLock()) {
       pomodoro.remainingSec = Math.max(0, pomodoro.remainingSec - 1);
       if (pomodoro.remainingSec <= 0) {
         if (pomodoro.phase === 'focus') {
+          store.rollover();
+          store.activity.focusSessions++;
           pomodoro.rounds += 1;
           pomodoro.phase = 'break';
           pomodoro.remainingSec = (store.prefs.breakMinutes || 5) * 60;
@@ -188,6 +190,7 @@ if (!app.requestSingleInstanceLock()) {
     return {
       prefs: store.prefs,
       stats: store.stats,
+      activity: store.activity,
       wardrobe: store.wardrobe,
       wardrobeTrial,
       pomodoro: {
@@ -243,7 +246,7 @@ if (!app.requestSingleInstanceLock()) {
     },
     set(key, value) {
       if (key === 'launchAtStartup') return actions.setAutostart(value);
-      if (key === 'accessory' || key === 'neckAccessory' || key === 'keyboardStyle') wardrobeTrial = null;
+      if (['accessory','neckAccessory','mouthAccessory','ambientEffect','keyboardStyle'].includes(key)) wardrobeTrial = null;
       if (key === 'standbyMode' && value) {
         stopInput();
         if (store.prefs.focusMode) store.set('focusMode', false);
@@ -387,6 +390,9 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     store = new SettingsStore(app.getPath('userData'));
+    // One heartbeat per awake second. Don't credit suspended time on resume.
+    const heartbeat=setInterval(()=>store.tick(pomodoro.phase==='focus' && !pomodoro.paused),1000);
+    app.once('will-quit',()=>clearInterval(heartbeat));
     if (store.prefs.launchAtStartup) {
       try {
         configureAutostart(true, { app });
@@ -434,6 +440,17 @@ if (!app.requestSingleInstanceLock()) {
     } catch {
       // Native input is optional and the desktop interactions keep working.
     }
+    ipcMain.handle('pet:wide-stage', (event,wide) =>
+      fromWindow(event, pet.win, PET_URL) && typeof wide==='boolean' ? pet.setWideStage(wide) : null);
+    const cannon=require('./paw-cannon').createCannon(require('electron'),pet);
+    pet.win.on('hide',cannon.cancel);
+    ipcMain.handle('pet:cannon',(event,op,token,id)=>
+      fromWindow(event,pet.win,PET_URL)?cannon.act(op,token,id):null);
+    ipcMain.on('pet:cannon-native-drop',(event,files)=>{
+      if(fromWindow(event,pet.win,PET_URL))cannon.dropped(files);
+    });
+    ipcMain.handle('pet:hunt', (event,op,token,x,y) =>
+      fromWindow(event, pet.win, PET_URL) ? pet.hunt(op,token,x,y) : null);
     ipcMain.handle('pet:snow-windows', event =>
       fromWindow(event, pet.win, PET_URL) ? pet.snowWindows() : []);
     ipcMain.handle('pet:snow-ball', (event, ball) =>
@@ -605,6 +622,15 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.on('menu:drag-end', event => {
       if (fromWindow(event, menuWin?.win, MENU_URL)) menuWin.endDrag();
+    });
+    ipcMain.handle('menu:check-in', (event,date,level) => {
+      if(!fromWindow(event,menuWin?.win,MENU_URL)) throw Error('仅限今日复盘');
+      if(store.checkIn(date,level)) {
+        menuWin.pushState();
+        refreshWardrobe();
+        activeScene?.pushState();
+      }
+      return getMenuState();
     });
     ipcMain.on('menu:command', (event, cmd) => {
       if (!cmd || (!fromWindow(event,menuWin?.win,MENU_URL) &&

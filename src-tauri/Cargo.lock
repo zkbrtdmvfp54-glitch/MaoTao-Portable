@@ -2160,9 +2160,12 @@ dependencies = [
 
 [[package]]
 name = "maotao-desktop-pet"
-version = "2.1.29"
+version = "2.2.0"
 dependencies = [
  "chrono",
+ "fastrand",
+ "gio",
+ "objc2-foundation",
  "rdev",
  "serde",
  "serde_json",
@@ -2172,6 +2175,8 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
+ "windows",
+ "windows-core",
  "windows-sys 0.59.0",
  "x11rb",
 ]

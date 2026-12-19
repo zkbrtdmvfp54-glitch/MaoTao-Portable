@@ -4,7 +4,7 @@ import { studioDesign } from './keyboard-designs.js';
 // Keep it paused so the cat animation loop cannot overwrite a product frame.
 export const poses = {
   desk: [Math.PI - .31, .93], gamepad: [Math.PI - .28, 1.04],
-  mouse: [-.56, .65], mug: [-.43, .42], setup: [Math.PI, .88]
+  mouse: [-.56, .65], mug: [-.17, .24], setup: [Math.PI, .88]
 };
 export function setProduct(api, kind, id, p, applied = null) {
   const design = kind === 'desk' ? studioDesign(id, p) : kind === 'setup' && !applied?.nativeBoard ? applied : null;

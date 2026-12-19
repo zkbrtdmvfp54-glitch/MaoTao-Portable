@@ -47,6 +47,7 @@
       showWhiskers: payload?.showWhiskers !== false,
       accessory: payload?.accessory || 'none',
       accessoryColor: payload?.accessoryColor || 'auto',
+      mouthAccessory: payload?.mouthAccessory || 'none',
       neckAccessory: payload?.neckAccessory || 'none',
       neckColor: payload?.neckColor || 'auto',
       showKeyboard: false,
@@ -72,6 +73,7 @@
       showWhiskers: payload.showWhiskers !== false,
       accessory: payload.accessory || 'none',
       accessoryColor: payload.accessoryColor || 'auto',
+      mouthAccessory: payload.mouthAccessory || 'none',
       neckAccessory: payload.neckAccessory || 'none',
       neckColor: payload.neckColor || 'auto'
     });

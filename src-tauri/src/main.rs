@@ -1,8 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod activity;
+mod cannon;
 mod cursor_skin;
 mod fishing;
 mod input_hook;
+mod hunt;
 mod kitchen;
 mod settings;
 mod snow;
@@ -127,6 +130,7 @@ struct InnerState {
     edge_peek: Option<EdgePeek>,
     edge_peek_press_held: bool,
     pointer_capture: Option<Instant>,
+    hunt: Option<hunt::Anchor>,
     menu_drag: Option<MenuDrag>,
     studio_preview_payload: Value,
     studio_preview_hide_fur: bool,
@@ -522,6 +526,7 @@ mod monitor_tests {
 }
 
 fn place_pet(app: &AppHandle, mode: &str) {
+    hunt::cancel(app, true);
     restore_edge_peek(app);
     let Some(win) = app.get_webview_window("pet") else {
         return;
@@ -698,6 +703,7 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
     MenuStateSnapshot {
         prefs: guard.store.prefs.clone(),
         stats: guard.store.stats.clone(),
+        activity: guard.store.activity.clone(),
         wardrobe: guard.store.wardrobe.clone(),
         wardrobe_trial: guard.wardrobe_trial.clone(),
         pomodoro: guard.pomodoro.clone(),
@@ -798,6 +804,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         }
     }
     if key == "keyboard" || key == "numpad" {
+        hunt::cancel(app, true);
         let (keyboard_visible, numpad_enabled, has_position, old_viewport) = {
             let st = app.state::<AppState>();
             let guard = st.0.lock().unwrap();
@@ -890,6 +897,8 @@ fn show_pet(app: &AppHandle) {
 }
 
 fn hide_pet(app: &AppHandle) {
+    cannon::cancel(app);
+    hunt::cancel(app, true);
     fishing::leave(app);
     if let Some(win) = app.get_webview_window("snow") { let _ = win.hide(); }
     if let Some(win) = app.get_webview_window("snowball") { let _ = win.hide(); }
@@ -1156,6 +1165,7 @@ fn run_command(
             }
         }
         "edgePeekToggle" => {
+            hunt::cancel(app, true);
             if fishing::active(app) {
                 show_pet(app);
             }
@@ -1464,6 +1474,7 @@ async fn pet_snow_screen(app: AppHandle, window: WebviewWindow, enabled: bool) -
         "bounds": [(pos.x - origin.x) as f64 / dpr, (pos.y - origin.y) as f64 / dpr,
                    pet.width as f64 / dpr, pet.height as f64 / dpr],
         "origin": [origin.x, origin.y], "scale": dpr,
+        "area": [size.width as f64 / dpr, size.height as f64 / dpr],
         "floor": floor.min(size.height as f64) / dpr
     })))
 }
@@ -1777,6 +1788,18 @@ fn menu_get_state(app: AppHandle, window: WebviewWindow) -> MenuStateSnapshot {
         state.prefs = resolve_wardrobe_preview(&state.prefs, state.wardrobe_trial.as_ref());
     }
     state
+}
+
+#[tauri::command]
+fn menu_check_in(app: AppHandle, window: WebviewWindow, date: String, level: u8) -> Result<MenuStateSnapshot, String> {
+    if window.label() != "menu" {
+        return Err("仅限今日复盘".into());
+    }
+    let paid = app.state::<AppState>().0.lock().unwrap().store.check_in(&date, level)?;
+    if paid {
+        push_menu_state(&app);
+    }
+    Ok(build_menu_state(&app))
 }
 
 #[tauri::command]
@@ -2471,6 +2494,12 @@ fn start_pomodoro_thread(app: AppHandle) {
         let (ticked, phase_changed, trigger_yarn, prefs_snapshot) = {
             let st = app.state::<AppState>();
             let Ok(mut g) = st.0.lock() else { continue };
+            g.store.rollover();
+            let focusing = g.pomodoro.phase == "focus" && !g.pomodoro.paused;
+            g.store.activity.tick(focusing);
+            if g.store.activity.companion_sec % 60 == 0 {
+                g.store.flush();
+            }
             if g.pomodoro.phase == "idle" || g.pomodoro.paused {
                 continue;
             }
@@ -2478,6 +2507,7 @@ fn start_pomodoro_thread(app: AppHandle) {
             if g.pomodoro.remaining_sec == 0 {
                 if g.pomodoro.phase == "focus" {
                     g.pomodoro.rounds += 1;
+                    g.store.activity.focus_sessions = g.store.activity.focus_sessions.saturating_add(1);
                     g.pomodoro.phase = "break".into();
                     g.pomodoro.remaining_sec = g.store.prefs.break_minutes.max(1) * 60;
                     g.store.set_value("focusMode", Value::Bool(false));
@@ -2556,6 +2586,8 @@ fn main() {
             pet_ready,
             pet_get_preferences,
             pet_get_layout,
+            hunt::pet_hunt,
+            cannon::pet_cannon,
             pet_snow_screen,
             snow::pet_snow_windows,
             snow::pet_snow_ball,
@@ -2574,6 +2606,7 @@ fn main() {
             menu_get_state,
             menu_set_update_notice,
             menu_command,
+            menu_check_in,
             open_external_url,
             open_skill_plaza,
             menu_set_autostart,
@@ -2608,6 +2641,7 @@ fn main() {
             system_is_elevated,
             system_relaunch_as_admin,
         ])
+        .manage(cannon::Cannon::default())
         .setup(|app| {
             let data_dir = app
                 .path()
@@ -2638,6 +2672,7 @@ fn main() {
                 edge_peek: None,
                 edge_peek_press_held: false,
                 pointer_capture: None,
+                hunt: None,
                 menu_drag: None,
                 studio_preview_payload: Value::Null,
                 studio_preview_hide_fur: false,
@@ -2731,6 +2766,9 @@ fn main() {
                 let _ = pet_win.set_always_on_top(initial_prefs.top);
                 let close_app = handle.clone();
                 pet_win.on_window_event(move |event| match event {
+                    WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
+                        cannon::dropped(&close_app, paths);
+                    }
                     WindowEvent::CloseRequested { api, .. } => {
                         let hide = close_app
                             .state::<AppState>()

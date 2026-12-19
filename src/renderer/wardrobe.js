@@ -18,9 +18,11 @@ let stateCache = null, currentSlot = 'head', filter = 'all', tryonMode = false;
 let previewItem, previewCat, focusReturn, buying = false;
 let orbit, drag, spinning = false;
 let reward = keyboardReward();
-const isWear = slot => slot === 'head' || slot === 'neck';
+const dyeSlot = slot => slot === 'head' || slot === 'neck';
+const isWear = slot => dyeSlot(slot) || slot === 'mouth' || slot === 'aura';
 const names = Object.fromEntries([...document.querySelectorAll('[data-slot]')].map(el=>[el.dataset.slot,el.querySelector('span').textContent]));
-const equipped = p => ({head:p.accessory || 'none',neck:p.neckAccessory || 'none',desk:p.keyboardNeon?'neon':p.keyboardStyle || 'cream',
+const equipped = p => ({head:p.accessory || 'none',neck:p.neckAccessory || 'none',
+  mouth:p.mouthAccessory || 'none',aura:p.ambientEffect || 'none',desk:p.keyboardNeon?'neon':p.keyboardStyle || 'cream',
   mouse:p.mouseStyle || 'classic',gamepad:p.gamepadStyle || 'cream',mug:p.mugStyle || 'auto'});
 function info(slot,item) {
   const key = slot+':'+item.id;
@@ -60,9 +62,10 @@ function renderEquippedBar(p) {
   const active=equipped(p);
   if(customHat)active.head=customHat;
   if(customBoard)active.desk=customBoard;
-  $('wd-equipped-bar').innerHTML='<span>当前搭配</span>'+['head','neck','desk','mouse','gamepad','mug'].map(slot=>{
+  $('wd-equipped-bar').innerHTML='<span>当前搭配</span>'+['head','neck','mouth','aura','desk','mouse','gamepad','mug']
+    .filter(slot=>!isWear(slot)||active[slot]!=='none').map(slot=>{
     const id=active[slot];
-    const label = slot==='desk' && id==='diy' ? '我的键盘' : slot==='mug' && !p.showMug ? '杯子已隐藏'
+    const label = slot==='desk' && id==='diy' ? '我的键盘' : slot==='mug' && p.showMug===false ? '摆件已隐藏'
       : CATALOG[slot]?.find(x=>x.id===id)?.name || names[slot];
     const remove=isWear(slot)&&id!=='none'?'<button data-unequip="'+slot+'" aria-label="摘下'+label+'">×</button>':'';
     return '<div class="wd-eq-chip"><button data-jump="'+slot+'" title="'+names[slot]+' · '+label+'">'+icon(slot==='head'?'crown':slot)+'<span>'+label+'</span></button>'+remove+'</div>';
@@ -96,13 +99,16 @@ function renderGrid() {
   $('wd-summary').textContent=presets?'保存在本机':count+' / '+items.length+' 已拥有';
   $('btn-tryon-toggle').hidden=!wear;
   $('wd-workshop').hidden=wear||presets||currentSlot==='rod'||currentSlot==='gamepad'||currentSlot==='mouse'||!api?.openConsole;
-  $('wd-color-bar').hidden=!wear;
+  $('wd-color-bar').hidden=!dyeSlot(currentSlot);
   $('wd-filter').hidden=!looks.some(x=>!x.owned);
   $('wd-grid').hidden=presets;
   $('wd-grid').dataset.slot=currentSlot;
   $('wd-presets-pane').hidden=!presets;
-  $('wd-caption').textContent=presets?'套装包含花色、穿戴和桌面外设':wear?'点选查看 3D 试戴效果':
-    ({rod:'点选旋转查看 · 装备后在钓鱼岛生效',desk:(p.numpad?'全键':'紧凑')+'配列 · '+(p.leftMouse?'左手':'右手')+'鼠标',mouse:'选择鼠标后切回键鼠模式',gamepad:'选择手柄后切换至手柄模式',mug:'选择款式后可在键盘工坊调整杯色'})[currentSlot];
+  $('wd-caption').textContent=presets?'套装包含花色、穿戴、氛围和桌面外设':
+    currentSlot==='neck'?'挎包与围巾共用颈饰位，换色可调整包带':
+    currentSlot==='mouth'?'嘴饰可与头饰、挎包一起佩戴':
+    currentSlot==='aura'?'点选预览动态效果，可与桌面飘雪同时开启':wear?'点选查看 3D 试戴效果':
+    ({rod:'点选旋转查看 · 装备后在钓鱼岛生效',desk:(p.numpad?'全键':'紧凑')+'配列 · '+(p.leftMouse?'左手':'右手')+'鼠标',mouse:'选择鼠标后切回键鼠模式',gamepad:'选择手柄后切换至手柄模式',mug:'键盘旁可放一件摆件，杯子可在键盘工坊调色'})[currentSlot];
   document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
   document.querySelectorAll('#wd-color-bar .wd-cdot').forEach(b=>{
     b.classList.toggle('active',b.dataset.cid===getCurrentColorId());
@@ -145,7 +151,8 @@ function setTryon(on) {
   if(!on) api?.menuCommand?.({type:'wardrobePreview',value:'cancel'});
 }
 function resetOrbit() {
-  orbit={yaw:0,pitch:0,zoom:1};
+  const bag=previewItem?.id.startsWith('bag-');
+  orbit={yaw:bag?-.37:0,pitch:0,zoom:bag?1.09:previewItem?.slot==='mouth'?1.16:1};
   previewCat?.setPreviewView(orbit);
 }
 function setSpin(value) {
@@ -181,7 +188,7 @@ function renderItemPreview() {
   const buy=$('wd-preview-buy');
   buy.disabled=buying||expired||requiresDex||!!shortfall;
   buy.textContent=buying?'应用中…':expired?'已截止':requiresDex?'暂不可领取':shortfall?'小鱼干不足':
-    limited||achievement&&!owned?'领取并使用':price?'购买并使用':isWear(slot)?'确认穿戴':slot==='desk'?'确认装备':'确认使用';
+    limited||achievement&&!owned?'领取并使用':price?'购买并使用':slot==='aura'||item.id==='none'?'确认使用':isWear(slot)?'确认穿戴':slot==='desk'?'确认装备':'确认使用';
 }
 function openItemPreview(id, trigger) {
   const item=CATALOG[currentSlot]?.find(it=>it.id===id);
@@ -200,7 +207,7 @@ function openItemPreview(id, trigger) {
   } else if (isWear(currentSlot)) {
     if (!previewCat) {
       previewCat=window.createCat(stage,{previewOnly:true,manualPreviewView:true,...itemOptions()});
-      if(previewCat)stage.querySelector('canvas:last-of-type').classList.add('wear-model');
+      if(previewCat)[...stage.querySelectorAll('canvas:not(.maotao-aura)')].at(-1).classList.add('wear-model');
     }
     if(previewCat) {
       const options=itemOptions();
@@ -216,7 +223,7 @@ function openItemPreview(id, trigger) {
         }
       } catch { /* A corrupt local draft must not prevent fitting a native item. */ }
       previewCat.setPreviewPaused(false);
-      resetOrbit();setSpin(!reduced.matches);
+      resetOrbit();setSpin(!reduced.matches && !item.id.startsWith('bag-') && !['mouth','aura'].includes(currentSlot));
     }
     if(tryonMode)api?.menuCommand?.({type:'wardrobePreview',value:{itemKey:previewItem.key,colorId:getCurrentColorId()}});
   } else {
@@ -266,17 +273,12 @@ function itemOptions() {
     showMouse: false,
     showMug: false
   };
-  if (item.slot === 'head') {
-    options.accessory = item.id;
-    options.accessoryColor = getCurrentColorId();
-    options.neckAccessory = p.neckAccessory || 'none';
-    options.neckColor = p.neckColor || 'auto';
-  } else if (item.slot === 'neck') {
-    options.accessory = p.accessory || 'none';
-    options.accessoryColor = p.accessoryColor || 'auto';
-    options.neckAccessory = item.id;
-    options.neckColor = getCurrentColorId();
-  }
+  options.accessory = item.slot==='head'?item.id:p.accessory || 'none';
+  options.accessoryColor = p.accessoryColor || 'auto';
+  options.neckAccessory = item.slot==='neck'?item.id:p.neckAccessory || 'none';
+  options.neckColor = p.neckColor || 'auto';
+  options.mouthAccessory = item.slot==='mouth'?item.id:p.mouthAccessory || 'none';
+  options.ambientEffect = item.slot==='aura'?item.id:p.ambientEffect || 'none';
   return options;
 }
 function renderPresets() {
@@ -313,12 +315,17 @@ function renderPresets() {
 
 async function applyOutfit(outfit) {
   if (!outfit || typeof outfit !== 'object' || !stateCache) return;
+  if(outfit.v===1 && outfit.o && typeof outfit.o==='object')outfit=outfit.o;
+  if(['fish','rose'].includes(outfit.accessory)){
+    outfit={...outfit,mouthAccessory:outfit.mouthAccessory||outfit.accessory,accessory:'none'};
+  }
   const message=$('preset-msg');
   message.textContent='正在换装…';
   try {
     let skipped=false;
     if (typeof outfit.coat==='string') await setPref('coat',outfit.coat);
-    for (const [slot,field,color] of [['head','accessory','accessoryColor'],['neck','neckAccessory','neckColor'],['desk','keyboardStyle']]) {
+    for (const [slot,field,color] of [['head','accessory','accessoryColor'],['neck','neckAccessory','neckColor'],
+      ['mouth','mouthAccessory'],['aura','ambientEffect'],['desk','keyboardStyle']]) {
       const id=outfit[field];
       if (!id) continue;
       const item=CATALOG[slot].find(x=>x.id===id);
@@ -354,7 +361,7 @@ async function confirmItem() {
       await setPref('mouseStyle',id);
     } else if(slot==='mug'){
       await setPref('mugStyle',id);
-      if(p.mugColor!=='auto')await setPref('mugColor','auto');
+      if(!window.MaoMugs[id]?.figure && !window.MaoMugs[p.mugStyle]?.figure && p.mugColor!=='auto')await setPref('mugColor','auto');
       if(!p.showMug)await setPref('showMug',true);
     } else {
       await api.menuCommand({type:'wardrobeSelect',value:key,colorId:getCurrentColorId()});
@@ -364,7 +371,7 @@ async function confirmItem() {
     if(item.limitedUntil)localStorage.setItem('maotao.xmasDeskRedeemed','1');
     syncSelection(slot);
     if(['mouse','mug','gamepad'].includes(slot)&&p.keyboard===false)await setPref('keyboard',true);
-    if(slot==='mouse'&&p.gamepadMode==='gamepad')await setPref('gamepadMode','keyboard');
+    if((slot==='mouse'||slot==='mug')&&p.gamepadMode==='gamepad')await setPref('gamepadMode','keyboard');
     stateCache=await api.getMenuState()||next;
     renderGrid();
     if(previewItem?.key===key)closeItemPreview();
@@ -461,6 +468,7 @@ function bindEvents() {
       outfit: {
         coat: p.coat, accessory: p.accessory, accessoryColor: p.accessoryColor,
         neckAccessory: p.neckAccessory, neckColor: p.neckColor,
+        mouthAccessory:p.mouthAccessory||'none',ambientEffect:p.ambientEffect||'none',
         keyboardStyle:customBoard&&customBoard!=='diy'?customBoard:equipped(p).desk,
         mouseStyle:p.mouseStyle,gamepadStyle:p.gamepadStyle,
         leftMouse:p.leftMouse,numpad:p.numpad,showMug:p.showMug,mugStyle:p.mugStyle,mugColor:p.mugColor
@@ -491,7 +499,7 @@ let pendingTarget = new URLSearchParams(location.search).get('target');
 function openTarget(target) {
   const [slot,id] = String(target || '').split(':');
   if (!stateCache) { pendingTarget = target; return; }
-  if (!['desk','presets','mug','rod'].includes(slot) || buying) return;
+  if (!Object.hasOwn(names,slot) || buying) return;
   closeItemPreview();
   selectSlot(slot);
   document.querySelector('.wd-slot.active')?.scrollIntoView({block:'nearest'});

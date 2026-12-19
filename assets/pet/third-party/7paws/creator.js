@@ -125,12 +125,12 @@
   const color=(k,text,v=d[k])=>'<label>'+text+'<input type="color" data-field="'+k+'" value="'+v+'"></label>';
   const action=(v,label,cls='wide')=>button('action',v,label,false,cls);
   const pickColor=()=>color('color','画笔颜色',brush.color)+'<div class="palette">'+['#d47872','#f8c59c','#fff0cd','#8db99e','#7eaedd','#bc99db','#856756','#433b44','#ffffff'].map(c=>button('ink',c,'',c===brush.color).replace('<button','<button aria-label="'+c+'" style="background:'+c+'"')).join('')+'</div>';
-  const mugControls=()=>heading('咖啡杯款式')+
+  const mugControls=()=>heading('桌面摆件')+
     choices('mugStyle',Object.fromEntries(Object.entries(window.MaoMugs).map(([k,m])=>[k,m.name])),d.mugStyle,'')+
-    heading('杯身颜色',button('mugColor','auto','恢复原色',d.mugColor==='auto'))+
+    (window.MaoMugs[d.mugStyle]?.figure?'':heading('杯身颜色',button('mugColor','auto','恢复原色',d.mugColor==='auto'))+
     '<div class="palette">'+['#86bfe3','#9ac896','#ee9cae','#e4c7fc','#f7bb64','#c69674','#fcf0d8','#41445b'].map(c=>
     button('mugColor',c,'',d.mugColor===c).replace('<button','<button aria-label="杯身 '+c+'" style="background:'+c+'"')).join('')+'</div>'+
-    color('mugColor','自选杯色',d.mugColor==='auto'?window.MaoMugs[d.mugStyle].color:d.mugColor);
+    color('mugColor','自选杯色',d.mugColor==='auto'?window.MaoMugs[d.mugStyle].color:d.mugColor));
   function tools(){
     const which=tabs()[tab][0];
     switch(which){
@@ -177,7 +177,7 @@
     deskControls.hidden=!kbd();
     if(kbd())deskControls.innerHTML=choices('layout',{65:'紧凑',104:'全键'},d.layout,'')+
       choices('leftMouse',{yes:'左手',no:'右手'},d.leftMouse?'yes':'no','')+
-      button('tab',4,'<i style="background:'+(d.mugColor==='auto'?window.MaoMugs[d.mugStyle].color:d.mugColor)+'"></i>咖啡杯',tab===4);
+      button('tab',4,'<i style="background:'+(d.mugColor==='auto'||window.MaoMugs[d.mugStyle].figure?window.MaoMugs[d.mugStyle].color:d.mugColor)+'"></i>摆件',tab===4);
     const painting=list[tab][0]==='手绘';
     stage.classList.toggle('paint',painting);
     document.querySelector('main').classList.toggle('painting',painting);
@@ -314,7 +314,8 @@
       const line=strokes[slot]??=createMaoStroke(canvases[slot],brush);
       const x=q=>(mirror?(1.5-q.u)%1:q.u)*512;
       const from=last?.slot===p.slot?last:p;
-      line(x(from),from.v*512,x(p),p.v*512);
+      const aspect=slot==='body'?api.bodyBrushAspect(p.u,p.v):1;
+      line(x(from),from.v*512,x(p),p.v*512,aspect);
       slots.add(slot);
     }
     stroke(p.slot,false);

@@ -57,7 +57,7 @@ export class InteractionController {
     api.onCursor(point => {
       // The main process sends cursor position only. This is independent of the
       // opt-in keyboard hook and lets the cat track the cursor across the desktop.
-      state.cursor(point.x, point.y, true);
+      state.cursor(point.x, point.y, true, point);
     });
     api.onDragMove?.(delta => {
       if (delta && Number.isFinite(delta.dx)) state.dragMove?.(delta.dx, delta.dy || 0);
@@ -212,7 +212,7 @@ export class InteractionController {
   }
   keydown(event) {
     if (event.key === 'Escape' && this.state.playtime?.active) {
-      this.state.playtime.stop();
+      this.state.playtime.returnHome();
       return;
     }
     if (this.state.standbyMode) return;
@@ -225,6 +225,7 @@ export class InteractionController {
     this.input({ kind: 'local', code: event.code, key: event.key, ctrl: Boolean(event.ctrlKey || event.metaKey) });
   }
   input(input) {
+    if(this.state.playtime?.tool&&input.code==='Escape'){this.state.playtime.returnHome();return}
     if (this.state.playtime?.input(input.kind === 'mouse')) return;
     if (this.state.standbyMode) return;
     const kb = this.state.keyboard;

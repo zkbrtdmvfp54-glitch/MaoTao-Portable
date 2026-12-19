@@ -1,3 +1,5 @@
+import { cannonCanvas } from './pet/PawBurst.js';
+import { wandCanvas } from './pet/Feather.js';
 import { snowPainter } from './snow-paint.js';
 import { paintSnowPlay } from './snow-play.js';
 import { SnowField } from './snow-field.js';
@@ -5,6 +7,27 @@ import { SnowField } from './snow-field.js';
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const channel = new BroadcastChannel('maotao.desktop.snow');
+const toys=new BroadcastChannel('maotao.desktop.wand');
+let feather,launcher,lease;
+function stopWand(){
+  clearTimeout(lease);
+  feather?.destroy();feather=null;
+  launcher?.destroy();launcher=null;
+}
+toys.onmessage=({data})=>{
+  if(data?.kind==='wandPing'){toys.postMessage({kind:'wandReady'});return}
+  if(data?.kind==='wandEnd'){stopWand();return}
+  if(data?.kind==='cannon'){
+    feather?.hide();
+    (launcher??=cannonCanvas(document.body)).paint(data);
+  }else if(data?.kind==='wand'){
+    launcher?.hide();
+    (feather??=wandCanvas(document.body)).paint(data);
+  }else return;
+  clearTimeout(lease);
+  lease=setTimeout(stopWand,1250);
+};
+addEventListener('pagehide',()=>{stopWand();toys.close()},{once:true});
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const field = new SnowField({shake:() => channel.postMessage({kind:'shake'})});
 let running = false, latest = 0, last = 0, surfaceKey, lastBall = '', lastTarget = 0;
@@ -55,6 +78,7 @@ function frame(now) {
 
 channel.onmessage = ({data}) => {
   const now = performance.now();
+  if (data?.kind==='stopSnow') { latest=-Infinity; return; }
   if (data?.kind==='pointer') { field.pointer(data.x,data.y,now); return; }
   if (data?.kind==='clearPlay') { field.clearPlay(); paintBall(now); return; }
   if (data?.kind==='launch') { field.festival.launch(data.event); return; }

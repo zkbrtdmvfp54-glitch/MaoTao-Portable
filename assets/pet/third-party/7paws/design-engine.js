@@ -42,7 +42,7 @@
     eyeColor:['auto','gold','amber','emerald','blue','odd','violet','rose'],
     hat:['none','crown','headphones','shades','beret','wizard','fish','halo','sprout','star','retro','glasses','ribbon'],
     pattern:[...Object.keys(finishes),'plain','tabby','spots','points','tuxedo','calicoPatches','shaded','vanCap'],
-    mugStyle:['auto','paw','berry','matcha','ocean','cocoa','night'],
+    mugStyle:['auto','paw','berry','matcha','ocean','cocoa','night',...Object.keys(window.MaoCollectibles?.desk || {})],
     layout:['65','104'],shape:['round','soft','square'],charm:['none','paw','matcha','fish','strawberry','bow','prism','dessert','coffee'],
     light:['off','ripple','pulse','hit','sweep']
   };

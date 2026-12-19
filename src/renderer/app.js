@@ -156,7 +156,7 @@ async function start() {
     const next = wardrobe.update(source);
     const companionChanged = next.companionEnabled !== state.prefs.companionEnabled ||
       (next.companionEnabled && next.companionCoat !== state.prefs.companionCoat);
-    const updateMask = !renderer.mask || companionChanged || ['keyboard','keyboardStyle','keyboardNeon','view','leftMouse','numpad','coat','furLength','accessory','neckAccessory','showMug','mugStyle'].some(key => next[key] !== state.prefs[key]);
+    const updateMask = !renderer.mask || companionChanged || ['keyboard','keyboardStyle','keyboardNeon','view','leftMouse','numpad','coat','furLength','accessory','neckAccessory','mouthAccessory','showWhiskers','showMug','mugStyle'].some(key => next[key] !== state.prefs[key]);
     activePreferences = next;
     status.dataset.theme = next.theme;
     const baseOp = Math.max(0.2, Math.min(1, Number(next.petOpacity ?? 1)));
@@ -238,13 +238,33 @@ async function start() {
   const notice = document.getElementById('skill-bubble');
   let lastReportAt = 0;
   let lastReported = '';
-  let reporting = false;
+  let reporting = false, wideStage = false, lastDuo = false;
   const refreshBounds = (force = false) => {
     if (document.hidden) return;
     const prefs = activePreferences;
-    if (!prefs || !renderer || !api.reportViewport || reporting) return;
+    if (!prefs || !renderer || reporting) return;
+    const duo = Boolean(model?.isHandoverActive?.());
+    if (!api.reportViewport) {
+      const wide = Boolean(duo || state.playtime?.tool);
+      if (api.wideStage && (wide !== wideStage || wide && force)) {
+        reporting = true;
+        api.wideStage(wide).then(layout => {
+          if (!layout) return;
+          wideStage = wide;
+          if (wide) setNativeLayout(layout);
+          else {
+            nativeLayout = null;
+            const [x,y,width,height] = layout.viewport;
+            activePreferences.petViewport = {x,y,width,height};
+            applyViewport(activePreferences);
+            renderer.scale();
+          }
+        }).catch(() => {}).finally(() => { reporting = false; });
+      }
+      return;
+    }
     if (state.dragging || state.edgePeek || renderer.edgePeekAmount() > 0.01) return;
-    const epochKey = `${compositionKey(prefs)}|${prefs.companionEnabled ? prefs.companionCoat : ''}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.keyboardStyle}|${prefs.keyboardNeon}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
+    const epochKey = `${compositionKey(prefs)}|${prefs.companionEnabled ? prefs.companionCoat : ''}|${prefs.coat}|${prefs.furLength}|${prefs.accessory}|${prefs.neckAccessory}|${prefs.mouthAccessory}|${prefs.ambientEffect}|${prefs.showWhiskers}|${prefs.showMug}|${prefs.leftMouse}|${prefs.mugStyle}|${prefs.keyboardStyle}|${prefs.keyboardNeon}|${prefs.gamepadMode}|${prefs.view}|${JSON.stringify(prefs.customCat || null)}`;
     if (epochKey !== boundsEpochKey) {
       boundsEpochKey = epochKey;
       petBounds = null;
@@ -258,11 +278,12 @@ async function start() {
         message.style.top = (100 * top / SCENE_HEIGHT) + '%';
       }
     }
-    const playBounds = state.playtime?.bounds;
+    const playBounds = state.playtime?.bounds || (duo ? {left:0,top:0,right:420,bottom:340} : null);
     if (silhouette && !playBounds) petBounds = petBounds ? unionRect(petBounds, silhouette) : silhouette;
     // Transient notes must not enlarge the pet window after they are closed.
     const parts = [model && petBounds ? pickupBounds(petBounds) : petBounds, measureOverlayBounds(),
-      snow.configure(prefs,petBounds), playBounds, playBounds && silhouette];
+      snow.configure(prefs,petBounds), playBounds, playBounds && silhouette,
+      prefs.ambientEffect && prefs.ambientEffect !== 'none' && {left:77,top:30,right:343,bottom:260}];
     if (state.focusMode) {
       parts.push({ left: 170, top: 288, right: 250, bottom: 316 });
     }
@@ -304,7 +325,7 @@ async function start() {
   state.playtime = createPlaytime(state, canvas, () => {
     refreshMask();
     scheduleBounds();
-  }, refreshMask, wardrobe, () => configure(wardrobe.source));
+  }, refreshMask, wardrobe, () => configure(wardrobe.source), snow);
   let noticeTimeout;
   const clearNotice = () => {
     clearTimeout(noticeTimeout);
@@ -388,6 +409,8 @@ async function start() {
     previous = scheduleElapsed > interval * 2 ? now : previous + interval;
     state.update(Math.min(0.085, elapsed / 1000), now);
     state.playtime?.tick(now);
+    const duo = Boolean(model?.isHandoverActive?.());
+    if (duo !== lastDuo) { lastDuo = duo; scheduleBounds(); }
     if(!notice.hidden && (state.edgePeek||state.standbyMode||state.playtime?.active&&!state.playtime.drinking||!knitBubble.hidden))clearNotice();
     lastUpdateAt = now;
     renderer.draw(now);
