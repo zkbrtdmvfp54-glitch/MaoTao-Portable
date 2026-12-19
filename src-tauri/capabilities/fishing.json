@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "fishing",
+  "description": "Receive wardrobe and activity events in the transparent scenes.",
+  "windows": ["fishing", "wok", "coffee", "piano", "desk-tank"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

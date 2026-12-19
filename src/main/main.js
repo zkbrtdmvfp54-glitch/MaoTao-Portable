@@ -3,6 +3,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, net, protocol, session, dialog, powerMonitor, globalShortcut } = require('electron');
 const { PetWindow, restrictContents, webOptions } = require('./window');
+const { FishingWindow } = require('./fishing-window');
 const { MenuWindow } = require('./menu-window');
 const { StudioPreviewWindow } = require('./studio-preview-window');
 const { SettingsStore, localDate, WARDROBE_PRICES, resolveWardrobePreview } = require('./settings');
@@ -14,6 +15,15 @@ const pkg = require('../../package.json');
 const ORIGIN = 'maotao://app';
 const PET_URL = ORIGIN + '/src/renderer/index.html';
 const TRY_URL = ORIGIN + '/src/renderer/typing.html';
+const NOTES_URL = ORIGIN + '/src/renderer/notes.html';
+const WARDROBE_URL = ORIGIN + '/src/renderer/wardrobe.html';
+const SCENES = [
+  ['fishing','毛桃 · 四季钓鱼岛','fishing.html'],
+  ['wok','毛桃夜市 · 猫猫小炒','kitchen.html?mode=wok'],
+  ['coffee','毛桃 · 猫爪咖啡','kitchen.html?mode=coffee'],
+  ['piano','毛桃 · 猫爪钢琴','piano.html'],
+  ['desk-tank','毛桃 · 桌面鱼缸','desk-tank.html']
+];
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
 const STUDIO_PREVIEW_URL = ORIGIN + '/src/renderer/studio-preview.html';
 const APP_DIR = path.join(__dirname, '../..');
@@ -27,7 +37,7 @@ activateGame('keyboard');
 if (!app.isPackaged && process.env.MAOTAO_DEV_PROFILE) {
   app.setPath('userData', path.resolve(process.env.MAOTAO_DEV_PROFILE));
 }
-// This local application synthesizes short sounds for explicitly enabled input.
+// This local application plays local sounds for explicitly enabled input.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function resolveLocalPath(rawUrl) {
@@ -36,8 +46,10 @@ function resolveLocalPath(rawUrl) {
   const segments = resource.split('/').filter(Boolean);
   const rendererResource = /^\/src\/renderer\/[A-Za-z0-9_/.-]+\.(?:html|js|css|png|jpe?g|webp|svg)$/i.test(resource);
   const rootAsset = /^\/assets\/[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg)$/i.test(resource);
-  const petResource = /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|svg|mp3)|third-party\/7paws\/[A-Za-z0-9_.-]+\.js)$/.test(resource);
-  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource) ||
+  const petResource = resource === '/assets/pet/audio/keyboard-v1.wav' || /^\/assets\/pet\/(?:manifest\.json|(?:processed|animations|audio)\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg|mp3)|third-party\/7paws\/(?:[A-Za-z0-9_.-]+\.js|creator\.(?:html|css)))$/.test(resource);
+  const pianoSample=/^\/src\/renderer\/piano\/(samples\/[0-9]{2}\.mp3|scores\/[a-z0-9-]+\.mid)$/.test(resource);
+  const recipeData=resource==='/src/wok/wok-recipes.json'||resource==='/src/renderer/kitchen/coffee.json';
+  if (url.host !== 'app' || (!rendererResource && !rootAsset && !petResource && !pianoSample && !recipeData && resource !== '/src/wok/cat-hoods.js') ||
       segments.some(segment => segment === '.' || segment === '..')) {
     return null;
   }
@@ -54,9 +66,24 @@ function serveLocal(request) {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  let pet, tray, store, hook, typing, menu, menuWin, quitting = false, wardrobeTrial = null;
+  let wardrobeWin, activeScene, pet, tray, store, hook, typing, notes, menu, menuWin, quitting = false, wardrobeTrial = null;
+  const scenes = new Map();
+  function adoptScene(next) {
+    const previous=activeScene;
+    activeScene=next;
+    if(previous?.ready&&previous!==next) {
+      next.restore=previous.restore;
+      previous.leave(false);
+    }
+  }
+  const outfitRevision = [0, 0];
   function effectivePetPrefs() {
-    return wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
+    const prefs = wardrobeTrial ? resolveWardrobePreview(store.prefs, wardrobeTrial) : store.prefs;
+    const previewSlot = wardrobeTrial?.itemKey?.split(':')[0] || null;
+    const ownedWearables = store.wardrobe.unlocked.filter(key =>
+      /^(head|neck):/.test(key) && !key.endsWith(':none') && Object.hasOwn(WARDROBE_PRICES, key));
+    return { ...prefs, petViewport: pet?.viewport, previewHead: previewSlot === 'head',
+      ownedWearables, previewSlot, outfitRevision: [...outfitRevision] };
   }
   const pomodoro = { phase: 'idle', paused: false, remainingSec: 25 * 60, rounds: 0, timer: null };
   function clearPomodoroTimer() {
@@ -74,11 +101,14 @@ if (!app.requestSingleInstanceLock()) {
       pomodoro.remainingSec = Math.max(0, pomodoro.remainingSec - 1);
       if (pomodoro.remainingSec <= 0) {
         if (pomodoro.phase === 'focus') {
+          store.rollover();
+          store.activity.focusSessions++;
           pomodoro.rounds += 1;
           pomodoro.phase = 'break';
           pomodoro.remainingSec = (store.prefs.breakMinutes || 5) * 60;
           store.set('focusMode', false);
           store.earnFish(3);
+          activeScene?.pushState();
           pet?.send('pet:preferences', effectivePetPrefs());
           pet?.send('pet:action', 'yarn');
         } else {
@@ -160,6 +190,7 @@ if (!app.requestSingleInstanceLock()) {
     return {
       prefs: store.prefs,
       stats: store.stats,
+      activity: store.activity,
       wardrobe: store.wardrobe,
       wardrobeTrial,
       pomodoro: {
@@ -169,16 +200,23 @@ if (!app.requestSingleInstanceLock()) {
         rounds: pomodoro.rounds
       },
       listening: hook?.active ?? false,
-      visible: pet?.win?.isVisible() ?? false,
+      visible: activeScene?.ready || !!pet?.win?.isVisible(),
       unavailableReason: inputUnavailableReason(),
       version: pkg.version,
       waylandSession
     };
   }
+  function refreshWardrobe() {
+    if (wardrobeWin && !wardrobeWin.isDestroyed() && !wardrobeWin.webContents.isLoading())
+      wardrobeWin.webContents.send('menu:state',getMenuState());
+  }
   function updateMenu() {
     if (!pet || !tray || quitting) return;
-    menu = buildMenu(store, actions, hook?.active ?? false, pet.win.isVisible(), inputUnavailableReason());
+    menu = buildMenu(store, actions, hook?.active ?? false, activeScene?.ready || pet.win.isVisible(), inputUnavailableReason());
     menuWin?.pushState();
+    refreshWardrobe();
+    activeScene?.pushState();
+    scenes.get('desk-tank')?.pushState();
   }
   function sendPrefs() {
     pet.send('pet:preferences', effectivePetPrefs());
@@ -208,17 +246,20 @@ if (!app.requestSingleInstanceLock()) {
     },
     set(key, value) {
       if (key === 'launchAtStartup') return actions.setAutostart(value);
-      if (key === 'accessory' || key === 'neckAccessory' || key === 'keyboardStyle') wardrobeTrial = null;
+      if (['accessory','neckAccessory','mouthAccessory','ambientEffect','keyboardStyle'].includes(key)) wardrobeTrial = null;
       if (key === 'standbyMode' && value) {
         stopInput();
         if (store.prefs.focusMode) store.set('focusMode', false);
       }
-      const viewportChanged = (key === 'keyboard' && store.prefs.keyboard !== value) || (key === 'numpad' && store.prefs.numpad !== value);
+      const viewportChanged = ['keyboard', 'numpad', 'companionEnabled', 'showNoteFab'].includes(key) && store.prefs[key] !== value;
       if (viewportChanged && !store.prefs.position) store.set('position', pet.sceneOrigin());
       store.set(key, value);
+      if (key === 'accessory' || key === 'accessoryColor') outfitRevision[0]++;
+      if (key === 'neckAccessory' || key === 'neckColor') outfitRevision[1]++;
       if (key === 'focusMinutes') syncPomodoroIdleDuration();
       if (key === 'top') pet.setTopmost(value);
-      if (key === 'size' || key === 'scale' || key === 'keyboard' || key === 'numpad') pet.place(store.prefs.position ? 'restore' : 'dock');
+      if (key === 'autoEdgeSnap' && !value) pet.exitEdgePeek();
+      if (key === 'size' || key === 'scale' || viewportChanged) pet.place(store.prefs.position ? 'restore' : 'dock');
       if (key === 'passThroughOpacity') {
         pet.passPreviewUntil = Date.now() + 1800;
         pet.pollMouse();
@@ -229,6 +270,18 @@ if (!app.requestSingleInstanceLock()) {
       sendPrefs();
     },
     openMenu() { activateGame('keyboard'); updateMenu(); menuWin?.showNear(); },
+    scene(mode) {
+      const scene=scenes.get(mode);
+      if(!scene)throw Error('未知场景');
+      if(!scene.tank) {
+        activateGame('keyboard');
+        for(const pending of scenes.values()) {
+          if(pending!==scene&&!pending.tank&&pending.win&&!pending.ready)pending.leave(false);
+        }
+      }
+      menuWin?.hide();
+      scene.open();
+    },
     dock(side) {
       store.set('dock', side);
       store.set('position', null);
@@ -246,7 +299,8 @@ if (!app.requestSingleInstanceLock()) {
       pet.show();
     },
     toggle() {
-      if (pet.win.isVisible()) pet.hide();
+      if (activeScene?.win) { activeScene.leave(false); pet.hide(); }
+      else if (pet.win.isVisible()) pet.hide();
       else pet.show();
     },
     async toggleInput() {
@@ -262,7 +316,7 @@ if (!app.requestSingleInstanceLock()) {
             (process.platform === 'darwin' ? '\n首次使用需在 macOS 的“隐私与安全性 → 输入监控”中授权。' : ''),
           buttons: ['暂停', '开启联动'], defaultId: 0, cancelId: 0, noLink: true
         });
-        if (response === 1 && pet.win.isVisible() && !quitting && !store.prefs.standbyMode) {
+        if (response === 1 && (activeScene?.ready || pet.win.isVisible()) && !quitting && !store.prefs.standbyMode) {
           try {
             hook.start();
             pet.globalInput = true;
@@ -276,7 +330,14 @@ if (!app.requestSingleInstanceLock()) {
         updateMenu();
       }
     },
-    perform(action) { activateGame('keyboard'); pet.show(); pet.send('pet:action', action); },
+    perform(action) {
+      if (action === 'spin' && activeScene?.ready) {
+        activeScene.send('pet:action', action);
+        menuWin?.hide();
+        return;
+      }
+      activateGame('keyboard'); pet.show(); pet.send('pet:action', action);
+    },
     typing() {
       activateGame('keyboard');
       pet.show();
@@ -306,6 +367,8 @@ if (!app.requestSingleInstanceLock()) {
     deactivateGame('keyboard');
     clearPomodoroTimer();
     try { globalShortcut.unregisterAll(); } catch {}
+    for(const scene of scenes.values())scene.leave(false,true);
+    wardrobeWin?.destroy();
     menuWin?.destroy();
     pet?.destroy();
     hook?.stop();
@@ -327,6 +390,9 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     store = new SettingsStore(app.getPath('userData'));
+    // One heartbeat per awake second. Don't credit suspended time on resume.
+    const heartbeat=setInterval(()=>store.tick(pomodoro.phase==='focus' && !pomodoro.paused),1000);
+    app.once('will-quit',()=>clearInterval(heartbeat));
     if (store.prefs.launchAtStartup) {
       try {
         configureAutostart(true, { app });
@@ -341,6 +407,10 @@ if (!app.requestSingleInstanceLock()) {
     }, actions.quit);
     pet.win.on('focus', () => activateGame('keyboard'));
     tray = setupTray(actions);
+    for(const [mode,title,page] of SCENES){
+      const url=ORIGIN+'/src/renderer/'+page;
+      scenes.set(mode,new FishingWindow(mode,title,url,pet,getMenuState,updateMenu,adoptScene));
+    }
     let studioPreviewWin = new StudioPreviewWindow(STUDIO_PREVIEW_URL);
     menuWin = new MenuWindow(MENU_URL, getMenuState, () => {
       studioPreviewWin?.hide();
@@ -350,6 +420,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
     tray.on('right-click', () => { updateMenu(); tray.popUpContextMenu(menu); });
+    if(store.tankLayout?.pinned===true)scenes.get('desk-tank').open();
     try {
       const { InputHook } = require('./input-hook');
       hook = new InputHook(
@@ -358,21 +429,113 @@ if (!app.requestSingleInstanceLock()) {
           if (store.prefs.standbyMode) return;
           const before = store.wardrobe.fish;
           store.count(input.kind === 'mouse' ? 'clicks' : 'keys');
-          if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
-          pet.send('pet:input', input);
+          if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
+          if (activeScene?.ready) {
+            if (store.wardrobe.fish !== before) activeScene.pushState();
+            if (input.kind !== 'mouse') activeScene.send('fishing:activity');
+          } else pet.send('pet:input', input);
         },
         () => Boolean(store?.prefs?.privacyMode)
       );
     } catch {
       // Native input is optional and the desktop interactions keep working.
     }
+    ipcMain.handle('pet:wide-stage', (event,wide) =>
+      fromWindow(event, pet.win, PET_URL) && typeof wide==='boolean' ? pet.setWideStage(wide) : null);
+    const cannon=require('./paw-cannon').createCannon(require('electron'),pet);
+    pet.win.on('hide',cannon.cancel);
+    ipcMain.handle('pet:cannon',(event,op,token,id)=>
+      fromWindow(event,pet.win,PET_URL)?cannon.act(op,token,id):null);
+    ipcMain.on('pet:cannon-native-drop',(event,files)=>{
+      if(fromWindow(event,pet.win,PET_URL))cannon.dropped(files);
+    });
+    ipcMain.handle('pet:hunt', (event,op,token,x,y) =>
+      fromWindow(event, pet.win, PET_URL) ? pet.hunt(op,token,x,y) : null);
+    ipcMain.handle('pet:snow-windows', event =>
+      fromWindow(event, pet.win, PET_URL) ? pet.snowWindows() : []);
+    ipcMain.handle('pet:snow-ball', (event, ball) =>
+      fromWindow(event, pet.win, PET_URL) ? pet.snowBall(ball) : null);
+    ipcMain.handle('pet:snow-screen', (event, enabled) =>
+      fromWindow(event, pet.win, PET_URL) ? pet.snowScreen(enabled === true) : null);
     ipcMain.handle('pet:preferences', event =>
       fromWindow(event, pet.win, PET_URL) ? effectivePetPrefs() : null);
     ipcMain.on('pet:claim-input-owner', event => {
       if (fromWindow(event, pet?.win, PET_URL)) activateGame('keyboard');
     });
+    const sceneFor = event => {
+      for(const scene of scenes.values())if(fromWindow(event,scene.win,scene.url))return scene;
+    };
+    const onIsland = event => !!sceneFor(event);
+    const inWardrobe=event=>fromWindow(event,wardrobeWin,WARDROBE_URL);
+    ipcMain.on('wardrobe:open',(event,target)=>{
+      if(!onIsland(event) && !fromWindow(event,menuWin?.win,MENU_URL))return;
+      if(typeof target!=='string'||!['desk','mug','presets','rod','desk:neon'].includes(target)
+          && !(/^(desk|rod):/.test(target)&&Object.hasOwn(WARDROBE_PRICES,target)))target=null;
+      menuWin.hide();
+      if(target==='desk:neon' && activeScene?.win)activeScene.leave();
+      if(!wardrobeWin||wardrobeWin.isDestroyed()) {
+        const win=wardrobeWin=new BrowserWindow({
+          width:964,height:704,minWidth:640,minHeight:434,show:false,autoHideMenuBar:true,
+          title:'毛桃 · 小鱼干衣柜',backgroundColor:'#fffdf6',webPreferences:webOptions()
+        });
+        win.removeMenu();
+        restrictContents(win);
+        win.on('closed',()=>{
+          if(wardrobeWin===win)wardrobeWin=null;
+          if(!quitting&&wardrobeTrial){wardrobeTrial=null;sendPrefs();}
+        });
+        win.loadURL(WARDROBE_URL);
+      }
+      const win=wardrobeWin;
+      const show=()=>{
+        if(win.isDestroyed())return;
+        if(win.isMinimized())win.restore();
+        win.show();win.focus();
+        if(target)win.webContents.send('wardrobe:target',target);
+        refreshWardrobe();
+      };
+      if(win.webContents.isLoading())win.webContents.once('did-finish-load',show);
+      else show();
+    });
+    ipcMain.on('fishing:open',event=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!inWardrobe(event)&&!sceneFor(event)?.tank)return;
+      if(inWardrobe(event))wardrobeWin.minimize();
+      actions.scene('fishing');
+    });
+    ipcMain.handle('skills:plaza',event=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL))throw Error('请从技能栏打开技能广场');
+      return require('electron').shell.openExternal('https://maotao-desk.top/skills.html');
+    });
+    ipcMain.handle('scene:open',(event,mode)=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!onIsland(event))throw Error('无效的场景入口');
+      actions.scene(mode);
+    });
+    ipcMain.handle('kitchen:order',(event,order)=>{
+      const mode=sceneFor(event)?.mode;
+      if(mode!=='coffee'&&mode!=='wok')throw Error('请在小炒或咖啡窗口操作');
+      const status=store.kitchenOrder(mode,order);
+      if(order)updateMenu();
+      return status;
+    });
+    ipcMain.handle('fishing:mask',(event,bytes)=>sceneFor(event)?.setMask(bytes));
+    ipcMain.handle('fishing:resize',(event,percent)=>{
+      const scene=sceneFor(event);
+      if(!scene)throw Error('无效的场景窗口');
+      return scene.resize(percent);
+    });
+    ipcMain.handle('fishing:trade',(event,id,amount)=>{
+      if(sceneFor(event)?.mode!=='fishing')throw Error('only the fishing window can trade');
+      const result=store.fishingTrade(id,amount);
+      updateMenu();
+      return result;
+    });
+    ipcMain.on('fishing:hold',(event,held)=>{const scene=sceneFor(event);if(scene)scene.held=!!held;});
+    ipcMain.on('fishing:drag',event=>sceneFor(event)?.startDrag());
+    ipcMain.on('fishing:stop',event=>sceneFor(event)?.release());
+    ipcMain.on('fishing:close',event=>sceneFor(event)?.leave());
+    ipcMain.on('pet:menu',event=>{if(onIsland(event))actions.openMenu();});
     ipcMain.handle('menu:state', event =>
-      fromWindow(event, menuWin?.win, MENU_URL) ? getMenuState() : null);
+      fromWindow(event, menuWin?.win, MENU_URL) || onIsland(event) || inWardrobe(event) ? getMenuState() : null);
     ipcMain.handle('menu:autostart', (event, enabled) => {
       if (!fromWindow(event, menuWin?.win, MENU_URL) || typeof enabled !== 'boolean') return false;
       const changed = actions.setAutostart(enabled);
@@ -414,6 +577,23 @@ if (!app.requestSingleInstanceLock()) {
       await fs.writeFile(filePath, img.toPNG());
       return { ok: true, filePath };
     });
+    ipcMain.on('notes:open', event => {
+      if (!fromWindow(event, pet?.win, PET_URL) && !fromWindow(event, menuWin?.win, MENU_URL)) return;
+      menuWin?.hide();
+      if (notes && !notes.isDestroyed()) {
+        if (notes.isMinimized()) notes.restore();
+        notes.show();
+        notes.focus();
+        return;
+      }
+      notes = new BrowserWindow({
+        width: 340, height: 440, minWidth: 300, minHeight: 360,
+        title: '毛桃便签', autoHideMenuBar: true, alwaysOnTop: true, webPreferences: webOptions()
+      });
+      notes.removeMenu();
+      restrictContents(notes);
+      notes.loadURL(NOTES_URL);
+    });
     ipcMain.on('menu:close', event => {
       if (fromWindow(event, menuWin?.win, MENU_URL)) {
         studioPreviewWin?.hide();
@@ -443,8 +623,19 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('menu:drag-end', event => {
       if (fromWindow(event, menuWin?.win, MENU_URL)) menuWin.endDrag();
     });
+    ipcMain.handle('menu:check-in', (event,date,level) => {
+      if(!fromWindow(event,menuWin?.win,MENU_URL)) throw Error('仅限今日复盘');
+      if(store.checkIn(date,level)) {
+        menuWin.pushState();
+        refreshWardrobe();
+        activeScene?.pushState();
+      }
+      return getMenuState();
+    });
     ipcMain.on('menu:command', (event, cmd) => {
-      if (!fromWindow(event, menuWin?.win, MENU_URL) || !cmd) return;
+      if (!cmd || (!fromWindow(event,menuWin?.win,MENU_URL) &&
+          !(onIsland(event) && cmd.type==='quit') &&
+          !(inWardrobe(event) && ['set','wardrobePreview','wardrobeSelect'].includes(cmd.type))))return;
       switch (cmd.type) {
         case 'set': actions.set(cmd.key, cmd.value); break;
         case 'dock': actions.dock(cmd.value); break;
@@ -477,10 +668,12 @@ if (!app.requestSingleInstanceLock()) {
         case 'wardrobeSelect': {
           const itemKey = typeof cmd.value === 'string' ? cmd.value : cmd.key;
           if (itemKey) {
-            const res = store.unlockOrEquip(itemKey);
+            const res = itemKey==='desk:neon'?store.equipChromatic(cmd.value):store.unlockOrEquip(itemKey);
             if (res.ok) {
               wardrobeTrial = null;
               const [slot] = itemKey.split(':');
+              if (slot === 'head') outfitRevision[0]++;
+              if (slot === 'neck') outfitRevision[1]++;
               if (typeof cmd.colorId === 'string') {
                 if (slot === 'head') store.set('accessoryColor', cmd.colorId);
                 else if (slot === 'neck') store.set('neckColor', cmd.colorId);
@@ -500,7 +693,8 @@ if (!app.requestSingleInstanceLock()) {
       'pet:drag-start': point => pet.startDrag(point),
       'pet:edge-peek-drag-start': () => pet.startDragFromEdgePeek(),
       'pet:edge-peek-press': held => pet.setEdgePeekPress(Boolean(held)),
-      'pet:drag-end': () => pet.endDrag(),
+      'pet:hold': held => { pet.captureUntil = held ? Date.now() + 45000 : 0; },
+      'pet:drag-end': span => pet.endDrag(span),
       'pet:edge-peek-exit': () => pet.exitEdgePeek(),
       'pet:menu': () => { updateMenu(); menuWin.toggleNear(); },
       'pet:focus-complete': () => {
@@ -512,7 +706,7 @@ if (!app.requestSingleInstanceLock()) {
       'pet:count': kind => {
         const before = store.wardrobe.fish;
         store.count(kind);
-        if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
+        if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
       }
     };
     for (const [channel, callback] of Object.entries(petEvents)) {
@@ -528,7 +722,7 @@ if (!app.requestSingleInstanceLock()) {
       pet.send('pet:input', { kind: 'local', code: input.code, key: input.key });
       const before = store.wardrobe.fish;
       store.count('keys');
-      if (store.wardrobe.fish !== before && menuWin?.win?.isVisible()) menuWin.pushState();
+      if (store.wardrobe.fish !== before) {menuWin?.pushState();refreshWardrobe();}
     });
     for (const event of ['lock-screen', 'suspend', 'shutdown', 'user-did-resign-active']) {
       powerMonitor.on(event, stopInput);
@@ -564,6 +758,3 @@ if (!app.requestSingleInstanceLock()) {
     app.quit();
   });
 }
-
-
-

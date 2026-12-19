@@ -1,10 +1,227 @@
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
 body { font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; user-select: none; }
-#pet-scene { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+#pet-scene { container-type: size; position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
-#pet-scene > canvas:not(#pet) { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
+:root { --sticker-color: #EFE9DC; }
+#local-snow { position:absolute; pointer-events:none; z-index:4; }
+#pet-scene > canvas:not(#pet):not(#local-snow) {
+  position: absolute; inset: 0; z-index: 0; opacity: 1; pointer-events: none;
+  filter:
+    drop-shadow(1.5px 0 0 var(--sticker-color))
+    drop-shadow(-1.5px 0 0 var(--sticker-color))
+    drop-shadow(0 1.5px 0 var(--sticker-color))
+    drop-shadow(0 -1.5px 0 var(--sticker-color))
+    drop-shadow(0 2px 3px rgba(24, 20, 16, 0.22));
+}
+#pet-scene[data-sticker-outline="off"] > canvas:not(#pet) { filter: none; }
+/* Head-top Cloud Todo Reminder Bubbles (anchored by bottom right above cat ears across all scales) */
+.pet-note-cloud {
+  position: absolute; left: 50%; bottom: 71%; z-index: 20;
+  width: min(72%, 220px);
+  display: flex; flex-direction: column; align-items: center; gap: clamp(2px, 0.9%, 4px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.96);
+  transform-origin: center bottom;
+  transition: opacity 200ms ease, transform 280ms cubic-bezier(.22, 1.15, .36, 1);
+}
+.pet-note-cloud.visible {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+.pet-note-cloud:not(.visible) .pet-note-tag { pointer-events: none; }
+.pet-note-tag {
+  position: relative; pointer-events: auto; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+  max-width: 100%;
+  padding: clamp(2px, 0.7vh, 3.5px) clamp(7px, 1.8vw, 10px);
+  border-radius: 999px; border: 1.5px solid #e7decb;
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #fffaf0 100%);
+  box-shadow: 0 3px 10px rgba(28, 24, 18, 0.16);
+  font: 700 clamp(9px, 2.3vw, 11px)/1.15 "Microsoft YaHei UI", sans-serif; color: #7a4b10;
+  animation: maotao-cloud-float 2.6s ease-in-out infinite;
+}
+.pet-note-tag::before {
+  content: ""; position: absolute; left: 9px; top: -5px;
+  width: 9px; height: 7px; border-radius: 50%; background: #ffffff;
+  border-top: 1.5px solid #e7decb; border-left: 1.2px solid #e7decb;
+  pointer-events: none;
+}
+.pet-note-tag:hover { animation-play-state: paused; filter: brightness(1.03); }
+.pet-note-tag.is-holding { animation-play-state: paused; border-color: #e2953a; background: #fff0d1; box-shadow: 0 0 0 2.5px rgba(243, 156, 43, 0.35); filter: brightness(0.98); }
+.pet-note-tag.is-done-pop { opacity: 0; transform: translateY(-12px) scale(0.72) !important; transition: opacity 220ms ease, transform 220ms ease; pointer-events: none; }
+.pet-note-tag .cloud-ico { font-size: 11px; line-height: 1; flex-shrink: 0; }
+.pet-note-tag .cloud-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-note-tag .cloud-cnt { font-size: 9.5px; background: #fef0d5; color: #a15208; padding: 1px 5px; border-radius: 999px; flex-shrink: 0; }
+@keyframes maotao-cloud-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+/* Floating Hand-Drawn Note Envelope on Top-Right of Cat Head */
+.pet-note-envelope {
+  position: absolute; bottom: 59%; left: 60.5%; z-index: 21;
+  width: clamp(26px, 8.6%, 38px); height: clamp(21px, 7.1%, 31px);
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+  display: none; align-items: center; justify-content: center;
+  filter:
+    drop-shadow(1.2px 0 0 var(--sticker-color))
+    drop-shadow(-1.2px 0 0 var(--sticker-color))
+    drop-shadow(0 1.2px 0 var(--sticker-color))
+    drop-shadow(0 -1.2px 0 var(--sticker-color))
+    drop-shadow(0 3px 6px rgba(24, 20, 16, 0.22));
+  animation: maotao-env-float 2.8s ease-in-out infinite;
+}
+.pet-note-envelope.visible { display: inline-flex; }
+.pet-note-envelope:hover { animation-play-state: paused; transform: scale(1.08) translateY(-2px); }
+.pet-note-envelope svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.pet-note-envelope .env-flap-open { opacity: 0; }
+.pet-note-envelope.is-open .env-flap-closed { opacity: 0; }
+.pet-note-envelope.is-open .env-flap-open { opacity: 1; }
+.pet-note-envelope .env-badge {
+  position: absolute; top: -4px; right: -4px;
+  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 999px;
+  background: #ee8476; color: #ffffff; border: 1.5px solid #2a221b;
+  font: 800 9px/11px "Microsoft YaHei UI", sans-serif; text-align: center;
+}
+@keyframes maotao-env-float {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-4px) rotate(3deg); }
+}
+/* Only the open envelope menu participates in the pet's native hit area. */
+.pet-note-actions {
+  position: absolute; z-index: 22; left: calc(60.5% + clamp(26px, 8.6%, 38px) + 8px);
+  top: calc(41% - 43px); padding: 3px;
+  color: #403124; background: #fffcf6; border: 1px solid #e6d8c3; border-radius: 13px;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 9px #5a382019;
+}
+.pet-note-actions button {
+  display: flex; align-items: center; gap: 5px; width: 100%;
+  padding: 6px 8px; border: 0; border-radius: 9px;
+  background: transparent; color: inherit; cursor: pointer; white-space: nowrap;
+  font: 600 12px/1.3 "Microsoft YaHei UI", sans-serif;
+}
+.pet-note-actions svg {
+  width: 14px; height: 14px; flex-shrink: 0;
+  stroke: #af5924; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; fill: none;
+}
+.pet-note-actions button:hover, .pet-note-actions button:focus-visible { background: #faeedb; }
+.pet-note-actions button:active { background: #f5e4ca; transform: translateY(1px); }
+.pet-note-actions[hidden] { display: none; }
+@container (max-width: 354px) {
+  .pet-note-actions { top: calc(41% + 6px); left: min(60.5%, calc(100% - 100px)); }
+}
+@container (max-height: 228px) {
+  .pet-note-cloud { bottom: 70%; gap: 1px; }
+  .pet-note-tag { padding: 1px 6px; border-width: 1px; font-size: 9px; }
+  .pet-note-tag .cloud-ico { font-size: 9px; }
+  .pet-note-tag .cloud-cnt { font-size: 9px; padding: 0 4px; }
+  .pet-note-tag::before { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-note-cloud, .pet-note-envelope, .pet-note-tag { animation: none; transition: none; }
+}
+/* Poppable Daydream Bubble */
+.pet-daydream {
+  position: absolute; top: 21%; left: 16%; z-index: 6;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(255, 252, 245, 0.96); color: #2b2620;
+  border: 1.5px solid #e5dac7; box-shadow: 0 4px 12px rgba(28, 24, 18, 0.16);
+  font: 600 12px/1.2 "Microsoft YaHei UI", sans-serif;
+  cursor: pointer; display: none; animation: maotao-float 2.4s ease-in-out infinite;
+}
+.pet-daydream.visible { display: inline-flex; align-items: center; gap: 4px; }
+@keyframes maotao-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 #pet { position: absolute; inset: 0; z-index: 1; }
+#wand-strip:not([hidden]){
+  --mood:#f9bc60;position:absolute;left:50%;top:76.65%;width:44%;transform:translateX(-50%);
+  z-index:23;color:#3b2a29;background:linear-gradient(115deg,#fffef7,#fff3e5);
+  box-shadow:0 .6cqw 1.6cqw #452b4328,inset 0 0 0 .32cqw #edd2b5;
+  padding:1.5cqw 8.6cqw 1.8cqw 2.5cqw;border-radius:3.9cqw;font-size:3cqw;line-height:1.34;
+  font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+#wand-strip[data-mood=anger]{--mood:#f1645c;background:#ffede6}
+#wand-strip[data-mood=joy]{--mood:#ed7898;background:#fff4f5}
+#wand-strip[data-mood=rest]{--mood:#90a9f6;background:#f1f6ff}
+.wand-mood,.wand-meters,.wand-meters label{display:flex;align-items:center;gap:1.3cqw}
+.wand-mood b{flex:none;width:1.95cqw;height:1.95cqw;border-radius:50%;background:var(--mood);box-shadow:0 0 0 .55cqw color-mix(in srgb,var(--mood) 22%,transparent)}
+.wand-mood strong{font-size:2.97cqw;font-weight:750}
+.wand-mood output{margin-left:auto;font-size:2.74cqw;color:#84553a}
+.wand-meters{margin-top:1.25cqw;justify-content:space-between;color:#72625b;font-size:2.7cqw}
+.wand-meters progress{appearance:none;width:8.5cqw;height:1.37cqw;border:0;border-radius:1cqw;overflow:hidden}
+.wand-meters progress::-webkit-progress-bar{background:#e9dfd8}
+.wand-meters progress::-webkit-progress-value{border-radius:2cqw;background:#4bb799}
+.wand-meters .wand-anger::-webkit-progress-value{background:#f37662}
+#wand-strip button{
+  position:absolute;right:1.1cqw;top:50%;transform:translateY(-50%);background:#56372911;color:#664738;
+  font:600 4.65cqw/1 sans-serif;border:0;padding:0;width:6.8cqw;height:6.8cqw;border-radius:50%;cursor:pointer;
+}
+#wand-strip button:hover{background:#68402e21}
+#cannon-strip:not([hidden]){
+  position:absolute;z-index:23;width:45.5%;transform:translateX(-50%);text-align:center;
+  padding:1.15cqw 1.28cqw;border-radius:4.48cqw;color:#533444;
+  background:linear-gradient(135deg,#fffef6,#fff2e7);
+  box-shadow:0 .7cqw 1.8cqw #482c4936,inset 0 0 0 .34cqw #f1cbbd;
+}
+#cannon-strip div{display:flex;align-items:center;gap:1.13cqw}
+#cannon-strip button{
+  display:flex;align-items:center;justify-content:center;gap:.72cqw;flex:1;
+  height:6.85cqw;cursor:pointer;font:700 2.87cqw/1.2 "Microsoft YaHei UI",sans-serif;
+  border:0;border-radius:3.8cqw;padding:0;background:#ffde90;color:#55303d;box-shadow:inset 0 -.55cqw #e7ac65;
+}
+#cannon-strip button:nth-child(2){color:#205e63;background:#d1f4e9;box-shadow:inset 0 -.55cqw #93d5c7}
+#cannon-strip button:last-child{flex:0 0 6.6cqw;height:6.6cqw;background:#6b444211;color:#684645;box-shadow:none;font:600 4.9cqw/1 sans-serif}
+#cannon-strip button:disabled{cursor:default;opacity:.81}
+#cannon-strip button:enabled:hover{filter:brightness(.945)}
+#cannon-strip button:enabled:active{transform:translateY(.32cqw);box-shadow:none}
+#cannon-strip svg{width:3.68cqw;height:3.68cqw}
+#cannon-strip output:empty{display:none}
+#cannon-strip output{display:block;line-height:1.34;min-height:3.6cqw;margin-top:.74cqw;font-size:2.54cqw;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pet-scene:is([data-play=wand],[data-play=cannon]) :is(.pet-note-envelope,.pet-note-actions,.pet-note-cloud),
+#pet-scene:is([data-play=wand],[data-play=cannon]) ~ .pet-daydream{display:none}
+#play-prompt {
+  position: absolute; left: 50%; bottom: 12.7%; transform: translateX(-50%); z-index: 22;
+  display: flex; align-items: center; overflow: hidden; padding: .5cqw .7cqw .5cqw 2.9cqw;
+  width: 45%; height: 9%; color: #51352c; background: #fffcf5;
+  border: 1px solid #dfcdb4; border-radius: 999px; box-shadow: 0 2px 5px #33211524;
+  font-size: 3.2cqw; font-weight: 700; white-space: nowrap;
+}
+#play-prompt[hidden] { display: none; }
+#play-prompt i { position: absolute; inset: 0; background: #b8eee1; transform-origin: left; }
+[data-play="treat"] #play-prompt i { background: #ffcfb2; }
+#play-prompt span { position: relative; flex: 1; text-align: center; }
+#play-prompt button {
+  position: relative; margin-left: 1.2cqw; height: 6.3cqw; width: 6.3cqw; padding: 0;
+  background: #50362214; border-radius: 50%; color: inherit; font: 600 4.72cqw/1 sans-serif;
+  border: 0; cursor: pointer;
+}
+#play-prompt button:hover { background: #5036222a; }
+#knit-bubble:not([hidden]), #skill-bubble:not([hidden]) {
+  position: absolute; top: 2.2%; left: 50%; z-index: 23; pointer-events: none;
+  display: flex; align-items: center; gap: 1cqw; padding: 1.38cqw 2.85cqw 1.38cqw 2.2cqw;
+  transform: translateX(-50%); transform-origin: center bottom;
+  font: 700 3.55cqw/1.28 "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  white-space: nowrap; color: #573228; background: #fffaf0;
+  border: .36cqw solid #edc7a9; border-radius: 10cqw; box-shadow: 0 .4cqw .9cqw #53261924;
+  animation: knit-reveal .32s cubic-bezier(.2,1.5,.46,1);
+}
+#knit-bubble svg { width: 4.8cqw; height: 4.8cqw; }
+#skill-bubble svg {
+  width: 4.8cqw; height: 4.8cqw; fill: none; stroke: #ac5939; stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+#knit-bubble::after, #skill-bubble::after {
+  content: ""; position: absolute; left: 48%; bottom: -1.25cqw; transform: rotate(45deg);
+  width: 2cqw; height: 2cqw; background: inherit; border-right: inherit; border-bottom: inherit;
+}
+#knit-bubble:not([hidden]) ~ :is(.pet-note-cloud, .pet-daydream),
+#skill-bubble:not([hidden]) ~ :is(.pet-note-cloud, .pet-daydream) { display: none; }
+@keyframes knit-reveal {
+  from { opacity: 0; transform: translate(-50%, 1cqw) scale(.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #knit-bubble:not([hidden]), #skill-bubble:not([hidden]) { animation: none; }
+}
 #status { display: none; }
 .zzz { display: none; position: absolute; z-index: 3; top: 8%; right: 25%; color: #8495a5;
   font: 700 clamp(12px, 6.3vw, 28px)/1 "Segoe UI", sans-serif; pointer-events: none; }

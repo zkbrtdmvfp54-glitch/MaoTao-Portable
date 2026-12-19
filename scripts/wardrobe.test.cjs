@@ -151,31 +151,31 @@ test('SettingsStore unlockOrEquip deducts fish once, equips across slots, and re
       path.join(dir, 'preferences.json'),
       JSON.stringify({
         prefs: { coat: 'maotao', accessory: 'crown', neckAccessory: 'none', keyboardStyle: 'cream' },
-        wardrobe: { fish: 20, unlocked: ['head:none', 'head:crown', 'neck:none', 'desk:cream'], lastDailyBonus: localDate() },
+        wardrobe: { fish: WARDROBE_PRICES['neck:bowtie'], unlocked: ['head:none', 'head:crown', 'neck:none', 'desk:cream'], lastDailyBonus: localDate() },
       })
     );
     const store = new SettingsStore(dir);
     const bowtiePrice = WARDROBE_PRICES['neck:bowtie'];
-    assert.ok(bowtiePrice > 0 && bowtiePrice <= 20);
+    assert.ok(bowtiePrice > 0);
 
     const buyNeck = store.unlockOrEquip('neck:bowtie');
     assert.equal(buyNeck.ok, true);
     assert.equal(buyNeck.unlockedNow, true);
-    assert.equal(buyNeck.fish, 20 - bowtiePrice);
+    assert.equal(buyNeck.fish, 0);
     assert.equal(store.prefs.neckAccessory, 'bowtie');
     assert.equal(store.prefs.accessory, 'crown');
 
     const reEquipNeck = store.unlockOrEquip('neck:bowtie');
     assert.equal(reEquipNeck.ok, true);
     assert.equal(reEquipNeck.unlockedNow, false);
-    assert.equal(reEquipNeck.fish, 20 - bowtiePrice);
+    assert.equal(reEquipNeck.fish, 0);
 
     const buyExpensive = store.unlockOrEquip('desk:ocean');
     assert.equal(buyExpensive.ok, false);
     assert.ok(buyExpensive.needed > 0);
     assert.equal(store.prefs.keyboardStyle, 'cream');
 
-    store.earnFish(100);
+    store.earnFish(WARDROBE_PRICES['desk:ocean']);
     const buyOcean = store.unlockOrEquip('desk:ocean');
     assert.equal(buyOcean.ok, true);
     assert.equal(buyOcean.unlockedNow, true);
@@ -190,6 +190,38 @@ test('Desktop 7paws.js and docs/demo/7paws.js stay byte-for-byte identical', () 
   const desktopModel = fs.readFileSync(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws', '7paws.js'));
   const webModel = fs.readFileSync(path.join(ROOT, 'docs', 'demo', '7paws.js'));
   assert.equal(Buffer.compare(desktopModel, webModel), 0);
+});
+
+test('All menu coats can be preselected for the companion and survive a restart independently', async () => {
+  const { COATS, companionCoatInfo } = await import('../src/renderer/desk-ui.js');
+  const dir = makeTempDir();
+  try {
+    const store = new SettingsStore(dir);
+    assert.equal(companionCoatInfo('unknown').id, store.prefs.companionCoat);
+    for (const { id } of COATS) {
+      store.set('companionCoat', id);
+      assert.equal(store.prefs.companionCoat, id);
+      assert.equal(store.prefs.coat, 'silvertabby');
+      assert.equal(store.prefs.companionEnabled, false);
+    }
+    store.set('companionCoat', 'mainecoon');
+    store.set('companionCoat', 'unknown');
+    store.set('companionEnabled', true);
+    store.set('coat', 'orange');
+    store.flush();
+    const saved = new SettingsStore(dir);
+    assert.equal(saved.prefs.coat, 'orange');
+    assert.equal(saved.prefs.companionEnabled, true);
+    assert.equal(saved.prefs.companionCoat, 'mainecoon');
+    saved.set('coat', 'maotao');
+    saved.set('companionCoat', 'maotao');
+    saved.flush();
+    const both = new SettingsStore(dir).prefs;
+    assert.equal(both.coat, 'maotao');
+    assert.equal(both.companionCoat, 'maotao');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('SettingsStore validates all active breeds, customCat flags, paintLayers, furLength, eyeHighlight, passThroughOpacity, and sound switches', () => {

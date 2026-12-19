@@ -1,6 +1,6 @@
 {
   "name": "maotao-desktop-pet",
-  "version": "2.0.9",
+  "version": "2.2.0",
   "private": true,
   "description": "毛桃桌面宠物",
   "author": "MAOTAO Desktop Pet <maotao@example.com>",
@@ -56,5 +56,3 @@
     "nsis": {"artifactName": "MAOTAO-Setup-${version}-x64.exe", "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true}
   }
 }
-
-

@@ -1,9 +1,26 @@
 import { lerp } from '../geometry.js';
 
+/** Frame-rate independent 2nd-order spring-damper integrator (sub-stepped for stability). */
+export function springStep(value, velocity, target, stiffness, damping, dt) {
+  const safeDt = Math.min(0.08, Math.max(0, dt));
+  const steps = safeDt > 0.025 ? 2 : 1;
+  const h = safeDt / steps;
+  let x = value;
+  let v = velocity;
+  for (let i = 0; i < steps; i++) {
+    const accel = (target - x) * stiffness - v * damping;
+    v += accel * h;
+    x += v * h;
+  }
+  return [x, v];
+}
+
 export function createPaw(restX, restY) {
   return {
     x: restX,
     y: restY,
+    vx: 0,
+    vy: 0,
     restX,
     restY,
     startX: restX,
@@ -21,6 +38,8 @@ export function createPaw(restX, restY) {
 export function strike(paw, tx, ty, duration = 0.25) {
   paw.startX = paw.x;
   paw.startY = paw.y;
+  paw.vx = 0;
+  paw.vy = 0;
   paw.targetX = tx;
   paw.targetY = ty - 2;
   paw.timer = 1.0;
@@ -28,15 +47,16 @@ export function strike(paw, tx, ty, duration = 0.25) {
 }
 
 export function updatePaw(paw, dt, mouseOverride, isScreenLeft, lean, mouseClickPress) {
+  const expK = lambda => 1 - Math.exp(-lambda * dt);
   if (mouseOverride && isScreenLeft) {
     const mx = mouseOverride.x + 2;
     const my = mouseOverride.y - 6 + mouseClickPress * 4.5;
     const gx = lerp(paw.restX, mx, lean);
     const gy = lerp(paw.restY, my, lean);
-    paw.x += (gx - paw.x) * Math.min(1, dt * 22);
-    paw.y += (gy - paw.y) * Math.min(1, dt * 22);
-    paw.squashX = lerp(paw.squashX, 1 + mouseClickPress * 0.1, Math.min(1, dt * 22));
-    paw.squashY = lerp(paw.squashY, 1 - mouseClickPress * 0.1, Math.min(1, dt * 22));
+    [paw.x, paw.vx] = springStep(paw.x, paw.vx || 0, gx, 320, 26, dt);
+    [paw.y, paw.vy] = springStep(paw.y, paw.vy || 0, gy, 320, 26, dt);
+    paw.squashX = lerp(paw.squashX, 1 + mouseClickPress * 0.1, expK(22));
+    paw.squashY = lerp(paw.squashY, 1 - mouseClickPress * 0.1, expK(22));
     paw.liftZ = 0;
     return;
   }
@@ -81,10 +101,10 @@ export function updatePaw(paw, dt, mouseOverride, isScreenLeft, lean, mouseClick
   } else {
     const restX = paw.restX + (isScreenLeft ? 0 : -lean * 0.4 * 12);
     const restY = paw.restY;
-    paw.x += (restX - paw.x) * Math.min(1, dt * 13);
-    paw.y += (restY - paw.y) * Math.min(1, dt * 13);
-    paw.squashX += (1 - paw.squashX) * Math.min(1, dt * 15);
-    paw.squashY += (1 - paw.squashY) * Math.min(1, dt * 15);
-    paw.liftZ += (0 - paw.liftZ) * Math.min(1, dt * 15);
+    [paw.x, paw.vx] = springStep(paw.x, paw.vx || 0, restX, 240, 22, dt);
+    [paw.y, paw.vy] = springStep(paw.y, paw.vy || 0, restY, 240, 22, dt);
+    paw.squashX = lerp(paw.squashX, 1, expK(16));
+    paw.squashY = lerp(paw.squashY, 1, expK(16));
+    paw.liftZ = lerp(paw.liftZ, 0, expK(16));
   }
 }
