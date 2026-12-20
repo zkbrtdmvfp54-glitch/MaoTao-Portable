@@ -35,6 +35,9 @@ export class CannonSession{
     this.closed=this.busy=this.drag=false;
     this.demo=!reduced;
     this.shot=null;
+    this.fireworks=this.switching=false;
+    this.global=true;
+    this.targets=[];this.trails=[];
     this.note='';this.until=0;
     this.open=Promise.resolve(api?.cannon?.('open',this.token)).then(reply=>{
       if(reply?.status==='open'){
@@ -45,10 +48,52 @@ export class CannonSession{
   get label(){
     if(this.busy)return '等你确认';
     if(this.age<this.until)return this.note;
+    if(this.fireworks)return this.global?'左键点哪打哪 · 再点关闭':'仅限小猫窗口 · 请开启键鼠联动';
     if(this.drag)return this.canAim?'瞄准图标，松开后确认':'松开放烟花';
     if(this.shot?.id)return this.shot.pending?'正在回收':this.shot.applied?'':'瞄准桌面文件';
     if(this.shot||this.age>8)return '';
     return this.canAim?'拖动瞄准 · 可拖入桌面文件':'拖动瞄准 · 轻点放烟花';
+  }
+  async toggleFireworks(){
+    if(this.closed||this.busy||this.switching||this.start||this.shot?.id)return;
+    const enabled=!this.fireworks;
+    this.switching=true;
+    this.demo=false;this.until=0;
+    try{
+      await this.open;
+      if(this.closed)return;
+      if(this.api?.cannon){
+        const result=await this.api.cannon('fireworks',this.token,enabled?1:0);
+        if(this.closed)return;
+        if(result?.status!=='fireworks'||result.enabled!==enabled)throw Error();
+        this.global=result.global!==false;
+      }
+      this.fireworks=enabled;
+      this.targets.length=this.trails.length=0;
+      this.shot=null;
+    }catch{if(!this.closed)this.tell('切换失败，请重试')}
+    finally{this.switching=false}
+  }
+  fireAt(point){
+    if(!this.fireworks||this.closed||this.switching||this.busy||this.start||this.shot?.id)return false;
+    const {left,top,right,bottom}=this.space;
+    if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||
+       point.x<left||point.y<top||point.x>=right||point.y>=bottom)return false;
+    // Never interrupt a launch. Limit queued recoil cycles on very fast clicks,
+    // keeping the most recent destination instead of playing a long backlog.
+    if(this.shot&&!this.shot.start){
+      if(this.targets.length===3)this.targets.pop();
+      this.targets.push(point);
+    }else this.launchAt(point);
+    return true;
+  }
+  launchAt(point){
+    if(this.shot){
+      this.trails.push(this.shot);
+      if(this.trails.length>6)this.trails.shift();
+      this.shot=null;
+    }
+    this.fire(point);
   }
   tell(text,seconds=2.5){this.note=text;this.until=this.age+seconds}
   inside(point,pad=0){
@@ -68,14 +113,16 @@ export class CannonSession{
   }
   begin(point){
     this.demo=false;
-    if(this.closed||this.busy||(this.shot&&!this.shot.demo))return false;
+    if(this.closed||this.busy||this.fireworks||this.switching||(this.shot&&!this.shot.demo))return false;
     this.shot=null;
     this.start=point;
     this.drag=false;this.until=0;
     return true;
   }
   move(point){
-    if(!this.start||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+    if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+    if(this.fireworks){this.sight=this.inside(point);return}
+    if(!this.start)return;
     if(!this.drag&&Math.hypot(point.x-this.start.x,point.y-this.start.y)<7)return;
     this.drag=true;this.sight=this.inside(point,8);
   }
@@ -90,7 +137,7 @@ export class CannonSession{
   }
   async choose(op='pick',dropId=0){
     this.demo=false;
-    if(this.closed||this.busy||this.start||this.shot?.id)return;
+    if(this.closed||this.busy||this.fireworks||this.switching||this.start||this.shot?.id)return;
     // A dropped file can take over from a firework, never from a confirmed file.
     this.shot=null;
     this.busy=true;
@@ -115,11 +162,10 @@ export class CannonSession{
     finally{this.busy=false}
   }
   fire(point=this.freeTarget(),approval=null,proxy=false,demo=false){
-    if(this.closed||this.busy||(this.shot&&!this.shot.demo)||this.start)return;
+    if(this.closed||this.busy||this.switching||this.fireworks&&approval||(this.shot&&!this.shot.demo)||this.start)return;
     this.demo=false;this.until=0;
-    if(!approval&&Math.hypot(point.x-210,point.y-210)<98)point=this.freeTarget();
     this.sight=point;
-    const launch=this.age+(this.reduced?.235:.425);
+    const launch=this.age+(this.fireworks||this.reduced ? .235 : .425);
     this.shot={launch,impact:Infinity,end:point,seq:this.serial++,proxy,demo,show:pickFirework(),
       id:approval?.id||0,name:approval?.name||'',applied:false};
   }
@@ -127,8 +173,13 @@ export class CannonSession{
     if(this.closed||!(seconds>0))return;
     this.age+=Math.min(seconds,.1);
     if(this.demo&&this.age>1.32)this.fire(this.freeTarget(),null,false,true);
-    const a=this.shot;
-    if(!a)return;
+    for(let i=this.trails.length-1;i>=0;i--){
+      if(this.advance(this.trails[i]))this.trails.splice(i,1);
+    }
+    if(this.shot&&this.advance(this.shot))this.shot=null;
+    if(this.targets.length&&(!this.shot||this.shot.start))this.launchAt(this.targets.shift());
+  }
+  advance(a){
     if(!a.start&&this.age>=a.launch){
       a.start={...this.muzzle};
       const dx=a.end.x-a.start.x,dy=a.end.y-a.start.y;
@@ -147,7 +198,7 @@ export class CannonSession{
       if(a.id)this.impact(a);
       else this.audio?.playCannon?.('stars');
     }
-    if(a.applied&&!a.pending&&this.age>a.impact+duration(this.reduced,a.show))this.shot=null;
+    return a.applied&&!a.pending&&this.age>a.impact+duration(this.reduced,a.show);
   }
   async impact(shot){
     shot.pending=true;
@@ -165,6 +216,7 @@ export class CannonSession{
   close(){
     if(this.closed)return;
     this.closed=true;this.shot=null;this.start=null;
+    this.fireworks=false;this.targets.length=this.trails.length=0;
     // Wait for a delayed registration before revoking it. A stale token
     // can neither commit a later shot nor disable a later session.
     this.open.then(()=>this.api?.cannon?.('close',this.token)).catch(()=>{});

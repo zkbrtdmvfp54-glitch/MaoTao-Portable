@@ -21,10 +21,16 @@ async function inspect(desktop,candidate){
 
 // All paths stay on the trusted side. The renderer can request a dialog
 // and present a one-use impact ID, never name an arbitrary path for trash.
-function createCannon({app,dialog,shell},pet){
+function createCannon({app,dialog,shell,screen},pet,globalActive=()=>true){
   let round=null;
+  function pointShot(){
+    if(!round?.fireworks||!globalActive())return;
+    // Electron's cursor and snow overlay already use desktop-independent pixels.
+    const {x,y}=screen.getCursorScreenPoint();
+    pet.send('pet:cannon-point',{token:round.token,point:[x,y]});
+  }
   function dropped(files){
-    if(!round||round.busy||round.approved)return;
+    if(!round||round.fireworks||round.busy||round.approved)return;
     const n=id();
     round.drop={id:n,file:Array.isArray(files)&&files.length===1?files[0]:null};
     pet.send('pet:cannon-drop',{token:round.token,id:n});
@@ -39,6 +45,13 @@ function createCannon({app,dialog,shell},pet){
     const r=round;
     if(op==='close'){round=null;return cancel}
     if(op==='disarm'){r.drop=r.approved=null;return cancel}
+    if(op==='fireworks'){
+      if(r.busy||r.approved)return cancel;
+      r.drop=null;
+      r.fireworks=ticket===1;
+      return {status:'fireworks',enabled:r.fireworks,global:globalActive()};
+    }
+    if(r.fireworks)return cancel;
     if(op==='aim')return {status:'empty'};
     if(r.busy)return cancel;
     const visible=()=>r===round&&pet.win&&!pet.win.isDestroyed()&&pet.win.isVisible()&&!pet.win.isMinimized();
@@ -79,6 +92,6 @@ function createCannon({app,dialog,shell},pet){
     }catch{return error(op==='impact'?'未确认回收成功，请检查回收站':single)}
     finally{r.busy=false}
   }
-  return {act,dropped,cancel:()=>{round=null}};
+  return {act,dropped,pointShot,cancel:()=>{round=null}};
 }
 module.exports={createCannon,inspect};

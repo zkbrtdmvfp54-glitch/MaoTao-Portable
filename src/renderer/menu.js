@@ -572,8 +572,9 @@ function loadSyncedSkins() {
 function updateAccountBadge(acc) {
   const btn = $('btn-account-login');
   btn.classList.toggle('signed',!!acc);
-  btn.title = acc ? '我的账户 · ' + acc.nickname : '登录或注册毛桃账号';
-  setText('auth-label',acc?.nickname || '登录');
+  btn.classList.toggle('restoring',!acc&&!!MaoAuth.service.restoring);
+  btn.title = acc ? '我的账户 · ' + acc.nickname : MaoAuth.accountHint();
+  setText('auth-label',acc?.nickname || MaoAuth.accountLabel());
   if(!acc){$('acc-skin-code').value='';setText('acc-user-msg','')}
 }
 function renderAccountModal() {
@@ -673,6 +674,7 @@ MaoAuth.configure({
   create: kind => api?.openConsole?.('creator-'+kind)
 });
 MaoAuth.onChange(updateAccountBadge);
+MaoAuth.service.onRestoreChange(()=>updateAccountBadge(MaoAuth.getUser()));
 updateAccountBadge(MaoAuth.getUser());
 $('btn-account-login').onclick = () => MaoAuth.openAccount();
 $('btn-acc-sync-now').onclick = importSkinAndCheck;

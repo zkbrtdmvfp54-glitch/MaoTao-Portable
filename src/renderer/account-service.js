@@ -32,8 +32,29 @@ function issue(result,body){
 
 export function createAccountService({projectUrl, publishableKey}=config, deps={}){
   const enabled=/^https:\/\/[a-z0-9]{10,40}\.supabase\.co$/.test(projectUrl)&&/^sb_publishable_[\w-]{16,}$/.test(publishableKey)
-  const listeners=new Set()
+  const listeners=new Set(), restoreListeners=new Set()
   let user=null, revision=0, loading=null, authRevision=0
+  let restoring=enabled?'checking':'', retryTimer, retries=0, interactive=false
+  function setRestoring(state){
+    if(!state){clearTimeout(retryTimer);retryTimer=null;retries=0}
+    if(restoring===state)return
+    restoring=state
+    for(const fn of restoreListeners){try{fn(state)}catch{/* Keep other views connected. */}}
+  }
+  // Boot may precede DHCP, VPN or DNS. Re-read the SDK session on each
+  // attempt. Only the profile read is retried, never a password or a write.
+  function waitForNetwork(){
+    setRestoring('waiting')
+    if(retryTimer!=null)return
+    retryTimer=setTimeout(()=>{
+      retryTimer=null
+      resume()
+    },Math.min(60000,2000*2**Math.min(retries++,5)))
+    retryTimer.unref?.()
+  }
+  function resume(){
+    if(!interactive&&restoring)refresh().catch(()=>{})
+  }
   const publish=(next)=>{
     if(JSON.stringify(user)===JSON.stringify(next))return
     user=next?Object.freeze(next):null
@@ -69,7 +90,7 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
       }
       data=await res.json()
     }catch{throw Error(NETWORK)}
-    if(!res.ok)throw Error(issue(res,data||{}))
+    if(!res.ok)throw Object.assign(Error(issue(res,data||{})),{status:res.status})
     return data
   }
   async function rpc(name,params={},guest=false){
@@ -88,24 +109,52 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
     const v=++revision
     const p=(async()=>{
       const {data,error}=await client.getSession()
-      if(error)throw Error(NETWORK)
-      if(!data?.session){if(revision===v)publish(null);return null}
-      const profile=await rpc('mt_me')
+      if(error)throw Error(error.status===400||error.status===401?EXPIRED:NETWORK)
+      if(revision!==v)return null
+      if(!data?.session){publish(null);setRestoring('');return null}
+      const profilePath='/rest/v1/rpc/mt_me'
+      let profile
+      try{profile=await post(profilePath,{},data.session)}
+      catch(e){
+        // The clock may have changed over sleep, or the access token may
+        // expire in flight. Ask the SDK to rotate it once before giving up.
+        if(e.status!==401||revision!==v||!client.refreshSession)throw e
+        const renewed=await client.refreshSession()
+        if(revision!==v)return null
+        if(renewed.error)throw Error([400,401,403].includes(renewed.error.status)?EXPIRED:NETWORK)
+        if(!renewed.data?.session)throw Error(EXPIRED)
+        profile=await post(profilePath,{},renewed.data.session)
+      }
       if(!profile||!LOGIN.test(profile.handle))throw Error(EXPIRED)
-      if(revision===v)publish(profile)
+      if(revision!==v)return null
+      publish(profile)
+      setRestoring('')
       return user
     })()
     loading=p
-    try{return await p}finally{if(p===loading)loading=null}
+    try{return await p}
+    catch(error){
+      if(v===revision){
+        if(error.message===EXPIRED){publish(null);setRestoring('')}
+        else waitForNetwork()
+      }
+      throw error
+    }finally{if(p===loading)loading=null}
   }
-  let interactive=false
   client?.onAuthStateChange((event)=>{
     if(event==='SIGNED_OUT'){
-      authRevision++;revision++;loading=null;publish(null)
-    }else if(event==='SIGNED_IN'&&!interactive){
-      setTimeout(()=>{if(!interactive)refresh().catch(()=>{})},0)
+      authRevision++;revision++;loading=null;publish(null);setRestoring('')
+    }else if((event==='SIGNED_IN'||event==='TOKEN_REFRESHED'&&restoring)&&!interactive&&!loading){
+      const stamp=authRevision
+      setTimeout(()=>{if(!interactive&&authRevision===stamp)refresh().catch(()=>{})},0)
     }
   })
+  if(client){
+    const events=deps.events||globalThis.window
+    const page=deps.page||globalThis.document
+    for(const event of ['online','focus','pageshow'])events?.addEventListener(event,resume)
+    page?.addEventListener('visibilitychange',()=>{if(!page.hidden)resume()})
+  }
   const ready=refresh().catch(()=>null)
   async function signIn(name,password,register=false){
     if(!client)throw Error('账号服务暂不可用。')
@@ -113,7 +162,7 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
     const handle=checkCredentials(name,password,register)
     interactive=true
     const v=++authRevision
-    revision++
+    revision++;loading=null;setRestoring('')
     try{
       if(register)await post('/functions/v1/maotao-signup',{handle,password})
       if(v!==authRevision)throw Error('登录已取消。')
@@ -150,7 +199,7 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
     if(update.error)throw Error(update.error.status===422?PASSWORD:'暂时无法修改密码，请稍后重试。')
   }
   async function logout(){
-    ++authRevision;++revision;loading=null
+    ++authRevision;++revision;loading=null;setRestoring('')
     if(!client)return
     const {error}=await client.signOut({scope:'local'})
     if(error)throw Error('暂时无法退出，请检查网络后重试。')
@@ -158,6 +207,8 @@ export function createAccountService({projectUrl, publishableKey}=config, deps={
   }
   return Object.freeze({
     enabled,ready,getUser:()=>user,signIn,refresh,logout,updateProfile,changePassword,
+    get restoring(){return restoring},
+    onRestoreChange(fn){restoreListeners.add(fn);return ()=>restoreListeners.delete(fn)},
     // Partition private, on-device downloads by the signed-in session, also when offline.
     async deviceAccount(){
       if(!client)return null

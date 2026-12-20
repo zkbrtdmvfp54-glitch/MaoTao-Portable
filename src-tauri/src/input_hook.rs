@@ -17,6 +17,9 @@ pub struct InputPayload {
     pub label: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ctrl: Option<bool>,
+    // Never serialize desktop coordinates into the regular input stream.
+    #[serde(skip)]
+    pub point: Option<[f64; 2]>,
 }
 
 type Callback = Box<dyn Fn(InputPayload) + Send + Sync>;
@@ -143,6 +146,7 @@ fn emit_key_with_ctrl(
                 code: if privacy { None } else { Some("Space") },
                 label: if privacy { None } else { Some("Space") },
                 ctrl: safe_ctrl,
+                point: None,
             },
             20,
         );
@@ -156,12 +160,13 @@ fn emit_key_with_ctrl(
             code: if privacy { None } else { Some(code) },
             label: if privacy { None } else { Some(label) },
             ctrl: safe_ctrl,
+            point: None,
         },
         20,
     );
 }
 
-fn emit_mouse(right: bool) {
+fn emit_mouse(right: bool, point: Option<[f64; 2]>) {
     dispatch(
         InputPayload {
             kind: "mouse",
@@ -170,6 +175,7 @@ fn emit_mouse(right: bool) {
             code: None,
             label: None,
             ctrl: None,
+            point,
         },
         45,
     );
@@ -186,7 +192,7 @@ mod platform {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL,
+        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, MSLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL,
         WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
     };
 
@@ -304,11 +310,13 @@ mod platform {
             match wparam as u32 {
                 WM_LBUTTONDOWN => {
                     LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
-                    emit_mouse(false);
+                    // Use the button-down position, not a later cursor polling tick.
+                    let event = &*(lparam as *const MSLLHOOKSTRUCT);
+                    emit_mouse(false, Some([event.pt.x as f64, event.pt.y as f64]));
                 }
                 WM_RBUTTONDOWN => {
                     LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
-                    emit_mouse(true);
+                    emit_mouse(true, None);
                 }
                 _ => {}
             }
@@ -339,7 +347,7 @@ mod platform {
                     if down && !prev[idx] {
                         if vk == 0x01 || vk == 0x02 {
                             if ms_blocked {
-                                emit_mouse(vk == 0x02);
+                                emit_mouse(vk == 0x02, None);
                             }
                         } else if kb_blocked {
                             let ctrl_down = unsafe { ((GetAsyncKeyState(0x11) as u16) & 0x8000) != 0 };
@@ -509,8 +517,8 @@ mod platform {
                     emit_key("KeyA", "•", false, false);
                 }
             },
-            K_CG_EVENT_LEFT_MOUSE_DOWN => emit_mouse(false),
-            K_CG_EVENT_RIGHT_MOUSE_DOWN => emit_mouse(true),
+            K_CG_EVENT_LEFT_MOUSE_DOWN => emit_mouse(false, None),
+            K_CG_EVENT_RIGHT_MOUSE_DOWN => emit_mouse(true, None),
             _ => {}
         }
         event
@@ -632,8 +640,8 @@ mod platform {
                     emit_key("KeyA", "•", false, false);
                 }
             }
-            EventType::ButtonPress(Button::Left) => emit_mouse(false),
-            EventType::ButtonPress(Button::Right) => emit_mouse(true),
+            EventType::ButtonPress(Button::Left) => emit_mouse(false, None),
+            EventType::ButtonPress(Button::Right) => emit_mouse(true, None),
             _ => {}
         });
         if res.is_err() {

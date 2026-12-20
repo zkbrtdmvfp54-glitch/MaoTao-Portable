@@ -73,6 +73,110 @@ test('account UI is backed by a confirmed server profile and resets on logout',a
   assert.deepEqual(calls,['/functions/v1/maotao-signup','/rest/v1/rpc/mt_me','/rest/v1/rpc/mt_profile']);
 });
 
+test('an offline boot recovers the saved session on reconnect without replaying a password',async()=>{
+  const {createAccountService}=await load();
+  let online=false,calls=0,signins=0;
+  const events=new EventTarget(),page=new EventTarget();
+  const client={
+    onAuthStateChange(){},
+    getSession:async()=>({data:{session:{access_token:'saved'}}}),
+    signInWithPassword:async()=>{signins++}
+  };
+  const service=createAccountService(fixture,{client,events,page,fetch:async(url,options)=>{
+    assert.ok(url.endsWith('/mt_me'));
+    assert.equal(options.headers.Authorization,'Bearer saved');
+    calls++;
+    if(!online)throw TypeError('offline');
+    return response(200,{handle:'peach_22',nickname:'小桃'});
+  }});
+  await service.ready;
+  assert.equal(service.getUser(),null);
+  assert.equal(service.restoring,'waiting');
+  assert.equal(calls,2);
+  online=true;
+  for(const type of ['online','focus','pageshow'])events.dispatchEvent(new Event(type));
+  page.dispatchEvent(new Event('visibilitychange'));
+  await new Promise(done=>setImmediate(done));
+  assert.equal(service.getUser()?.nickname,'小桃');
+  assert.equal(service.restoring,'');
+  events.dispatchEvent(new Event('online'));
+  assert.equal(calls,3);
+  assert.equal(signins,0);
+});
+
+test('a stale access token on wake is rotated once, while an invalid session stays signed out',async()=>{
+  const {createAccountService}=await load();
+  for(const valid of [true,false]){
+    let renewals=0,reads=0;
+    const client={
+      onAuthStateChange(){},
+      getSession:async()=>({data:{session:{access_token:'stale'}}}),
+      refreshSession:async()=>{
+        renewals++;
+        return valid?{data:{session:{access_token:'fresh'}}}:{error:{status:400}};
+      }
+    };
+    const service=createAccountService(fixture,{client,fetch:async(url,opts)=>{
+      reads++;
+      if(opts.headers.Authorization==='Bearer stale')return response(401,{});
+      assert.equal(opts.headers.Authorization,'Bearer fresh');
+      return response(200,{handle:'peach_22',nickname:'小桃'});
+    }});
+    await service.ready;
+    assert.equal(renewals,1);
+    assert.equal(reads,valid?2:1);
+    assert.equal(!!service.getUser(),valid);
+    assert.equal(service.restoring,'');
+  }
+});
+
+test('a late successful profile cannot undo logout or revive the retry loop',async()=>{
+  const {createAccountService}=await load();
+  const events=new EventTarget();
+  let notify,resolveProfile,count=0;
+  const client={
+    onAuthStateChange(fn){notify=fn},
+    getSession:async()=>({data:{session:{access_token:'saved'}}}),
+    signOut:async()=>{notify('SIGNED_OUT');return {}}
+  };
+  const service=createAccountService(fixture,{client,events,fetch:async()=>{
+    count++;
+    if(count<=2)throw TypeError('offline');
+    return new Promise(done=>{resolveProfile=done});
+  }});
+  await service.ready;
+  events.dispatchEvent(new Event('online'));
+  await new Promise(done=>setImmediate(done));
+  await service.logout();
+  resolveProfile(response(200,{handle:'peach_22',nickname:'旧账号'}));
+  await new Promise(done=>setImmediate(done));
+  events.dispatchEvent(new Event('focus'));
+  assert.equal(service.getUser(),null);
+  assert.equal(service.restoring,'');
+  assert.equal(count,3);
+});
+
+test('a transient failure renewing the session recovers after the SDK refresh event',async()=>{
+  const {createAccountService}=await load();
+  let notify,failed=true;
+  const client={
+    onAuthStateChange(fn){notify=fn},
+    getSession:async()=>failed?{error:new Error('offline')}:{data:{session:{access_token:'renewed'}}}
+  };
+  const service=createAccountService(fixture,{client,fetch:async(url,options)=>{
+    assert.equal(options.headers.Authorization,'Bearer renewed');
+    return response(200,{handle:'peach_22',nickname:'小桃'});
+  }});
+  await service.ready;
+  assert.equal(service.restoring,'waiting');
+  failed=false;
+  const profile=new Promise(resolve=>service.subscribe(resolve));
+  notify('TOKEN_REFRESHED');
+  assert.equal((await profile).nickname,'小桃');
+  notify('SIGNED_OUT');
+  assert.equal(service.getUser(),null);
+});
+
 test('only transient reads retry, interrupted registration and duplicate names never create local identities',async()=>{
   const {createAccountService}=await load();
   let calls=0;

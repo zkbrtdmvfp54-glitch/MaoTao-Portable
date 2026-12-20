@@ -113,13 +113,23 @@ struct Approval {
 struct Round {
     session: u32,
     busy: bool,
+    fireworks: bool,
     dropped: Option<(u32, PathBuf)>,
     approval: Option<Approval>,
 }
 impl Round {
+    fn switch_fireworks(&mut self, enabled: bool) -> Reply<()> {
+        if self.busy || self.approval.is_some() {
+            return Err(NOT_READY);
+        }
+        self.dropped = None;
+        self.fireworks = enabled;
+        Ok(())
+    }
     fn take(&mut self, session: u32, id: u32) -> Reply<Target> {
         if session != self.session
             || session == 0
+            || self.fireworks
             || self.approval.as_ref().map(|a| a.id) != Some(id)
         {
             return Err(NOT_READY);
@@ -145,9 +155,23 @@ pub(super) fn cancel(app: &AppHandle) {
         *r = Round::default()
     }
 }
+// Only the active pet can opt into point shots. There is no file lookup,
+// dialog, or recycle ticket on this path. Local clicks use DOM coordinates.
+pub(super) fn point_shot(app: &AppHandle, point: Option<[f64; 2]>) {
+    let token = match round(app) {
+        Ok(r) if r.fireworks && r.session != 0 => r.session,
+        _ => return,
+    };
+    let point = point.or_else(|| {
+        app.cursor_position().ok().map(|p| [p.x, p.y])
+    });
+    if let Some(point) = point {
+        let _ = app.emit_to("pet", "pet:cannon-point", json!({"token":token,"point":point}));
+    }
+}
 pub(super) fn dropped(app: &AppHandle, paths: &[PathBuf]) {
     let Ok(mut r) = round(app) else { return };
-    if r.session == 0 || r.busy || r.approval.is_some() {
+    if r.session == 0 || r.fireworks || r.busy || r.approval.is_some() {
         return;
     }
     let token = r.session;
@@ -273,6 +297,14 @@ fn command(app: &AppHandle, window: &WebviewWindow, op: &str, token: u32, id: u3
         r.dropped = None;
         return Ok(Value::Null);
     }
+    if op == "fireworks" {
+        r.switch_fireworks(id == 1)?;
+        return Ok(json!({"status":"fireworks","enabled":r.fireworks,
+            "global":crate::input_hook::is_active()}));
+    }
+    if r.fireworks {
+        return Err(NOT_READY);
+    }
     let desktop = app.path().desktop_dir().map_err(|_| SINGLE)?;
     if r.busy {
         return Err("请先完成这次发射");
@@ -360,6 +392,21 @@ mod tests {
             std::os::unix::fs::symlink(&path, &link).unwrap();
             assert!(Target::inspect(&desktop, &link).is_err());
         }
+    }
+    #[test]
+    fn point_fireworks_are_mutually_exclusive_with_file_shots() {
+        let mut r = Round {
+            session: 21,
+            dropped: Some((8, PathBuf::from("unused"))),
+            ..Default::default()
+        };
+        r.switch_fireworks(true).unwrap();
+        assert!(r.fireworks && r.dropped.is_none());
+        assert!(r.take(21, 8).is_err());
+        r.switch_fireworks(false).unwrap();
+        r.busy = true;
+        assert!(r.switch_fireworks(true).is_err());
+        assert!(!r.fireworks);
     }
     #[test]
     fn approval_is_bound_to_session_file_and_one_use() {
