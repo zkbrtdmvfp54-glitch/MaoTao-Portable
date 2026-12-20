@@ -1,8 +1,7 @@
-import {CannonSession} from './Cannon.js';
-import {cannonMotion} from './CannonModel.js';
-import {cannonCanvas} from './PawBurst.js';
+import {CannonSession} from './Cannon.js?v=221';
+import {cannonMotion} from './CannonModel.js?v=221';
+import {cannonCanvas} from './PawBurst.js?v=221';
 import {cannonSound} from './cannon-sound.js';
-import {duration} from './FireworkPatterns.js';
 import {paintVillage} from './village.js';
 
 const $=id=>document.getElementById(id);
@@ -10,7 +9,7 @@ const bridge=window.frameElement?.maotaoFishing;
 const aim=$('aim'),fire=$('fire'),sound=$('sound'),model=$('model');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let context,muted=true,running=false,requested=!bridge,api,rig,pose,animation,last;
-let x,y,scale,width,height,pointer=null,waiting=false;
+let x,y,scale,width,height,pointer=null,origin;
 const clips=new Map();
 const audio={
   playCannon(kind){
@@ -29,9 +28,9 @@ const audio={
 };
 // There is deliberately no OS bridge in a web preview. Only sky coordinates
 // enter this session, including when the page is opened outside the dialog.
-const session = new CannonSession(null,reduced,audio);
-const bursts=[cannonCanvas($('effects')),cannonCanvas($('effects'))];
-let layer=0,afterglow=null;
+const session = new CannonSession(reduced,audio);
+const effects=cannonCanvas($('effects'));
+const activeTip=$('tip').textContent;
 function point(localX,localY){
   return {x:(localX-x)/scale,y:(localY-y)/scale};
 }
@@ -44,7 +43,10 @@ function layout(){
   Object.assign(model.style,{left:x+'px',top:y+'px',width:420*scale+'px',height:340*scale+'px'});
   session.space={left:-x/scale,top:-y/scale,right:(width-x)/scale,bottom:(height-y)/scale,desktop:true};
   // An old flight's end can be far outside the sky after a rotation.
-  if(session.shot)session.shot.end=session.inside(session.shot.end,20);
+  for(const shot of [...session.trails,session.shot]){
+    if(shot)shot.end=session.inside(shot.end);
+  }
+  session.targets=session.targets.map(p=>session.inside(p));
   if(session.demo)session.sight=session.freeTarget();
   paintVillage($('village'),width,height,ground,scale);
 }
@@ -55,18 +57,8 @@ session.freeTarget=()=>{
     Math.min(height*.273,width*.53)+Math.random()*height*.055);
 };
 function paint(){
-  const {age,shot,drag,sight}=session;
-  if(afterglow){
-    if(age-afterglow.impact>duration(reduced,afterglow.show)){
-      afterglow=null;
-      bursts[1-layer].hide();
-    }else bursts[1-layer].paint({x,y,scale,frame:{age,shot:afterglow,reduced}});
-  }
-  bursts[layer].paint({x,y,scale,frame:{age,shot,aim:drag?sight:null,reduced}});
-  if(waiting&&(!shot||shot.applied)){
-    waiting=false;
-    if(ready())session.fire();
-  }
+  const {age,shot,trails,drag,sight}=session;
+  effects.paint({x,y,scale,frame:{age,shot,trails,aim:drag?sight:null,reduced}});
 }
 function flatFrame(t){
   if(!running)return;
@@ -82,7 +74,7 @@ function prepare(){
       coat:'silvertabby',eyeHighlight:'sparkle',accessory:'none',neckAccessory:'none',
       showKeyboard:false,showMug:false,showMouse:false,gamepadMode:'off',
       previewOnly:true,previewPaused:true,manualPreviewView:true,idleFpsThrottle:false,
-      activeDiorama:()=>Boolean(session.shot||session.drag||afterglow),
+      activeDiorama:()=>Boolean(session.shot||session.drag||session.trails.length),
       renderDiorama(renderer){
         renderer.render(rig.scene,rig.camera);
         paint();
@@ -111,8 +103,10 @@ function prepare(){
   }
 }
 function cancel(){
+  const id=pointer;
   pointer=null;
-  session.release(false);
+  session.drag=false;
+  if(id!==null&&aim.hasPointerCapture(id))aim.releasePointerCapture(id);
 }
 function visible(){
   const on=requested&&!document.hidden;
@@ -126,52 +120,47 @@ function visible(){
       animation=requestAnimationFrame(flatFrame);
     }
   }else{
-    waiting=false;
     cancel();
+    session.clear();
+    effects.hide();
     context?.suspend().catch(()=>{});
     cancelAnimationFrame(animation);
   }
   api?.setPreviewPaused(!on);
 }
-// Let the sparks finish falling while the cat aims its next shot.
-function ready(){
-  if(!running||pointer!==null)return false;
-  if(session.shot?.applied){
-    afterglow=session.shot;
-    layer=1-layer;
-    bursts[layer].hide();
-    session.shot=null;
-  }
-  return !session.shot||session.shot.demo;
-}
 function pulse(){
-  if(!running||pointer!==null)return;
-  if(ready())session.fire();
-  else waiting=true;
+  if(running&&session.fireworks&&pointer===null)session.fireAt(session.freeTarget());
 }
 aim.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!e.isPrimary||!ready())return;
-  if(!session.begin(point(e.clientX,e.clientY)))return;
+  if(!running||!session.fireworks||e.button!==0||!e.isPrimary||pointer!==null)return;
+  session.demo=false;
+  origin=point(e.clientX,e.clientY);
+  session.sight=origin;
   pointer=e.pointerId;
   aim.setPointerCapture(pointer);
 });
 aim.addEventListener('pointermove',e=>{
-  if(e.pointerId===pointer)session.move(point(e.clientX,e.clientY));
+  if(!running||!session.fireworks||!e.isPrimary)return;
+  const at=point(e.clientX,e.clientY);
+  session.sight=session.inside(at);
+  if(e.pointerId===pointer&&Math.hypot(at.x-origin.x,at.y-origin.y)>7)session.drag=true;
 });
 aim.addEventListener('pointerup',e=>{
   if(e.pointerId!==pointer)return;
-  pointer=null;
-  const inside=e.clientX>=0&&e.clientX<=width&&e.clientY>=0&&e.clientY<=height;
-  if(!inside){cancel();return;}
-  session.move(point(e.clientX,e.clientY));
-  if(session.drag)session.release(true);
-  else{
-    session.release(false);
-    session.fire(session.inside(point(e.clientX,e.clientY),13));
-  }
+  cancel();
+  if(running&&document.elementFromPoint(e.clientX,e.clientY)===aim)session.fireAt(point(e.clientX,e.clientY));
 });
+aim.addEventListener('pointercancel',e=>{if(pointer===e.pointerId)cancel()});
 aim.addEventListener('lostpointercapture',e=>{if(pointer===e.pointerId)cancel()});
-fire.onclick=pulse;
+fire.onclick=()=>{
+  cancel();
+  session.clear();
+  effects.hide();
+  session.fireworks=!session.fireworks;
+  aim.hidden=!session.fireworks;
+  fire.setAttribute('aria-pressed',String(session.fireworks));
+  $('tip').textContent=session.fireworks?activeTip:'打开「放烟花」，再轻点夜空';
+};
 sound.hidden=!window.AudioContext;
 sound.onclick=async()=>{
   try{
@@ -184,7 +173,7 @@ sound.onclick=async()=>{
   }catch{sound.disabled=true;sound.title='浏览器不支持音效';}
 };
 window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){bridge?.leave();return;}
+  if(e.key==='Escape'){if(bridge)bridge.leave();else if(session.fireworks)fire.click();return;}
   if(e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('button'))return;
   if(e.code==='Space'||e.key==='Enter'){
     e.preventDefault();

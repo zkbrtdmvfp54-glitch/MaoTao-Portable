@@ -1,4 +1,4 @@
-import {shotPoint} from './Cannon.js';
+import {shotPoint} from './Cannon.js?v=221';
 
 import {drawJelly} from './JellyPaw.js';
 import {duration} from './FireworkPatterns.js';
@@ -66,7 +66,7 @@ export function cannonCanvas(host){
       destroy(){el.remove()}
     };
   }
-  const target=surface(182,'cannon-sight'),orb=surface(482,'cannon-orb'),burst=firework();
+  const target=surface(182,'cannon-sight'),layers=new Map();
   function paint({x=0,y=0,scale=1,frame}){
     const {age,shot:a,aim,reduced}=frame;
     const to=aim||a?.end;
@@ -75,7 +75,23 @@ export function cannonCanvas(host){
       if(a?.proxy)badge(c,a.name);
       sight(c,0,0,reduced?0:age,!!a?.file);
     }else target.hide();
-    if(!a?.start||age<a.launch||age>a.impact+duration(reduced,a.show)){orb.hide();return}
+    // A burst may keep sparkling as another paw leaves the barrel. Keep
+    // its particle cache and backing surface until that particular shot ends.
+    const shots=frame.trails||[];
+    const visible=new Set();
+    for(const shot of a?[...shots,a]:shots){
+      if(!shot.start||age<shot.launch||age>shot.impact+duration(reduced,shot.show))continue;
+      const key=shot.seq??shot.show.seed;
+      visible.add(key);
+      if(!layers.has(key))layers.set(key,{orb:surface(482,'cannon-orb'),burst:firework()});
+      draw(layers.get(key),shot,x,y,scale,age,reduced);
+    }
+    for(const [key,layer] of layers){
+      if(visible.has(key))continue;
+      layer.orb.destroy();layers.delete(key);
+    }
+  }
+  function draw({orb,burst},a,x,y,scale,age,reduced){
     const u=clamp((age-a.launch)/(a.impact-a.launch)),p=shotPoint(a,u);
     // Enlarge the backing surface too. Scaling only the paths clips falling sparks.
     const flying=age<a.impact;
@@ -90,5 +106,9 @@ export function cannonCanvas(host){
       burst(c,age-a.impact,a.show,reduced);
     }
   }
-  return {paint,hide(){orb.hide();target.hide()},destroy(){orb.destroy();target.destroy()}};
+  function hide(){
+    for(const {orb} of layers.values())orb.destroy();
+    layers.clear();target.hide();
+  }
+  return {paint,hide,destroy(){hide();target.destroy()}};
 }

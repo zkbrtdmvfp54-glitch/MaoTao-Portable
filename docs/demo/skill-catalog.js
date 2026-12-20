@@ -14,7 +14,7 @@ export const catalogue = Object.freeze([
 ].map(x=>Object.freeze(x)));
 
 export const builtIns = Object.freeze([
-  {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',keywords:'烟花 猫爪炮 果冻猫爪 回收站 删除 炮弹 春节',description:'发射一枚果冻猫爪，看它在夜空绽放。桌面版还能回收文件。'},
+  {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',keywords:'烟花 猫爪炮 果冻猫爪 回收站 删除 炮弹 春节',description:'开启「放烟花」，点哪里，小猫就把爪弹打到哪里。桌面版关闭开关后可选择文件并确认回收。'},
   {id:'wand',name:'逗猫棒',icon:'wand',since:'2.2.0',keywords:'捕猎 羽毛 追逐',description:'轻晃羽毛，小猫会扭扭屁股再扑过去，扑空了还会生气。'},
   {id:'piano',name:'猫爪钢琴',icon:'sound',description:'听曲、打字接奏、自由弹琴，还有下落式音游。'},
   {id:'fishing',name:'四季钓鱼',icon:'fish',description:'去小岛上抛竿，带喜欢的鱼回桌面鱼缸。'},
