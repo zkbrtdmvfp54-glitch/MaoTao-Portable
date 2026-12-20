@@ -6509,9 +6509,14 @@ function frame() {
   const sizeSource=actor?.stage||stageEl;
   const w=sizeSource.clientWidth, h=sizeSource.clientHeight;
   if(!w||!h){if(!actor)raf=requestAnimationFrame(frame);return;}
-  const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
+  // The bubble game scales its 220×195 preview along with the entire board.
+  // Keep that small surface sharp at 160% without enlarging its CSS box.
+  const targetDpr = options.counterMode === 'bubbles' && !powerSaveMode
+    ? 2 : Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
   if (!actor && renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
-  if (!actor && (renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr))) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 33);
+  // WebGLRenderer.setSize floors fractional physical pixels. Match it to
+  // avoid re-allocating the same canvas every frame at 125% or 150% DPI.
+  if (!actor && (renderer.domElement.width !== Math.floor(w * targetDpr) || renderer.domElement.height !== Math.floor(h * targetDpr))) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 33);
     if (previewOnly && !showDeskInPreview && !manualPreviewView) camera.zoom = Math.min(.71, camera.aspect*.75);
     camera.updateProjectionMatrix();
   }
@@ -6645,7 +6650,8 @@ function frame() {
   if (coffeeMug.visible && figure) {
     const float = mugChoice==='moonbun' || mugChoice==='ghostlamp' || mugChoice==='sail';
     figure.position.y=float ? .046 + (reduceMotion ? 0 : Math.sin(t/640)*.029) : 0;
-    figure.rotation.z=reduceMotion ? 0 : (float ? Math.sin(t/812)*.056 : 0) + .052*S.thump;
+    figure.rotation.z=reduceMotion || mugChoice==='musicbox' ? 0 : (float ? Math.sin(t/812)*.056 : 0) + .052*S.thump;
+    if(mugChoice==='musicbox')window.MaoCollectibles.turnMusicStar?.(figure,t,reduceMotion);
   } else if (coffeeMug.visible) {
     for (const sw of mugSteams) {
       sw.mesh.visible = !asleep;
@@ -7636,6 +7642,7 @@ function renderProduct(kind, width, height, yaw, pitch, zoom = 1, reuseFrame = f
     renderer.setSize(width,height,false);
   }
   const t=performance.now();
+  if (coffeeMug.visible && mugChoice==='musicbox') window.MaoCollectibles.turnMusicStar?.(figure,t,reduceMotion);
   if (coffeeMug.visible && !figure) for (const w of mugSteams) {
     w.mesh.position.x=w.baseX+Math.sin(t/470+w.phase)*.014;
     w.mesh.position.y=.384+.016*Math.sin(t/520+w.phase);

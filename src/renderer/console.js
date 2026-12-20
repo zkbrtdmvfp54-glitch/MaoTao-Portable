@@ -1,5 +1,6 @@
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo } from './desk-ui.js';
 import { bindDesk } from './console-desk.js';
+import { canUseMug } from './wardrobe-catalog.js';
 import { bindSnowOptions } from './console-snow.js';
 import { KEY_SWITCH_PROFILES, SoundManager } from './audio/SoundManager.js';
 import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
@@ -36,6 +37,10 @@ function bindCreator() {
     if (!['104','65'].includes(layout) || typeof leftMouse!=='boolean' ||
         !Object.hasOwn(window.MaoMugs,mugStyle) || !/^(auto|#[a-f0-9]{6})$/i.test(mugColor)) return;
     const fields={numpad:layout==='104',leftMouse,mugColor,mugStyle,showMug:true,keyboard:true};
+    if(!canUseMug(stateCache,mugStyle)){
+      delete fields.mugStyle;delete fields.mugColor;delete fields.showMug;
+      api?.openWardrobe?.('mug:'+mugStyle);
+    }
     if (stateCache?.prefs.keyboardNeon) fields.keyboardNeon=false;
     if (stateCache?.prefs.gamepadMode==='gamepad') fields.gamepadMode='keyboard';
     for (const [key,value] of Object.entries(fields)) {

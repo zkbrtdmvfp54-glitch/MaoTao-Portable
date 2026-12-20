@@ -41,11 +41,11 @@ test('outfit export includes the three new categories and omits stats and locati
     {accessory:'none',mouthAccessory:'fish'});
 });
 test('all new store items have rendered thumbnails, ids survive settings validation',t=>{
-  const store=memoryStore(t);
+  const store=memoryStore(t,{wardrobe:{unlocked:Object.keys(prices)}});
   const renderer=path.join(__dirname,'../src/renderer');
-  const figures=['moonbun','puddingcat','berrycream','gelato','cloudcocoa','fairyhouse','musicbox','sail','ghostlamp'];
+  const figures=['moonbun','puddingcat','berrycream','gelato','cloudcocoa','fairyhouse','musicbox','sail','ghostlamp','wishpine','pumpkin','macaron','pretzel','pinebun','flan','souffle','canele'];
   const rows=Object.keys(prices).filter(key=>/^(mouth:|aura:|neck:bag-)/.test(key));
-  assert.equal(rows.length,26);
+  assert.equal(rows.length,31);
   for(const key of [...rows,...figures.map(id=>'mug:'+id)]){
     const [slot,id]=key.split(':');
     const field={neck:'neckAccessory',mouth:'mouthAccessory',mug:'mugStyle',aura:'ambientEffect'}[slot];
@@ -55,6 +55,102 @@ test('all new store items have rendered thumbnails, ids survive settings validat
     assert.equal(fs.readFileSync(file).toString('ascii',8,12),'WEBP',file);
   }
   assert.ok(fs.statSync(path.join(renderer,'skills/art/wand.webp')).size>1024);
+});
+test('one free figure and aura, and the baseline auto/off choices, work without a purchase',t=>{
+  const store=memoryStore(t,{wardrobe:{fish:0}});
+  for(const [slot,ids] of [['mug',['auto','moonbun']],['aura',['none','letters']]]){
+    assert.deepEqual(Object.keys(prices).filter(k=>k.startsWith(slot+':')&&!prices[k]).sort(),ids.map(id=>slot+':'+id).sort());
+    for(const id of ids)assert.equal(store.unlockOrEquip(slot+':'+id).ok,true);
+  }
+  assert.equal(store.wardrobe.fish,0);
+});
+test('ornaments, bags and effects preview without spending, charge once and restore on failed write',t=>{
+  for(const key of ['mug:pumpkin','mug:wishpine','mug:flan','mug:matcha','aura:halloween','aura:christmas','aura:springfest','neck:bag-lamb','neck:bag-chefmouse']){
+    const [slot,id]=key.split(':'),field={mug:'mugStyle',aura:'ambientEffect',neck:'neckAccessory'}[slot];
+    const store=memoryStore(t,{wardrobe:{fish:prices[key]-1}});
+    const prev=store.prefs[field];
+    assert.equal(resolveWardrobePreview(store.prefs,{itemKey:key})[field],id,key);
+    store.set(field,id);
+    assert.equal(store.prefs[field],prev,key);
+    assert.equal(store.unlockOrEquip(key).needed,1);
+    store.wardrobe.fish++;
+    store.flush=()=>false;
+    assert.equal(store.unlockOrEquip(key).ok,false);
+    assert.equal(store.prefs[field],prev);
+    assert.equal(store.wardrobe.fish,prices[key]);
+    assert.ok(!store.wardrobe.unlocked.includes(key));
+    store.flush=()=>true;
+    assert.equal(store.unlockOrEquip(key).unlockedNow,true);
+    assert.equal(store.wardrobe.fish,0);
+    assert.equal(store.prefs[field],id);
+    const code=encodeOutfitShareCode('节日搭配',store.prefs);
+    const saved=memoryStore(t,{prefs:decodeOutfitShareCode(code).outfit,wardrobe:store.wardrobe});
+    assert.equal(saved.prefs[field],id,key);
+    assert.equal(saved.unlockOrEquip(key).unlockedNow,false);
+    assert.equal(saved.wardrobe.fish,0);
+  }
+});
+test('active legacy desktop styles remain owned when moving to the paid catalog',t=>{
+  const store=memoryStore(t,{prefs:{mugStyle:'ghostlamp',ambientEffect:'orbit'},wardrobe:{fish:1}});
+  for(const key of ['aura:letters','aura:orbit','mug:moonbun','mug:ghostlamp'])assert.equal(store.unlockOrEquip(key).ok,true);
+  assert.equal(store.wardrobe.fish,1);
+});
+test('music box turns the charm only, uses visible time, and honours reduced motion',()=>{
+  const T=require('../assets/pet/third-party/7paws/three.min.js');
+  const window={};
+  const source=fs.readFileSync(path.join(__dirname,'../assets/pet/third-party/7paws/collectibles.js'),'utf8');
+  require('node:vm').runInNewContext(source,{window});
+  const {makeFigure,turnMusicStar}=window.MaoCollectibles;
+  const box=makeFigure(T,'musicbox');
+  const {position,spindle}=box.geometry.attributes;
+  assert.equal(spindle.count,position.count);
+  let turning=0,base=0;
+  for(let i=0;i<position.count;i++){
+    if(spindle.getX(i)){
+      turning++;
+      assert.ok(position.getY(i)>.48,'the plinth must not rotate');
+    }else if(position.getY(i)<.44)base++;
+  }
+  assert.ok(turning>1000&&base>1000);
+  const phase=box.material.uniforms.starPhase.value;
+  for(let t=0;t<=1500;t+=50)turnMusicStar(box,t);
+  assert.ok(Math.abs(phase.x)<1e-6&&Math.abs(phase.y-1)<1e-6);
+  const before=phase.clone();
+  turnMusicStar(box,32000);
+  assert.ok(phase.equals(before));
+  turnMusicStar(box,32040,true);
+  assert.ok(phase.equals(new T.Vector2(1,0)));
+  const moon=makeFigure(T,'moonbun');
+  turnMusicStar(moon,100);
+  assert.equal(moon.geometry.attributes.spindle,undefined);
+});
+test('desktop figures have real depth, one merged draw and usable toon shading',()=>{
+  const T=require('../assets/pet/third-party/7paws/three.min.js');
+  const window={};
+  const source=fs.readFileSync(path.join(__dirname,'../assets/pet/third-party/7paws/collectibles.js'),'utf8');
+  require('node:vm').runInNewContext(source,{window});
+  const {desk,makeFigure}=window.MaoCollectibles;
+  for(const id of Object.keys(desk)){
+    const mesh=makeFigure(T,id),geo=mesh.geometry;
+    assert.ok(mesh.isMesh && mesh.children.length===0 && !Array.isArray(mesh.material),id);
+    geo.computeBoundingBox();
+    const size=geo.boundingBox.getSize(new T.Vector3());
+    assert.ok(size.z>size.x*.33 && Number.isFinite(geo.boundingSphere.radius),id);
+    assert.equal(geo.attributes.color.count,geo.attributes.position.count,id);
+    if(id!=='moonbun'){
+      assert.equal(mesh.material.isShaderMaterial,true,id);
+      assert.equal(geo.attributes.normal.count,geo.attributes.position.count,id);
+      assert.ok(geo.attributes.normal.array.every(Number.isFinite),id);
+    }
+    if(id==='pumpkin'){
+      // A ray through the cutout must travel farther than one hitting the rind.
+      mesh.rotation.set(0,0,0);mesh.scale.setScalar(1);mesh.updateMatrixWorld();
+      const hit=(x,y)=>new T.Raycaster(new T.Vector3(x,y,3),new T.Vector3(0,0,-1)).intersectObject(mesh)[0].point.z;
+      assert.ok(hit(.32,.66)-hit(.32,.843)>.1);
+    }
+    geo.dispose();mesh.material.dispose();
+  }
+  assert.equal(makeFigure(T,'unknown'),null);
 });
 test('a daily card and its reward cannot be rerolled by reopening or changing level',t=>{
   const s=memoryStore(t),today=localDate(),balance=s.wardrobe.fish;

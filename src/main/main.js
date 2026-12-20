@@ -22,6 +22,7 @@ const SCENES = [
   ['wok','毛桃夜市 · 猫猫小炒','kitchen.html?mode=wok'],
   ['coffee','毛桃 · 猫爪咖啡','kitchen.html?mode=coffee'],
   ['piano','毛桃 · 猫爪钢琴','piano.html'],
+  ['bubbles','毛桃 · 爪爪泡泡消','bubbles.html'],
   ['desk-tank','毛桃 · 桌面鱼缸','desk-tank.html']
 ];
 const MENU_URL = ORIGIN + '/src/renderer/menu.html';
@@ -449,9 +450,6 @@ if (!app.requestSingleInstanceLock()) {
     pet.win.on('hide',cannon.cancel);
     ipcMain.handle('pet:cannon',(event,op,token,id)=>
       fromWindow(event,pet.win,PET_URL)?cannon.act(op,token,id):null);
-    ipcMain.on('pet:cannon-native-drop',(event,files)=>{
-      if(fromWindow(event,pet.win,PET_URL))cannon.dropped(files);
-    });
     ipcMain.handle('pet:hunt', (event,op,token,x,y) =>
       fromWindow(event, pet.win, PET_URL) ? pet.hunt(op,token,x,y) : null);
     ipcMain.handle('pet:snow-windows', event =>
@@ -473,7 +471,7 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('wardrobe:open',(event,target)=>{
       if(!onIsland(event) && !fromWindow(event,menuWin?.win,MENU_URL))return;
       if(typeof target!=='string'||!['desk','mug','presets','rod','desk:neon'].includes(target)
-          && !(/^(desk|rod):/.test(target)&&Object.hasOwn(WARDROBE_PRICES,target)))target=null;
+          && !(/^(desk|rod|mug):/.test(target)&&Object.hasOwn(WARDROBE_PRICES,target)))target=null;
       menuWin.hide();
       if(target==='desk:neon' && activeScene?.win)activeScene.leave();
       if(!wardrobeWin||wardrobeWin.isDestroyed()) {
@@ -510,8 +508,17 @@ if (!app.requestSingleInstanceLock()) {
       return require('electron').shell.openExternal('https://maotao-desk.top/skills.html');
     });
     ipcMain.handle('scene:open',(event,mode)=>{
-      if(!fromWindow(event,menuWin?.win,MENU_URL)&&!onIsland(event))throw Error('无效的场景入口');
+      const bubbles=mode==='bubbles'&&(fromWindow(event,pet.win,PET_URL)||inWardrobe(event));
+      if(!bubbles&&!fromWindow(event,menuWin?.win,MENU_URL)&&!onIsland(event))throw Error('无效的场景入口');
+      if(bubbles)cannon.cancel();
       actions.scene(mode);
+    });
+    ipcMain.handle('bubbles:round',(event,result,shots)=>{
+      const scene=sceneFor(event);
+      if(scene?.mode!=='bubbles'||!scene.ready||scene!==activeScene)throw Error('请在泡泡消窗口结算');
+      const status=store.bubbleRound(result,shots);
+      if(status.award)updateMenu();
+      return status;
     });
     ipcMain.handle('kitchen:order',(event,order)=>{
       const mode=sceneFor(event)?.mode;

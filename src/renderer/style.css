@@ -180,7 +180,6 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #cannon-strip button[aria-pressed=true]::after{
   background:radial-gradient(circle at 3.05cqw 50%,#80243d .84cqw,transparent .96cqw),#ffde90
 }
-#cannon-strip button[aria-pressed=true]+button{opacity:.55}
 #cannon-strip button:last-child{flex:0 0 6.6cqw;height:6.6cqw;background:#6b444211;color:#684645;box-shadow:none;font:600 4.9cqw/1 sans-serif}
 #cannon-strip button:disabled{cursor:default;opacity:.81}
 #cannon-strip button:enabled:hover{filter:brightness(.945)}

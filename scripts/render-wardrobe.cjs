@@ -1,5 +1,5 @@
 // Optional asset build: Node + playwright-core + Chrome. No runtime network or browser dependency.
-// node scripts/render-wardrobe.cjs [head|neck|desk|studio|mouse|gamepad|mug|fish|coat|collectibles|wand|cannon]
+// node scripts/render-wardrobe.cjs [head|neck|desk|studio|mouse|gamepad|mug|fish|coat|collectibles|ornaments|wand|cannon]
 const { chromium } = require('playwright-core');
 const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
@@ -110,6 +110,8 @@ async function main() {
       if(slot==='rod') continue; // Baked with the real models in render-fishing.cjs.
       const subset=selected.length && !selected.includes(slot)
         ? ids.filter(id=>slot==='desk' && selected.includes('studio') && id.startsWith('studio-') ||
+          selected.includes('ornaments') && (slot==='mug' && figures.includes(id) || slot==='aura' && id!=='none' ||
+            slot==='neck' && ['bag-lamb','bag-chefmouse'].includes(id)) ||
           selected.includes('collectibles') && (slot==='mug' && figures.includes(id) ||
              slot==='neck' && id.startsWith('bag-') || slot==='mouth' || slot==='aura')) : ids;
       if (!subset.length) continue;

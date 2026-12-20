@@ -181,9 +181,13 @@ function renderItemPreview() {
   condition.dataset.reward=String(achievement);
   bar.hidden=!achievement;
   if(achievement){bar.max=reward.total;bar.value=reward.count}
+  const now=new Date();
+  const today=[now.getFullYear(),now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+  const canPlay=!!(shortfall&&!achievement&&api?.openScene&&stateCache.wardrobe?.bubbleDay!==today);
+  $('wd-go-bubbles').hidden=!canPlay;
   $('wd-requirement').textContent=condition.hidden?'':achievement
     ? '钓鱼成就 · 炫彩鱼 '+reward.count+'/'+reward.total+(requiresDex?'，还差 '+reward.remaining+' 种，集齐后免费领取':'，可免费领取并永久拥有')
-    :'还差 '+shortfall+' 小鱼干。敲键 120 次或摸头 5 次得 1 个，也可以去卖鱼。';
+    :'还差 '+shortfall+' 小鱼干。'+(canPlay?'今天打完首局泡泡消可得 200 个。':'可以敲键、摸头，或去钓鱼卖鱼。');
   $('wd-go-fishing').hidden=!(api?.openFishing && (requiresDex || shortfall));
   const buy=$('wd-preview-buy');
   buy.disabled=buying||expired||requiresDex||!!shortfall;
@@ -322,19 +326,20 @@ async function applyOutfit(outfit) {
   const message=$('preset-msg');
   message.textContent='正在换装…';
   try {
-    let skipped=false;
+    let skipped=false,skipCup=false;
     if (typeof outfit.coat==='string') await setPref('coat',outfit.coat);
     for (const [slot,field,color] of [['head','accessory','accessoryColor'],['neck','neckAccessory','neckColor'],
-      ['mouth','mouthAccessory'],['aura','ambientEffect'],['desk','keyboardStyle']]) {
+      ['mouth','mouthAccessory'],['aura','ambientEffect'],['mug','mugStyle'],['desk','keyboardStyle']]) {
       const id=outfit[field];
       if (!id) continue;
       const item=CATALOG[slot].find(x=>x.id===id);
-      if (!item || !info(slot,item).owned) { skipped=true;continue; }
+      if (!item || !info(slot,item).owned) { skipped=true;if(slot==='mug')skipCup=true;continue; }
       if(slot==='desk') await equipKeyboard(item,stateCache,api,setPref);
       else await api.menuCommand({type:'wardrobeSelect',value:slot+':'+id,colorId:color&&outfit[color]||'auto'});
       syncSelection(slot);
     }
-    for(const field of ['mouseStyle','gamepadStyle','leftMouse','numpad','showMug','mugStyle','mugColor']) {
+    for(const field of ['mouseStyle','gamepadStyle','leftMouse','numpad','showMug','mugColor']) {
+      if(skipCup&&(field==='showMug'||field==='mugColor'))continue;
       if(outfit[field]!==undefined)await setPref(field,outfit[field]);
     }
     stateCache=await api.getMenuState()||stateCache;
@@ -360,9 +365,9 @@ async function confirmItem() {
     } else if(slot==='mouse'){
       await setPref('mouseStyle',id);
     } else if(slot==='mug'){
-      await setPref('mugStyle',id);
+      await api.menuCommand({type:'wardrobeSelect',value:key});
+      if((await api.getMenuState())?.prefs.mugStyle!==id)throw Error('未能装备摆件');
       if(!window.MaoMugs[id]?.figure && !window.MaoMugs[p.mugStyle]?.figure && p.mugColor!=='auto')await setPref('mugColor','auto');
-      if(!p.showMug)await setPref('showMug',true);
     } else {
       await api.menuCommand({type:'wardrobeSelect',value:key,colorId:getCurrentColorId()});
     }
@@ -415,6 +420,10 @@ function bindEvents() {
   });
   $('wd-workshop').onclick=()=>api?.openConsole?.('keyboard');
   $('wd-go-fishing').onclick=()=>api?.openFishing?.();
+  $('wd-go-bubbles').onclick=async()=>{
+    try{await api.openScene('bubbles')}
+    catch{$('wd-requirement').textContent='泡泡消打开失败，请重试。'}
+  };
   $('wd-preview-buy').onclick=confirmItem;
   $('wd-preview-close').onclick=$('wd-preview-cancel').onclick=closeItemPreview;
   $('wd-preview').onclick=e=>{if(e.target===$('wd-preview'))closeItemPreview()};

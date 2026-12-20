@@ -1,4 +1,4 @@
-import { CATALOG } from './wardrobe-catalog.js';
+import { CATALOG, canUseMug } from './wardrobe-catalog.js';
 import { createTurntable } from './desk-preview.js';
 import { equipKeyboard, studioId } from './keyboard-designs.js';
 import { hasKeyboardReward, keyboardReward, watchKeyboardReward } from './chromatic-keyboard.js';
@@ -66,7 +66,16 @@ export function bindDesk({api, getState, setPref}) {
     const color=colorDraft||p.mugColor||'auto';
     menu.value=p.mugStyle||'auto';
     $('kb-cup-colors').hidden=!!mug.figure;
-    for(const b of ornaments.children)b.setAttribute('aria-pressed',String(p.showMug!==false && b.dataset.figure===p.mugStyle));
+    for(const [i,item] of CATALOG.mug.entries()){
+      const locked=!!api && !canUseMug(getState(),item.id);
+      const text=locked?item.name+' · '+item.price+' 小鱼干':item.name;
+      if(menu.options[i].text!==text)menu.options[i].text=text;
+      const b=ornaments.querySelector('[data-figure="'+item.id+'"]');
+      if(!b)continue;
+      b.title=text;b.setAttribute('aria-label',text);
+      b.dataset.locked=String(locked);
+      b.setAttribute('aria-pressed',String(p.showMug!==false && item.id===p.mugStyle));
+    }
     picker.value=color==='auto'?mug.color:color;
     picker.parentElement.style.setProperty('--cup',picker.value);
     for (const b of panel.querySelectorAll('[data-mug-color]')) b.setAttribute('aria-pressed',String(b.dataset.mugColor===color));
@@ -134,6 +143,11 @@ export function bindDesk({api, getState, setPref}) {
   }));
   watchKeyboardReward(()=>{reward=keyboardReward();render()});
   async function editCup(key,value) {
+    if(key==='mugStyle' && api && !canUseMug(getState(),value)){
+      menu.value=prefs().mugStyle||'auto';
+      api.openWardrobe?.('mug:'+value);
+      return;
+    }
     colorDraft=null;
     if (key==='mugStyle' && !mugs[value]?.figure && !mugs[prefs().mugStyle]?.figure && prefs().mugColor && prefs().mugColor!=='auto') await setPref('mugColor','auto');
     await setPref(key,value);

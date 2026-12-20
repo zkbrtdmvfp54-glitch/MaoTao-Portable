@@ -168,8 +168,7 @@ impl Default for KeyboardCustomConfig {
 }
 
 fn mug_style(value: &str) -> bool {
-    matches!(value, "auto" | "paw" | "matcha" | "ocean" | "berry" | "cocoa" | "night"
-        | "moonbun" | "puddingcat" | "berrycream" | "gelato" | "cloudcocoa" | "fairyhouse" | "musicbox" | "sail" | "ghostlamp")
+    valid_item("mug", value)
 }
 
 fn mug_color(value: &str) -> bool {
@@ -392,6 +391,7 @@ pub struct WardrobeState {
     pub key_progress: u32,
     pub pet_progress: u32,
     pub last_daily_bonus: String,
+    pub bubble_day: String,
 }
 
 const STARTER_UNLOCKED: &[&str] = &[
@@ -405,6 +405,9 @@ const STARTER_UNLOCKED: &[&str] = &[
     "mouth:none",
     "mouth:lolly",
     "aura:none",
+    "aura:letters",
+    "mug:auto",
+    "mug:moonbun",
     "neck:bag-bear",
     "neck:none",
     "neck:bell",
@@ -454,6 +457,7 @@ impl Default for WardrobeState {
             key_progress: 0,
             pet_progress: 0,
             last_daily_bonus: local_date(),
+            bubble_day: String::new(),
         }
     }
 }
@@ -494,6 +498,10 @@ pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTria
                 }
                 "mouth" => out.mouth_accessory = id.into(),
                 "aura" => out.ambient_effect = id.into(),
+                "mug" => {
+                    out.mug_style = id.into();
+                    out.show_mug = true;
+                }
                 "desk" => {
                     out.keyboard_style = id.into();
                 }
@@ -689,6 +697,7 @@ impl SettingsStore {
             format!("neck:{}", prefs.neck_accessory),
             format!("mouth:{}", prefs.mouth_accessory),
             format!("aura:{}", prefs.ambient_effect),
+            format!("mug:{}", prefs.mug_style),
             format!("desk:{}", prefs.keyboard_style),
         ] {
             if wardrobe_price(&equipped).is_some() && !clean_unlocked.iter().any(|e| e == &equipped) {
@@ -796,6 +805,26 @@ impl SettingsStore {
         }
     }
 
+    // Settle the reward and claim date in the same preferences write.
+    pub fn bubble_round(&mut self, result: &str, shots: u32, today: &str) -> Result<(u64, bool, u64), String> {
+        if result != "status" && (!matches!(result, "win" | "out") || shots == 0) {
+            return Err("请先完成一局".into());
+        }
+        let claimed = self.wardrobe.bubble_day == today;
+        let before = self.wardrobe.fish;
+        if result == "status" || claimed {
+            return Ok((0, claimed, before));
+        }
+        let previous = std::mem::replace(&mut self.wardrobe.bubble_day, today.into());
+        self.wardrobe.fish = before.saturating_add(200);
+        if self.try_flush().is_err() {
+            self.wardrobe.fish = before;
+            self.wardrobe.bubble_day = previous;
+            return Err("小鱼干保存失败，请重试".into());
+        }
+        Ok((self.wardrobe.fish - before, true, self.wardrobe.fish))
+    }
+
     pub fn earn_fish(&mut self, amount: u64) {
         if amount == 0 {
             return;
@@ -834,28 +863,32 @@ impl SettingsStore {
             self.wardrobe.fish -= price;
             self.wardrobe.unlocked.push(item_key.to_string());
         }
+        let prefs_before = self.prefs.clone();
         if let Some((slot, id)) = item_key.split_once(':') {
             match slot {
                 "rod" => {
                     self.wardrobe.rod = id.into();
-                    if self.try_flush().is_err() {
-                        self.wardrobe = before;
-                        return false;
-                    }
-                    return true;
                 }
                 "head" => self.prefs.accessory = id.into(),
                 "neck" => self.prefs.neck_accessory = id.into(),
                 "mouth" => self.prefs.mouth_accessory = id.into(),
                 "aura" => self.prefs.ambient_effect = id.into(),
+                "mug" => {
+                    self.prefs.mug_style = id.into();
+                    self.prefs.show_mug = true;
+                }
                 "desk" => {
                     self.prefs.keyboard_style = id.into();
                     self.prefs.keyboard_neon = false;
                 }
-                _ => return false,
+                _ => { self.wardrobe = before; return false; }
             }
         }
-        self.flush();
+        if self.try_flush().is_err() {
+            self.wardrobe = before;
+            self.prefs = prefs_before;
+            return false;
+        }
         true
     }
 
@@ -919,8 +952,15 @@ impl SettingsStore {
         let before = std::mem::replace(&mut self.prefs, next_prefs);
         self.push_undo_snapshot(before);
         self.stats = parsed.stats;
+        let claimed = self.wardrobe.bubble_day == local_date();
         self.wardrobe = parsed.inventory;
+        if claimed {
+            self.wardrobe.bubble_day = local_date();
+        }
         migrate_mouth_inventory(&mut self.wardrobe.unlocked);
+        for key in [format!("mug:{}", self.prefs.mug_style), format!("aura:{}", self.prefs.ambient_effect)] {
+            if !self.wardrobe.unlocked.contains(&key) { self.wardrobe.unlocked.push(key); }
+        }
         if self.prefs.keyboard_neon && !self.wardrobe.unlocked.iter().any(|k| k == CHROMATIC_KEYBOARD) {
             self.wardrobe.unlocked.push(CHROMATIC_KEYBOARD.into());
         }
@@ -931,6 +971,20 @@ impl SettingsStore {
     }
 
     pub fn set_value(&mut self, key: &str, value: Value) -> bool {
+        if let Some(id) = value.as_str() {
+            let slot = match key {
+                "mugStyle" => Some("mug"),
+                "ambientEffect" => Some("aura"),
+                "neckAccessory" if id.starts_with("bag-") => Some("neck"),
+                _ => None,
+            };
+            if let Some(slot) = slot {
+                let item = format!("{slot}:{id}");
+                if wardrobe_price(&item) != Some(0) && !self.wardrobe.unlocked.contains(&item) {
+                    return false;
+                }
+            }
+        }
         let before = self.prefs.clone();
         let updated = match key {
             "top" => value.as_bool().map(|v| self.prefs.top = v).is_some(),
@@ -1641,10 +1695,87 @@ mod desktop_style_tests {
     }
 
     #[test]
+    fn bubble_rewards_settle_once_and_can_be_spent_on_desk_goods() {
+        let dir = std::env::temp_dir().join(format!("paw-daily-{}-{}", std::process::id(), fastrand::u64(..)));
+        let mut store = SettingsStore::load(&dir);
+        store.wardrobe.fish = 0;
+        let day = local_date();
+        assert_eq!(store.bubble_round("status", 0, &day), Ok((0, false, 0)));
+        assert!(store.bubble_round("restart", 11, &day).is_err());
+        assert!(store.bubble_round("win", 0, &day).is_err());
+        assert!(store.unlock_or_equip("mug:moonbun"));
+        assert!(store.unlock_or_equip("aura:letters"));
+        assert!(!store.unlock_or_equip("mug:paw"));
+        assert!(!store.set_value("mugStyle", serde_json::json!("paw")));
+        assert!(!store.set_value("ambientEffect", serde_json::json!("halloween")));
+        assert!(!store.set_value("neckAccessory", serde_json::json!("bag-chefmouse")));
+        let file = store.file.clone();
+        store.file = file.join("invalid.json");
+        assert!(store.bubble_round("win", 34, &day).is_err());
+        assert_eq!(store.bubble_round("status", 0, &day), Ok((0, false, 0)));
+        store.file = file;
+        assert_eq!(store.bubble_round("out", 12, &day), Ok((200, true, 200)));
+        assert_eq!(store.bubble_round("win", 20, &day), Ok((0, true, 200)));
+        assert!(store.unlock_or_equip("mug:paw"));
+        let mut loaded = SettingsStore::load(&dir);
+        assert_eq!(loaded.bubble_round("win", 15, &day), Ok((0, true, 20)));
+        assert!(loaded.unlock_or_equip("mug:paw"));
+        assert_eq!(loaded.bubble_round("win", 21, "2035-04-03"), Ok((200, true, 220)));
+        assert_eq!(loaded.bubble_round("out", 6, "2035-04-03"), Ok((0, true, 220)));
+        let _ = fs::remove_file(dir.join("preferences.json"));
+        let _ = fs::remove_dir(dir);
+    }
+
+    #[test]
+    fn paid_cosmetics_keep_legacy_choices_and_rollback_failed_sales() {
+        let dir = std::env::temp_dir().join(format!("paw-style-{}-{}", std::process::id(), fastrand::u64(..)));
+        let mut old = SettingsStore::load(&dir);
+        old.prefs.mug_style = "sail".into();
+        old.prefs.ambient_effect = "rain".into();
+        old.wardrobe.fish = 10000;
+        old.try_flush().unwrap();
+        let mut store = SettingsStore::load(&dir);
+        assert!(store.unlock_or_equip("mug:sail"));
+        assert!(store.unlock_or_equip("aura:rain"));
+        assert_eq!(store.wardrobe.fish, 10000);
+        let file = store.file.clone();
+        for key in ["mug:macaron", "mug:pumpkin", "aura:christmas", "neck:bag-lamb", "neck:bag-chefmouse"] {
+            let before = store.wardrobe.fish;
+            let cost = wardrobe_price(key).unwrap() as u64;
+            assert!(cost > 0);
+            store.file = file.join("invalid.json");
+            assert!(!store.unlock_or_equip(key));
+            assert_eq!(store.wardrobe.fish, before);
+            assert!(!store.wardrobe.unlocked.iter().any(|k| k == key));
+            store.file = file.clone();
+            assert!(store.unlock_or_equip(key));
+            store = SettingsStore::load(&dir);
+            assert!(store.unlock_or_equip(key));
+            assert_eq!(store.wardrobe.fish, before-cost);
+        }
+        assert_eq!(store.prefs.mug_style, "pumpkin");
+        assert_eq!(store.prefs.ambient_effect, "christmas");
+        assert_eq!(store.prefs.neck_accessory, "bag-chefmouse");
+        let _ = fs::remove_file(dir.join("preferences.json"));
+        let _ = fs::remove_dir(dir);
+    }
+
+    #[test]
+    fn seasonal_desk_items_survive_a_preferences_round_trip() {
+        for (figure, effect) in [("wishpine", "christmas"), ("pumpkin", "halloween"), ("sail", "springfest")] {
+            let settings = serde_json::json!({"mugStyle": figure, "ambientEffect": effect});
+            let prefs = sanitize_prefs(serde_json::from_value(settings).unwrap());
+            assert_eq!(prefs.mug_style, figure);
+            assert_eq!(prefs.ambient_effect, effect);
+        }
+    }
+
+    #[test]
     fn mug_styles_and_colors_are_limited_to_supported_values() {
         for style in ["auto","paw","matcha","ocean","berry","cocoa","night",
             "moonbun","puddingcat","berrycream","gelato","cloudcocoa","fairyhouse",
-            "musicbox","sail","ghostlamp"] { assert!(mug_style(style)); }
+            "musicbox","sail","ghostlamp","wishpine","pumpkin",
+            "macaron","pretzel","pinebun","flan","souffle","canele"] { assert!(mug_style(style)); }
         for color in ["auto","#261f12","#fFaa99"] { assert!(mug_color(color)); }
         for color in ["garbage","123456","#ffee33aa","#中文","#BB-444"] { assert!(!mug_color(color)); }
         assert!(!mug_style("unknown"));

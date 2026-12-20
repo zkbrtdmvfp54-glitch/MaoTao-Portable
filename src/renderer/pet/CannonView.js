@@ -3,23 +3,19 @@ import {localStage} from './Cannon.js';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 
-// The effects window receives geometry only, never a ticket or native capability.
+// Ship only the geometry used by the desktop overlay.
 function visual(shot){
-  const {seq,start,end,launch,impact,bend,show,proxy,zoom}=shot;
-  return {seq,start,end,launch,impact,bend,show,proxy,zoom,file:Boolean(shot.id),
-    name:proxy?shot.name:''};
+  const {seq,start,end,launch,impact,bend,show,zoom}=shot;
+  return {seq,start,end,launch,impact,bend,show,zoom};
 }
 
 export function cannonView(stage,screen,session,onClose){
   const strip=document.getElementById('cannon-strip');
-  const [fire,choose,close]=strip.querySelectorAll('button');
+  const [fire,play,close]=strip.querySelectorAll('button');
   const status=strip.querySelector('output');
   const local=cannonCanvas(stage);
   // Opening the skill does not itself enable desktop clicks or fire the preview.
   session.demo=false;
-  const listener=Promise.resolve(session.api?.onCannonDrop?.(({token,id})=>{
-    if(token===session.token&&!session.closed)session.choose('drop',id);
-  })).catch(()=>{});
   let waiting=null;
   function pointShot(raw){
     const point=session.space.fromScreen?.(raw);
@@ -41,7 +37,14 @@ export function cannonView(stage,screen,session,onClose){
     await session.toggleFireworks();
     if(!session.closed)update();
   };
-  choose.onclick=()=>session.choose();
+  play.onclick=async()=>{
+    waiting=null;
+    const opened=await session.playBubbles();
+    if(!session.closed){
+      if(opened)onClose();
+      else update();
+    }
+  };
   close.onclick=onClose;
   strip.hidden=false;
   let idle=false;
@@ -67,22 +70,19 @@ export function cannonView(stage,screen,session,onClose){
     strip.style.top=y/3.4+'%';
     const label=session.label;
     if(label!==status.textContent)status.textContent=label;
-    const locked=!!(session.busy||session.switching||session.start||shot?.id);
-    const picking=locked||fireworks||!session.canPick;
+    const locked=!!(session.busy||session.switching||session.start);
     if(fire.getAttribute('aria-pressed')!==String(fireworks)){
       fire.setAttribute('aria-pressed',String(fireworks));
       fire.title=fireworks?'关闭桌面烟花点射':'开启后，在桌面点击左键放烟花';
-      choose.title=fireworks?'关闭烟花点射后可选文件':'选择一个桌面文件，确认后移入回收站';
     }
     if(fire.disabled!==locked)fire.disabled=locked;
-    if(choose.disabled!==picking)choose.disabled=picking;
+    if(play.disabled!==locked)play.disabled=locked;
   }
   function destroy(){
     session.close();
-    listener.then(off=>off?.());
     clicks.then(off=>off?.());
     strip.hidden=true;
-    fire.onclick=choose.onclick=close.onclick=null;
+    fire.onclick=play.onclick=close.onclick=null;
     local.destroy();
     screen?.cannon?.(null);
   }

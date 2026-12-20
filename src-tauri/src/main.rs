@@ -847,7 +847,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         return false;
     }
     if key == "top" {
-        for label in ["fishing", "wok", "coffee", "piano", "desk-tank", "pet"] {
+        for label in ["fishing", "wok", "coffee", "piano", "bubbles", "desk-tank", "pet"] {
             if let Some(win) = app.get_webview_window(label) {
                 let _ = win.set_always_on_top(top_val);
             }
@@ -1784,7 +1784,7 @@ fn try_key(app: AppHandle, input: TryKeyArg) {
 #[tauri::command]
 fn menu_get_state(app: AppHandle, window: WebviewWindow) -> MenuStateSnapshot {
     let mut state = build_menu_state(&app);
-    if matches!(window.label(), "fishing" | "wok" | "coffee" | "piano") && state.wardrobe_trial.is_some() {
+    if matches!(window.label(), "fishing" | "wok" | "coffee" | "piano" | "bubbles") && state.wardrobe_trial.is_some() {
         state.prefs = resolve_wardrobe_preview(&state.prefs, state.wardrobe_trial.as_ref());
     }
     state
@@ -1958,7 +1958,7 @@ async fn open_console_window(app: AppHandle, tab: Option<String>) {
 #[tauri::command]
 async fn open_wardrobe_window(app: AppHandle, target: Option<String>) {
     let target = target.filter(|key| matches!(key.as_str(), "presets" | "mug" | "desk" | "rod" | CHROMATIC_KEYBOARD)
-        || (key.starts_with("desk:") || key.starts_with("rod:")) && wardrobe_price(key).is_some());
+        || (key.starts_with("desk:") || key.starts_with("rod:") || key.starts_with("mug:")) && wardrobe_price(key).is_some());
     // Return to the desktop before trying the keyboard. The transparent
     // island has no taskbar button to restore it from a minimized state.
     if target.as_deref() == Some(CHROMATIC_KEYBOARD) {
@@ -2588,6 +2588,7 @@ fn main() {
             pet_get_layout,
             hunt::pet_hunt,
             cannon::pet_cannon,
+            fishing::bubble_round,
             pet_snow_screen,
             snow::pet_snow_windows,
             snow::pet_snow_ball,
@@ -2769,9 +2770,6 @@ fn main() {
                 let _ = pet_win.set_always_on_top(initial_prefs.top);
                 let close_app = handle.clone();
                 pet_win.on_window_event(move |event| match event {
-                    WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
-                        cannon::dropped(&close_app, paths);
-                    }
                     WindowEvent::CloseRequested { api, .. } => {
                         let hide = close_app
                             .state::<AppState>()
