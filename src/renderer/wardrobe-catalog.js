@@ -1,4 +1,16 @@
 import { RODS } from './fishing/rods.js';
+const mugPrices={
+  auto:0, paw:180, berry:260, matcha:260, ocean:320, cocoa:360, night:420,
+  moonbun:0, puddingcat:580, berrycream:680, gelato:480, cloudcocoa:580, fairyhouse:880,
+  musicbox:980, sail:1080, ghostlamp:980, wishpine:1280, pumpkin:1180,
+  macaron:980, pretzel:880, pinebun:680, flan:780, souffle:1080, canele:980
+};
+
+export function canUseMug(state,id) {
+  return Object.hasOwn(mugPrices,id) && (mugPrices[id]===0 ||
+    state?.prefs?.mugStyle===id || !!state?.wardrobe?.unlocked?.includes('mug:'+id));
+}
+
 // These indices are the theme IDs saved by the workshop in maotao/1 designs.
 // Keep the two sakura styles and the two neon styles distinct.
 export const STUDIO_KEYBOARDS = [
@@ -61,6 +73,8 @@ export const CATALOG = {
     { id: 'bag-bun', name: '棉花兔兔包', price: 880 },
     { id: 'bag-penguin', name: '奶油企鹅包', price: 680 },
     { id: 'bag-shiba', name: '柴柴邮差包', price: 980 },
+    { id: 'bag-lamb', name: '云绒小羊包', price: 980 },
+    { id: 'bag-chefmouse', name: '奶霜厨师鼠包', price: 980 },
     { id: 'xmascape', name: '圣诞披肩', price: 0 },
     { id: 'xmasscarf', name: '圣诞飘逸围巾', price: 0 },
     { id: 'bowtie', name: '绅士领结', price: 120 },
@@ -98,11 +112,14 @@ export const CATALOG = {
   aura: [
     { id: 'none', name: '关闭氛围', price: 0 },
     { id: 'letters', name: '纸飞机来信', price: 0 },
-    { id: 'shoal', name: '锦鲤涟漪', price: 0 },
-    { id: 'rain', name: '云朵微雨', price: 0 },
-    { id: 'orbit', name: '行星漫游', price: 0 },
-    { id: 'medusa', name: '水母夜游', price: 0 },
-    { id: 'melody', name: '午后唱片', price: 0 }
+    { id: 'shoal', name: '锦鲤涟漪', price: 780 },
+    { id: 'rain', name: '云朵微雨', price: 480 },
+    { id: 'orbit', name: '行星漫游', price: 680 },
+    { id: 'medusa', name: '水母夜游', price: 880 },
+    { id: 'melody', name: '午后唱片', price: 580 },
+    { id: 'halloween', name: '南瓜魔法夜', price: 1080 },
+    { id: 'springfest', name: '瑞灯迎春', price: 1180 },
+    { id: 'christmas', name: '铃响圣诞', price: 1080 }
   ],
   desk: [
     { id: 'cream', name: '经典奶白', price: 0 },
@@ -135,5 +152,5 @@ export const CATALOG = {
     { id: 'taro', name: '香芋紫手柄', price: 0 }
   ],
   rod: RODS,
-  mug: Object.entries(window.MaoMugs).map(([id, {name}]) => ({id, name, price:0}))
+  mug: Object.entries(window.MaoMugs).map(([id, {name}]) => ({id, name, price:mugPrices[id]}))
 };

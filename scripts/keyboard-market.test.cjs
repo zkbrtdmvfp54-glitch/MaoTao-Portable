@@ -10,6 +10,7 @@ const local = {
 };
 Object.defineProperty(globalThis,'localStorage',{value:local,configurable:true});
 globalThis.window={};
+vm.runInNewContext(fs.readFileSync(require.resolve('../assets/pet/third-party/7paws/collectibles.js'),'utf8'),{window});
 vm.runInNewContext(fs.readFileSync(require.resolve('../assets/pet/third-party/7paws/design-engine.js'),'utf8'),{window,localStorage:local});
 vm.runInNewContext(fs.readFileSync(require.resolve('../assets/pet/third-party/7paws/7paws.js'),'utf8'),{window});
 
@@ -70,7 +71,7 @@ test('every native price matches checkout, freebies and collection rewards stay 
   const prices={};
   for (const [slot,items] of Object.entries(CATALOG)) for (const item of items) {
     const key=slot+':'+item.id;
-    if (item.theme!=null || item.achievement || ['gamepad','mug','mouse'].includes(slot)) {
+    if (item.theme!=null || item.achievement || ['gamepad','mouse'].includes(slot)) {
       assert.equal(item.price,0,key);
       continue;
     }

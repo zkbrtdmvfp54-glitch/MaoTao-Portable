@@ -410,6 +410,8 @@ button{border:0;background:none;font-size:12.5px}
 #kb-figures button{border:1px solid var(--edge);border-radius:12px;background:var(--paper);min-width:0;padding:0;overflow:hidden;cursor:pointer;display:grid;place-items:center}
 #kb-figures button:hover,#kb-figures button[aria-pressed=true]{background:var(--cream);border-color:#db934e}
 #kb-figures img{width:160%;height:48px;object-fit:contain;max-width:none;pointer-events:none}
+#kb-figures button[data-locked=true]{position:relative}
+#kb-figures button[data-locked=true]::after{content:"";position:absolute;bottom:3px;right:3px;width:10px;height:10px;background:var(--muted,#80664d);clip-path:path("M 2,4 V 3 A 3,3 0 0 1 8,3 V 4 H 9 V 10 H 1 V 4 Z M 3.4,4 H 6.6 V 3 A 1.6,1.6 0 0 0 3.4,3 Z")}
 #kb-cup-colors[hidden]{display:none}
 .kb-cup-row,#kb-mug-swatches{display:flex;align-items:center;gap:10px}
 .kb-cup-row select{background:var(--paper);border:1px solid var(--edge);border-radius:8px;font-size:12px;color:var(--ink);padding:4px 7px;cursor:pointer}

@@ -202,3 +202,53 @@ export function cannonMotion({THREE:T,cat,camera},session){
     dispose:c.dispose
   };
 }
+
+// Measure the actual visible headdress with the cat on the carriage. Keep
+// space for recoil at the top while the wheel contact line stays put.
+export function fitBubbleCannon(context,motion,stage,reduced){
+  const {THREE:T,head,camera}=context;
+  const bounds=new T.Box3(),matrix=new T.Matrix4(),projection=new T.Matrix4();
+  const width=stage.clientWidth,height=stage.clientHeight;
+  // Anchor zoom on the wheels. A full kick lifts tall hats farther than the
+  // idle breathing pose, so reserve space above them even at 60% window size.
+  const ground=height-18,recoilSpace=16,axleOffset=62;
+  let check=true,zoom=.68,target=zoom,previous=performance.now();
+  function frameAt(zoom){
+    camera.zoom=zoom;
+    camera.setViewOffset(width,height,0,axleOffset*zoom+height/2-ground,width,height);
+  }
+  frameAt(zoom);
+  const place=motion.place;
+  motion.place=()=>{
+    const now=performance.now();
+    const dt=Math.min(64,now-previous);previous=now;
+    if(check&&motion.grow>.995){
+      head.updateWorldMatrix(true,true);
+      camera.updateMatrixWorld(true);
+      camera.zoom=1;
+      camera.clearViewOffset();
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      let top=0;
+      head.traverseVisible(part=>{
+        if(!part.isMesh||part.material?.visible===false)return;
+        const g=part.geometry;
+        if(!g.boundingBox)g.computeBoundingBox();
+        if(g.boundingBox.isEmpty())return;
+        matrix.multiplyMatrices(projection,part.matrixWorld);
+        bounds.copy(g.boundingBox).applyMatrix4(matrix);
+        if(Number.isFinite(bounds.max.y))top=Math.max(top,bounds.max.y*height/2);
+      });
+      target=Math.min(.81,(ground-recoilSpace)/(axleOffset+top));
+      zoom=reduced?target:Math.min(zoom,target);
+      frameAt(zoom);
+      check=false;
+    }
+    if(zoom<target){
+      zoom+=(target-zoom)*(1-Math.exp(-dt/58));
+      if(target-zoom<.001)zoom=target;
+      frameAt(zoom);
+    }
+    place.call(motion);
+  };
+  return ()=>{check=true};
+}

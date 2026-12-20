@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 function on(channel, callback) {
   if (typeof callback !== 'function') return;
@@ -9,7 +9,7 @@ function on(channel, callback) {
 
 contextBridge.exposeInMainWorld('maotao', Object.freeze({
   cannon: (op,token,id=0) => ipcRenderer.invoke('pet:cannon',op,token,id),
-  onCannonDrop: callback => on('pet:cannon-drop',callback),
+  bubbleRound: (result,shots=0) => ipcRenderer.invoke('bubbles:round',result,shots),
   onCannonPoint: callback => on('pet:cannon-point',callback),
   wideStage: wide => ipcRenderer.invoke('pet:wide-stage',wide),
   hunt: (op,token,x=0,y=0) => ipcRenderer.invoke('pet:hunt',op,token,x,y),
@@ -83,15 +83,3 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   onInput: callback => on('pet:input', callback),
   onAction: callback => on('pet:action', callback)
 }));
-
-if(typeof window!=='undefined'&&window.addEventListener){
-  for(const type of ['dragover','drop'])window.addEventListener(type,e=>{
-    if(!e.isTrusted||document.getElementById('pet-scene')?.dataset.play!=='cannon')return;
-    e.preventDefault();
-    if(type==='drop'){
-      const files=e.dataTransfer?.files;
-      const path=files?.length===1?webUtils?.getPathForFile(files[0]):null;
-      ipcRenderer.send('pet:cannon-native-drop',path?[path]:[]);
-    }
-  });
-}

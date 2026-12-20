@@ -174,7 +174,7 @@ const choices = {
   dock: ['left', 'right'],
   view: ['cat', 'mirror'],
   keyboardStyle: ['cream', 'matcha', 'sakura', 'obsidian', 'ocean', 'paw', 'strawberry', 'xmas', 'custom'],
-  mugStyle: ['auto', 'paw', 'matcha', 'ocean', 'berry', 'cocoa', 'night', 'moonbun', 'puddingcat', 'berrycream', 'gelato', 'cloudcocoa', 'fairyhouse', 'musicbox', 'sail', 'ghostlamp'],
+  mugStyle: idsFor('mug'),
   mouseStyle: ['classic', 'cheese', 'ladybug', 'orange', 'bone', 'seed', 'gift'],
   coat: COAT_LIST,
   companionCoat: COAT_LIST,
@@ -208,7 +208,7 @@ const choices = {
 const STARTER_UNLOCKED = [
   'rod:sprout',
   'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:antler', 'head:birthday',
-  'mouth:none', 'mouth:lolly', 'aura:none', 'neck:bag-bear',
+  'mouth:none', 'mouth:lolly', 'aura:none', 'aura:letters', 'mug:auto', 'mug:moonbun', 'neck:bag-bear',
   'neck:none', 'neck:bell', 'neck:xmascape', 'neck:xmasscarf',
   'desk:cream', 'desk:matcha', 'desk:custom'
 ];
@@ -287,6 +287,7 @@ class SettingsStore {
     unlockedSet.add(`neck:${this.prefs.neckAccessory}`);
     unlockedSet.add(`mouth:${this.prefs.mouthAccessory}`);
     unlockedSet.add(`aura:${this.prefs.ambientEffect}`);
+    unlockedSet.add(`mug:${this.prefs.mugStyle}`);
     unlockedSet.add(`desk:${this.prefs.keyboardStyle}`);
     const today = localDate();
     let fish = Number.isSafeInteger(rawW.fish) && rawW.fish >= 0 ? rawW.fish : 15;
@@ -299,15 +300,16 @@ class SettingsStore {
       unlocked: [...unlockedSet],
       keyProgress: Number.isSafeInteger(rawW.keyProgress) && rawW.keyProgress >= 0 ? rawW.keyProgress % 120 : 0,
       petProgress: Number.isSafeInteger(rawW.petProgress) && rawW.petProgress >= 0 ? rawW.petProgress % 12 : 0,
-      lastDailyBonus: today
+      lastDailyBonus: today,
+      bubbleDay: typeof rawW.bubbleDay==='string' ? rawW.bubbleDay : ''
     };
     this.presets = Array.isArray(data.presets) ? data.presets : [];
     this._history = [];
     if (gotDailyBonus) this.schedule();
   }
-  _pushHistory() {
+  _pushHistory(prefs=this.prefs) {
     if (this._history.length >= 20) this._history.shift();
-    this._history.push(structuredClone(this.prefs));
+    this._history.push(structuredClone(prefs));
   }
   undo() {
     if (!this._history.length) return false;
@@ -355,7 +357,14 @@ class SettingsStore {
     }
     this.prefs = nextPrefs;
     if (parsed.stats && typeof parsed.stats === 'object') this.stats = parsed.stats;
-    if (parsed.inventory && typeof parsed.inventory === 'object') this.wardrobe = parsed.inventory;
+    if (parsed.inventory && typeof parsed.inventory === 'object') {
+      const claimed=this.wardrobe.bubbleDay===localDate();
+      this.wardrobe = parsed.inventory;
+      if(claimed)this.wardrobe.bubbleDay=localDate();
+    }
+    const owned=new Set(Array.isArray(this.wardrobe.unlocked)?this.wardrobe.unlocked:[]);
+    for(const id of [...STARTER_UNLOCKED,'aura:'+this.prefs.ambientEffect,'mug:'+this.prefs.mugStyle])owned.add(id);
+    this.wardrobe.unlocked=[...owned];
     if (Array.isArray(parsed.presets)) this.presets = parsed.presets;
     this.rollover();
     this.flush();
@@ -371,6 +380,9 @@ class SettingsStore {
   }
   set(key, value) {
     if (!validate(key, value)) return;
+    const slot=key==='mugStyle'?'mug':key==='ambientEffect'?'aura':
+      key==='neckAccessory'&&value.startsWith('bag-')?'neck':null;
+    if(slot && WARDROBE_PRICES[slot+':'+value]>0 && !this.wardrobe.unlocked.includes(slot+':'+value))return;
     this._pushHistory();
     this.prefs[key] = key === 'customCat'
       ? sanitizeCustomCat(value)
@@ -422,6 +434,21 @@ class SettingsStore {
       this.schedule();
     }
   }
+  // One local calendar day, one completed round. The caller cannot set the date or amount.
+  bubbleRound(result,shots=0) {
+    const today=localDate(), w=this.wardrobe;
+    if(result!=='status'&&(!['win','out'].includes(result)||!Number.isSafeInteger(shots)||shots<1))
+      throw Error('请先完成一局');
+    if(result==='status'||w.bubbleDay===today)return {award:0,claimed:w.bubbleDay===today,fish:w.fish};
+    const {fish,bubbleDay}=w;
+    w.fish=Math.min(Number.MAX_SAFE_INTEGER,fish+200);
+    w.bubbleDay=today;
+    if(!this.flush()){
+      Object.assign(w,{fish,bubbleDay});
+      throw Error('小鱼干保存失败，请重试');
+    }
+    return {award:w.fish-fish,claimed:true,fish:w.fish};
+  }
   earnFish(amount) {
     if (!Number.isInteger(amount) || amount <= 0) return;
     this.wardrobe.fish = Math.min(Number.MAX_SAFE_INTEGER, this.wardrobe.fish + amount);
@@ -449,6 +476,22 @@ class SettingsStore {
       this.wardrobe.unlocked.push(itemKey);
     }
     const [slot, id] = itemKey.split(':');
+    if(slot==='mug'||slot==='aura'||itemKey.startsWith('neck:bag-')){
+      const before=this.prefs;
+      this.prefs={...before};
+      if(slot==='mug'){
+        this.prefs.mugStyle=id;
+        this.prefs.showMug=true;
+      }else if(slot==='aura')this.prefs.ambientEffect=id;
+      else this.prefs.neckAccessory=id;
+      if(!this.flush()){
+        this.prefs=before;
+        if(!already){this.wardrobe.fish+=price;this.wardrobe.unlocked.pop();}
+        return {ok:false,fish:this.wardrobe.fish};
+      }
+      this._pushHistory(before);
+      return {ok:true,unlockedNow:!already,fish:this.wardrobe.fish};
+    }
     if (slot === 'rod') {
       const before=this.wardrobe.rod;
       this.wardrobe.rod=id;
@@ -462,7 +505,6 @@ class SettingsStore {
     if (slot === 'head') this.set('accessory', id);
     else if (slot === 'neck') this.set('neckAccessory', id);
     else if (slot === 'mouth') this.set('mouthAccessory', id);
-    else if (slot === 'aura') this.set('ambientEffect', id);
     else if (slot === 'desk') { this.set('keyboardStyle', id); this.prefs.keyboardNeon = false; }
     this.schedule();
     return { ok: true, unlockedNow: !already, fish: this.wardrobe.fish };
@@ -551,6 +593,9 @@ function resolveWardrobePreview(basePrefs, trial) {
     next.mouthAccessory = id;
   } else if (slot === 'aura') {
     next.ambientEffect = id;
+  } else if (slot === 'mug') {
+    next.mugStyle = id;
+    next.showMug = true;
   } else if (slot === 'desk') {
     next.keyboardStyle = id;
   }

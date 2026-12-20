@@ -1,9 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs/promises');
-const path=require('node:path');
-const {createCannon,inspect}=require('../src/main/paw-cannon.js');
+const {createCannon}=require('../src/main/paw-cannon.js');
 let CannonSession,shotPoint,bloomScale,fireworks,cannonSound;
 test.before(async()=>{
   ({CannonSession,shotPoint,bloomScale}=await import('../src/renderer/pet/Cannon.js'));
@@ -12,22 +10,20 @@ test.before(async()=>{
 });
 const advance=(s,n)=>{for(let i=0;i<n;i++)s.step(.05)};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const ready={status:'ready',id:97,name:'测试.txt',point:[999,88]};
-function mock(answer){
+function mock(){
   const log=[],sound=[];
   const api={async cannon(op,token,id){
     log.push([op,token,id]);
-    if(op==='open')return {status:op,aim:true};
+    if(op==='open')return {status:op};
     if(op==='fireworks')return {status:op,enabled:id===1,global:true};
-    if(op==='impact')return {status:'recycled'};
-    return answer;
+    return null;
   }};
   const s=new CannonSession(api,false,{playCannon:k=>sound.push(k)});
   return {s,log,sound};
 }
 
 test('point shots hit the clicked location including the cat, overlap and never arm a file',async()=>{
-  const {s,log,sound}=mock(ready);
+  const {s,log,sound}=mock();
   s.space={left:-1200,right:630,top:-430,bottom:550,desktop:true};
   assert.equal(s.fireAt({x:150,y:33}),false);
   await s.toggleFireworks();
@@ -35,11 +31,11 @@ test('point shots hit the clicked location including the cat, overlap and never 
   for(const p of points)assert.equal(s.fireAt(p),true);
   for(const p of [null,{x:NaN,y:0},{x:-1201,y:25},{x:2,y:Infinity}])assert.equal(s.fireAt(p),false);
   assert.equal(s.begin(points[0]),false);
-  for(const op of ['drop','aim','pick'])await s.choose(op,97);
+  assert.equal(s.choose,undefined);
   advance(s,16);
   const active=[...s.trails,s.shot];
   assert.deepEqual(active.map(a=>shotPoint(a,1)),points);
-  assert.ok(active.every(a=>a.id===0));
+  assert.ok(active.every(a=>!('id' in a)));
   advance(s,105);
   assert.equal(sound.filter(v=>v==='stars').length,3);
   assert.equal(s.trails.length,0);
@@ -47,15 +43,12 @@ test('point shots hit the clicked location including the cat, overlap and never 
   assert.deepEqual(log.map(a=>a[0]),['open','fireworks']);
   await s.toggleFireworks();
   assert.equal(s.fireAt(points[1]),false);
-  await s.choose('pick');
-  assert.equal(s.shot.id,ready.id);
-  await s.toggleFireworks();
   assert.equal(s.fireworks,false);
   s.close();
 });
 
 test('switching off or leaving the cannon cancels queued shots and stale input',async()=>{
-  const {s,sound}=mock(ready);
+  const {s,sound}=mock();
   await s.toggleFireworks();
   for(let i=0;i<120;i++)s.fireAt({x:i,y:42});
   assert.ok(s.targets.length<=3);
@@ -73,7 +66,7 @@ test('switching off or leaving the cannon cancels queued shots and stale input',
   assert.deepEqual(sound,[]);
 });
 
-test('a demo, tap, or blank shot never requests a recycle permit',async()=>{
+test('a demo, tap or drag fires a firework without further native calls',async()=>{
   const {s,log,sound}=mock({status:'empty'});
   await s.open;
   advance(s,132);
@@ -82,90 +75,55 @@ test('a demo, tap, or blank shot never requests a recycle permit',async()=>{
   s.begin({x:205,y:232});s.release(true);advance(s,108);
   s.begin({x:180,y:210});s.move({x:340,y:89});s.release(true);
   await tick();advance(s,115);
-  assert.deepEqual(log.map(m=>m[0]),['open','aim']);
+  assert.deepEqual(log.map(m=>m[0]),['open']);
   assert.equal(sound.length,6);
   assert.equal(s.shot,null);
 });
-test('a file drop or user input can interrupt the intro, but never a confirmed shot',async()=>{
-  for(const mode of ['drop','pick','tap','drag']){
-    const {s,log}=mock(ready);
-    await s.open;advance(s,39);
-    assert.equal(s.shot.demo,true);
-    if(mode==='tap')s.fire();
-    else if(mode==='drag'){
-      assert.ok(s.begin({x:300,y:203}));s.move({x:375,y:59});s.release(true);await tick();
-    }else await s.choose(mode,18);
-    const replacement=s.shot;
-    assert.equal(replacement.demo,false);
-    assert.equal(replacement.id,mode==='tap'?0:ready.id);
-    if(replacement.id){
-      await s.choose('drop',26);s.fire();
-      assert.equal(s.shot,replacement);
-    }
-    advance(s,66);await tick();
-    assert.equal(log.filter(([op])=>op==='impact').length,mode==='tap'?0:1);
-  }
-});
-test('cancelled aim, rejected selection and reduced motion have no automatic effects',async()=>{
-  const {s,log,sound}=mock({status:'cancel'});
-  await s.open;
-  s.begin({x:218,y:200});s.move({x:38,y:35});s.release(false);
+test('entering bubbles disarms the hook, empties the queue and ignores stale clicks',async()=>{
+  const {s,log}=mock();
+  s.api.openScene=async name=>log.push([name]);
+  await s.toggleFireworks();
+  s.fireAt({x:77,y:53});
+  s.fireAt({x:116,y:54});
+  assert.equal(await s.playBubbles(),true);
+  assert.deepEqual(log.map(v=>v[0]),['open','fireworks','fireworks','bubbles']);
+  assert.equal(log[2][2],0);
   assert.equal(s.shot,null);
-  await s.choose();advance(s,130);
-  assert.equal(s.shot,null);assert.deepEqual(sound,[]);
-  assert.deepEqual(log.map(m=>m[0]),['open','pick']);
-  const reduced=new CannonSession(null,true);advance(reduced,132);
-  assert.equal(reduced.shot,null);
-  reduced.fire();advance(reduced,6);
-  assert.equal(reduced.shot.bend,0);
-  advance(reduced,24);assert.equal(reduced.shot,null);
+  assert.equal(s.targets.length,0);
+  assert.equal(s.fireAt({x:77,y:53}),false);
+  s.close();
+  assert.equal(await s.playBubbles(),false);
 });
-test('one confirmed shot follows its muzzle and consumes one ticket only after impact',async()=>{
-  const {s,log,sound}=mock(ready);
-  s.space={left:-80,top:-40,right:1200,bottom:432,desktop:true,fromScreen:([x,y])=>({x:x-35,y:y+48})};
-  await s.choose('drop',24);
-  assert.deepEqual(s.shot.end,{x:964,y:136});
-  assert.equal(s.shot.proxy,false);
-  s.muzzle={x:290,y:204};advance(s,8);
-  assert.equal(s.shot.start,undefined);
-  advance(s,1);
-  const a=s.shot;
-  assert.deepEqual(shotPoint(a,0),s.muzzle);
-  assert.deepEqual(shotPoint(a,1),a.end);
-  assert.ok(shotPoint(a,.5).y<160);
-  assert.equal(s.begin({x:111,y:111}),false);
-  await s.choose();
-  while(s.age+.05<a.impact)advance(s,1);
-  assert.equal(log.length,2);
-  advance(s,1);await tick();
-  assert.equal(s.label,'已移入回收站');
-  advance(s,128);
-  assert.deepEqual(log.map(m=>[m[0],m[2]]),[['open',undefined],['drop',24],['impact',97]]);
-  assert.ok(log.every(m=>m[1]===s.token));
+
+test('a rejected mode switch keeps the cannon usable and a late callback cannot reopen it',async()=>{
+  const {s}=mock();let opened=0;
+  s.api.openScene=()=>{opened++};
+  await s.toggleFireworks();
+  s.api.cannon=async()=>null;
+  assert.equal(await s.playBubbles(),false);
+  assert.equal(s.fireworks,true);
+  assert.equal(opened,0);
+  let resolve;
+  s.api.cannon=op=>op==='fireworks'?new Promise(r=>{resolve=r}):null;
+  const pending=s.playBubbles();
+  await tick();s.close();
+  resolve({enabled:false});
+  assert.equal(await pending,false);
+  assert.equal(opened,0);
+});
+
+test('drag sticks to the muzzle and produces a single impact even at reduced motion',async()=>{
+  const {s,sound}=mock();
+  s.demo=false;s.reduced=true;
+  s.begin({x:73,y:20});s.move({x:128,y:39});s.release(false);
+  assert.equal(s.shot,null);
+  s.begin({x:77,y:31});s.move({x:138,y:49});s.release(true);
+  s.muzzle={x:231,y:167};advance(s,6);
+  assert.deepEqual(s.shot.start,s.muzzle);
+  assert.deepEqual(s.shot.end,{x:138,y:49});
+  assert.equal(s.shot.bend,0);
+  advance(s,120);
   assert.deepEqual(sound,['launch','stars']);
-});
-test('closing a round disarms in-flight and late approvals, even across reopen',async()=>{
-  const {s,log}=mock(ready);
-  await s.choose();
-  assert.equal(s.shot.proxy,true);
-  advance(s,11);s.close();s.close();advance(s,133);await tick();
-  assert.deepEqual(log.map(m=>m[0]),['open','pick','close']);
-  let reply;
-  const waiting=mock(new Promise(done=>{reply=done}));
-  const pending=waiting.s.choose();await tick();
-  assert.notEqual(s.token,waiting.s.token);
-  waiting.s.close();reply(ready);await pending;advance(waiting.s,145);
-  assert.equal(waiting.s.shot,null);
-  assert.equal(waiting.log.some(m=>m[0]==='impact'),false);
-});
-test('no success acknowledgement after a failed recycle or invalid ticket',async()=>{
-  const {s,sound}=mock({...ready,id:0});await s.choose();
-  assert.equal(s.shot,null);
-  s.api.cannon=async op=>op==='pick'?ready:Promise.reject('文件已变化，请重新选择');
-  await s.choose();
-  advance(s,32);await tick();
-  assert.equal(s.label,'文件已变化，请重新选择');
-  assert.deepEqual(sound,['launch']);
 });
 
 test('a larger bloom is centred inside desktop bounds independently of the pet scale',()=>{
@@ -250,88 +208,20 @@ test('launch and crackle sounds are finite, distinct, and below clipping',()=>{
   }
 });
 
-async function fixture(){
-  const base=path.resolve(__dirname,'../artifacts/review/cannon-fixtures');
-  await fs.mkdir(base,{recursive:true});
-  const desktop=await fs.mkdtemp(path.join(base,'test-'));
-  const item=path.join(desktop,'栗子.txt');
-  await fs.writeFile(item,'paws',{flag:'wx'});
-  let accept=false,visible=true,asked=0,fail=false;
-  const trash=[],drops=[];
-  const pet={win:{isVisible:()=>visible,isDestroyed:()=>false,isMinimized:()=>false},send:(ch,data)=>drops.push(data)};
-  const dialog={
-    showOpenDialog:async()=>({canceled:false,filePaths:[item]}),
-    showMessageBox:async(win,args)=>{asked++;assert.ok(args.detail.includes('栗子.txt'));return {response:accept?1:0}}
-  };
-  const app={getPath:()=>desktop};
-  const shell={trashItem:async candidate=>{if(fail)throw Error('not available');trash.push(candidate)}};
-  const native=createCannon({app,dialog,shell},pet);
-  await native.act('open',25);
-  return {base,desktop,item,native,trash,drops,asked:()=>asked,hide:()=>visible=false,approve:()=>accept=true,fail:()=>fail=true};
-}
-test('the native bridge only forwards click locations while armed, with all file actions excluded',async()=>{
-  const events=[];
-  const pet={send:(...args)=>events.push(args)};
-  const cannon=createCannon({screen:{getCursorScreenPoint:()=>({x:-74,y:64})}},pet);
-  await cannon.act('open',34);
-  cannon.pointShot();
-  await cannon.act('fireworks',34,1);
-  cannon.pointShot();
-  cannon.dropped(['no file read']);
-  for(const op of ['pick','drop','aim','impact'])assert.equal((await cannon.act(op,34,4)).status,'cancel');
-  await cannon.act('fireworks',34,0);
-  cannon.pointShot();
-  await cannon.act('fireworks',34,1);
-  cannon.cancel();
-  cannon.pointShot();
-  assert.deepEqual(events,[['pet:cannon-point',{token:34,point:[-74,64]}]]);
-});
-
-test('electron host rejects non-desktop targets and multi-drop before prompting',async()=>{
-  const {native,base,desktop,item,drops,asked,trash}=await fixture();
-  assert.equal(await inspect(base,item),null);
-  assert.equal(await inspect(desktop,desktop),null);
-  assert.equal(await inspect(desktop,path.join(desktop,'.hidden')),null);
-  assert.equal(await inspect(desktop,path.join(desktop,'desktop.ini')),null);
-  assert.equal(await inspect(desktop,path.join(desktop,'ab\u202ec')),null);
-  assert.equal(await inspect(desktop,desktop+'/child/../栗子.txt'),null);
-  native.dropped([item,item]);
-  await native.act('drop',25,drops[0].id);
-  assert.equal(asked(),0);
-  assert.equal((await native.act('pick',25)).status,'cancel');
-  assert.equal(asked(),1);assert.deepEqual(trash,[]);
-});
-test('electron host only forwards one unchanged, visible, confirmed file to the OS recycle API',async()=>{
-  const {native,item,approve,trash,drops,hide}=await fixture();approve();
-  native.dropped([item]);
-  const result=await native.act('drop',25,drops[0].id);
-  assert.equal(result.status,'ready');
-  assert.equal(result.file,undefined);
-  await native.act('impact',26,result.id);
-  await native.act('impact',25,result.id+1);
-  assert.deepEqual(trash,[]);
-  assert.equal((await native.act('impact',25,result.id)).status,'recycled');
-  await native.act('impact',25,result.id);
-  const second=await native.act('pick',25);
-  await fs.appendFile(item,' changed');
-  assert.equal((await native.act('impact',25,second.id)).status,'error');
-  const third=await native.act('pick',25);
-  hide();await native.act('impact',25,third.id);
-  assert.deepEqual(trash,[item]);
-});
-test('a hidden pet revokes the approved ticket even when the window reappears',async()=>{
-  const {native,approve,trash}=await fixture();approve();
-  const {id}=await native.act('pick',25);
-  native.cancel();
-  assert.equal((await native.act('impact',25,id)).status,'cancel');
-  await native.act('open',26);
-  assert.equal((await native.act('impact',26,id)).status,'cancel');
-  assert.deepEqual(trash,[]);
-});
-test('electron trash failure cannot fall back to a permanent deletion or a second attempt',async()=>{
-  const {native,fail,approve,item}=await fixture();approve();fail();
-  const {id}=await native.act('pick',25);
-  assert.equal((await native.act('impact',25,id)).status,'error');
-  assert.equal((await native.act('impact',25,id)).status,'cancel');
-  assert.equal(await fs.readFile(item,'utf8'),'paws');
+test('desktop hook delivers only active firework positions and rejects all legacy operations',async()=>{
+  const points=[];let active=true;
+  const pet={send:(ch,v)=>points.push([ch,v])};
+  const host=createCannon({screen:{getCursorScreenPoint:()=>({x:-44,y:55})}},pet,()=>active);
+  assert.equal(host.dropped,undefined);
+  await host.act('open',14);host.pointShot();
+  for(const op of ['pick','aim','impact','drop'])assert.equal(await host.act(op,14,1),null);
+  assert.deepEqual(points,[]);
+  await host.act('fireworks',14,1);host.pointShot();
+  active=false;host.pointShot();active=true;
+  await host.act('open',16);
+  await host.act('fireworks',14,1);host.pointShot();
+  await host.act('fireworks',16,1);
+  await host.act('close',14);host.pointShot();
+  host.cancel();host.pointShot();
+  assert.deepEqual(points,[['pet:cannon-point',{token:14,point:[-44,55]}],['pet:cannon-point',{token:16,point:[-44,55]}]]);
 });

@@ -60,7 +60,12 @@ export class SevenPawsRenderer {
     this.currentCoat = preferences.coat || 'maotao';
     this.setPreferences(preferences);
     this.initialized = true;
-    this.createdLook = window.MaoDesign?.bind(this.api, () => this.setPreferences(this.preferences));
+    this.createdLook = window.MaoDesign?.bind(this.api, () => this.setPreferences(this.preferences), design => {
+      // A gallery board can contain somebody else's paid ornament. Use the
+      // active wardrobe choice (including a temporary try-on) on the desktop.
+      const {mugStyle='auto',mugColor='auto'}=this.preferences;
+      if(!design.nativeBoard && design.mugStyle!==mugStyle)this.api.setOptions({mugStyle,mugColor});
+    });
   }
 
   setPreferences(preferences) {

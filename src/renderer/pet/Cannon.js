@@ -1,12 +1,11 @@
 // The same trajectory drives the 3D launch, desktop effect and impact clock.
-// Only a shot approved by the OS dialog can carry a one-use recycle ticket.
 import {pickFirework,duration} from './FireworkPatterns.js';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const pt=(x,y)=>({x,y});
 let serial=Date.now()>>>0;
 // Palm branches reach further sideways, while the last chrysanthemum
 // embers can fall well below the original centre. Reserve that space only
-// for automatic aiming. Manual shots and approved files keep their target.
+// for automatic aiming. Manual shots keep their target.
 const margin={side:204,top:186,bottom:265};
 export const localStage={left:0,top:0,right:420,bottom:340,desktop:false};
 
@@ -39,23 +38,18 @@ export class CannonSession{
     this.global=true;
     this.targets=[];this.trails=[];
     this.note='';this.until=0;
-    this.open=Promise.resolve(api?.cannon?.('open',this.token)).then(reply=>{
-      if(reply?.status==='open'){
-        this.canPick=true;this.canAim=Boolean(reply.aim);
-      }
-    }).catch(()=>{});
+    this.open=Promise.resolve(api?.cannon?.('open',this.token)).catch(()=>null);
   }
   get label(){
-    if(this.busy)return '等你确认';
+    if(this.busy)return '正在打开泡泡消…';
     if(this.age<this.until)return this.note;
     if(this.fireworks)return this.global?'左键点哪打哪 · 再点关闭':'仅限小猫窗口 · 请开启键鼠联动';
-    if(this.drag)return this.canAim?'瞄准图标，松开后确认':'松开放烟花';
-    if(this.shot?.id)return this.shot.pending?'正在回收':this.shot.applied?'':'瞄准桌面文件';
+    if(this.drag)return '松开放烟花';
     if(this.shot||this.age>8)return '';
-    return this.canAim?'拖动瞄准 · 可拖入桌面文件':'拖动瞄准 · 轻点放烟花';
+    return '拖动瞄准 · 泡泡消首局奖励 200';
   }
   async toggleFireworks(){
-    if(this.closed||this.busy||this.switching||this.start||this.shot?.id)return;
+    if(this.closed||this.busy||this.switching||this.start)return;
     const enabled=!this.fireworks;
     this.switching=true;
     this.demo=false;this.until=0;
@@ -75,7 +69,7 @@ export class CannonSession{
     finally{this.switching=false}
   }
   fireAt(point){
-    if(!this.fireworks||this.closed||this.switching||this.busy||this.start||this.shot?.id)return false;
+    if(!this.fireworks||this.closed||this.switching||this.busy||this.start)return false;
     const {left,top,right,bottom}=this.space;
     if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||
        point.x<left||point.y<top||point.x>=right||point.y>=bottom)return false;
@@ -132,47 +126,40 @@ export class CannonSession{
     this.drag=false;this.start=null;
     if(!valid)return;
     if(!drag){this.fire();return}
-    if(this.canAim)this.choose('aim');
-    else this.fire(this.sight);
+    this.fire(this.sight);
   }
-  async choose(op='pick',dropId=0){
-    this.demo=false;
-    if(this.closed||this.busy||this.fireworks||this.switching||this.start||this.shot?.id)return;
-    // A dropped file can take over from a firework, never from a confirmed file.
-    this.shot=null;
+  async playBubbles(){
+    if(this.closed||this.switching||this.busy||this.start)return false;
     this.busy=true;
-    this.until=0;
     try{
       await this.open;
-      if(this.closed)return;
-      if(!this.canPick){this.tell('此环境只支持烟花');return}
-      const reply=await this.api.cannon(op,this.token,dropId);
-      if(this.closed)return;
-      this.busy=false;
-      if(reply?.status==='empty'&&op==='aim'){this.fire(this.sight);return}
-      if(reply?.status!=='ready'||!Number.isSafeInteger(reply.id)||reply.id<=0){
-        this.tell(reply?.message||'已取消',1.65);return;
+      if(this.closed)return false;
+      if(this.fireworks){
+        const stopped=await this.api.cannon('fireworks',this.token,0);
+        if(this.closed)return false;
+        if(stopped?.enabled!==false)throw Error();
       }
-      const point=this.space.fromScreen?.(reply.point);
-      const visible=point&&Number.isFinite(point.x)&&Number.isFinite(point.y)
-        &&point.x>=this.space.left&&point.x<this.space.right
-        &&point.y>=this.space.top&&point.y<this.space.bottom;
-      this.fire(visible?point:this.freeTarget(),reply,!visible);
-    }catch(err){if(!this.closed)this.tell(typeof err==='string'?err:'未选择文件')}
-    finally{this.busy=false}
+      this.fireworks=this.demo=false;
+      this.targets.length=this.trails.length=0;
+      this.shot=null;
+      await this.api.openScene('bubbles');
+      return true;
+    }catch{
+      if(!this.closed)this.tell('泡泡消没有打开，请重试');
+      return false;
+    }finally{this.busy=false}
   }
-  fire(point=this.freeTarget(),approval=null,proxy=false,demo=false){
-    if(this.closed||this.busy||this.switching||this.fireworks&&approval||(this.shot&&!this.shot.demo)||this.start)return;
+  fire(point=this.freeTarget(),demo=false){
+    if(this.closed||this.busy||this.switching||(this.shot&&!this.shot.demo)||this.start)return;
     this.demo=false;this.until=0;
     this.sight=point;
     const launch=this.age+(this.fireworks||this.reduced ? .235 : .425);
-    this.shot={launch,impact:Infinity,end:point,seq:this.serial++,proxy,demo,show:pickFirework(),
-      id:approval?.id||0,name:approval?.name||'',applied:false};
+    this.shot={launch,impact:Infinity,end:point,seq:this.serial++,demo,show:pickFirework(),applied:false};
   }
   step(seconds){
     if(this.closed||!(seconds>0))return;
     this.age+=Math.min(seconds,.1);
-    if(this.demo&&this.age>1.32)this.fire(this.freeTarget(),null,false,true);
+    if(this.demo&&this.age>1.32)this.fire(this.freeTarget(),true);
     for(let i=this.trails.length-1;i>=0;i--){
       if(this.advance(this.trails[i]))this.trails.splice(i,1);
     }
@@ -195,30 +182,16 @@ export class CannonSession{
     }
     if(this.age>=a.impact&&!a.applied){
       a.applied=true;
-      if(a.id)this.impact(a);
-      else this.audio?.playCannon?.('stars');
+      this.audio?.playCannon?.('stars');
     }
-    return a.applied&&!a.pending&&this.age>a.impact+duration(this.reduced,a.show);
-  }
-  async impact(shot){
-    shot.pending=true;
-    try{
-      const reply=await this.api.cannon('impact',this.token,shot.id);
-      if(this.closed)return;
-      if(reply?.status==='recycled'){
-        shot.success=true;
-        this.tell('已移入回收站');
-        this.audio?.playCannon?.('stars');
-      }else this.tell(reply?.message||'已取消回收');
-    }catch(err){if(!this.closed)this.tell(typeof err==='string'?err:'未确认回收，请检查文件')}
-    finally{shot.pending=false}
+    return a.applied&&this.age>a.impact+duration(this.reduced,a.show);
   }
   close(){
     if(this.closed)return;
     this.closed=true;this.shot=null;this.start=null;
     this.fireworks=false;this.targets.length=this.trails.length=0;
     // Wait for a delayed registration before revoking it. A stale token
-    // can neither commit a later shot nor disable a later session.
+    // cannot disable a later session.
     this.open.then(()=>this.api?.cannon?.('close',this.token)).catch(()=>{});
   }
 }

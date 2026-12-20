@@ -101,6 +101,7 @@ fn scene(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match label {
         "fishing" => ("fishing", "毛桃 · 四季钓鱼岛", "/src/renderer/fishing.html"),
         "piano" => ("piano", "毛桃 · 猫爪钢琴", "/src/renderer/piano.html"),
+        "bubbles" => ("bubbles", "毛桃 · 爪爪泡泡消", "/src/renderer/bubbles.html"),
         "wok" => (
             "wok",
             "毛桃夜市 · 猫猫小炒",
@@ -261,6 +262,9 @@ pub(super) async fn open_fishing_window(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub(super) async fn open_scene(app: AppHandle, mode: String) -> Result<(), String> {
     let (label, title, path) = scene(&mode).ok_or("未知场景")?;
+    if label == "bubbles" {
+        super::cannon::cancel(&app);
+    }
     let tank = label == "desk-tank";
     if let Some(menu) = app.get_webview_window("menu") {
         let _ = menu.hide();
@@ -453,6 +457,22 @@ pub(super) fn fishing_mask(
     let _ = window.set_focus();
     push_menu_state(&app);
     Ok(())
+}
+
+#[tauri::command]
+pub(super) fn bubble_round(
+    app: AppHandle, window: WebviewWindow, result: String, shots: u32,
+) -> Result<serde_json::Value, String> {
+    if window.label() != "bubbles" || current(&app) != Some("bubbles") {
+        return Err("请在泡泡消窗口结算".into());
+    }
+    let state = app.state::<AppState>();
+    let (award, claimed, fish) = state.0.lock().map_err(|_| "钱包暂不可用")?
+        .store.bubble_round(&result, shots, &crate::settings::local_date())?;
+    if award > 0 {
+        push_menu_state(&app);
+    }
+    Ok(serde_json::json!({"award":award,"claimed":claimed,"fish":fish}))
 }
 
 #[tauri::command]
