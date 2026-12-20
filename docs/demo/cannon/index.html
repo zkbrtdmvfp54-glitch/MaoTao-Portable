@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>果冻爪炮 · 毛桃</title>
-<link rel="stylesheet" href="play.css?v=221">
+<link rel="stylesheet" href="play.css?v=222">
 <script defer src="../three.min.js"></script>
-<script defer src="collectibles.js"></script>
+<script defer src="collectibles.js?v=222"></script>
 <script defer src="design-engine.js"></script>
-<script defer src="7paws.js"></script>
+<script defer src="7paws.js?v=222"></script>
 <link rel="modulepreload" href="Cannon.js?v=221">
-<link rel="modulepreload" href="CannonModel.js?v=221">
+<link rel="modulepreload" href="CannonModel.js?v=222">
 <link rel="modulepreload" href="PawBurst.js?v=221">
 <link rel="modulepreload" href="Firework.js">
 <link rel="modulepreload" href="JellyPaw.js">
 <link rel="modulepreload" href="FireworkPatterns.js">
 <link rel="modulepreload" href="cannon-sound.js">
 <link rel="modulepreload" href="village.js">
-<script type="module" src="play.js?v=221"></script>
+<script type="module" src="play.js?v=222"></script>
 </head>
 <body>
 <main id="stage" aria-label="果冻爪炮">
@@ -32,6 +32,7 @@
       <span>放烟花</span>
       <span class="switch" aria-hidden="true"></span>
     </button>
+    <button type="button" id="bubbles" title="玩爪爪泡泡消"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6.5" cy="15.5" r="5"/><circle cx="17.5" cy="15.5" r="5"/><circle cx="12" cy="6" r="4.8"/><path d="M11 4.2h.1M5.3 14h.1M16.1 14h.1" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>泡泡消</button>
     <button type="button" id="sound" aria-label="烟花音效" aria-pressed="false" title="开启音效">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9H3v6h3l5 5z"/><path class="on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg>
     </button>

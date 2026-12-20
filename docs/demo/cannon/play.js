@@ -1,5 +1,5 @@
 import {CannonSession} from './Cannon.js?v=221';
-import {cannonMotion} from './CannonModel.js?v=221';
+import {cannonMotion} from './CannonModel.js?v=222';
 import {cannonCanvas} from './PawBurst.js?v=221';
 import {cannonSound} from './cannon-sound.js';
 import {paintVillage} from './village.js';
@@ -160,6 +160,10 @@ fire.onclick=()=>{
   aim.hidden=!session.fireworks;
   fire.setAttribute('aria-pressed',String(session.fireworks));
   $('tip').textContent=session.fireworks?activeTip:'打开「放烟花」，再轻点夜空';
+};
+$('bubbles').onclick=()=>{
+  if(bridge?.switchCannon)bridge.switchCannon();
+  else location.replace('bubbles.html?v=222');
 };
 sound.hidden=!window.AudioContext;
 sound.onclick=async()=>{

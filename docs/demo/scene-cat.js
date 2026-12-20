@@ -39,7 +39,7 @@ export function sceneCat(host,prefs,renderDiorama,activeDiorama,counterMode) {
     if(design) api.design?.apply(api,design,true);
     if(painted) for (const [slot,layer] of Object.entries(painted)) api.setLivePaintCanvas(slot,layer);
     blush=next.blush;ready=true;
-    api.setWebBlush(blush);
+    api.setWebBlush?.(blush);
     api.notifyActivity();
     return true;
   }
