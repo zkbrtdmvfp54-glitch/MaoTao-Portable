@@ -10,6 +10,7 @@ function on(channel, callback) {
 contextBridge.exposeInMainWorld('maotao', Object.freeze({
   cannon: (op,token,id=0) => ipcRenderer.invoke('pet:cannon',op,token,id),
   onCannonDrop: callback => on('pet:cannon-drop',callback),
+  onCannonPoint: callback => on('pet:cannon-point',callback),
   wideStage: wide => ipcRenderer.invoke('pet:wide-stage',wide),
   hunt: (op,token,x=0,y=0) => ipcRenderer.invoke('pet:hunt',op,token,x,y),
   snowScreen: enabled => ipcRenderer.invoke('pet:snow-screen', enabled),

@@ -421,6 +421,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     tray.on('right-click', () => { updateMenu(); tray.popUpContextMenu(menu); });
     if(store.tankLayout?.pinned===true)scenes.get('desk-tank').open();
+    const cannon=require('./paw-cannon').createCannon(require('electron'),pet,()=>Boolean(hook?.active));
     try {
       const { InputHook } = require('./input-hook');
       hook = new InputHook(
@@ -433,7 +434,10 @@ if (!app.requestSingleInstanceLock()) {
           if (activeScene?.ready) {
             if (store.wardrobe.fish !== before) activeScene.pushState();
             if (input.kind !== 'mouse') activeScene.send('fishing:activity');
-          } else pet.send('pet:input', input);
+          } else {
+            if (input.kind === 'mouse' && input.side === 'left') cannon.pointShot();
+            pet.send('pet:input', input);
+          }
         },
         () => Boolean(store?.prefs?.privacyMode)
       );
@@ -442,7 +446,6 @@ if (!app.requestSingleInstanceLock()) {
     }
     ipcMain.handle('pet:wide-stage', (event,wide) =>
       fromWindow(event, pet.win, PET_URL) && typeof wide==='boolean' ? pet.setWideStage(wide) : null);
-    const cannon=require('./paw-cannon').createCannon(require('electron'),pet);
     pet.win.on('hide',cannon.cancel);
     ipcMain.handle('pet:cannon',(event,op,token,id)=>
       fromWindow(event,pet.win,PET_URL)?cannon.act(op,token,id):null);

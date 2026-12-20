@@ -18,7 +18,7 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let session=null,pose=null,pointer=null,enabled=true,wandUI=null,cannonUI=null;
   function aim(point,tap=false){
-    if(cannonUI&&pointer!==null)session.move(point);
+    if(cannonUI&&(pointer!==null||session.fireworks))session.move(point);
     if(wandUI){
       const local=session.path.local(point);
       const top=session.hudY??261;
@@ -190,6 +190,11 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
       return true;
     }
     if(!session.care){stop();return false;}
+    if(cannonUI&&session.fireworks){
+      session.fireAt(point);
+      state.wake();
+      return true;
+    }
     if(pointer!==null)return true;
     if(cannonUI?session.begin(point):session.start(point)){
       canvas.setPointerCapture(event.pointerId);
@@ -202,13 +207,14 @@ export function createPlaytime(state,canvas,layoutChanged,refreshMask,wardrobe,a
   function move(event,point){
     if(!session?.care)return false;
     if(wandUI){aim(point);return true;}
+    if(cannonUI&&session.fireworks){session.move(point);canvas.style.cursor='crosshair';return true;}
     if(event.pointerId===pointer)session.move(point);
     else canvas.style.cursor='grab';
     return true;
   }
   function up(event,clicked){
     if(pointer!==event.pointerId)return false;
-    session?.release(clicked);
+    session?.release(clicked&&(!cannonUI||session.drag));
     pointer=null;canvas.style.cursor='grab';
     return true;
   }

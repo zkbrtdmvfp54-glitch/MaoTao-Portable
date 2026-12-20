@@ -161,28 +161,89 @@ function embellish(c,id,stock,ink,accent) {
   }
   c.restore();
 }
-function medallion(c,id,foil,rare) {
-  const size=rare?65:60;
+// Collectible foils share a full-bleed illustrated header. The foil is
+// printed around the portrait, leaving eyes, chart and values easy to read.
+function cardArt(c,day,edition,title,chain,text,stock){
+  const {rare,toy,metal,foil}=stock;
+  const scene=rare?['#181b49','#393081','#814bd7','#2486b3','#123561']:
+    metal?['#e9f1fa','#c1d1e5','#7a9bc3','#eafaff','#5f7695']:
+    toy?['#fff1c8','#ffc28c','#fc7f8a','#e5477a','#932d67']:
+    ['#ece6ff','#d4dafa','#83d9e6','#b390f3','#fb96db'];
+  const ink=rare?'#fffdf0':metal?'#162d48':toy?'#66203c':'#322162';
+  const gold=gradient(c,215,35,371,236,metal?
+    ['#ffffff','#b8d6ea','#fcffff','#6686a3','#f2ffff']:
+    ['#ffec91','#fff8de','#ec9d3d','#ffea9d','#fffeda','#efab44']);
+  const plate=gradient(c,54,31,540,203,scene);
   c.save();
-  const g=gradient(c,30,132,135,238,rare?['#fffad0','#ffda7f','#87fcf6','#d39aff','#fff3aa']:['#fff','#fff2d2','#ffd5c4','#f0cefb']);
-  c.translate(94,181);
-  for(let i=0;i<28;i++){
-    c.rotate(Math.PI/14);
-    c.fillStyle=i%2?foil:g;
-    c.beginPath();c.moveTo(-4,-48);c.lineTo(0,-size+(i%2)*4);c.lineTo(4,-48);c.fill();
+  c.beginPath();c.roundRect(20,20,560,229,[19,19,12,12]);c.clip();
+  c.fillStyle=plate;c.fillRect(20,20,560,230);
+  // Guilloche rays, split into two sets to pick up the direction of the light.
+  c.save();c.translate(413,154);c.rotate(-.4);
+  for(let i=0;i<88;i++){
+    c.rotate(Math.PI/44);
+    c.fillStyle=i%3?'#ffffff17':'#ffffff30';
+    c.beginPath();c.moveTo(0,0);c.lineTo(275,-2);c.lineTo(275,i%4?2:13);c.fill();
   }
-  dot(c,0,0,54,g);
-  c.lineWidth=3;c.strokeStyle=foil;c.stroke();
+  for(let i=0;i<8;i++){
+    c.beginPath();c.arc(0,0,115+i*i*1.6,0,Math.PI*2);
+    c.strokeStyle=i===3?gold:'#fffcefa1';c.lineWidth=i===3?4:1.4;c.stroke();
+  }
+  c.restore();
+  for(let i=0;i<83;i++){
+    const x=241+i*173.4%346,y=19+i*i*67.3%231;
+    if(i%11===0)twinkle(c,x,y,6+i%6,gold);
+    else dot(c,x,y,.5+i%2.65,i%2?'#aaf9ffad':'#fffce7b8');
+  }
+  // Two orbit lines pass behind the ears and in front of the paws.
+  function orbit(front){
+    c.save();c.translate(407,150);c.rotate(-.264);
+    for(let i=0;i<4;i++){
+      c.beginPath();c.ellipse(0,0,210+i*4,68+i*5,0,front?0:Math.PI,front?Math.PI:2*Math.PI);
+      c.strokeStyle=i===1?gold:i===0?'#ffffffde':foil;
+      c.lineWidth=[1.5,5,2,1][i];c.stroke();
+    }
+    c.restore();
+  }
+  orbit(false);
+  const veil=gradient(c,190,90,333,156,[scene[0],scene[0]+'b0',scene[0]+'00']);
+  c.fillStyle=veil;c.fillRect(20,20,340,230);
+  // A soft cast shadow under the die-cut cat gives the artwork depth.
+  c.save();c.translate(409,150);c.rotate(.078);
+  c.shadowOffsetY=6;c.shadowColor='#31134387';c.shadowBlur=16;
+  dot(c,0,5,89,plate,65);c.shadowColor='transparent';
+  portrait(c,0,0,221,day.coat,day.customCat);
+  c.restore();
+  orbit(true);
+  for(const [x,y,r] of [[277,78,16],[296,198,22],[531,151,12],[551,208,19],[319,47,8],[252,174,7]]){
+    twinkle(c,x,y+3,r,'#48276364');twinkle(c,x,y,r,gold);twinkle(c,x,y,r*.50,'#fffde4');
+  }
+  c.restore();
+  c.beginPath();c.roundRect(20,20,560,229,[19,19,12,12]);c.lineWidth=3;c.strokeStyle=foil;c.stroke();
+  dot(c,52,53,15,ink);paw(c,52,53,10,scene[0]);
+  text('毛桃陪伴小票',77,54,21,ink,750);
+  text(edition.label,36,106,48,rare?'#100e41':'#ffffff9c',900,'left',type,226);
+  text(edition.label,36,102,48,rare?gold:ink,900,'left',type,226);
+  text(day.today.replaceAll('-','.')+'  周'+'日一二三四五六'[day.weekday],40,149,21,ink,650,'left',numeric,228);
+  text(chain,40,181,21,ink,650,'left',type,215);
+  rectangle(c,38,203,146,36,18,ink);
+  text(title,111,221,22,scene[0],750,'center',type,124);
+  // Metallic pennant on the trimmed edge.
+  c.save();c.translate(530,17);c.lineJoin='round';
+  const flag=new Path2D('M-36 0H36V67L0 82L-36 67Z');
+  c.fillStyle=rare?'#1e154e':metal?'#254661':toy?'#8a2447':'#492179';c.fill(flag);
+  c.lineWidth=4;c.strokeStyle=gold;c.stroke(flag);
+  text(edition.rank,0,30,32,metal?'#effcff':'#fff2b0',850,'center',numeric,60);
+  const stars=['','R','SR','SSR','UR'].indexOf(edition.rank)+1;
+  for(let i=0;i<stars;i++)twinkle(c,(i-(stars-1)/2)*12,56,6,metal?'#effcff':'#ffde79');
   c.restore();
 }
-
 export function drawPaper(canvas,{day:d,id,note='',book={}}) {
   const c=canvas.getContext('2d');
   if(canvas.width!==W*2 || canvas.height!==H*2){canvas.width=W*2;canvas.height=H*2}
   c.save();c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,W,H);
   const [bg,ink,sub,accent,bar,second,wash]=paper[id]||paper.cream;
   const surface=stock(c,id,bg,ink,accent);
-  const {special,metal,toy,rare,holo,foil}=surface;
+  const {special,metal,toy,rare}=surface;
   embellish(c,id,surface,ink,accent);
   const edition=papers.find(p=>p.id===id);
   const name=d.done?edition.label:'今日待揭晓';
@@ -196,45 +257,25 @@ export function drawPaper(canvas,{day:d,id,note='',book={}}) {
   const earned=Object.keys(book).length, tier=level(earned);
   const [title,message]=summary(d);
   const todayCount=Object.values(book).filter(x=>x===d.today).length;
-  // Header, debit-slip number and perforated profile band.
-  dot(c,58,58,24,ink); paw(c,58,58,16,bg);
-  text('毛桃陪伴小票',94,58,35,ink,800);
-  text(d.today.replaceAll('-','.')+'  周'+'日一二三四五六'[d.weekday],565,59,23,sub,600,'right',numeric);
-  rule(99);
-  const band=rare?gradient(c,21,76,509,239,['#226993','#373569','#5b368a','#242456']):
-    holo?gradient(c,32,0,570,180,['#c3bdff','#f5f5fc','#b6f3f4','#f4ecfa']):
-    toy?gradient(c,12,126,499,187,['#ffaf7e','#ffdf9b','#ffcbd9']):
-    metal?gradient(c,31,72,520,300,['#8b9eb7','#f6fbfc','#becee5','#fff','#b0bfd4']):wash;
-  if (toy)rectangle(c,31,125,538,124,26,'#ae4063');
-  rectangle(c,31,119,538,124,24,band);
-  if(special) {
-    c.beginPath();c.roundRect(31,119,538,124,24);c.strokeStyle=foil;c.lineWidth=4;c.stroke();
-    c.save();c.clip();
-    for (let i=0;i<12;i++){
-      twinkle(c,32+(i*257%533),124+i*i*31%117,4+(i%5),i%3===0?foil:'#fffef0b8');
-    }
-    c.restore();
-    medallion(c,id,foil,rare);
-  } else dot(c,94,181,52,'#fffef8');
-  c.save();c.translate(94,181);c.rotate(-.105);
-  portrait(c,0,4,115,d.coat,d.customCat);c.restore();
-  text(name,162,159,30,ink,800,'left',type,203);
   const chain=d.streak?(d.done?'连续打卡 ':'已连签 ')+fmt(d.streak)+' 天':'今日相伴';
-  text(chain,160,205,23,sub,550,'left',type,202);
-  // A layered enamel badge. Different light directions distinguish metal from vinyl.
-  c.save(); c.translate(465,181);c.rotate(-.085);
-  if(toy||rare) {
-    rectangle(c,-84,-31,168,78,22,toy?'#9e3156':'#12112c');
-    rectangle(c,-84,-37,168,78,22,foil);
-    rectangle(c,-79,-33,158,68,18,toy?'#ce3f68':'#2b234d');
-    rectangle(c,-71,-30,137,9,6,'#ffffff38');
-    twinkle(c,73,30,11,'#fff5b4');
-  } else {
+  if(special)cardArt(c,d,edition,title,chain,text,surface);
+  else {
+    dot(c,58,58,24,ink);paw(c,58,58,16,bg);
+    text('毛桃陪伴小票',94,58,35,ink,800);
+    text(d.today.replaceAll('-','.')+'  周'+'日一二三四五六'[d.weekday],565,59,23,sub,600,'right',numeric);
+    rule(99);
+    rectangle(c,31,119,538,124,24,wash);
+    dot(c,94,181,52,'#fffef8');
+    c.save();c.translate(94,181);c.rotate(-.105);
+    portrait(c,0,4,115,d.coat,d.customCat);c.restore();
+    text(name,162,159,30,ink,800,'left',type,203);
+    text(chain,160,205,23,sub,550,'left',type,202);
+    c.save();c.translate(465,181);c.rotate(-.085);
     c.strokeStyle=accent;c.lineWidth=3.2;c.beginPath();c.roundRect(-80,-35,160,70,15);c.stroke();
     dot(c,-65,1,3,accent);dot(c,65,1,3,accent);
+    text(title,0,2,26,accent,800,'center',type,117);
+    c.restore();
   }
-  text(title,0,2,26,toy?'#fffce0':accent,800,'center',type,117);
-  c.restore();
   // Strong numerals, quiet labels and real units.
   const col=(x,label,n)=>{
     text(label,x,280,23,sub,600);

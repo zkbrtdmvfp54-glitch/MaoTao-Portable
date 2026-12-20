@@ -12,6 +12,7 @@
     notifyReady: () => { invoke('pet_ready').catch(() => {}); },
     cannon: (op,token,id=0) => invoke('pet_cannon',{op,token,id}),
     onCannonDrop: callback => on('pet:cannon-drop',callback),
+    onCannonPoint: callback => on('pet:cannon-point',callback),
     hunt: (op,token,x=0,y=0) => invoke('pet_hunt',{op,token,x,y}),
     snowScreen: enabled => invoke('pet_snow_screen', { enabled }),
     snowWindows: () => invoke('pet_snow_windows'),

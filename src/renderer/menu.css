@@ -27,6 +27,8 @@ button{border:0;background:none;font-size:inherit}
 .qc-auth-btn{max-width:58px;color:var(--sub)}
 .qc-auth-btn:hover{background:var(--well)}
 .qc-auth-btn.signed{color:var(--active)}
+.qc-auth-btn.restoring{flex:none;max-width:none;padding-inline:6px;font-size:11px}
+.qc-auth-btn.restoring .qc-auth-dot{display:none}
 .signed .qc-auth-dot{width:6px;height:6px;flex:none;border-radius:50%;background:#339967}
 .qc-pet-dropdown{position:fixed;left:12px;right:12px;z-index:12;padding:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;overflow:auto;overscroll-behavior:contain;background:#fffdf9;border-radius:16px;border:1px solid #dfd5c6;box-shadow:0 16px 36px #32231224,0 3px 8px #3720100d;cursor:default}
 .qc-pet-opt{display:flex;align-items:center;gap:7px;padding:3px 8px;min-height:37px;font-size:12px;border-radius:9px}

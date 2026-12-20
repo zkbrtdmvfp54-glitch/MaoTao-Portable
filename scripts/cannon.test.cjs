@@ -18,12 +18,60 @@ function mock(answer){
   const api={async cannon(op,token,id){
     log.push([op,token,id]);
     if(op==='open')return {status:op,aim:true};
+    if(op==='fireworks')return {status:op,enabled:id===1,global:true};
     if(op==='impact')return {status:'recycled'};
     return answer;
   }};
   const s=new CannonSession(api,false,{playCannon:k=>sound.push(k)});
   return {s,log,sound};
 }
+
+test('point shots hit the clicked location including the cat, overlap and never arm a file',async()=>{
+  const {s,log,sound}=mock(ready);
+  s.space={left:-1200,right:630,top:-430,bottom:550,desktop:true};
+  assert.equal(s.fireAt({x:150,y:33}),false);
+  await s.toggleFireworks();
+  const points=[{x:-819.25,y:91},{x:615,y:-403},{x:210,y:210}];
+  for(const p of points)assert.equal(s.fireAt(p),true);
+  for(const p of [null,{x:NaN,y:0},{x:-1201,y:25},{x:2,y:Infinity}])assert.equal(s.fireAt(p),false);
+  assert.equal(s.begin(points[0]),false);
+  for(const op of ['drop','aim','pick'])await s.choose(op,97);
+  advance(s,16);
+  const active=[...s.trails,s.shot];
+  assert.deepEqual(active.map(a=>shotPoint(a,1)),points);
+  assert.ok(active.every(a=>a.id===0));
+  advance(s,105);
+  assert.equal(sound.filter(v=>v==='stars').length,3);
+  assert.equal(s.trails.length,0);
+  assert.equal(s.shot,null);
+  assert.deepEqual(log.map(a=>a[0]),['open','fireworks']);
+  await s.toggleFireworks();
+  assert.equal(s.fireAt(points[1]),false);
+  await s.choose('pick');
+  assert.equal(s.shot.id,ready.id);
+  await s.toggleFireworks();
+  assert.equal(s.fireworks,false);
+  s.close();
+});
+
+test('switching off or leaving the cannon cancels queued shots and stale input',async()=>{
+  const {s,sound}=mock(ready);
+  await s.toggleFireworks();
+  for(let i=0;i<120;i++)s.fireAt({x:i,y:42});
+  assert.ok(s.targets.length<=3);
+  assert.equal(s.targets.at(-1).x,119);
+  await s.toggleFireworks();
+  advance(s,100);
+  assert.deepEqual(sound,[]);
+  assert.equal(s.targets.length,0);
+  assert.equal(s.shot,null);
+  await s.toggleFireworks();
+  s.fireAt({x:77,y:6});
+  s.close();
+  assert.equal(s.fireAt({x:80,y:80}),false);
+  advance(s,105);
+  assert.deepEqual(sound,[]);
+});
 
 test('a demo, tap, or blank shot never requests a recycle permit',async()=>{
   const {s,log,sound}=mock({status:'empty'});
@@ -221,6 +269,24 @@ async function fixture(){
   await native.act('open',25);
   return {base,desktop,item,native,trash,drops,asked:()=>asked,hide:()=>visible=false,approve:()=>accept=true,fail:()=>fail=true};
 }
+test('the native bridge only forwards click locations while armed, with all file actions excluded',async()=>{
+  const events=[];
+  const pet={send:(...args)=>events.push(args)};
+  const cannon=createCannon({screen:{getCursorScreenPoint:()=>({x:-74,y:64})}},pet);
+  await cannon.act('open',34);
+  cannon.pointShot();
+  await cannon.act('fireworks',34,1);
+  cannon.pointShot();
+  cannon.dropped(['no file read']);
+  for(const op of ['pick','drop','aim','impact'])assert.equal((await cannon.act(op,34,4)).status,'cancel');
+  await cannon.act('fireworks',34,0);
+  cannon.pointShot();
+  await cannon.act('fireworks',34,1);
+  cannon.cancel();
+  cannon.pointShot();
+  assert.deepEqual(events,[['pet:cannon-point',{token:34,point:[-74,64]}]]);
+});
+
 test('electron host rejects non-desktop targets and multi-drop before prompting',async()=>{
   const {native,base,desktop,item,drops,asked,trash}=await fixture();
   assert.equal(await inspect(base,item),null);

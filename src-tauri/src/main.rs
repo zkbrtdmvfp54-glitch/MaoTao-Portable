@@ -2734,6 +2734,9 @@ fn main() {
                             let _ = hook_app.emit_to(label, "fishing:activity", ());
                         }
                     } else {
+                        if payload.kind == "mouse" && payload.side == Some("left") {
+                            cannon::point_shot(&hook_app, payload.point);
+                        }
                         let _ = hook_app.emit_to("pet", "pet:input", &payload);
                     }
                     if fish_changed

@@ -109,8 +109,26 @@ async function run(fn,hint='正在保存…'){
 function passwordField(title,id,auto='new-password'){
   return `<label class="mt-field">${title}<input type="password" id="${id}" name="${id}" autocomplete="${auto}" required maxlength="128" placeholder="${auto==='new-password'?'至少 8 个字符':'请输入密码'}"></label>`
 }
-function openModal({reason='',onSuccess,register=false,handle=''}={}){
+const accountLabel=()=>service.restoring==='waiting'?'待联网':service.restoring?'恢复中':'登录'
+const accountHint=()=>service.restoring?'恢复联网后将自动加载账户，点击重试':'登录或注册毛桃账号'
+function recoveryPrompt(options){
+  const active=frame('恢复登录',`
+    <p class="mt-blurb">正在连接毛桃。联网后会自动恢复上次登录，你可以先继续使用桌面小猫。</p>
+    <button type="button" class="mt-primary">重新连接</button>
+    <button type="button" class="mt-alt">使用其他账号</button>`)
+  const finish=()=>{
+    if(!active()||service.restoring)return
+    stop()
+    openModal(options)
+  }
+  const stop=service.onRestoreChange(finish)
+  modal.addEventListener('close',stop,{once:true})
+  $('.mt-primary').onclick=()=>run(async()=>{await service.refresh()},'正在连接…')
+  $('.mt-alt').onclick=()=>{stop();openModal({...options,other:true})}
+}
+function openModal({reason='',onSuccess,register=false,handle='',other=false}={}){
   if(getUser())return onSuccess?onSuccess(getUser()):openAccount()
+  if(!other&&!register&&service.restoring)return recoveryPrompt({reason,onSuccess,handle})
   const active=frame(register?'创建毛桃账号':'登录毛桃',`
     <p class="mt-blurb"></p>
     <form class="mt-form">
@@ -123,7 +141,7 @@ function openModal({reason='',onSuccess,register=false,handle=''}={}){
     <button type="button" class="mt-alt">${register?'已有账号？去登录':'没有账号？免费注册'}</button>`)
   $('.mt-blurb').textContent=reason||(register?'无需邮箱或手机，选一个自己的登录名。':'登录后可以发布作品，随时查看获赞和下载。')
   $('#mt-handle').value=handle
-  $('.mt-alt').onclick=()=>openModal({reason,onSuccess,register:!register,handle:$('#mt-handle').value})
+  $('.mt-alt').onclick=()=>openModal({reason,onSuccess,register:!register,handle:$('#mt-handle').value,other})
   $('.mt-form').onsubmit=event=>{
     event.preventDefault()
     run(async valid=>{
@@ -334,7 +352,7 @@ function openWorks(kind='pet',offset=0,message=''){
 function renderButton(button,u){
   button.replaceChildren()
   button.classList.toggle('is-signed-in',!!u)
-  button.title=u?'我的账户 · '+u.nickname:'登录或注册毛桃账号'
+  button.title=u?'我的账户 · '+u.nickname:accountHint()
   button.setAttribute('aria-label',button.title)
   if(u){
     const picture=document.createElement('span')
@@ -344,7 +362,7 @@ function renderButton(button,u){
   }
   const title=document.createElement('span')
   title.className='mt-auth-name'
-  title.textContent=u?.nickname||'登录'
+  title.textContent=u?.nickname||accountLabel()
   button.append(title)
 }
 function mount(slot){
@@ -355,13 +373,16 @@ function mount(slot){
   renderButton(button,getUser())
   return button
 }
+service.onRestoreChange(()=>{
+  for(const btn of mounts)renderButton(btn,getUser())
+})
 service.subscribe(u=>{
   for(const btn of mounts)renderButton(btn,u)
   if(modal?.open&&shownUser&&shownUser!==u?.handle)modal.close()
   else if(modal?.open&&u&&$('[data-metric]'))renderProfile(u)
 })
 export const MaoAuth=Object.freeze({
-  getUser,ready,service,openModal,openAccount,openWorks,openPublish,requireAuth,mount,
+  getUser,ready,service,openModal,openAccount,openWorks,openPublish,requireAuth,mount,accountLabel,accountHint,
   logout:service.logout,onChange:service.subscribe,colors:Object.freeze(colors),
   configure(opts){callbacks={...callbacks,...opts}}
 })
