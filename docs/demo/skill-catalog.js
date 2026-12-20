@@ -14,7 +14,7 @@ export const catalogue = Object.freeze([
 ].map(x=>Object.freeze(x)));
 
 export const builtIns = Object.freeze([
-  {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',keywords:'烟花 猫爪炮 果冻猫爪 泡泡消 消除 反弹 炮弹 春节',description:'点亮夜空，或在「爪爪泡泡消」里借墙反弹，连起三颗同色泡泡。桌面版每天完成首局可得 200 小鱼干。'},
+  {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',updated:'2.2.2',keywords:'烟花 猫爪炮 果冻猫爪 泡泡消 消除 反弹 炮弹 春节',description:'点亮夜空，或玩一局泡泡消。桌面版每天打完首局可得 200 小鱼干。'},
   {id:'wand',name:'逗猫棒',icon:'wand',since:'2.2.0',keywords:'捕猎 羽毛 追逐',description:'轻晃羽毛，小猫会扭扭屁股再扑过去，扑空了还会生气。'},
   {id:'piano',name:'猫爪钢琴',icon:'sound',description:'听曲、打字接奏、自由弹琴，还有下落式音游。'},
   {id:'fishing',name:'四季钓鱼',icon:'fish',description:'去小岛上抛竿，带喜欢的鱼回桌面鱼缸。'},

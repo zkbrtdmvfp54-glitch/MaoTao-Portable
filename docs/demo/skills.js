@@ -139,7 +139,8 @@ function card(def,installed){
     '<div class="card-copy"><h3>'+def.name+'</h3><p>'+def.description+'</p></div>';
   if(def.since){
     const mark=document.createElement('span');
-    mark.textContent='v'+def.since;
+    mark.textContent='v'+(def.updated||def.since);
+    if(def.updated)mark.title='v'+def.since+' 加入，v'+def.updated+' 更新';
     node.querySelector('.illustration').append(mark);
   }
   if(def.id==='cannon'){
