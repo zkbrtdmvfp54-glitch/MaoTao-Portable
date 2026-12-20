@@ -6553,7 +6553,7 @@ function frame() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { raf = requestAnimationFrame(frame); return; }
   const targetDpr = Math.min(powerSaveMode ? 1.5 : 2, devicePixelRatio || 1);
   if (renderer.getPixelRatio() !== targetDpr) renderer.setPixelRatio(targetDpr);
-  if ((fullBleed && framedLayout !== activeLayout) || renderer.domElement.width !== Math.round(w * targetDpr) || renderer.domElement.height !== Math.round(h * targetDpr)) {
+  if ((fullBleed && framedLayout !== activeLayout) || renderer.domElement.width !== Math.floor(w * targetDpr) || renderer.domElement.height !== Math.floor(h * targetDpr)) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = showDeskInPreview ? 40 : previewOnly ? 29 : (w / h < 1 ? 38 : 31);

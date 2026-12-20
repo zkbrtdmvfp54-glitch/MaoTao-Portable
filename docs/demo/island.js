@@ -36,6 +36,12 @@ export function mountIsland(look) {
       if(entry===current)status();
     }
     const bridge={
+      switchCannon(){
+        if(entry!==current||!dialog.open)return;
+        const mode=entry===entries.get('cannon')?'bubbles':'cannon';
+        if(/^#(cannon|bubbles)$/.test(location.hash))history.replaceState(history.state,'','#'+mode);
+        choose(mode);
+      },
       look,error,leave:()=>dialog.close(),
       back(){
         dialog.close();
@@ -67,8 +73,10 @@ export function mountIsland(look) {
   }
   function choose(mode){
     current=entries.get(mode);
-    dialog.dataset.active=mode;
-    for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode));
+    // Fireworks and bubbles share one scene tab, each with its own paused frame.
+    const tab=mode==='bubbles'?'cannon':mode;
+    dialog.dataset.active=tab;
+    for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===tab));
     for(const entry of entries.values())entry.frame.hidden=entry!==current;
     if(!dialog.open){
       document.documentElement.classList.add('island-expanded');
@@ -103,11 +111,11 @@ export function mountIsland(look) {
   });
   document.addEventListener('visibilitychange',visible);
   function openCannon(){
-    if(location.hash==='#cannon')choose('cannon');
+    if(/^#(cannon|bubbles)$/.test(location.hash))choose(location.hash.slice(1));
   }
   window.addEventListener('hashchange',openCannon);
   dialog.addEventListener('close',()=>{
-    if(!dialog.open&&location.hash==='#cannon')history.replaceState(history.state,'',location.pathname+location.search);
+    if(!dialog.open&&/^#(cannon|bubbles)$/.test(location.hash))history.replaceState(history.state,'',location.pathname+location.search);
   });
   openCannon();
   return {

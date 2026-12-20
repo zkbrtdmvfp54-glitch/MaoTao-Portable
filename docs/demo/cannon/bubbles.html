@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="bubbles.css?v=222">
+<title>毛桃 · 爪爪泡泡消</title>
+</head>
+<body>
+<main id="arcade">
+  <header id="handle">
+    <svg class="brand" viewBox="0 0 30 30" aria-hidden="true">
+      <circle cx="15" cy="15" r="15" fill="#235f58"/>
+      <g fill="#fff4d4" transform="rotate(-15 15 15)">
+        <ellipse cx="8.5" cy="12" rx="2.5" ry="3.4" transform="rotate(-22 8 12)"/>
+        <ellipse cx="15" cy="9.5" rx="2.55" ry="3.6"/>
+        <ellipse cx="21.5" cy="12" rx="2.5" ry="3.4" transform="rotate(22 21 12)"/>
+        <path d="M8 20C8 18 12 14 15 14S22 18 22 20C22 25 17 22 15 22S8 25 8 20"/>
+      </g>
+    </svg>
+    <h1>爪爪泡泡消</h1>
+    <span class="prize"><i class="mt-token" aria-hidden="true"></i><b id="daily">网页试玩</b></span>
+    <i class="rail" aria-hidden="true"></i>
+    <button id="audio" aria-pressed="false" aria-label="泡泡音效" title="开启音效"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9H3v6h3l5 5z"/><path class="on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+    <button id="pause" aria-label="暂停与玩法" title="暂停与玩法（P）"><svg viewBox="0 0 18 18" width="16" aria-hidden="true"><path d="M6 4v10M12 4v10" stroke="currentColor" stroke-linecap="round" stroke-width="3"/></svg></button>
+    <button id="exit" aria-label="切换到放烟花" title="切换到放烟花">放烟花</button>
+  </header>
+  <section class="field" aria-label="发射区">
+    <canvas id="board" width="600" height="748" tabindex="0" aria-label="移动瞄准，点击发射。也可以按左右方向键瞄准，空格发射，X 换球"></canvas>
+    <span id="combo" aria-hidden="true"></span>
+  </section>
+  <aside>
+    <div class="score"><span>本局得分</span><strong id="score">0</strong></div>
+    <div class="details"><span>已消除 <b id="cleared">0</b></span><span>最佳 <b id="best">0</b></span></div>
+    <div id="stage" aria-hidden="true"></div>
+    <div class="pace"><span id="warning">落下一行前</span><div id="dots" aria-hidden="true"></div></div>
+    <button id="swap" title="交换当前球和下一颗（X 或右键）"><canvas id="reserve" width="88" height="88"></canvas>
+      <span>下一颗</span><b><svg width="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6h13l-3-3M16 12H3l3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>换球</b>
+    </button>
+    <p id="hint" role="status">点击发射 · 同色三颗消除</p>
+  </aside>
+  <section id="veil" role="dialog" aria-modal="true" aria-labelledby="headline" hidden>
+    <div class="ticket">
+      <i class="mt-token" aria-hidden="true"></i>
+      <h2 id="headline"></h2>
+      <p id="detail"></p><p id="reward" role="status"></p>
+      <button id="primary">继续游戏</button>
+      <button id="secondary">重新开局</button>
+    </div>
+  </section>
+</main>
+<script src="../three.min.js"></script>
+<script src="collectibles.js?v=222"></script>
+<script src="design-engine.js"></script>
+<script src="7paws.js?v=222"></script>
+<script type="module" src="bubbles.js?v=222"></script>
+</body>
+</html>

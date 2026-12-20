@@ -1,5 +1,5 @@
 import { MaoAuth } from './auth.js?v=skills28';
-import { catalogue, builtIns } from './skill-catalog.js?v=221';
+import { catalogue, builtIns } from './skill-catalog.js?v=222';
 
 const $=id=>document.getElementById(id);
 const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
@@ -139,15 +139,16 @@ function card(def,installed){
     '<div class="card-copy"><h3>'+def.name+'</h3><p>'+def.description+'</p></div>';
   if(def.since){
     const mark=document.createElement('span');
-    mark.textContent='v'+def.since;
+    mark.textContent='v'+(def.updated||def.since);
+    if(def.updated)mark.title='v'+def.since+' 加入，v'+def.updated+' 更新';
     node.querySelector('.illustration').append(mark);
   }
   if(def.id==='cannon'){
     const play=document.createElement('a');
     play.href='./index.html#cannon';
     play.className='play-cannon';
-    play.setAttribute('aria-label','试玩果冻爪炮，放烟花');
-    play.innerHTML=symbol('spark')+'放烟花';
+    play.setAttribute('aria-label','试玩果冻爪炮，放烟花或玩泡泡消');
+    play.innerHTML=symbol('spark')+'试玩';
     node.append(play);
   }
   if(!installed){
