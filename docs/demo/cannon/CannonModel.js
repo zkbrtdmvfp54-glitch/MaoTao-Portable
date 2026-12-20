@@ -140,7 +140,7 @@ export function cannonMotion({THREE:T,cat,camera},session){
       const {age:t,shot}=session;
       const f=shot?t-shot.launch:-2;
       const hit=shot?t-shot.impact:-2;
-      const focus=shot?.end||session.sight;
+      const focus=session.fireworks&&shot?.start?session.sight:shot?.end||session.sight;
       const side=focus.x<210?-1:1;
       direction=blend(direction,side,shot?14:9,dt);
       const az=Math.max(46,Math.abs(focus.x-210));

@@ -1,13 +1,7 @@
-// The same trajectory drives the 3D launch, desktop effect and impact clock.
-// Only a shot approved by the OS dialog can carry a one-use recycle ticket.
+// The web preview uses the desktop trajectory and burst timing in scene units.
 import {pickFirework,duration} from './FireworkPatterns.js';
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const pt=(x,y)=>({x,y});
-let serial=Date.now()>>>0;
-// Palm branches reach further sideways, while the last chrysanthemum
-// embers can fall well below the original centre. Reserve that space only
-// for automatic aiming. Manual shots and approved files keep their target.
-const margin={side:204,top:186,bottom:265};
 export const localStage={left:0,top:0,right:420,bottom:340,desktop:false};
 
 // Nominal outer radius of the round shells is ~152 scene units.
@@ -25,110 +19,60 @@ export function shotPoint(shot,u){
 }
 
 export class CannonSession{
-  constructor(api,reduced=false,audio=null){
-    this.type='cannon';this.care=true;
-    this.api=api;this.reduced=reduced;this.audio=audio;
-    this.token=serial=(serial+1)>>>0||1;
+  constructor(reduced=false,audio=null){
+    this.reduced=reduced;this.audio=audio;
     this.age=0;this.serial=0;
     this.sight=pt(355,93);this.muzzle=pt(279,203);
     this.space=localStage;
-    this.closed=this.busy=this.drag=false;
-    this.demo=!reduced;
+    this.demo=!reduced;this.fireworks=true;this.drag=false;
+    this.targets=[];this.trails=[];this.shot=null;
+  }
+  clear(){
+    this.demo=this.drag=false;
+    this.targets.length=this.trails.length=0;
     this.shot=null;
-    this.note='';this.until=0;
-    this.open=Promise.resolve(api?.cannon?.('open',this.token)).then(reply=>{
-      if(reply?.status==='open'){
-        this.canPick=true;this.canAim=Boolean(reply.aim);
-      }
-    }).catch(()=>{});
   }
-  get label(){
-    if(this.busy)return '等你确认';
-    if(this.age<this.until)return this.note;
-    if(this.drag)return this.canAim?'瞄准图标，松开后确认':'松开放烟花';
-    if(this.shot?.id)return this.shot.pending?'正在回收':this.shot.applied?'':'瞄准桌面文件';
-    if(this.shot||this.age>8)return '';
-    return this.canAim?'拖动瞄准 · 可拖入桌面文件':'拖动瞄准 · 轻点放烟花';
+  fireAt(point){
+    if(!this.fireworks)return false;
+    const {left,top,right,bottom}=this.space;
+    if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y)||
+       point.x<left||point.y<top||point.x>=right||point.y>=bottom)return false;
+    // Never interrupt a launch. Limit queued recoil cycles on very fast clicks,
+    // keeping the most recent destination instead of playing a long backlog.
+    if(this.shot&&!this.shot.start){
+      if(this.targets.length===3)this.targets.pop();
+      this.targets.push(point);
+    }else this.launchAt(point);
+    return true;
   }
-  tell(text,seconds=2.5){this.note=text;this.until=this.age+seconds}
+  launchAt(point){
+    if(this.shot){
+      this.trails.push(this.shot);
+      if(this.trails.length>6)this.trails.shift();
+      this.shot=null;
+    }
+    this.fire(point);
+  }
   inside(point,pad=0){
     const {left:l,top:t,right:r,bottom:b}=this.space;
     return pt(clamp(point.x,l+pad,r-pad),clamp(point.y,t+pad,b-pad));
   }
-  // Point the demo toward the open side of the current monitor.
-  freeTarget(){
-    const {left:l,top:t,right:r,bottom:b,desktop}=this.space;
-    const side=210-l>r-210?-1:1;
-    if(!desktop)return pt(210+side*122,92);
-    const zoom=bloomScale(this.space);
-    const travel=Math.max(311,188*zoom+115)+(this.serial%3)*47;
-    const x=clamp(210+side*travel,l+margin.side*zoom,r-margin.side*zoom);
-    const y=184-(204+(this.serial%2)*54)*Math.max(1,zoom*.89);
-    return pt(x,clamp(y,t+margin.top*zoom,b-margin.bottom*zoom));
-  }
-  begin(point){
+  fire(point){
     this.demo=false;
-    if(this.closed||this.busy||(this.shot&&!this.shot.demo))return false;
-    this.shot=null;
-    this.start=point;
-    this.drag=false;this.until=0;
-    return true;
-  }
-  move(point){
-    if(!this.start||!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
-    if(!this.drag&&Math.hypot(point.x-this.start.x,point.y-this.start.y)<7)return;
-    this.drag=true;this.sight=this.inside(point,8);
-  }
-  release(valid){
-    if(!this.start)return;
-    const drag=this.drag;
-    this.drag=false;this.start=null;
-    if(!valid)return;
-    if(!drag){this.fire();return}
-    if(this.canAim)this.choose('aim');
-    else this.fire(this.sight);
-  }
-  async choose(op='pick',dropId=0){
-    this.demo=false;
-    if(this.closed||this.busy||this.start||this.shot?.id)return;
-    // A dropped file can take over from a firework, never from a confirmed file.
-    this.shot=null;
-    this.busy=true;
-    this.until=0;
-    try{
-      await this.open;
-      if(this.closed)return;
-      if(!this.canPick){this.tell('此环境只支持烟花');return}
-      const reply=await this.api.cannon(op,this.token,dropId);
-      if(this.closed)return;
-      this.busy=false;
-      if(reply?.status==='empty'&&op==='aim'){this.fire(this.sight);return}
-      if(reply?.status!=='ready'||!Number.isSafeInteger(reply.id)||reply.id<=0){
-        this.tell(reply?.message||'已取消',1.65);return;
-      }
-      const point=this.space.fromScreen?.(reply.point);
-      const visible=point&&Number.isFinite(point.x)&&Number.isFinite(point.y)
-        &&point.x>=this.space.left&&point.x<this.space.right
-        &&point.y>=this.space.top&&point.y<this.space.bottom;
-      this.fire(visible?point:this.freeTarget(),reply,!visible);
-    }catch(err){if(!this.closed)this.tell(typeof err==='string'?err:'未选择文件')}
-    finally{this.busy=false}
-  }
-  fire(point=this.freeTarget(),approval=null,proxy=false,demo=false){
-    if(this.closed||this.busy||(this.shot&&!this.shot.demo)||this.start)return;
-    this.demo=false;this.until=0;
-    if(!approval&&Math.hypot(point.x-210,point.y-210)<98)point=this.freeTarget();
     this.sight=point;
-    const launch=this.age+(this.reduced?.235:.425);
-    this.shot={launch,impact:Infinity,end:point,seq:this.serial++,proxy,demo,show:pickFirework(),
-      id:approval?.id||0,name:approval?.name||'',applied:false};
+    this.shot={launch:this.age+.235,impact:Infinity,end:point,seq:this.serial++,show:pickFirework(),applied:false};
   }
   step(seconds){
-    if(this.closed||!(seconds>0))return;
+    if(!(seconds>0))return;
     this.age+=Math.min(seconds,.1);
-    if(this.demo&&this.age>1.32)this.fire(this.freeTarget(),null,false,true);
-    const a=this.shot;
-    if(!a)return;
+    if(this.demo&&this.age>1.32)this.fireAt(this.freeTarget());
+    for(let i=this.trails.length-1;i>=0;i--){
+      if(this.advance(this.trails[i]))this.trails.splice(i,1);
+    }
+    if(this.shot&&this.advance(this.shot))this.shot=null;
+    if(this.targets.length&&(!this.shot||this.shot.start))this.launchAt(this.targets.shift());
+  }
+  advance(a){
     if(!a.start&&this.age>=a.launch){
       a.start={...this.muzzle};
       const dx=a.end.x-a.start.x,dy=a.end.y-a.start.y;
@@ -144,29 +88,8 @@ export class CannonSession{
     }
     if(this.age>=a.impact&&!a.applied){
       a.applied=true;
-      if(a.id)this.impact(a);
-      else this.audio?.playCannon?.('stars');
+      this.audio?.playCannon?.('stars');
     }
-    if(a.applied&&!a.pending&&this.age>a.impact+duration(this.reduced,a.show))this.shot=null;
-  }
-  async impact(shot){
-    shot.pending=true;
-    try{
-      const reply=await this.api.cannon('impact',this.token,shot.id);
-      if(this.closed)return;
-      if(reply?.status==='recycled'){
-        shot.success=true;
-        this.tell('已移入回收站');
-        this.audio?.playCannon?.('stars');
-      }else this.tell(reply?.message||'已取消回收');
-    }catch(err){if(!this.closed)this.tell(typeof err==='string'?err:'未确认回收，请检查文件')}
-    finally{shot.pending=false}
-  }
-  close(){
-    if(this.closed)return;
-    this.closed=true;this.shot=null;this.start=null;
-    // Wait for a delayed registration before revoking it. A stale token
-    // can neither commit a later shot nor disable a later session.
-    this.open.then(()=>this.api?.cannon?.('close',this.token)).catch(()=>{});
+    return a.applied&&this.age>a.impact+duration(this.reduced,a.show);
   }
 }

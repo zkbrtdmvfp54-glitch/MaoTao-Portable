@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>果冻爪炮 · 毛桃</title>
-<link rel="stylesheet" href="play.css">
+<link rel="stylesheet" href="play.css?v=221">
 <script defer src="../three.min.js"></script>
 <script defer src="collectibles.js"></script>
 <script defer src="design-engine.js"></script>
 <script defer src="7paws.js"></script>
-<link rel="modulepreload" href="Cannon.js">
-<link rel="modulepreload" href="CannonModel.js">
-<link rel="modulepreload" href="PawBurst.js">
+<link rel="modulepreload" href="Cannon.js?v=221">
+<link rel="modulepreload" href="CannonModel.js?v=221">
+<link rel="modulepreload" href="PawBurst.js?v=221">
 <link rel="modulepreload" href="Firework.js">
 <link rel="modulepreload" href="JellyPaw.js">
 <link rel="modulepreload" href="FireworkPatterns.js">
 <link rel="modulepreload" href="cannon-sound.js">
 <link rel="modulepreload" href="village.js">
-<script type="module" src="play.js"></script>
+<script type="module" src="play.js?v=221"></script>
 </head>
 <body>
 <main id="stage" aria-label="果冻爪炮">
@@ -27,14 +27,15 @@
   <div id="effects" aria-hidden="true"></div>
   <div id="aim" aria-hidden="true"></div>
   <div class="actions">
-    <button type="button" id="fire" aria-describedby="tip">
+    <button type="button" id="fire" aria-pressed="true" aria-describedby="tip">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="5.1" cy="10" rx="2.55" ry="3.55" transform="rotate(-24 5.1 10)"/><ellipse cx="11.6" cy="6.2" rx="2.85" ry="3.85"/><ellipse cx="18.45" cy="9.1" rx="2.55" ry="3.6" transform="rotate(21 18.45 9.1)"/><path d="M6 15.9c2.4-2.6 3-4.7 6-4.7 2.9 0 3.9 2.1 6.15 4.2 3 2.8 1.15 6.8-2.85 5.6-2.47-.76-3.55-.64-6 .23-3.94 1.39-6.14-2.06-3.3-5.33Z"/></svg>
       <span>放烟花</span>
+      <span class="switch" aria-hidden="true"></span>
     </button>
     <button type="button" id="sound" aria-label="烟花音效" aria-pressed="false" title="开启音效">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9H3v6h3l5 5z"/><path class="on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg>
     </button>
-    <p id="tip">轻点夜空，或拖动瞄准后松手</p>
+    <p id="tip">点哪打哪，拖动瞄准后松手也可以</p>
   </div>
 </main>
 </body>
