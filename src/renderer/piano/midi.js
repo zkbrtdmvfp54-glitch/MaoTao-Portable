@@ -3,7 +3,7 @@
 export const fileLimit = 2*1024*1024;
 const fail=text=>{throw Error(text||'曲谱不完整，请换一份标准 MIDI 文件');};
 
-export function parseMidi(bytes, id, title, credit='本机导入') {
+export function parseMidi(bytes, id, title, credit='本机导入', melodyTrack) {
   if(!bytes?.byteLength || bytes.byteLength>fileLimit)fail('请使用 2 MB 以内的 MIDI 曲谱');
   const view=new DataView(bytes);
   let i=0,end=bytes.byteLength;
@@ -89,7 +89,9 @@ export function parseMidi(bytes, id, title, credit='本机导入') {
     if(time>1200)fail('单首曲谱最长为 20 分钟');
     if(time-cluster>.025) {cluster=time;hits=0;}
     if(++hits>12)continue;
-    const lead=time-previous>=.175;
+    // Some bundled scores have a dedicated solo line. Keep bass and fills
+    // audible in rhythm mode without letting them consume a melody cue.
+    const lead=(melodyTrack===undefined || n.track===melodyTrack) && time-previous>=.175;
     const event={time, duration:length, midi:n.midi, velocity:Math.min(1,.19+n.vel/143)*(lead?1:.74),lead};
     if(lead){melody.push(event);previous=time;}
     events.push(event);
