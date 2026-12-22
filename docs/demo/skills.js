@@ -1,5 +1,5 @@
 import { MaoAuth } from './auth.js?v=skills28';
-import { catalogue, builtIns } from './skill-catalog.js?v=222';
+import { catalogue, builtIns } from './skill-catalog.js?v=223';
 
 const $=id=>document.getElementById(id);
 const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
