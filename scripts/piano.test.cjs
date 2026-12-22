@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
+const {fileURLToPath}=require('node:url');
 const THREE=require('../assets/pet/third-party/7paws/three.min.js');
 const root=path.resolve(__dirname,'../src/renderer/piano');
 let RhythmRound,Transport,chartFor,parseMidi,scores,grand,pianoWidthRatio,pickLane;
@@ -41,15 +42,36 @@ test('local MIDI loader rejects corrupt, empty, oversized and unsupported data b
   broken[9]=2;
   assert.throws(()=>parseMidi(broken.buffer));
 });
-test('all bundled piano pieces have complete, ordered, playable charts in every layout',()=>{
+test('a dedicated melody track keeps a bass pickup from consuming the first cue',()=>{
+  const bass=[0,144,43,70,96,128,43,0];
+  const solo=[3,144,69,90,90,128,69,0];
+  const data=smf(bass,solo);
+  assert.deepEqual(parseMidi(data).melody.map(e=>e.midi),[43]);
+  const song=parseMidi(data,'duet','Duet','Piano',1);
+  assert.deepEqual(song.melody.map(e=>e.midi),[69]);
+  assert.deepEqual(song.events.map(e=>e.lead),[false,true]);
+});
+test('all bundled piano pieces have complete, ordered, playable charts in every layout',async t=>{
   const files=fs.readdirSync(path.join(root,'scores')).filter(name=>name.endsWith('.mid'));
   const bank=fs.readdirSync(path.join(root,'samples')).filter(name=>name.endsWith('.mp3'));
   assert.equal(bank.length,14);
-  const all=scores.concat(files.map(id=>{
-    const bytes=fs.readFileSync(path.join(root,'scores',id));
-    return parseMidi(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),id,id);
-  }));
-  assert.equal(all.length,11);
+  // Load through the catalogue to check paths, credits and melody selection.
+  t.mock.method(globalThis,'fetch',async url=>new Response(fs.readFileSync(fileURLToPath(url))));
+  const {loadLibrary}=await import('../src/renderer/piano/library.js');
+  const all=await loadLibrary();
+  assert.equal(all.length,13);
+  assert.deepEqual(all.map(s=>s.id).sort(),[...scores.map(s=>s.id),...files.map(f=>f.slice(0,-4))].sort());
+  for(const [id,title,artist,opening] of [
+    ['sheng-dan-jie','圣诞结','陈奕迅',[76,76,76,76,76,76,76,79,72,74]],
+    ['jue-bie-shu','诀别书','邓垚',[62,69,67,69,60,67,65,67]]
+  ]){
+    const song=all.find(s=>s.id===id);
+    assert.equal(song.title,title);
+    assert.ok(song.credit.includes(artist));
+    assert.deepEqual(song.melody.slice(0,opening.length).map(e=>e.midi),opening);
+    assert.ok(song.length>210&&song.length<300&&song.melody.length>350);
+    assert.ok(song.events.length>song.melody.length*2);
+  }
   for(const score of all){
     assert.ok(score.length>10&&score.melody.length>10,score.title);
     assert.ok(score.events.every((e,i)=>e.midi>=21&&e.midi<=108&&e.duration>0&&

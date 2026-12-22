@@ -3,6 +3,8 @@ import { scores } from './scores.js';
 
 const originals=[
   ['maybe','Maybe','m-malandro · 钢琴版'],
+  ['sheng-dan-jie','圣诞结','陈奕迅 · 钢琴版',1],
+  ['jue-bie-shu','诀别书','邓垚 · 钢琴版',1],
   ['do-you-remember','Do You Remember','m-malandro · 钢琴版'],
   ['mine-all-mine','Mine All Mine','m-malandro · 钢琴版'],
   ['elise','致爱丽丝','贝多芬'],
@@ -24,11 +26,11 @@ function localSongs(mode,task) {
   });
 }
 export async function loadLibrary(){
-  const pieces=await Promise.all(originals.map(async([id,title,credit])=>{
+  const pieces=await Promise.all(originals.map(async([id,title,credit,melodyTrack])=>{
     try{
       const r=await fetch(new URL('./scores/'+id+'.mid',import.meta.url));
       if(!r.ok)return null;
-      return parseMidi(await r.arrayBuffer(),id,title,credit);
+      return parseMidi(await r.arrayBuffer(),id,title,credit,melodyTrack);
     }catch{return null;}
   }));
   let local=[];
