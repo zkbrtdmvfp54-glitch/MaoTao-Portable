@@ -14,6 +14,7 @@ export const catalogue = Object.freeze([
 ].map(x=>Object.freeze(x)));
 
 export const builtIns = Object.freeze([
+  {id:'ride',name:'毛桃兜风',icon:'paw',since:'2.2.4',keywords:'赛车 小绵羊 电动车 骑车 海边 跑酷 晴海小镇 史莱姆 导弹 护盾 奖励关',description:'点小猫去海边跑酷。跳过史莱姆，压弯躲横幅，500 分上云端。'},
   {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',updated:'2.2.2',keywords:'烟花 猫爪炮 果冻猫爪 泡泡消 消除 反弹 炮弹 春节',description:'点亮夜空，或玩一局泡泡消。桌面版每天打完首局可得 200 小鱼干。'},
   {id:'wand',name:'逗猫棒',icon:'wand',since:'2.2.0',keywords:'捕猎 羽毛 追逐',description:'轻晃羽毛，小猫会扭扭屁股再扑过去，扑空了还会生气。'},
   {id:'piano',name:'猫爪钢琴',icon:'sound',updated:'2.2.3',keywords:'圣诞结 诀别书 陈奕迅 邓垚 MIDI 接奏 音游',description:'内置 13 首曲目，新增《圣诞结》《诀别书》钢琴独奏。支持听曲、打字接奏、自由弹琴和音游。'},
