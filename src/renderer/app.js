@@ -152,7 +152,23 @@ async function start() {
     }
   });
   const wardrobe = new KnitWardrobe();
+  // The settings panel applies live edits. Reapply the saved pack on startup
+  // and follow a coat change even when the control panel is closed.
+  let cursorState;
+  function syncCursor(prefs) {
+    if(!api.applyCursorPack)return;
+    const last=cursorState;
+    cursorState=prefs;
+    if(!prefs.cursorEnabled)return;
+    const linked=prefs.cursorPack==='blueberry'?prefs.cursorBerryLink:prefs.cursorLinkCoat!==false;
+    if(last && (!linked || last.coat===prefs.coat))return;
+    import('./cursor-pack.js').then(({encodeCursorPack,cursorOptions})=>{
+      if(!cursorState.cursorEnabled)return;
+      return api.applyCursorPack(encodeCursorPack(cursorOptions(cursorState)));
+    }).catch(()=>console.warn('指针未能自动应用'));
+  }
   const configure = source => {
+    syncCursor(source);
     const next = wardrobe.update(source);
     const companionChanged = next.companionEnabled !== state.prefs.companionEnabled ||
       (next.companionEnabled && next.companionCoat !== state.prefs.companionCoat);
@@ -355,7 +371,7 @@ async function start() {
       document.body.style.opacity = String(Math.max(0, Math.min(1, op)));
     }
   });
-  new InteractionController(canvas, renderer, state, api);
+  new InteractionController(canvas, renderer, state, api, snow.typing);
   api.onEdgePeek?.(side => {
     notes.tuck(side);
     refreshMask();

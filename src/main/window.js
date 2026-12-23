@@ -239,10 +239,10 @@ class PetWindow {
   }
   snowBall(ball) {
     if (!ball || !this.snow?.isVisible()) { this.ball?.hide(); return; }
-    if (!Array.isArray(ball) || ball.length !== 3 || !ball.every(Number.isFinite)) return;
+    if (!Array.isArray(ball) || ball.length !== 3 || !ball.every(Number.isFinite)) { this.ball?.hide(); return; }
     const [x,y,r] = ball;
     const area = this.snow.getBounds();
-    if (r<5 || r>24 || x<0 || x>area.width || y<0 || y>area.height) return;
+    if (r<5 || r>24 || x<0 || x>area.width || y<0 || y>area.height) { this.ball?.hide(); return; }
     const bounds = {x:Math.round(area.x+x-r), y:Math.round(area.y+y-r), width:Math.round(2*r), height:Math.round(2*r)};
     if (!this.ball || this.ball.isDestroyed()) {
       const win = new BrowserWindow({
@@ -256,6 +256,16 @@ class PetWindow {
       win.loadURL('maotao://app/src/renderer/snowball.html');
     }
     this.ball.setBounds(bounds);
+    if (process.platform !== 'darwin' && this.ball.setShape) {
+      // Electron uses display-independent coordinates for both the canvas and shape.
+      const radius=bounds.width/2, rows=[];
+      for(let y=0;y<bounds.height;y++){
+        const half=Math.sqrt(radius**2-(y+.5-radius)**2);
+        const x=Math.ceil(radius-half);
+        if (bounds.width>2*x) rows.push({x,y,width:bounds.width-2*x,height:1});
+      }
+      this.ball.setShape(rows);
+    }
     if (!this.ball.isVisible()) this.ball.showInactive();
   }
   startDrag(point) {

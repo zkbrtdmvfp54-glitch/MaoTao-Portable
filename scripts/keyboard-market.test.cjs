@@ -80,6 +80,9 @@ test('every native price matches checkout, freebies and collection rewards stay 
   }
   assert.deepEqual(prices,WARDROBE_PRICES);
   const paid=Object.values(prices).filter(Boolean);
-  assert.ok(Math.min(...paid)<=100);
-  assert.ok(paid.reduce((a,b)=>a+b,0)>=50000);
+  // The 2.2.4 catalog cost 91,580 in all, excluding freebies and achievement rewards.
+  assert.equal(paid.length,108);
+  assert.equal(Math.min(...paid),40);
+  assert.equal(prices['rod:sol'],3940);
+  assert.equal(paid.reduce((a,b)=>a+b,0),91580/2);
 });

@@ -254,6 +254,8 @@ pub struct Preferences {
     pub snow_sleigh: bool,
     pub key_bubble_style: String,
     pub cursor_enabled: bool,
+    pub cursor_pack: String,
+    pub cursor_berry_link: bool,
     pub cursor_style: String,
     pub cursor_size: u32,
     pub cursor_link_coat: bool,
@@ -337,6 +339,8 @@ impl Default for Preferences {
             snow_sleigh: true,
             key_bubble_style: "classic".into(),
             cursor_enabled: false,
+            cursor_pack: "classic".into(),
+            cursor_berry_link: false,
             cursor_style: "mochi".into(),
             cursor_size: 48,
             cursor_link_coat: true,
@@ -1075,6 +1079,12 @@ impl SettingsStore {
                 .map(|v| self.prefs.key_bubble_style = v.into())
                 .is_some(),
             "cursorEnabled" => value.as_bool().map(|v| self.prefs.cursor_enabled = v).is_some(),
+            "cursorPack" => value
+                .as_str()
+                .filter(|v| matches!(*v, "classic" | "blueberry"))
+                .map(|v| self.prefs.cursor_pack = v.into())
+                .is_some(),
+            "cursorBerryLink" => value.as_bool().map(|v| self.prefs.cursor_berry_link = v).is_some(),
             "cursorStyle" => value
                 .as_str()
                 .filter(|v| matches!(*v, "mochi" | "doodle"))
@@ -1479,6 +1489,22 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
 mod desktop_style_tests {
     use super::*;
     #[test]
+    fn previous_cursor_preferences_keep_the_classic_pack_and_independent_links() {
+        let mut json = serde_json::to_value(Preferences::default()).unwrap();
+        json.as_object_mut().unwrap().remove("cursorPack");
+        json.as_object_mut().unwrap().remove("cursorBerryLink");
+        json["cursorLinkCoat"] = serde_json::json!(true);
+        let old: Preferences = serde_json::from_value(json).unwrap();
+        assert_eq!(old.cursor_pack, "classic");
+        assert!(!old.cursor_berry_link);
+        let next = Preferences { cursor_pack: "blueberry".into(), ..old };
+        let saved = serde_json::to_value(next).unwrap();
+        assert_eq!(saved["cursorPack"], "blueberry");
+        assert_eq!(saved["cursorLinkCoat"], true);
+        assert_eq!(saved["cursorBerryLink"], false);
+    }
+
+    #[test]
     fn kitchen_rolls_back_failed_save_before_retry() {
         let dir = std::env::temp_dir().join(format!("maotao-cafe-{}", std::process::id()));
         let mut store = SettingsStore::load(&dir);
@@ -1718,10 +1744,10 @@ mod desktop_style_tests {
         assert_eq!(store.bubble_round("win", 20, &day), Ok((0, true, 200)));
         assert!(store.unlock_or_equip("mug:paw"));
         let mut loaded = SettingsStore::load(&dir);
-        assert_eq!(loaded.bubble_round("win", 15, &day), Ok((0, true, 20)));
+        assert_eq!(loaded.bubble_round("win", 15, &day), Ok((0, true, 110)));
         assert!(loaded.unlock_or_equip("mug:paw"));
-        assert_eq!(loaded.bubble_round("win", 21, "2035-04-03"), Ok((200, true, 220)));
-        assert_eq!(loaded.bubble_round("out", 6, "2035-04-03"), Ok((0, true, 220)));
+        assert_eq!(loaded.bubble_round("win", 21, "2035-04-03"), Ok((200, true, 310)));
+        assert_eq!(loaded.bubble_round("out", 6, "2035-04-03"), Ok((0, true, 310)));
         let _ = fs::remove_file(dir.join("preferences.json"));
         let _ = fs::remove_dir(dir);
     }

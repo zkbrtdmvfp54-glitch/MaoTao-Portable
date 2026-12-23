@@ -156,7 +156,7 @@
           heading('毛发渲染风格')+choices('furStyle',furStyles,d.length==='long'?d.furStyle:null)+
           (d.length==='long'?'<p>'+notes[d.furStyle]+'</p>'+heading('毛束质感')+choices('groom',{smooth:'柔顺',soft:'轻绒',plush:'蓬松'})+heading('分区毛量')+slider('volume','脸颊',50,150)+slider('chest','胸前围脖',50,150)+slider('ruff','侧腹与背部',50,150)+slider('tail','尾巴',50,150)+slider('crownFur','头顶绒毛',50,150)+action('groom','还原毛量'):'<p>选择任一风格开启长毛，保留上次的分区毛量。</p>');
       }
-      case '花色':return heading('瞳孔形状')+choices('eyeStyle',{auto:'默认',round:'圆瞳',slit:'竖瞳',ring:'圆环',star:'星星',sleepy:'慵懒'})+heading('眼睛颜色')+choices('eyeColor',{auto:'随花色',gold:'金色',emerald:'翠绿',blue:'海蓝',odd:'异瞳',violet:'紫罗兰'})+heading('自定义毛色')+choices('pattern',{cranberry:'莓果',ribbon:'草莓',taro:'香芋',floss:'棉花糖',frost:'初雪',plain:'纯色',tabby:'虎斑',spots:'斑点',points:'重点色',tuxedo:'奶牛',shaded:'渐层',calicoPatches:'三花',vanCap:'梵花'},d.coat==='custom'?d.pattern:'')+color('fur','底毛')+color('bib','胸口')+color('stripe','花纹')+(['cranberry','ribbon','taro','floss','frost'].includes(d.pattern)?color('eye','瞳孔'):'')+action('photo','上传图片吸色');
+      case '花色':return heading('瞳孔形状')+choices('eyeStyle',{auto:'默认',round:'圆瞳',slit:'竖瞳',ring:'圆环',star:'星星',sleepy:'慵懒'})+heading('眼睛颜色')+choices('eyeColor',{auto:'随花色',gold:'金色',emerald:'翠绿',blue:'海蓝',odd:'异瞳',violet:'紫罗兰'})+heading('自定义毛色')+choices('pattern',{...Object.fromEntries(Object.entries(D.portraits).map(([id,p])=>[id,p.name])),cranberry:'莓果',ribbon:'草莓',taro:'香芋',floss:'棉花糖',frost:'初雪',plain:'纯色',tabby:'虎斑',spots:'斑点',points:'重点色',tuxedo:'奶牛',shaded:'渐层',calicoPatches:'三花',vanCap:'梵花'},d.coat==='custom'?d.pattern:'')+color('fur','底毛')+color('bib','胸口')+color('stripe','花纹')+(['cranberry','ribbon','taro','floss','frost'].includes(d.pattern)?color('eye','瞳孔'):'')+action('photo','上传图片吸色');
       case '手绘':return uv.markup()+pickColor()+slider('width','笔宽',2,100,brush.width,'px')+
         slider('hardness','硬度',0,100,brush.hardness)+slider('opacity','不透明度',1,100,brush.opacity)+
         uv.files()+action('clean','清空全部手绘')+
@@ -246,7 +246,7 @@
       else{
         d[k]=typeof d[k]==='boolean'?v==='yes':v;
         if(k==='furStyle')d.length='long';
-        if(k==='pattern'){d.coat='custom';d.studio=null}if(k==='charm')d.ambient=true;if(k==='light')previewKeys();
+        if(k==='pattern'){d.coat='custom';d.studio=null;if(Object.hasOwn(D.portraits,v))Object.assign(d,D.portraitData(v))}if(k==='charm')d.ambient=true;if(k==='light')previewKeys();
       }
     }
     update(true);

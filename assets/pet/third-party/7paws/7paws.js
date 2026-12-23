@@ -1698,6 +1698,7 @@ function addCoatGrain(g, head) {
 }
 // Keep the textile details in the body UVs. They follow the silhouette
 // and the painted layers without a rigid neck ring intersecting the coat.
+const isPortrait=c=>!!window.MaoDesign?.portraits && Object.hasOwn(window.MaoDesign.portraits,c?.finish);
 function paintFinish(c, h, b) {
   const red=c.finish==='cranberry', pink=c.finish==='ribbon', purple=c.finish==='taro';
   const gradient=(ctx,stops)=>{
@@ -2046,7 +2047,8 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
       }
     }
   }
-  if (c.finish) paintFinish(c,h,b);
+  if (isPortrait(c)) window.MaoDesign.paintPortrait(c,h,b);
+  else if (c.finish) paintFinish(c,h,b);
   if (fl.longHair && furMode.value !== 0) {
     addCoatGrain(h, true);
     addCoatGrain(b, false);
@@ -4742,6 +4744,7 @@ function paintTail(c) {
       } else {
         color.copy(base);
       }
+      if (isPortrait(c)) color.set(c.finish==='xiaoba'?c.stripe:c.fur);
       if (tailSampler) tailSampler(k / SIDES, t, color);
       colors.setXYZ(r * SIDES + k, color.r, color.g, color.b);
     }
@@ -5487,6 +5490,10 @@ function paintLimb(c) {
             color.copy(base);
           }
         }
+        if (isPortrait(c)) {
+          color.copy(base);
+          if (!PAW_GLOVES[pawGlovesPref] && t>.84 && c.finish==='xiaoguai') color.set(paw.side==='L'?'#ed3825':'#191622');
+        }
         if (armSampler) armSampler(k / SIDES, t, color);
         if (fl.longHair) {
           const side = Math.cos(k * Math.PI * 2 / SIDES);
@@ -5760,6 +5767,7 @@ function colorLongHairFur(c) {
     });
   });
 }
+let portraitRig;
 function setCoat(i) {
   const c = COATS[i] || COATS[0];
   currentCoat = c;
@@ -5803,6 +5811,8 @@ function setCoat(i) {
   M.whisker.color.set(c.whisker || '#ffffff');
   whiskerEdge.color.set(c.whiskerOut || c.line || '#958b84').lerp(M.whisker.color,.23);
   M.glove.color.set(PAW_GLOVES[pawGlovesPref] || c.patch || c.chest || c.fur);
+  if (isPortrait(c) && !portraitRig) portraitRig=window.MaoDesign.createPortraitRig({T:THREE,makePatch,fillPatch,head,hindFeet,paws,M,paintedTail,tail});
+  portraitRig?.wear(isPortrait(c)?c:null,!!PAW_GLOVES[pawGlovesPref]);
   paintCoat(c);
   paintTail(c);
   paintLimb(c);
@@ -7199,10 +7209,19 @@ function frame() {
   S.pupilRound = (S.pupilRound || 0) + (roundTarget - (S.pupilRound || 0)) * ease(9);
   const pupilTarget = (angry || focusing) ? (1.06 + (playing || chasingButterfly ? 0.08 : 0)) : (0.98 + breath * 0.02);
   S.pupilScale = (S.pupilScale || 1) + (pupilTarget - (S.pupilScale || 1)) * ease(8);
+  whiskerGroup.visible=showWhiskersPref && !isPortrait(currentCoat);
+  const portraitEyes=portraitRig?.update({style:eyeStyleMode,ex,ey,er,lid:c,dir,anger:angerClip,gazeX:S.gazeX,gazeY:S.gazeY,
+    showWhiskers:showWhiskersPref,showSmileMouth,tilt:P.eyeTilt});
+  if (isPortrait(currentCoat) && showSmileMouth) {nose.visible=false;mouthArcs.forEach(a=>{a.mesh.visible=false})}
   const pDyn = S.pupilScale;
   const pOvalToRoundX = mix(0.76, 1.16, S.pupilRound);
   for (const e of eyes) {
     // Smooth vertical squash-blink, true crescent arc ^ ^ smile (zero opaque face mask), and direct angry upper-clip.
+    if (portraitEyes) {
+      e.iris.visible=e.pupil.visible=e.glintMain.visible=e.glintSub.visible=e.glintStar.visible=false;
+      e.glintStarH.visible=e.glintStarV.visible=e.eyelinerArc.visible=e.smileArc.visible=e.lid.visible=false;
+      continue;
+    }
     const pet = dir < 0, shut = c > 0.68;
     const showSmileArc = pet && shut;
     e.smileArc.visible = showSmileArc;
@@ -8322,6 +8341,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { coatLimb.dispose();raisedCoat?.forEach(stack=>stack.dispose());for(const h of haunches){h.core.geometry.dispose();h.rim.geometry.dispose();} atmosphere?.destroy(); pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); releaseGuest(); dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); if(actor)disposeGuestObjects();else{renderer.domElement.remove(); renderer.dispose();} },
+  destroy() { portraitRig?.dispose(); coatLimb.dispose();raisedCoat?.forEach(stack=>stack.dispose());for(const h of haunches){h.core.geometry.dispose();h.rim.geometry.dispose();} atmosphere?.destroy(); pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); releaseGuest(); dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); if(actor)disposeGuestObjects();else{renderer.domElement.remove(); renderer.dispose();} },
 };
 };

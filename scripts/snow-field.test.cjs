@@ -173,13 +173,14 @@ test('Either ball can be picked up, cancelling preserves both and a lost ledge d
   f.pointer(45,178,0);f.pointer(87,178,50);
   f.pointer(226,178,600);f.pointer(274,178,640);
   const right=f.ball,left=f.base;
-  f.selectAt(left.x,left.y);
+  f.pointer(left.x,left.y,700);
   assert.equal(f.ball,left);
   f.press(710);f.pointer(right.x,right.y-23,1100);f.release(1130,true);
   assert.equal(f.snowmen.length,0);
   assert.equal(f.ball.phase,'ready');
   assert.equal(f.base,right);
-  f.press(1200);f.pointer(right.x,right.y-23,1620);f.release(1650);
+  assert.equal(f.press(1160),false,'a cancelled grab cannot restart away from either ball');
+  f.press(1200,left.x,left.y);f.pointer(right.x,right.y-23,1620);f.release(1650);
   const m=f.snowmen[0];
   assert.equal(m.top,180);
   f.setWindows([],400,420);
@@ -187,6 +188,34 @@ test('Either ball can be picked up, cancelling preserves both and a lost ledge d
   for(let j=0;j<60;j++)f.update(.02,1650+20*j,400,450);
   assert.equal(m.y,420);
   assert.equal(m.vy,0);
+});
+
+test('Snow only accepts grabs on the visible disc and yields to typing until a new movement',async()=>{
+  const {SnowField}=await snow();
+  const f=new SnowField();
+  f.setWindows([],640,400);
+  f.ball={x:250,y:388,r:12,row:f.rows[0],phase:'ready',age:0};
+  assert.equal(f.target(),null);
+  f.pointer(260,398,0);
+  assert.equal(f.target(),null, 'transparent corner');
+  assert.equal(f.press(1,262.1,388),false, 'no margin outside the disc');
+  f.pointer(250,388,10);
+  assert.equal(f.target(),f.ball);
+  assert.equal(f.press(12),true);
+  f.typing(400);
+  assert.equal(f.ball.phase,'ready');
+  assert.equal(f.target(),null);
+  f.pointer(250,388,1000);
+  assert.equal(f.press(1120,250,388),false);
+  assert.equal(f.target(),null);
+  assert.equal(f.press(1700),false);
+  f.pointer(250,388,1750);
+  assert.equal(f.target(),null,'stationary cursor polls must not re-arm a grab');
+  f.pointer(251,388,1751);
+  assert.equal(f.press(1752),true);
+  f.release(1780);
+  f.pointer(300,250,1810);
+  assert.equal(f.target(),null);
 });
 
 test('Snowman outfit is rolled once per pair, never when redrawing or moving',async()=>{

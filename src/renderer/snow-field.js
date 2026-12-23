@@ -94,6 +94,7 @@ export class SnowField {
     this.snowmen = [];
     this.friends = new SnowFriends(this);
     this.festival = new SnowFestival(this);
+    this.quietUntil = 0;
     this.cursor = null;
     this.nextShake = 0;
   }
@@ -158,7 +159,7 @@ export class SnowField {
   selectAt(x,y) {
     if(this.ball?.phase!=='ready'||!this.base)return;
     const b=this.base;
-    if(Math.hypot(x-b.x,y-b.y)<b.r+4 && Math.hypot(x-this.ball.x,y-this.ball.y)>this.ball.r+2){
+    if(Math.hypot(x-b.x,y-b.y)<=b.r && Math.hypot(x-this.ball.x,y-this.ball.y)>this.ball.r){
       this.base=this.ball;
       this.ball=b;
     }
@@ -223,7 +224,22 @@ export class SnowField {
     return false;
   }
 
+  // A key press relinquishes the pointer without clearing the snow. A fresh
+  // movement after the quiet period is needed to re-arm the target.
+  typing(now) {
+    this.quietUntil = now + 1250;
+    if(this.cursor)this.suspendedPoint=this.cursor;
+    this.cursor = null;
+    if (this.friends.drag || this.ball?.phase==='held') this.release(now,true);
+  }
+
   pointer(x, y, now) {
+    if(!Number.isFinite(x) || !Number.isFinite(y))return;
+    if(now < this.quietUntil){this.suspendedPoint={x,y};return;}
+    // Cursor polls can repeat the last position after the timeout. Wait for
+    // actual movement before letting the snow take the pointer back.
+    if(this.suspendedPoint?.x===x && this.suspendedPoint.y===y)return;
+    this.suspendedPoint=null;
     const prev = this.cursor;
     this.cursor = {x, y, now};
     if(this.friends.drag){this.friends.move(x,y,now);return;}
@@ -274,19 +290,20 @@ export class SnowField {
     if(b?.phase==='held')return {x:b.homeX,y:b.homeY,r:b.r};
     if(this.friends.drag)return this.friends.drag.target;
     const p=this.cursor;
-    if(b?.phase==='ready'&&(!p||Math.hypot(p.x-b.x,p.y-b.y)<=b.r+3))return b;
-    const friend=p&&this.friends.cast.length&&this.friends.target(p.x,p.y);
-    return friend||(b?.phase==='ready'?b:null);
+    if (!p) return null;
+    if (b?.phase==='ready' && Math.hypot(p.x-b.x,p.y-b.y)<=b.r) return b;
+    return this.friends.target(p.x,p.y);
   }
 
   press(now,x,y) {
-    if(this.friends.drag||this.ball?.phase==='held')return false;
+    if(now<this.quietUntil||this.friends.drag||this.ball?.phase==='held')return false;
     if(Number.isFinite(x)&&Number.isFinite(y)){
+      this.suspendedPoint=null;
       this.cursor={x,y,now};
       this.selectAt(x,y);
     }
     const hit=this.target();
-    if(!hit||(Number.isFinite(x)&&Math.hypot(x-hit.x,y-hit.y)>hit.r+3))return false;
+    if(!hit)return false;
     if(hit.m)this.friends.press(hit,this.cursor.x,this.cursor.y,now);
     else Object.assign(hit,{phase:'held',down:now,homeX:hit.x,homeY:hit.y,vx:0,vy:0,moved:now});
     return true;

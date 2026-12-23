@@ -42,15 +42,18 @@ function resize() {
 resize();
 addEventListener('resize',resize);
 reduced.addEventListener('change',resize);
-function paintBall(now) {
+function syncTarget(now) {
   const b=field.target();
   const pos=b?[b.x,b.y,b.r]:null;
-  const key = pos ? pos.map(Math.round).join(',') : '';
+  const key = pos ? pos.join(',') : '';
   if (key !== lastBall || (key && now-lastTarget>800)) {
     channel.postMessage({kind:'target', ball:pos});
     lastTarget = now;
     lastBall = key;
   }
+}
+function paintBall(now) {
+  syncTarget(now);
   paintSnowPlay(ctx,field,now,innerWidth,innerHeight);
 }
 
@@ -79,7 +82,12 @@ function frame(now) {
 channel.onmessage = ({data}) => {
   const now = performance.now();
   if (data?.kind==='stopSnow') { latest=-Infinity; return; }
-  if (data?.kind==='pointer') { field.pointer(data.x,data.y,now); return; }
+  if (data?.kind==='typing') { field.typing(now); syncTarget(now); return; }
+  if (data?.kind==='pointer') {
+    field.pointer(data.x,data.y,now);
+    if(lastBall&&!field.target())syncTarget(now);
+    return;
+  }
   if (data?.kind==='clearPlay') { field.clearPlay(); paintBall(now); return; }
   if (data?.kind==='launch') { field.festival.launch(data.event); return; }
   if (data?.kind==='press') { field.press(now); return; }
