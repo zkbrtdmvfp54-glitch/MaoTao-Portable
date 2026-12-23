@@ -1,5 +1,5 @@
 import { MaoAuth } from './auth.js?v=skills28';
-import { catalogue, builtIns } from './skill-catalog.js?v=223';
+import { catalogue, builtIns } from './skill-catalog.js?v=224';
 
 const $=id=>document.getElementById(id);
 const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
@@ -143,12 +143,13 @@ function card(def,installed){
     if(def.updated)mark.title='v'+def.since+' 加入，v'+def.updated+' 更新';
     node.querySelector('.illustration').append(mark);
   }
-  if(def.id==='cannon'){
+  if(def.id==='cannon'||def.id==='ride'){
+    const ride=def.id==='ride';
     const play=document.createElement('a');
-    play.href='./index.html#cannon';
-    play.className='play-cannon';
-    play.setAttribute('aria-label','试玩果冻爪炮，放烟花或玩泡泡消');
-    play.innerHTML=symbol('spark')+'试玩';
+    play.href=ride?'./demo/ride/':'./index.html#cannon';
+    play.className=ride?'play-ride':'play-cannon';
+    play.setAttribute('aria-label',ride?'试玩毛桃兜风，去晴海小镇跑酷':'试玩果冻爪炮，放烟花或玩泡泡消');
+    play.innerHTML=symbol(ride?'cat':'spark')+(ride?'去跑酷':'试玩');
     node.append(play);
   }
   if(!installed){
@@ -164,7 +165,7 @@ function card(def,installed){
 }
 for(const s of catalogue)$('skill-list').append(card(s,false));
 for(const s of builtIns)$('builtin-list').append(card(s,true));
-if(location.hash==='#cannon'||location.hash==='#wand')$(location.hash.slice(1)).scrollIntoView({block:'center'});
+if(['#ride','#cannon','#wand'].includes(location.hash))$(location.hash.slice(1)).scrollIntoView({block:'center'});
 filter();mark();
 MaoAuth.onChange(refresh);MaoAuth.ready.then(refresh);
 

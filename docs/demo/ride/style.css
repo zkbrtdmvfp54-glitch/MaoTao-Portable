@@ -1,0 +1,55 @@
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;font-family:"Microsoft YaHei UI", "PingFang SC", sans-serif}
+body{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 42%,#337c96,#123e59 75%,#0b2743)}
+html.native,html.native body{background:transparent}
+#game{position:relative;width:min(100vw,177.7777778vh);aspect-ratio:16/9;container-type:size;overflow:hidden;isolation:isolate;background:#1491ef}
+.native #game{border-radius:1.35cqw}
+.native:not(.racing) #game{width:100%;height:100%;background:transparent;border-radius:0}
+#screen{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#load{position:absolute;top:46%;width:100%;color:#fff9dc;font-weight:800;font-size:max(14px,2.45cqw);text-align:center}
+button{cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;line-height:1.12;font-weight:900;border:none;outline:none;background:none;padding:0;transition:transform .15s,filter .15s;color:inherit;white-space:nowrap;touch-action:none}
+button:focus-visible{outline:.28cqw solid white;outline-offset:.43cqw}
+button:active,button.pressed{transform:translateY(.32cqw) scale(.966)!important;filter:brightness(.96)}
+button svg{height:56%;width:auto;pointer-events:none}
+button span{pointer-events:none}
+@media(hover:hover){button:hover{filter:brightness(1.12);transform:translateY(-.15cqw)}}
+#bar,#actions,#modal,#drag,#go,#exit,#home,#pause,#load,#bar button{display:none}
+#game[data-state=loading] #load{display:block}
+#game:is([data-state=menu],[data-state=play],[data-state=ready],[data-state=pause],[data-state=end]) #bar{display:flex}
+#bar{position:absolute;right:2.18%;top:4%;gap:.85cqw;z-index:5}
+#bar button{width:4.22cqw;height:4.22cqw;border-radius:50%;background:#104267d9;color:white;border:.245cqw solid #fffdee;box-shadow:0 .28cqw #1138588f,inset 0 -.23cqw #102e5685}
+#bar #sound,.native #bar #exit,#game:is([data-state=play],[data-state=ready]) #bar #pause,#game:is([data-state=play],[data-state=ready]) #bar #home {display:flex}
+.native #game:not([data-state=ride]) #drag{cursor:move;display:block;position:absolute;top:0;left:0;width:77%;height:14%;touch-action:none}
+#game[data-state=menu] #go{display:flex}
+.hero{border:.32cqw solid #fffdf0;border-radius:100vmax;background:linear-gradient(#fff490 0%,#ffe058 33%,#ffc538 60%,#ffb22c 86%);box-shadow:0 .49cqw 0 #d66019,0 .73cqw 0 #153951,0 .84cqw 1.25cqw #062f5354,inset 0 .23cqw #fffbc0,inset 0 -.36cqw #ff8a1e;color:#653413;text-shadow:0 .14cqw #fff4b0;letter-spacing:.09em}
+#go{position:absolute;left:50%;top:53.9%;width:25.8%;height:12%;gap:1.25cqw;font-size:2.93cqw;transform:rotate(-2deg)}
+#go:hover{transform:translateY(-.18cqw) rotate(-2deg) scale(1.025);filter:brightness(1.05)}
+.flag,.arrow,.jumpArrows{display:inline-flex;align-items:center;justify-content:center}
+.flag svg{width:3.36cqw;height:3.36cqw;transform:rotate(9deg)}
+.arrow svg{width:2cqw;height:2cqw;animation:travel 1.5s ease-in-out infinite}
+@keyframes travel{50%{transform:translateX(.32cqw)}}
+#game:is([data-state=play],[data-state=ready]) #actions{display:flex;justify-content:space-between}
+#actions{position:absolute;left:2.7%;right:2.7%;bottom:3.45%;pointer-events:none}
+#actions button{pointer-events:auto;height:5.3cqw;border-radius:1.66cqw;padding:0 1.4cqw 0 .86cqw;gap:.85cqw;background:#143556e0;border:.19cqw solid #fffcf2;color:#fff;font-size:1.75cqw;box-shadow:0 .32cqw #13294aba,inset 0 -.29cqw #10315faf;text-shadow:0 .11cqw #143556}
+kbd{padding:.31cqw .8cqw .48cqw;font:900 1.6cqw/1.37 "Microsoft YaHei UI",sans-serif;background:#fffae9;border-radius:.71cqw;color:#183956;text-shadow:none;box-shadow:0 .27cqw #b5ccdf}
+#low kbd{font:900 2.4cqw/.93 Arial;width:3.4cqw;text-align:center}
+.jumpArrows svg{color:#ffdb49;width:1.7cqw;height:2.6cqw}
+#actions button.pressed{background:#127d85}
+#game[data-state=ride] #screen{cursor:pointer}
+#game:is([data-state=pause],[data-state=end]) #modal{display:grid;place-items:center}
+#modal{position:absolute;inset:0;background:#0f355b76;backdrop-filter:blur(.32cqw);color:#153d58;text-align:center}
+#modal section{position:relative;width:42cqw;background:linear-gradient(#fffff4 0%,#fffae9 92%,#fff6dd 100%);box-shadow:0 .59cqw #efb963,0 .95cqw #143954,0 1.7cqw 4cqw #07284866;border:.44cqw solid #204462;border-radius:3.2cqw;padding:4.55cqw 2.45cqw 2.53cqw;animation:pop .28s ease-out}
+@keyframes pop{0%{transform:translateY(1.2cqw) scale(.93);opacity:.15}}
+#medal{position:absolute;left:42%;width:16%;aspect-ratio:1;top:-3.1cqw;border-radius:50%;background:#ffcb35;color:#fff;border:.31cqw solid #fff;box-shadow:0 .15cqw #e28b19,0 0 0 .35cqw #214361;display:grid;place-items:center}
+#medal svg{height:70%}
+h1{font-size:3.2cqw;line-height:1.1;letter-spacing:.07em;margin:0 auto 1.6cqw;color:#163a5a}
+#stats{display:flex;justify-content:center;gap:1.1cqw}
+#stats div{display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;border-radius:1.45cqw;background:#f2e8cf;padding:1cqw 0;font-weight:700;color:#886543;font-size:1.28cqw}
+#stats b{font-family:Arial,"Microsoft YaHei UI",sans-serif;font-size:2.36cqw;line-height:1.34;color:#184766;letter-spacing:.005em;font-variant-numeric:tabular-nums}
+#report{font-size:1.5cqw;font-weight:700;color:#127778;margin:1.38cqw 0 1.8cqw;min-height:2.04cqw}
+#choices{display:flex;justify-content:center;align-items:center;gap:1.47cqw}
+#choices button{font-size:1.93cqw;border-radius:4cqw;width:49%;height:5.3cqw}
+#back{border:.24cqw solid #205775;color:#205775;background:white;box-shadow:0 .33cqw #bdd0ca}
+#choices .hero{border-color:#fff0b3;box-shadow:0 .37cqw #da7925,0 .56cqw #955021,inset 0 -.24cqw #ff9512}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
