@@ -4,6 +4,7 @@ const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, ipcMain, net, protocol, session, dialog, powerMonitor, globalShortcut } = require('electron');
 const { PetWindow, restrictContents, webOptions } = require('./window');
 const { FishingWindow } = require('./fishing-window');
+const { RideWindow } = require('./ride-window');
 const { MenuWindow } = require('./menu-window');
 const { StudioPreviewWindow } = require('./studio-preview-window');
 const { SettingsStore, localDate, WARDROBE_PRICES, resolveWardrobePreview } = require('./settings');
@@ -22,6 +23,7 @@ const SCENES = [
   ['wok','毛桃夜市 · 猫猫小炒','kitchen.html?mode=wok'],
   ['coffee','毛桃 · 猫爪咖啡','kitchen.html?mode=coffee'],
   ['piano','毛桃 · 猫爪钢琴','piano.html'],
+  ['ride','毛桃兜风 · 晴海小镇','ride/index.html'],
   ['bubbles','毛桃 · 爪爪泡泡消','bubbles.html'],
   ['desk-tank','毛桃 · 桌面鱼缸','desk-tank.html']
 ];
@@ -410,7 +412,8 @@ if (!app.requestSingleInstanceLock()) {
     tray = setupTray(actions);
     for(const [mode,title,page] of SCENES){
       const url=ORIGIN+'/src/renderer/'+page;
-      scenes.set(mode,new FishingWindow(mode,title,url,pet,getMenuState,updateMenu,adoptScene));
+      const SceneWindow=mode==='ride'?RideWindow:FishingWindow;
+      scenes.set(mode,new SceneWindow(mode,title,url,pet,getMenuState,updateMenu,adoptScene));
     }
     let studioPreviewWin = new StudioPreviewWindow(STUDIO_PREVIEW_URL);
     menuWin = new MenuWindow(MENU_URL, getMenuState, () => {
@@ -527,6 +530,13 @@ if (!app.requestSingleInstanceLock()) {
       if(order)updateMenu();
       return status;
     });
+    const riderFor=event=>{
+      const scene=sceneFor(event);
+      if(scene?.mode!=='ride')throw Error('请在骑行窗口操作');
+      return scene;
+    };
+    ipcMain.handle('ride:layout',(event,racing)=>riderFor(event).layout(racing));
+    ipcMain.handle('ride:cruise',(event,bytes,held)=>riderFor(event).cruise(bytes,held));
     ipcMain.handle('fishing:mask',(event,bytes)=>sceneFor(event)?.setMask(bytes));
     ipcMain.handle('fishing:resize',(event,percent)=>{
       const scene=sceneFor(event);

@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   endDragFishing: () => ipcRenderer.send('fishing:stop'),
   fishingHold: held => ipcRenderer.send('fishing:hold',!!held),
   fishingMask: bytes => ipcRenderer.invoke('fishing:mask', bytes),
+  rideCruise: (mask,held) => ipcRenderer.invoke('ride:cruise', Uint8Array.from(mask), held),
+  rideLayout: racing => ipcRenderer.invoke('ride:layout', racing),
   fishingTrade: (id,amount) => ipcRenderer.invoke('fishing:trade',id,amount),
   onFishingActivity: callback => on('fishing:activity',callback),
   openNotes: () => ipcRenderer.send('notes:open'),
