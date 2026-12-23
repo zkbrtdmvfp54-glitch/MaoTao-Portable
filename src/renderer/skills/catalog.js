@@ -14,6 +14,7 @@ export const catalogue = Object.freeze([
 ].map(x=>Object.freeze(x)));
 
 export const builtIns = Object.freeze([
+  {id:'ride',name:'毛桃兜风',icon:'paw',description:'先在桌面骑车兜风，点小猫去晴海小镇跑酷。'},
   {id:'piano',name:'猫爪钢琴',icon:'sound',description:'听曲、打字接奏、自由弹琴，还有下落式音游。'},
   {id:'fishing',name:'四季钓鱼',icon:'fish',description:'去小岛上抛竿，带喜欢的鱼回桌面鱼缸。'},
   {id:'wok',name:'猫猫小炒',icon:'wok',description:'毛桃夜市开张，按键翻锅，出餐换小鱼干。'},

@@ -847,7 +847,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         return false;
     }
     if key == "top" {
-        for label in ["fishing", "wok", "coffee", "piano", "bubbles", "desk-tank", "pet"] {
+        for label in ["fishing", "wok", "coffee", "piano", "ride", "bubbles", "desk-tank", "pet"] {
             if let Some(win) = app.get_webview_window(label) {
                 let _ = win.set_always_on_top(top_val);
             }
@@ -1784,7 +1784,7 @@ fn try_key(app: AppHandle, input: TryKeyArg) {
 #[tauri::command]
 fn menu_get_state(app: AppHandle, window: WebviewWindow) -> MenuStateSnapshot {
     let mut state = build_menu_state(&app);
-    if matches!(window.label(), "fishing" | "wok" | "coffee" | "piano" | "bubbles") && state.wardrobe_trial.is_some() {
+    if matches!(window.label(), "fishing" | "wok" | "coffee" | "piano" | "ride" | "bubbles") && state.wardrobe_trial.is_some() {
         state.prefs = resolve_wardrobe_preview(&state.prefs, state.wardrobe_trial.as_ref());
     }
     state
@@ -2337,7 +2337,7 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
                 let h = app.clone();
                 tauri::async_runtime::spawn(async move { let _ = fishing::open_fishing_window(h).await; });
             }
-            "wok" | "coffee" | "piano" | "desk-tank" => {
+            "wok" | "coffee" | "piano" | "ride" | "desk-tank" => {
                 let h = app.clone();
                 let mode = act.to_owned();
                 tauri::async_runtime::spawn(async move { let _ = fishing::open_scene(h, mode).await; });
@@ -2619,6 +2619,9 @@ fn main() {
             open_notes_window,
             fishing::open_fishing_window,
             fishing::open_scene,
+            fishing::ride::ride_layout,
+            fishing::ride::ride_cruise,
+            fishing::ride::ride_present,
             fishing::fishing_mask,
             fishing::fishing_resize,
             fishing::fishing_trade,

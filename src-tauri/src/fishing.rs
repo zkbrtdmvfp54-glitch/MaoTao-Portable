@@ -11,6 +11,8 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent,
 };
 
+pub(super) mod ride;
+
 const COLS: usize = 80;
 const ROWS: usize = 66;
 const WIDTH: f64 = 536.0;
@@ -25,6 +27,7 @@ pub(super) struct Island {
     held: bool,
     percent: u16,
     moved: Option<Instant>,
+    ride: Option<ride::Motion>,
 }
 
 pub(super) fn active(app: &AppHandle) -> bool {
@@ -99,6 +102,7 @@ fn scene_percent(label: &str, pet_scale: f64) -> u16 {
 
 fn scene(label: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match label {
+        "ride" => ("ride", "毛桃兜风 · 晴海小镇", "/src/renderer/ride/index.html"),
         "fishing" => ("fishing", "毛桃 · 四季钓鱼岛", "/src/renderer/fishing.html"),
         "piano" => ("piano", "毛桃 · 猫爪钢琴", "/src/renderer/piano.html"),
         "bubbles" => ("bubbles", "毛桃 · 爪爪泡泡消", "/src/renderer/bubbles.html"),
@@ -199,7 +203,7 @@ pub(super) fn fishing_resize(
     window: WebviewWindow,
     percent: u16,
 ) -> Result<u16, String> {
-    if scene(window.label()).is_none() || !(60..=160).contains(&percent) {
+    if window.label() == "ride" || scene(window.label()).is_none() || !(60..=160).contains(&percent) {
         return Err("无效的窗口尺寸".into());
     }
     let actual = place(&window, &window, percent)?;
@@ -276,7 +280,7 @@ pub(super) async fn open_scene(app: AppHandle, mode: String) -> Result<(), Strin
             .lock()
             .ok()
             .and_then(|mut g| slot(&mut g, label).map(|i| i.percent));
-        if let Some(p) = percent {
+        if let Some(p) = percent.filter(|_| label != "ride") {
             let _ = place(&win, &win, p);
         }
         let _ = win.unminimize();
@@ -358,6 +362,11 @@ pub(super) async fn open_scene(app: AppHandle, mode: String) -> Result<(), Strin
     if let Some(pet) = app.get_webview_window("pet") {
         if tank {
             place_tank(&win, &pet, layout);
+        } else if label == "ride" {
+            if let Err(err) = ride::place_initial(&win, &pet) {
+                let _ = win.destroy();
+                return Err(err);
+            }
         } else {
             let _ = place(&win, &pet, percent);
         }
@@ -421,6 +430,7 @@ pub(super) fn fishing_mask(
             held: false,
             percent: scene_percent(label, g.store.prefs.scale),
             moved: Some(Instant::now()),
+            ride: (label == "ride").then(ride::Motion::new),
         };
         if tank {
             island.percent = g
@@ -557,7 +567,8 @@ pub(super) fn poll(app: &AppHandle, label: &str) {
     if changed {
         let _ = win.set_ignore_cursor_events(ignore);
     }
-    if let Some(percent) = fit {
+    // The rider has two viewports. The generic island fit would squash both.
+    if let Some(percent) = fit.filter(|_| label != "ride") {
         let _ = place(&win, &win, percent);
         if label == "desk-tank" {
             save_tank(app, &win, true);
