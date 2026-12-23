@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃 · 四季钓鱼岛</title>
+<link rel="stylesheet" href="desk-ui.css">
+<link rel="stylesheet" href="fishing.css">
+</head>
+<body class="camping">
+<main id="island" aria-label="钓鱼岛，左右拖动旋转，双击回正，长按再拖移动"></main>
+<canvas id="pixelCanvas" width="640" height="360" hidden></canvas>
+<div id="tools">
+  <aside id="dock" class="glass" aria-label="钓鱼岛操作" data-hit>
+    <div id="route"><button id="season" title="切换钓点" aria-expanded="false" aria-controls="map"><i></i><strong>春野</strong></button></div>
+    <button id="back" hidden title="返回钓鱼岛">回岛</button>
+    <button id="auto" role="switch" aria-checked="true"><strong>切换手动</strong></button>
+    <nav aria-label="钓鱼工具">
+      <button id="clock" hidden title="切换鱼缸灯光"><i></i><span>白天</span></button>
+      <button id="tank" title="水族馆"><i data-icon="fish"></i>水族</button>
+      <button data-panel="dex" title="鱼类图鉴"><i data-icon="notes"></i>图鉴</button>
+      <button data-panel="bag" title="管理鱼篓和水族馆"><i class="basket"></i>鱼篓</button>
+      <button data-panel="gear" title="查看鱼竿与垂钓手记"><i class="rod"></i>钓具</button>
+      <button data-panel="orders" id="orders" title="每日委托"><i data-icon="check"></i>委托</button>
+    </nav>
+    <div id="feedBar" hidden>
+      <strong id="tankCount"></strong><button id="exhibit" title="管理主展鱼和水族馆主题">布展</button><button id="feed">投喂</button>
+      <button id="pinTank" title="摆在桌面，和小猫一起显示">摆桌面</button>
+    </div>
+    <button id="wallet" class="mt-wallet" title="小鱼干衣柜"><i class="mt-token"></i><strong id="fishCoins">…</strong></button>
+    <button id="size" aria-expanded="false" aria-controls="scalePanel" title="大小与更多选项">
+      <svg viewBox="0 0 18 4" width="16" height="4" aria-hidden="true"><circle cx="2" cy="2" r="1.6"/><circle cx="9" cy="2" r="1.6"/><circle cx="16" cy="2" r="1.6"/></svg>
+      <span id="currentSize">100%</span>
+    </button>
+    <div id="session"><button id="exit" title="结束钓鱼，返回桌面小猫">返回小猫</button>
+    <button id="quit" title="退出毛桃桌宠" aria-expanded="false" aria-controls="quitPanel">退出</button></div>
+  </aside>
+  <section class="glass popup" id="map" hidden data-hit aria-label="切换钓点">
+    <header>
+      <button id="prev" title="上一座岛" aria-label="上一座岛"><i class="arrow left"></i></button>
+      <strong>切换钓点</strong>
+      <button id="next" title="下一座岛" aria-label="下一座岛"><i class="arrow"></i></button>
+    </header>
+    <div id="places"></div>
+  </section>
+  <section class="glass popup" id="scalePanel" data-hit hidden>
+    <div><label id="scaleName" for="islandScale">小岛大小</label><output for="islandScale" id="scaleValue">100%</output><button id="scaleDone">完成</button></div>
+    <input id="islandScale" type="range" min="60" max="160" step="5" value="100">
+    <div><button data-scale="60">60%</button><button data-scale="100">复位</button><button data-scale="160" id="scaleEnd">160%</button></div>
+    <p id="scaleTip"></p><div id="sessionBox"></div>
+  </section>
+  <section class="glass popup" id="quitPanel" role="alertdialog" aria-label="退出毛桃桌宠" data-hit hidden>
+    <strong>要退出毛桃桌宠吗？</strong><p>小猫和钓鱼岛都会关闭，收获会保留。</p>
+    <div><button id="cancelQuit">取消</button><button id="confirmQuit">退出桌宠</button></div>
+  </section>
+</div>
+<section id="wait" class="glass meter" aria-label="抛竿" data-hit hidden>
+  <button id="cast" title="在金色区域按下，或按空格抛竿">抛竿</button>
+  <div class="cast-readout">
+    <div class="meter-caption"><span id="status">瞄准金区</span><strong id="seconds"></strong></div>
+    <button id="aim" aria-label="按下抛竿" title="浮漂到金色区域时按下">
+      <span class="waterline"><b class="bullseye"></b><i id="needle">
+        <svg viewBox="0 0 20 28" width="17" height="24" aria-hidden="true">
+          <path d="M10 2v23" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          <path d="M10 2v23" stroke="#29394b" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M3 14c0-5 3-8 7-8s7 3 7 8-4 8-7 8-7-3-7-8Z" fill="#fff" stroke="#fff" stroke-width="2"/>
+          <path d="M3 14c0-5 3-8 7-8s7 3 7 8Z" fill="#fa4737"/>
+          <path d="M6.5 11q.7-2 3.2-2.4" stroke="#ffd5b1" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+          <path d="M4 17q6 6 12 0c-2 6-10 6-12 0" fill="#b7dbef"/>
+        </svg>
+      </i></span>
+    </button>
+    <div class="track"><b></b></div>
+  </div>
+</section>
+<section id="reel" class="glass meter" data-hit hidden aria-label="遛鱼，按住向右，松开向左，也可以拖动绿区">
+  <div class="bite-title">
+    <strong id="biteText">按住向右，松开向左</strong>
+    <button id="assist" title="交给小猫自动收竿并切换到挂机">托管</button>
+  </div>
+  <div id="lane">
+    <div class="current"></div>
+    <b id="zone"></b>
+    <i id="target">
+      <svg viewBox="0 0 38 26" width="32" height="22" aria-hidden="true">
+        <path d="M11 12 3 5Q0 4 1 9l1 4-1 4q-1 5 2 4l8-7Q19 26 30 21c10-5 8-14-3-16Q17 2 11 12Z" fill="#ff9d35" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M14 16q13 4 21-4 0 9-10 9-7 0-11-5Z" fill="#ffe4a9"/>
+        <path d="M17 12q-6 2-4 5t7-1M15 9q6-5 10-4-7-7-10 4" fill="#ed6524"/>
+        <path d="M19 8q3-2 6-1" fill="none" stroke="#fff3ae" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="29" cy="11" r="2.45" fill="#542e34"/><circle cx="30" cy="10" r=".85" fill="white"/>
+      </svg>
+    </i>
+  </div>
+  <div class="line-progress"><div class="track"><b></b></div><strong id="progress">0%</strong></div>
+</section>
+<button id="catch" class="paper" data-hit hidden title="查看鱼篓"></button>
+<section id="journal" class="paper" aria-labelledby="heading" data-hit hidden>
+  <header><h2 id="heading"></h2><button id="close" class="x" title="合上手册" aria-label="合上手册"></button></header>
+  <div id="sheet"></div>
+</section>
+<div id="toast" class="pill" role="status" hidden></div>
+<script src="tauri-bridge.js"></script>
+<script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
+<script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+<script src="../wok/cat-hoods.js"></script>
+<script type="module" src="fishing.js"></script>
+</body>
+</html>

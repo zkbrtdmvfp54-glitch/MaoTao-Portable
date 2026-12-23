@@ -15,6 +15,11 @@ pub struct InputPayload {
     pub code: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ctrl: Option<bool>,
+    // Never serialize desktop coordinates into the regular input stream.
+    #[serde(skip)]
+    pub point: Option<[f64; 2]>,
 }
 
 type Callback = Box<dyn Fn(InputPayload) + Send + Sync>;
@@ -118,8 +123,20 @@ fn dispatch(payload: InputPayload, min_interval_ms: u128) {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn emit_key(code: &'static str, label: &'static str, is_right: bool, is_number: bool) {
+    emit_key_with_ctrl(code, label, is_right, is_number, false);
+}
+
+fn emit_key_with_ctrl(
+    code: &'static str,
+    label: &'static str,
+    is_right: bool,
+    is_number: bool,
+    ctrl: bool,
+) {
     let privacy = PRIVACY.load(Ordering::Relaxed);
+    let safe_ctrl = if !privacy && ctrl { Some(true) } else { None };
     if code == "Space" {
         dispatch(
             InputPayload {
@@ -128,6 +145,8 @@ fn emit_key(code: &'static str, label: &'static str, is_right: bool, is_number: 
                 side: None,
                 code: if privacy { None } else { Some("Space") },
                 label: if privacy { None } else { Some("Space") },
+                ctrl: safe_ctrl,
+                point: None,
             },
             20,
         );
@@ -140,12 +159,14 @@ fn emit_key(code: &'static str, label: &'static str, is_right: bool, is_number: 
             side: Some(if is_right { "right" } else { "left" }),
             code: if privacy { None } else { Some(code) },
             label: if privacy { None } else { Some(label) },
+            ctrl: safe_ctrl,
+            point: None,
         },
         20,
     );
 }
 
-fn emit_mouse(right: bool) {
+fn emit_mouse(right: bool, point: Option<[f64; 2]>) {
     dispatch(
         InputPayload {
             kind: "mouse",
@@ -153,6 +174,8 @@ fn emit_mouse(right: bool) {
             side: Some(if right { "right" } else { "left" }),
             code: None,
             label: None,
+            ctrl: None,
+            point,
         },
         45,
     );
@@ -160,7 +183,7 @@ fn emit_mouse(right: bool) {
 
 #[cfg(target_os = "windows")]
 mod platform {
-    use super::{emit_key, emit_mouse, ACTIVE, FAILED};
+    use super::{emit_key_with_ctrl, emit_mouse, ACTIVE, FAILED};
     use std::ptr::null_mut;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::OnceLock;
@@ -169,7 +192,7 @@ mod platform {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL,
+        CallNextHookEx, GetMessageW, SetWindowsHookExW, KBDLLHOOKSTRUCT, MSLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL,
         WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
     };
 
@@ -272,10 +295,11 @@ mod platform {
         if code >= 0 && (wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN) {
             LAST_KB_HOOK_MS.store(now_ms(), Ordering::Relaxed);
             let kb = &*(lparam as *const KBDLLHOOKSTRUCT);
+            let ctrl_down = ((GetAsyncKeyState(0x11) as u16) & 0x8000) != 0;
             if let Some((c, lbl, right, num)) = map_vk(kb.vkCode) {
-                emit_key(c, lbl, right, num);
+                emit_key_with_ctrl(c, lbl, right, num, ctrl_down);
             } else {
-                emit_key("KeyA", "•", false, false);
+                emit_key_with_ctrl("KeyA", "•", false, false, false);
             }
         }
         CallNextHookEx(null_mut(), code, wparam, lparam)
@@ -286,11 +310,13 @@ mod platform {
             match wparam as u32 {
                 WM_LBUTTONDOWN => {
                     LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
-                    emit_mouse(false);
+                    // Use the button-down position, not a later cursor polling tick.
+                    let event = &*(lparam as *const MSLLHOOKSTRUCT);
+                    emit_mouse(false, Some([event.pt.x as f64, event.pt.y as f64]));
                 }
                 WM_RBUTTONDOWN => {
                     LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
-                    emit_mouse(true);
+                    emit_mouse(true, None);
                 }
                 _ => {}
             }
@@ -321,13 +347,14 @@ mod platform {
                     if down && !prev[idx] {
                         if vk == 0x01 || vk == 0x02 {
                             if ms_blocked {
-                                emit_mouse(vk == 0x02);
+                                emit_mouse(vk == 0x02, None);
                             }
                         } else if kb_blocked {
+                            let ctrl_down = unsafe { ((GetAsyncKeyState(0x11) as u16) & 0x8000) != 0 };
                             if let Some((c, lbl, right, num)) = map_vk(vk) {
-                                emit_key(c, lbl, right, num);
+                                emit_key_with_ctrl(c, lbl, right, num, ctrl_down);
                             } else if matches!(vk, 0x70..=0x87) {
-                                emit_key("KeyA", "•", false, false);
+                                emit_key_with_ctrl("KeyA", "•", false, false, false);
                             }
                         }
                     }
@@ -490,8 +517,8 @@ mod platform {
                     emit_key("KeyA", "•", false, false);
                 }
             },
-            K_CG_EVENT_LEFT_MOUSE_DOWN => emit_mouse(false),
-            K_CG_EVENT_RIGHT_MOUSE_DOWN => emit_mouse(true),
+            K_CG_EVENT_LEFT_MOUSE_DOWN => emit_mouse(false, None),
+            K_CG_EVENT_RIGHT_MOUSE_DOWN => emit_mouse(true, None),
             _ => {}
         }
         event
@@ -613,8 +640,8 @@ mod platform {
                     emit_key("KeyA", "•", false, false);
                 }
             }
-            EventType::ButtonPress(Button::Left) => emit_mouse(false),
-            EventType::ButtonPress(Button::Right) => emit_mouse(true),
+            EventType::ButtonPress(Button::Left) => emit_mouse(false, None),
+            EventType::ButtonPress(Button::Right) => emit_mouse(true, None),
             _ => {}
         });
         if res.is_err() {

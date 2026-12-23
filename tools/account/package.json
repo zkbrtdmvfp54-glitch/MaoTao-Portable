@@ -1,0 +1,1 @@
+{"name":"maotao-account-build","private":true,"type":"module","dependencies":{"@supabase/auth-js":"2.120.0","esbuild":"0.28.2","maotao-desktop-pet":"file:../.."}}

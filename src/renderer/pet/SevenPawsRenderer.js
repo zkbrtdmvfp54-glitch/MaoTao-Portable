@@ -1,6 +1,15 @@
 const WIDTH = 420;
 const HEIGHT = 340;
 
+const companionKeys = ['companionEnabled', 'companionCoat', 'companionFurLength'];
+function companionOptions(prefs) {
+  return {
+    companionEnabled: Boolean(prefs.companionEnabled),
+    companionCoat: prefs.companionCoat || 'calico',
+    companionFurLength: prefs.companionFurLength || 'auto'
+  };
+}
+
 export class SevenPawsRenderer {
   constructor(host, preferences) {
     if (typeof window.createCat !== 'function' || !window.THREE) {
@@ -16,6 +25,8 @@ export class SevenPawsRenderer {
       accessory: preferences.accessory || 'crown',
       accessoryColor: preferences.accessoryColor || 'auto',
       neckAccessory: preferences.neckAccessory || 'none',
+      mouthAccessory: preferences.mouthAccessory || 'none',
+      ambientEffect: preferences.ambientEffect || 'none',
       neckColor: preferences.neckColor || 'auto',
       keyboardStyle: preferences.keyboardStyle || 'cream',
       keyboardCustom: preferences.keyboardCustom || null,
@@ -24,12 +35,17 @@ export class SevenPawsRenderer {
       showMug: preferences.showMug !== false,
       showWhiskers: preferences.showWhiskers !== false,
       pawGloves: preferences.pawGloves || 'auto',
-      companionEnabled: Boolean(preferences.companionEnabled),
-      companionCoat: preferences.companionCoat || 'calico',
-      companionFurLength: preferences.companionFurLength || 'auto',
+      ...companionOptions(preferences),
       customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes,
-      focusMode: !!preferences.focusMode
+      focusMode: !!preferences.focusMode,
+      idleFpsThrottle: preferences.idleFpsThrottle !== false,
+      powerSaveMode: Boolean(preferences.powerSave),
+      keyboardMaterial: preferences.keyboardMaterial || 'matte',
+      keyboardRgbMode: preferences.keyboardRgbMode || 'wave',
+      gamepadMode: preferences.gamepadMode || 'auto',
+      gamepadStyle: preferences.gamepadStyle || 'cream',
+      gamepadDeadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
     });
     if (!this.api) throw new Error('当前设备未能初始化 WebGL 3D 角色');
     this.canvas = [...host.querySelectorAll('canvas')].find(canvas => canvas.id !== 'pet');
@@ -44,9 +60,43 @@ export class SevenPawsRenderer {
     this.currentCoat = preferences.coat || 'maotao';
     this.setPreferences(preferences);
     this.initialized = true;
+    this.createdLook = window.MaoDesign?.bind(this.api, () => this.setPreferences(this.preferences), design => {
+      // A gallery board can contain somebody else's paid ornament. Use the
+      // active wardrobe choice (including a temporary try-on) on the desktop.
+      const {mugStyle='auto',mugColor='auto'}=this.preferences;
+      if(!design.nativeBoard && design.mugStyle!==mugStyle)this.api.setOptions({mugStyle,mugColor});
+    });
   }
 
   setPreferences(preferences) {
+    const changed = keys => keys.some(key => preferences[key] !== this.preferences[key] &&
+      JSON.stringify(preferences[key]) !== JSON.stringify(this.preferences[key]));
+    // A companion change should not repaint the main cat or interrupt its handover.
+    if (this.initialized && changed(companionKeys) &&
+        !changed(Object.keys({ ...this.preferences, ...preferences }).filter(key => !companionKeys.includes(key)))) {
+      this.preferences = preferences;
+      this.api.setOptions(companionOptions(preferences));
+      this.api.notifyActivity?.();
+      return;
+    }
+    const look = this.createdLook;
+    if (look?.active) {
+      // Switching off RGB may arrive after a freshly applied workshop board.
+      // Only enabling RGB actually replaces that board.
+      if (changed(['keyboardStyle', 'keyboardCustom']) || (preferences.keyboardNeon && changed(['keyboardNeon']))) {
+        look.patchDesk({ nativeBoard: true });
+      } else if (changed(['numpad', 'leftMouse', 'mugColor', 'mugStyle'])) {
+        const patch = {};
+        if (changed(['numpad'])) patch.layout = preferences.numpad ? '104' : '65';
+        for (const key of ['leftMouse', 'mugColor', 'mugStyle']) {
+          if (changed([key])) patch[key] = preferences[key];
+        }
+        look.patchDesk(patch);
+      }
+      if (look.active && !look.boardOnly && changed(['coat', 'furLength', 'eyeColor', 'eyeStyle', 'customCat'])) {
+        if (!look.keepKeyboard()) look.clear(true);
+      }
+    }
     const nextCoat = preferences.coat || 'maotao';
     const coatChanged = this.initialized && nextCoat !== this.currentCoat;
     this.currentCoat = nextCoat;
@@ -60,7 +110,8 @@ export class SevenPawsRenderer {
     this.api.setOptions({
       showKeyboard: !!preferences.keyboard,
       showMouse: !!preferences.keyboard,
-      showMug: preferences.showMug !== false,
+      mugStyle: preferences.mugStyle || 'auto',
+      mugColor: preferences.mugColor || 'auto',
       followKeys: !!preferences.keyboard && !this.standbyMode && !this.privacyMode,
       showKeyLabels: false,
       leftMouse: !!preferences.leftMouse,
@@ -72,6 +123,8 @@ export class SevenPawsRenderer {
       accessory: preferences.accessory || 'none',
       accessoryColor: preferences.accessoryColor || 'auto',
       neckAccessory: preferences.neckAccessory || 'none',
+      mouthAccessory: preferences.mouthAccessory || 'none',
+      ambientEffect: preferences.ambientEffect || 'none',
       neckColor: preferences.neckColor || 'auto',
       keyboardStyle: preferences.keyboardStyle || 'cream',
       keyboardCustom: preferences.keyboardCustom || null,
@@ -80,15 +133,27 @@ export class SevenPawsRenderer {
       showMug: preferences.showMug !== false,
       showWhiskers: preferences.showWhiskers !== false,
       pawGloves: preferences.pawGloves || 'auto',
-      companionEnabled: Boolean(preferences.companionEnabled),
-      companionCoat: preferences.companionCoat || 'calico',
-      companionFurLength: preferences.companionFurLength || 'auto',
+      ...companionOptions(preferences),
       customCat: preferences.customCat || null,
       sleepMinutes: preferences.sleepMinutes
     });
     this.api.setLayout(preferences.numpad ? '104' : '65');
     this.api.setFocusMode(!!preferences.focusMode);
     this.api.setStandbyMode?.(this.standbyMode);
+    this.api.setIdleFpsThrottle?.(preferences.idleFpsThrottle !== false);
+    this.api.setPowerSaveMode?.(Boolean(preferences.powerSave));
+    this.api.setKeyboardMaterial?.(preferences.keyboardMaterial || 'matte');
+    this.api.setKeyboardRgbMode?.(preferences.keyboardRgbMode || 'wave');
+    this.api.setGamepadOptions?.({
+      mode: preferences.gamepadMode || 'auto',
+      style: preferences.gamepadStyle || 'cream',
+      deadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
+    });
+    this.createdLook?.refresh();
+    // Trial headwear sits on top of the DIY look and disappears on cancel.
+    if (preferences.previewHead && look?.active && !look.boardOnly) {
+      this.api.setOptions({accessory: preferences.accessory, accessoryColor: preferences.accessoryColor || 'auto'});
+    }
     this.host.dataset.coat = nextCoat;
     if (!preferences.keyboard) this.clearInput();
   }
@@ -99,6 +164,14 @@ export class SevenPawsRenderer {
 
   captureSnapshot() {
     return this.api.captureSnapshot?.() || null;
+  }
+
+  renderNow() {
+    this.api.renderNow?.();
+  }
+
+  notifyActivity() {
+    this.api.notifyActivity?.();
   }
 
   setOnHandoverStage(cb) {
@@ -171,6 +244,14 @@ export class SevenPawsRenderer {
 
   playTilt() {
     this.api.playTilt?.();
+  }
+
+  playCurious() {
+    this.api.playCurious?.();
+  }
+
+  playSpin() {
+    this.api.playSpin?.();
   }
 
   playEar() {
@@ -261,10 +342,8 @@ export class SevenPawsRenderer {
   }
 
   draw(context) {
+    // 3D WebGL canvas renders directly at native DPR (z-index: 0); avoid 2D drawImage resampling blur.
     this.host.dataset.modelState = this.api.state();
-    if (this.canvas.width && this.canvas.height) {
-      context.drawImage(this.canvas, 0, 0, WIDTH, HEIGHT);
-    }
   }
 
   destroy() {

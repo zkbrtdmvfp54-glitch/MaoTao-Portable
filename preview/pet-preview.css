@@ -1,0 +1,6 @@
+html[data-maotao-preview="1"] body {
+  background: radial-gradient(ellipse at 50% 40%, #fffdf8 0%, #f1ede5 72%, #e8e1d5 100%) !important;
+}
+html[data-maotao-preview="1"] #pet-scene {
+  filter: drop-shadow(0 14px 20px rgba(47, 37, 21, .16));
+}

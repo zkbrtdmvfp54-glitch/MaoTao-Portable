@@ -17,6 +17,11 @@ function copyDir(src, dst) {
 
 fs.mkdirSync(OUT, { recursive: true });
 copyDir(path.join(ROOT, 'src', 'pizza'), path.join(OUT, 'src', 'pizza'));
+fs.mkdirSync(path.join(OUT, 'src'), { recursive: true });
+for (const sharedFile of ['desktop-wardrobe.js', 'ui-tokens.css', 'shared-wardrobe-trial.mjs', 'game-window-viewport.mjs']) {
+  const source = path.join(ROOT, 'src', sharedFile);
+  if (fs.existsSync(source)) fs.copyFileSync(source, path.join(OUT, 'src', sharedFile));
+}
 copyDir(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws'), path.join(OUT, 'assets', 'pet', 'third-party', '7paws'));
 
 const catSvg = path.join(ROOT, 'assets', 'pet', 'processed', 'cat.svg');

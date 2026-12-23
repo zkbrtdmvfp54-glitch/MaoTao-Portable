@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d4465">
+<title>毛桃兜风 · 晴海小镇</title>
+<link rel="stylesheet" href="style.css">
+<script src="boot.js"></script>
+</head>
+<body>
+<main id="game" data-state="loading" aria-label="毛桃兜风">
+ <canvas id="screen" width="1280" height="720" aria-label="小猫骑上小绵羊电动车，在海边收集金色猫爪。按空格跳跃，连按两次可二段跳，按住下方向键压弯。跳过薄荷史莱姆和导弹，压弯避开飞行史莱姆。沿路捡取吸铁石、加速和护盾，500 分进入云上奖励关。"></canvas>
+ <div id="load" role="status">小猫戴头盔中…</div>
+ <div id="drag" title="拖动游戏窗口"></div>
+ <nav id="bar" aria-label="游戏设置">
+  <button id="sound" aria-label="关闭音效" title="音效 M"></button>
+  <button id="pause" aria-label="暂停" title="暂停 Esc"></button>
+  <button id="home" aria-label="返回兜风" title="返回兜风"></button>
+  <button id="exit" aria-label="结束骑行，回到桌宠" title="结束骑行"></button>
+ </nav>
+ <button id="go" class="hero"><span class="flag"></span><span>开始跑酷</span><span class="arrow"></span></button>
+ <div id="actions">
+  <button id="low" aria-label="按住压弯"><kbd>↓</kbd>按住压弯</button>
+  <button id="up" aria-label="跳跃，连按二段跳"><kbd>空格</kbd>跳跃<span class="jumpArrows"></span></button>
+ </div>
+ <div id="modal">
+  <section aria-label="本次兜风">
+    <div id="medal"></div>
+    <h1 id="heading"></h1>
+    <div id="stats"></div>
+    <div id="report"></div>
+    <div id="choices">
+      <button id="back">返回兜风</button>
+      <button id="again" class="hero">再来一局</button>
+    </div>
+  </section>
+ </div>
+ <span id="announce" aria-live="polite" class="sr"></span>
+ <div hidden id="assets">
+   <img id="harbour" alt="" src="art/harbour.webp">
+   <img id="sky" alt="" src="art/sky.webp">
+   <img id="shops" alt="" src="art/shops.webp">
+   <img id="logo" alt="毛桃兜风" src="art/title.webp">
+ </div>
+</main>
+<script src="../../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../../assets/pet/third-party/7paws/collectibles.js"></script>
+<script src="../../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="../../../assets/pet/third-party/7paws/7paws.js"></script>
+<script src="engine.js"></script>
+<script src="atelier.js"></script>
+<script src="ink.js"></script>
+<script src="scooter.js"></script>
+<script src="rider.js"></script>
+<script src="coast.js"></script>
+<script src="extras.js"></script>
+<script src="view.js"></script>
+<script src="game.js"></script>
+</body></html>

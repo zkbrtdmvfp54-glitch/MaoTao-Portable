@@ -2,14 +2,48 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://maotao-desk.top https://zkbrtdmvfp54-glitch.github.io; base-uri 'none'; form-action 'none'">
 <title>毛桃桌面宠物</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="pet-scene" aria-hidden="true">
+<div id="pet-scene">
   <canvas id="pet" aria-label="毛桃桌面宠物"></canvas>
+  <div id="knit-bubble" role="status" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10" cy="12" r="8.5" fill="#e87370"/>
+      <path d="M3 8q8 1 11 11M6 5q8 2 11 10M2 13l4-3m-2 7 5-4m3-6 4-1M7 19l4-3" fill="none" stroke="#ffd3ba" stroke-width="1.6"/>
+      <path d="M10 20q7 2 8-3t5 0" fill="none" stroke="#e87370" stroke-width="1.8"/>
+    </svg><span></span>
+  </div>
+  <div id="skill-bubble" role="status" hidden></div>
+  <div id="cannon-strip" role="group" aria-label="果冻爪炮" hidden>
+    <div>
+      <button type="button" aria-pressed="false" title="开启后，在桌面点击左键放烟花">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 1Q11 10 19 11Q11 12 10 21Q9 12 1 11Q9 10 10 1ZM19 13Q20 18 24 19Q20 19 19 24Q18 19 14 19Q18 18 19 13Z" fill="currentColor"/></svg>放烟花
+      </button>
+      <button type="button" title="爪爪泡泡消 · 每天完成首局得 200 小鱼干">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="7" cy="15.5" r="5.6"/><circle cx="17.5" cy="14.4" r="4.1"/><circle cx="12" cy="5.5" r="4.3"/><path d="M4 15q.5-2 2-2.3m4.3-7.8.9-.7" stroke="#edfffa" stroke-width="1.6" stroke-linecap="round"/></svg>泡泡消
+      </button>
+      <button type="button" title="收起爪炮（Esc）" aria-label="收起果冻爪炮">×</button>
+    </div>
+    <output role="status"></output>
+  </div>
+  <div id="wand-strip" aria-label="逗猫棒" hidden>
+    <div class="wand-mood"><b aria-hidden="true"></b><strong role="status">移动鼠标逗猫</strong><output>抓到 0 次</output></div>
+    <div class="wand-meters">
+      <label>体力<progress class="wand-stamina" max="100" value="100"></progress></label>
+      <label>怒气<progress class="wand-anger" max="100" value="0"></progress></label>
+    </div>
+    <button type="button" title="收起逗猫棒" aria-label="收起逗猫棒">×</button>
+  </div>
+  <div id="play-prompt" hidden>
+    <i role="progressbar" aria-label="互动进度" aria-valuemin="0" aria-valuemax="100"></i>
+    <span role="status"></span>
+    <button type="button" aria-label="结束互动" title="结束互动">×</button>
+  </div>
   <div class="anger-mark" aria-hidden="true">
     <svg viewBox="0 0 100 100" focusable="false">
       <path d="M21 12 C33 27 67 27 79 12 M10 27 C25 39 25 61 10 73 M90 27 C75 39 75 61 90 73 M21 88 C33 73 67 73 79 88" />
@@ -20,10 +54,32 @@
       <path d="M50 7 L50 28 M17 22 L31 38 M83 22 L69 38 M13 69 L34 62 M87 69 L66 62" />
     </svg>
   </div>
+  <div id="pet-note-cloud" class="pet-note-cloud" aria-label="待办便签提醒"></div>
+  <button id="pet-note-envelope" class="pet-note-envelope" type="button" title="便签选项" aria-label="便签选项" aria-controls="pet-note-actions pet-note-cloud" aria-expanded="false">
+    <svg viewBox="0 0 44 36" focusable="false" aria-hidden="true">
+      <rect x="4" y="8" width="36" height="24" rx="5" fill="#fffaf0" stroke="#2a221b" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M5.5 29.5 L17 19.5 M38.5 29.5 L27 19.5" stroke="#cbbba4" stroke-width="1.8" stroke-linecap="round"/>
+      <path class="env-flap-closed" d="M5 10 L22 22.5 L39 10" fill="#f3ead8" stroke="#2a221b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="env-flap-open" d="M5 9 L22 1.8 L39 9" fill="#fffdf8" stroke="#2a221b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="19.5" r="4" fill="#ee8476" stroke="#2a221b" stroke-width="1.6"/>
+    </svg>
+    <span class="env-badge" id="pet-env-badge" hidden>1</span>
+  </button>
+  <div id="pet-note-actions" class="pet-note-actions" role="group" aria-label="便签选项" hidden>
+    <button id="pet-note-add" type="button" title="添加便签" aria-label="添加便签">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span>添加便签</span>
+    </button>
+    <button id="pet-note-expand" type="button" aria-controls="pet-note-cloud">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-3.5 2.4v-2.5A2 2 0 0 1 2 9.5v-5a2 2 0 0 1 2-2ZM5 6h6M5 8.5h3"/></svg><span>展开气泡</span>
+    </button>
+  </div>
 </div>
+<button id="pet-daydream" class="pet-daydream" type="button" title="点击戳破发呆气泡">☁️ 发呆中…</button>
 <div id="status" role="status"></div>
 <script src="tauri-bridge.js"></script>
 <script src="/assets/pet/third-party/7paws/three.min.js"></script>
+<script src="/assets/pet/third-party/7paws/collectibles.js"></script>
+<script src="/assets/pet/third-party/7paws/design-engine.js"></script>
 <script src="/assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <script type="module" src="app.js"></script>

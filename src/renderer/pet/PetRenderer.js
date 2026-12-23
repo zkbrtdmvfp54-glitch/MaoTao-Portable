@@ -49,6 +49,7 @@ export class PetRenderer {
       const context = sample.getContext('2d', { willReadFrequently: true });
       const clip = this.clipEdgePeek(context);
       if (this.model?.canvas) {
+        this.model.renderNow?.();
         context.drawImage(this.model.canvas, 0, 0, 420, 340);
       } else {
         if (peek < 1) {
@@ -99,12 +100,14 @@ export class PetRenderer {
     if (this.model?.canvas) {
       const sample = new OffscreenCanvas(GRID_WIDTH, GRID_HEIGHT);
       const context = sample.getContext('2d', { willReadFrequently: true });
+      this.model.renderNow?.();
       context.drawImage(this.model.canvas, 0, 0, GRID_WIDTH, GRID_HEIGHT);
       const rgba = context.getImageData(0, 0, GRID_WIDTH, GRID_HEIGHT).data;
       const regions = this.model.regions();
       this.modelRegions = regions;
-      const keyboard = this.state.prefs.keyboard ? regions[3] : null;
-      const mouse = this.state.prefs.keyboard ? regions[4] : null;
+      const desktop = this.state.prefs.keyboard && !this.state.playtime?.active;
+      const keyboard = desktop ? regions[3] : null;
+      const mouse = desktop ? regions[4] : null;
       const mask = new Uint8Array(GRID_WIDTH * GRID_HEIGHT);
       for (let y = 0; y < GRID_HEIGHT; y++) {
         for (let x = 0; x < GRID_WIDTH; x++) {
@@ -116,6 +119,7 @@ export class PetRenderer {
             : keyboard && inside(px, py, keyboard) ? 2 : 1;
         }
       }
+      this.includeOverlayInMask(mask);
       this.mask = mask;
       return mask;
     }
@@ -142,8 +146,30 @@ export class PetRenderer {
       add(2, () => this.state.keyboard.draw(ctx));
       add(3, () => ctx.drawImage(mouse.image, ...mouse.box));
     }
+    this.includeOverlayInMask(mask);
     this.mask = mask;
     return mask;
+  }
+  includeOverlayInMask(mask) {
+    if (typeof document === 'undefined') return;
+    const sceneEl = document.querySelector('#pet-scene');
+    if (!sceneEl) return;
+    const sRect = sceneEl.getBoundingClientRect();
+    if (sRect.width <= 0 || sRect.height <= 0) return;
+    const overlays = '#pet-note-cloud.visible .pet-note-tag, #pet-note-envelope.visible, #pet-note-actions:not([hidden]), #pet-daydream.visible, #play-prompt:not([hidden]), #wand-strip:not([hidden]), #cannon-strip:not([hidden])';
+    for (const el of document.querySelectorAll(overlays)) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const x0 = Math.max(0, Math.floor(((r.left - sRect.left) / sRect.width) * GRID_WIDTH) - 1);
+      const x1 = Math.min(GRID_WIDTH - 1, Math.ceil(((r.right - sRect.left) / sRect.width) * GRID_WIDTH) + 1);
+      const y0 = Math.max(0, Math.floor(((r.top - sRect.top) / sRect.height) * GRID_HEIGHT) - 1);
+      const y1 = Math.min(GRID_HEIGHT - 1, Math.ceil(((r.bottom - sRect.top) / sRect.height) * GRID_HEIGHT) + 1);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          if (!mask[y * GRID_WIDTH + x]) mask[y * GRID_WIDTH + x] = 1;
+        }
+      }
+    }
   }
   zone({ x, y }) {
     if (x < 0 || x >= 420 || y < 0 || y >= 340) return 'none';
@@ -358,7 +384,27 @@ export class PetRenderer {
     const [baseW, baseH] = this.assets.canvas;
     ctx.setTransform(width / baseW, 0, 0, height / baseH, 0, 0);
     ctx.clearRect(0, 0, baseW, baseH);
+    const shakeAmp = (this.state.shake || 0) * 2.4;
+    if (shakeAmp > 0.05) {
+      ctx.translate(Math.sin(now * 0.09) * shakeAmp, Math.cos(now * 0.13) * shakeAmp * 0.7);
+    }
     const clip = this.edgePeekClip();
+    if (this.model?.canvas) {
+      if (clip) {
+        const leftPct = ((clip.left / baseW) * 100).toFixed(2);
+        const rightPct = (((baseW - clip.right) / baseW) * 100).toFixed(2);
+        this.model.canvas.style.clipPath = `inset(0 ${rightPct}% 0 ${leftPct}%)`;
+      } else if (this.model.canvas.style.clipPath) {
+        this.model.canvas.style.clipPath = '';
+      }
+      if (shakeAmp > 0.05) {
+        const sx = (Math.sin(now * 0.09) * shakeAmp).toFixed(2);
+        const sy = (Math.cos(now * 0.13) * shakeAmp * 0.7).toFixed(2);
+        this.model.canvas.style.transform = `translate(${sx}px, ${sy}px)`;
+      } else if (this.model.canvas.style.transform) {
+        this.model.canvas.style.transform = '';
+      }
+    }
     if (clip) {
       ctx.save();
       this.clipEdgePeek(ctx);
@@ -367,7 +413,7 @@ export class PetRenderer {
     if (this.model) {
       this.model.draw(ctx);
       if (peek > 0.01) this.drawEdgePaw(ctx, now);
-      if (this.state.prefs.keyboard && !this.state.dragging) {
+      if (this.state.prefs.keyboard && !this.state.dragging && !this.state.playtime?.active) {
         this.state.effects.drawKeyRipples(ctx);
         this.state.effects.drawMouseClicks?.(ctx);
       }
@@ -399,12 +445,9 @@ export class PetRenderer {
       this.state.effects.drawMouseClicks?.(ctx);
     }
     if (!this.state.edgePeek) {
-      this.drawFocusTimer(ctx);
-      this.state.effects.drawFloatingLetters(ctx);
+      if (!this.state.playtime?.care) this.drawFocusTimer(ctx);
+      if (!this.state.playtime?.active) this.state.effects.drawFloatingLetters(ctx);
       this.state.effects.drawParticles(ctx);
-    }
-    if (this.model?.host) {
-      this.model.host.dataset.floatingLetters = String(this.state.effects.floatingLetters.length);
     }
     if (clip) ctx.restore();
   }
@@ -422,13 +465,15 @@ export class PetRenderer {
       [1, 0, 1, 1, 1, 1, 1], [1, 1, 1, 0, 0, 0, 0],
       [1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 0, 1, 1]
     ];
-    const digitW = 14, digitH = 24, thick = 3, gap = 3, colonW = 5;
-    const width = digitW * 4 + gap * 3 + colonW + 8;
-    let x = (420 - width) / 2;
-    const y = 38;
+    const digitW = 11, digitH = 19, thick = 2.5, gap = 2.5, colonW = 4;
+    const width = digitW * 4 + gap * 3 + colonW + 6;
+    const x = (420 - width) / 2;
+    const y = 291;
     ctx.save();
-    ctx.shadowColor = 'rgba(71, 223, 170, .55)';
-    ctx.shadowBlur = 3;
+    ctx.shadowColor = 'rgba(18, 20, 18, 0.85)';
+    ctx.shadowBlur = 2.5;
+    ctx.strokeStyle = 'rgba(18, 20, 18, 0.82)';
+    ctx.lineWidth = 1.4;
     ctx.fillStyle = '#76efba';
     const segments = [
       [thick, 0, digitW - thick * 2, thick],
@@ -439,21 +484,25 @@ export class PetRenderer {
       [0, thick, thick, digitH / 2 - thick],
       [thick, digitH / 2 - thick / 2, digitW - thick * 2, thick]
     ];
+    let cx = x;
     for (const char of digits) {
       if (char === ':') {
-        ctx.fillRect(x + 1, y + 6, 2, 2);
-        ctx.fillRect(x + 1, y + 15, 2, 2);
-        x += colonW + 5;
+        ctx.strokeRect(cx + 1, y + 5, 2, 2);
+        ctx.fillRect(cx + 1, y + 5, 2, 2);
+        ctx.strokeRect(cx + 1, y + 12, 2, 2);
+        ctx.fillRect(cx + 1, y + 12, 2, 2);
+        cx += colonW + 4;
         continue;
       }
       for (let i = 0; i < 7; i++) {
         if (!patterns[Number(char)][i]) continue;
         const [sx, sy, sw, sh] = segments[i];
         ctx.beginPath();
-        ctx.roundRect(x + sx, y + sy, sw, sh, Math.min(thick / 2, 1.2));
+        ctx.roundRect(cx + sx, y + sy, sw, sh, Math.min(thick / 2, 1.2));
+        ctx.stroke();
         ctx.fill();
       }
-      x += digitW + gap;
+      cx += digitW + gap;
     }
     ctx.restore();
   }

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-web/
+dist-web-skills/
 dist-release/
 dist-headphone-opt/
 dist-wok-web/
@@ -16,3 +17,5 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+_competitor_audit/

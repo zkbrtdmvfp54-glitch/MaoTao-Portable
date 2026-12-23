@@ -153,8 +153,8 @@ app.whenReady().then(async () => {
     events: linkEvents.slice(-3), preferences: ${JSON.stringify(new SettingsStore(app.getPath('userData')).prefs)} })`);
   await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k' })); void 0;");
   await wait(110);
-  const localKeyState = await evaluate("({ state: document.querySelector('#pet-scene').dataset.modelState,
-    gate: document.querySelector('#pet-scene').dataset.keyGate })");
+  const localKeyState = await evaluate(`({ state: document.querySelector('#pet-scene').dataset.modelState,
+    gate: document.querySelector('#pet-scene').dataset.keyGate })`);
   console.log('LINKED_KEY_PROBE', JSON.stringify({ nativeKeyState, linkedKeyProbe, localKeyState }));
   assert.equal(localKeyState.state, 'typing', `local keyboard should animate the cat: ${JSON.stringify({ linkedKeyProbe, localKeyState })}`);
   actions.set('keyboard', false);

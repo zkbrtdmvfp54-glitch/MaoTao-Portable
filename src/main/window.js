@@ -1,7 +1,7 @@
 const path = require('node:path');
 const { BrowserWindow, screen } = require('electron');
 const { edgeSide, peekBounds, interpolateBounds, visiblePeekWidth } = require('./edge-peek');
-const { SCENE_WIDTH, SCENE_HEIGHT, KEYBOARD_WINDOW_SCALE, viewportFor, windowPointToScene, scenePointToWindow, sceneOriginFromWindow } = require('./viewport');
+const { SCENE_WIDTH, SCENE_HEIGHT, KEYBOARD_WINDOW_SCALE, viewportFor, petViewportFor, windowPointToScene, scenePointToWindow, sceneOriginFromWindow } = require('./viewport');
 
 const WIDTH = SCENE_WIDTH;
 const HEIGHT = SCENE_HEIGHT;
@@ -9,10 +9,12 @@ const MASK_WIDTH = 105;
 const MASK_HEIGHT = 85;
 const sizes = { small: 0.76, medium: 1, large: 1.26 };
 
-function fitPosition(bounds, work) {
+function fitPosition(bounds, area) {
+  const keepX = Math.min(bounds.width, Math.max(24, Math.min(48, Math.floor(bounds.width / 4))));
+  const keepY = Math.min(bounds.height, Math.max(24, Math.min(48, Math.floor(bounds.height / 4))));
   return {
-    x: Math.max(work.x, Math.min(bounds.x, work.x + work.width - bounds.width)),
-    y: Math.max(work.y, Math.min(bounds.y, work.y + work.height - bounds.height)),
+    x: Math.round(Math.max(area.x - bounds.width + keepX, Math.min(bounds.x, area.x + area.width - keepX))),
+    y: Math.round(Math.max(area.y - bounds.height + keepY, Math.min(bounds.y, area.y + area.height - keepY))),
     width: bounds.width,
     height: bounds.height
   };
@@ -51,8 +53,9 @@ class PetWindow {
       if (this.store.prefs.hideOnClose) this.hide();
       else onQuit();
     });
-    this.win.on('blur', () => this.endDrag());
-    this.win.on('hide', () => this.endDrag());
+    this.win.on('blur', () => { this.captureUntil=0; this.endDrag(); });
+    this.win.on('hide', () => { this.cancelHunt(); this.snow?.hide(); this.ball?.hide(); this.endDrag(); });
+    this.win.on('closed', () => this.snowScreen(false));
     this.win.on('closed', () => clearInterval(this.timer));
     this.win.loadURL('maotao://app/src/renderer/index.html');
     this.timer = setInterval(() => this.pollMouse(), 16);
@@ -62,9 +65,11 @@ class PetWindow {
     }
   }
   place(mode) {
+    this.cancelHunt();
     if (this.edgePeek) this.exitEdgePeek();
     const saved = this.store.prefs.position;
-    const viewport = viewportFor(this.store.prefs.keyboard, this.store.prefs.numpad);
+    const viewport = petViewportFor(this.store.prefs);
+    this.wideStage = false;
     this.viewport = viewport;
     const rawScale = Number.isFinite(this.store.prefs.scale) ? this.store.prefs.scale : (sizes[this.store.prefs.size] || 1);
     const requestedScale = rawScale * (this.store.prefs.keyboard ? KEYBOARD_WINDOW_SCALE : 1);
@@ -77,9 +82,9 @@ class PetWindow {
       height: viewport.height * requestedScale
     };
     const matched = preferred && screens.some(display => {
-      const work = display.workArea;
-      return preferred.x < work.x + work.width && preferred.x + preferred.width > work.x
-        && preferred.y < work.y + work.height && preferred.y + preferred.height > work.y;
+      const area = display.bounds;
+      return preferred.x < area.x + area.width && preferred.x + preferred.width > area.x
+        && preferred.y < area.y + area.height && preferred.y + preferred.height > area.y;
     });
     const display = matched ? screen.getDisplayMatching(preferred)
       : mode === 'primary' || mode === 'restore' ? screen.getPrimaryDisplay()
@@ -124,8 +129,144 @@ class PetWindow {
     this.mask = mask;
     this.pollMouse();
   }
+  // Extra room is transient. Keep the original scene origin and scale so a
+  // hidden keyboard or a narrow companion crop never clips the returning paws.
+  setWideStage(wide) {
+    if(this.win.isDestroyed()||this.drag||this.edgePeek||!this.viewport)return null;
+    if(wide!==this.wideStage){
+      const old=this.win.getBounds(),scale=old.width/this.viewport.width;
+      const origin=sceneOriginFromWindow(old,this.viewport);
+      const next=wide?{x:0,y:0,width:WIDTH,height:HEIGHT}:petViewportFor(this.store.prefs);
+      if(wide)this.beforeStage={bounds:old,origin,scale};
+      const prior=this.beforeStage;
+      const target=!wide&&prior&&Math.abs(prior.origin.x-origin.x)<=1&&Math.abs(prior.origin.y-origin.y)<=1
+        ?prior.bounds:{x:Math.round(origin.x+next.x*scale),y:Math.round(origin.y+next.y*scale),
+          width:Math.round(next.width*scale),height:Math.round(next.height*scale)};
+      this.win.setBounds(target,false);
+      this.viewport=next;
+      this.wideStage=wide;
+      this.lastPoint=null;
+      if(!wide)this.beforeStage=null;
+    }
+    const {x,y,width,height}=this.viewport;
+    return {viewport:[x,y,width,height]};
+  }
+  cancelHunt(notify=true) {
+    if (!this.huntAnchor) return;
+    const {x,y}=this.huntAnchor;
+    this.huntAnchor=null;
+    if(this.win.isDestroyed())return;
+    this.win.setPosition(x,y,false);
+    this.lastPoint=null;
+    if(notify)this.send('pet:action','wand-cancel');
+  }
+  hunt(op,token,x,y) {
+    if(!Number.isSafeInteger(token)||this.win.isDestroyed())return null;
+    if(op==='begin'){
+      if(this.drag||this.edgePeek||!this.win.isVisible())return null;
+      this.cancelHunt(false);
+      if(!this.setWideStage(true))return null;
+      const bounds=this.win.getContentBounds();
+      const area=screen.getDisplayMatching(bounds).workArea;
+      const origin=this.sceneOrigin();
+      const unit=bounds.width/this.viewport.width;
+      const l=(area.x-origin.x)/unit,t=(area.y-origin.y)/unit;
+      const work=[l,t,l+area.width/unit,t+area.height/unit];
+      this.huntAnchor={...bounds,unit,work,token,origin};
+      this.lastPoint=null;
+      return {origin:[origin.x,origin.y],unit,work};
+    }
+    const a=this.huntAnchor;
+    if(!a||a.token!==token)return null;
+    if(op==='end'){this.cancelHunt(false);return true;}
+    if(op!=='move'||![x,y].every(Number.isFinite))return null;
+    const [l,t,r,b]=a.work;
+    const clamp=(v,min,max)=>Math.max(Math.min(0,min),Math.min(v,Math.max(0,max)));
+    this.win.setPosition(Math.round(a.x+clamp(x,l-210,r-210)*a.unit),
+      Math.round(a.y+clamp(y,t-180,b-180)*a.unit),false);
+    return true;
+  }
   sceneOrigin() {
+    if(this.huntAnchor)return this.huntAnchor.origin;
     return sceneOriginFromWindow(this.win.getBounds(), this.viewport || viewportFor(this.store.prefs.keyboard));
+  }
+  snowScreen(enabled) {
+    if (!enabled) {
+      this.ball?.destroy();
+      this.ball = null;
+      this.snow?.destroy();
+      this.snow = null;
+      return null;
+    }
+    if (!this.win.isVisible() || this.win.isMinimized()) {
+      this.snow?.hide();
+      this.ball?.hide();
+      return null;
+    }
+    const pet = this.win.getContentBounds();
+    const area = screen.getDisplayMatching(pet).bounds;
+    if (!this.snow || this.snow.isDestroyed()) {
+      const win = new BrowserWindow({
+        ...area, show: false, transparent: true, frame: false, hasShadow: false,
+        resizable: false, focusable: false, skipTaskbar: true, alwaysOnTop: true,
+        enableLargerThanScreen: true, backgroundColor: '#00000000',
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+      });
+      restrictContents(win);
+      win.setIgnoreMouseEvents(true);
+      this.snow = win;
+      win.once('closed', () => { if (this.snow === win) this.snow = null; });
+      win.loadURL('maotao://app/src/renderer/snow.html');
+    }
+    const current = this.snow.getBounds();
+    if (Object.keys(area).some(k => current[k] !== area[k])) this.snow.setBounds(area);
+    if (!this.snow.isVisible()) this.snow.showInactive();
+    const work = screen.getDisplayMatching(pet).workArea;
+    return {
+      bounds: [pet.x-area.x, pet.y-area.y, pet.width, pet.height],
+      origin: [area.x, area.y], area: [area.width, area.height], scale: 1, floor: work.y-area.y+work.height
+    };
+  }
+  snowWindows() {
+    if (!this.snow?.isVisible()) return [];
+    const area = this.snow.getBounds();
+    return BrowserWindow.getAllWindows().filter(win =>
+      win !== this.win && win !== this.snow && win !== this.ball && win.isVisible() && !win.isMinimized()
+    ).map(win => {
+      const b = win.getBounds();
+      return [b.x-area.x,b.y-area.y,b.x+b.width-area.x,b.y+b.height-area.y];
+    });
+  }
+  snowBall(ball) {
+    if (!ball || !this.snow?.isVisible()) { this.ball?.hide(); return; }
+    if (!Array.isArray(ball) || ball.length !== 3 || !ball.every(Number.isFinite)) { this.ball?.hide(); return; }
+    const [x,y,r] = ball;
+    const area = this.snow.getBounds();
+    if (r<5 || r>24 || x<0 || x>area.width || y<0 || y>area.height) { this.ball?.hide(); return; }
+    const bounds = {x:Math.round(area.x+x-r), y:Math.round(area.y+y-r), width:Math.round(2*r), height:Math.round(2*r)};
+    if (!this.ball || this.ball.isDestroyed()) {
+      const win = new BrowserWindow({
+        ...bounds, show:false, transparent:true, frame:false, hasShadow:false, resizable:false,
+        focusable:false, skipTaskbar:true, alwaysOnTop:true, backgroundColor:'#00000000',
+        webPreferences: {sandbox:true, contextIsolation:true, nodeIntegration:false}
+      });
+      this.ball = win;
+      restrictContents(win);
+      win.once('closed', () => { if (this.ball === win) this.ball = null; });
+      win.loadURL('maotao://app/src/renderer/snowball.html');
+    }
+    this.ball.setBounds(bounds);
+    if (process.platform !== 'darwin' && this.ball.setShape) {
+      // Electron uses display-independent coordinates for both the canvas and shape.
+      const radius=bounds.width/2, rows=[];
+      for(let y=0;y<bounds.height;y++){
+        const half=Math.sqrt(radius**2-(y+.5-radius)**2);
+        const x=Math.ceil(radius-half);
+        if (bounds.width>2*x) rows.push({x,y,width:bounds.width-2*x,height:1});
+      }
+      this.ball.setShape(rows);
+    }
+    if (!this.ball.isVisible()) this.ball.showInactive();
   }
   startDrag(point) {
     if (!this.win.isVisible() || this.drag || !Number.isFinite(point?.x) || !Number.isFinite(point?.y)
@@ -158,7 +299,7 @@ class PetWindow {
     if (held) this.setIgnored(false);
     else this.pollMouse();
   }
-  endDrag() {
+  endDrag(span) {
     if (!this.drag) return;
     const drag = this.drag;
     this.edgePeekPressHeld = false;
@@ -171,7 +312,12 @@ class PetWindow {
       if (Math.hypot(cursor.x - drag.cursor.x, cursor.y - drag.cursor.y) < 20) return;
     }
     const display = screen.getDisplayMatching(bounds);
-    const side = edgeSide(bounds, display.workArea);
+    if (this.store.prefs.autoEdgeSnap === false) return;
+    const visible = Array.isArray(span) && span.length === 2 && span.every(Number.isFinite)
+      && span[0] >= 0 && span[1] <= 1 && span[1] > span[0]
+      ? { x: bounds.x + bounds.width * span[0], width: bounds.width * (span[1] - span[0]) }
+      : bounds;
+    const side = edgeSide(visible, display.workArea);
     if (side) this.enterEdgePeek(bounds, display.workArea, side);
   }
   enterEdgePeek(bounds, workArea, side) {
@@ -218,7 +364,7 @@ class PetWindow {
       const display = screen.getDisplayNearestPoint(point);
       const next = fitPosition({
         ...bounds, x: Math.round(bounds.x + point.x - cursor.x), y: Math.round(bounds.y + point.y - cursor.y)
-      }, display.workArea);
+      }, display.bounds);
       const current = this.win.getBounds();
       if (current.x !== next.x || current.y !== next.y) {
         this.win.setBounds(next);
@@ -245,7 +391,7 @@ class PetWindow {
     const index = Math.floor(y / 4) * MASK_WIDTH + Math.floor(x / 4);
     const insidePet = inside && onOccupiedDisplay;
     const overMask = Boolean(insidePet && this.mask?.[index]);
-    this.setIgnored(Boolean(this.store.prefs.clickThrough) || !overMask);
+    this.setIgnored(Boolean(this.store.prefs.clickThrough) || (!overMask && !(Date.now() < this.captureUntil)));
     const baseOpacity = Math.max(0.2, Math.min(1, Number(this.store.prefs.petOpacity ?? 1)));
     const previewingPass = Boolean(this.passPreviewUntil && Date.now() < this.passPreviewUntil);
     const targetOpacity = ((this.store.prefs.clickThrough && overMask) || previewingPass)
@@ -257,12 +403,12 @@ class PetWindow {
       try { this.win.setOpacity(Math.max(0.05, targetOpacity)); } catch {}
     }
     if (this.lastPoint?.x === x && this.lastPoint?.y === y) return;
-    this.lastPoint = { x, y };
     const now = Date.now();
     if (now - (this.lastSent ?? 0) < 16) {
       return;
     }
     this.lastSent = now;
+    this.lastPoint = { x, y };
     this.send('pet:cursor', { x, y, inside: insidePet, screenX: point.x, screenY: point.y });
   }
   destroy() {

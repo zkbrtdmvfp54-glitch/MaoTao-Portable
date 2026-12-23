@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃 · 小鱼干衣柜</title>
+<link rel="stylesheet" href="desk-ui.css">
+<link rel="stylesheet" href="wardrobe.css">
+</head>
+<body>
+<div class="wd-app">
+  <aside class="wd-side">
+    <div class="wd-brand"><span data-brand></span><strong>小鱼干衣柜</strong></div>
+    <nav id="wd-slots" aria-label="衣柜分类">
+      <small>装扮</small>
+      <button type="button" class="wd-slot active" data-slot="head"><i data-icon="crown"></i><span>头饰</span><em id="cnt-head"></em></button>
+      <button type="button" class="wd-slot" data-slot="neck"><i data-icon="neck"></i><span>颈饰与挎包</span><em id="cnt-neck"></em></button>
+      <button type="button" class="wd-slot" data-slot="mouth"><i data-icon="mouth"></i><span>嘴部配饰</span><em id="cnt-mouth"></em></button>
+      <button type="button" class="wd-slot" data-slot="aura"><i data-icon="aura"></i><span>氛围特效</span><em id="cnt-aura"></em></button>
+      <small>桌面</small>
+      <button type="button" class="wd-slot" data-slot="desk"><i data-icon="desk"></i><span>键盘市场</span><em id="cnt-desk"></em></button>
+      <button type="button" class="wd-slot" data-slot="mouse"><i data-icon="mouse"></i><span>鼠标款式</span><em id="cnt-mouse"></em></button>
+      <button type="button" class="wd-slot" data-slot="gamepad"><i data-icon="gamepad"></i><span>手柄配色</span><em id="cnt-gamepad"></em></button>
+      <button type="button" class="wd-slot" data-slot="mug"><i data-icon="mug"></i><span>桌面摆件</span><em id="cnt-mug"></em></button>
+      <button type="button" class="wd-slot" data-slot="rod"><i data-icon="rod"></i><span>钓鱼竿</span><em id="cnt-rod"></em></button>
+      <hr>
+      <button type="button" class="wd-slot" data-slot="presets"><i data-icon="presets"></i><span>套装与分享</span></button>
+    </nav>
+    <section class="wd-fish-card mt-wallet" aria-label="小鱼干余额">
+      <i class="mt-token" aria-hidden="true"></i>
+      <div><small>小鱼干</small><strong id="wd-fish">0</strong></div>
+      <p>敲键、摸头和专注都能攒</p>
+    </section>
+  </aside>
+  <main class="wd-stage">
+    <header class="wd-header">
+      <div><h1 id="wd-heading">头饰</h1><small id="wd-summary"></small></div>
+      <div class="wd-filter" id="wd-filter" aria-label="筛选商品">
+        <button data-filter="all" aria-pressed="true">全部</button>
+        <button data-filter="owned" aria-pressed="false">已拥有</button>
+        <button data-filter="locked" aria-pressed="false">待解锁</button>
+      </div>
+      <button type="button" class="wd-tryon-btn" id="btn-tryon-toggle" aria-pressed="false"><i data-icon="paw"></i>桌面试穿</button>
+      <button type="button" class="wd-tryon-btn" id="wd-workshop" hidden><i data-icon="edit"></i>键盘工坊</button>
+    </header>
+    <div class="wd-equipped-bar" id="wd-equipped-bar"></div>
+    <div class="wd-toolbar">
+    <div class="wd-color-bar" id="wd-color-bar" title="切换当前头饰/颈饰配色">
+      <span class="wd-clbl">配饰染色</span>
+      <button type="button" class="wd-cdot" data-cid="auto" style="background:conic-gradient(#f3b778,#8fc9a3,#89bde8,#f2a7b8,#f3b778)" title="默认"></button>
+      <button type="button" class="wd-cdot" data-cid="crimson" style="background:#d94848" title="绯红"></button>
+      <button type="button" class="wd-cdot" data-cid="sage" style="background:#6fa885" title="抹茶"></button>
+      <button type="button" class="wd-cdot" data-cid="obsidian" style="background:#26262a" title="曜黑"></button>
+      <button type="button" class="wd-cdot" data-cid="cream" style="background:#f5efe0" title="奶白"></button>
+      <button type="button" class="wd-cdot" data-cid="caramel" style="background:#d68a3c" title="焦糖"></button>
+      <button type="button" class="wd-cdot" data-cid="mist" style="background:#7eb2d8" title="海雾"></button>
+      <button type="button" class="wd-cdot" data-cid="sakura" style="background:#f29bb2" title="樱粉"></button>
+    </div>
+      <small id="wd-caption"></small>
+    </div>
+    <div class="wd-grid-wrap" id="wd-grid-wrap">
+      <div class="wd-grid" id="wd-grid"></div>
+        <div class="wd-presets-pane" id="wd-presets-pane" hidden>
+          <div class="wd-pcard">
+            <h3>把当前搭配存成本地套装</h3>
+            <div class="wd-prow">
+              <input type="text" id="preset-name" placeholder="给套装起个名字，如：冬日暖猫" maxlength="20">
+              <button type="button" class="wd-btn-black" id="btn-save-preset">存下套装</button>
+            </div>
+          </div>
+          <div class="wd-pcard">
+            <h3>导入分享码（MT1: 开头）</h3>
+            <div class="wd-prow">
+              <input type="text" id="preset-code" placeholder="粘贴 MT1:... 分享码">
+              <button type="button" class="wd-btn-outline" id="btn-import-code">立即应用</button>
+            </div>
+            <div class="wd-ptip" id="preset-msg"></div>
+          </div>
+          <div class="wd-pcard">
+            <h3>我的本地套装</h3>
+            <div class="wd-preset-list" id="preset-list"></div>
+          </div>
+        </div>
+      </div>
+
+
+    <div class="wd-tryon-dock" id="wd-tryon-dock" hidden>
+      <span>试穿会同步到桌面，取消即可还原</span>
+      <button type="button" class="wd-dock-btn dark" id="btn-tryon-done">结束试穿</button>
+    </div>
+  </main>
+</div>
+<section class="wd-preview" id="wd-preview" role="dialog" aria-modal="true" aria-labelledby="wd-preview-name" aria-describedby="wd-preview-cost wd-preview-balance wd-requirement" hidden>
+  <div class="wd-preview-card">
+    <div class="wd-preview-head">
+      <div><small id="wd-preview-type"></small><strong id="wd-preview-name"></strong></div>
+      <button type="button" id="wd-preview-close" aria-label="关闭">×</button>
+    </div>
+    <div class="wd-preview-well">
+      <div class="wd-preview-stage mt-turntable" id="wd-preview-stage"></div>
+      <div id="wd-rod-stage" class="wd-preview-stage" aria-label="鱼竿 3D 预览，拖动旋转，双击复位" hidden></div>
+      <div class="mt-turn-actions">
+        <button type="button" data-turn="spin" aria-pressed="false"><i data-icon="rotate"></i>旋转</button>
+        <button type="button" data-turn="home"><i data-icon="reset"></i>复位</button>
+      </div>
+      <span class="wd-preview-hint">拖动旋转 · 滚轮缩放</span>
+    </div>
+    <div class="wd-checkout">
+      <div class="wd-condition" id="wd-condition" hidden>
+        <div>
+          <strong id="wd-requirement" role="status"></strong>
+          <progress id="wd-dex-progress" aria-label="炫彩鱼图鉴进度" hidden></progress>
+        </div>
+        <button class="wd-btn-outline" id="wd-go-bubbles" type="button" hidden>玩泡泡消</button>
+        <button class="wd-btn-outline" id="wd-go-fishing" type="button">去钓鱼</button>
+      </div>
+      <div class="wd-preview-foot">
+        <div><strong id="wd-preview-cost"></strong><small id="wd-preview-balance"></small></div>
+        <button class="wd-btn-outline" id="wd-preview-cancel" type="button">取消</button>
+        <button class="wd-btn-black" id="wd-preview-buy" type="button">确认使用</button>
+      </div>
+    </div>
+  </div>
+</section>
+<script src="../../assets/pet/third-party/7paws/three.min.js"></script>
+<script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
+<script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="../../assets/pet/third-party/7paws/7paws.js"></script>
+<script src="../wok/cat-hoods.js"></script>
+<script src="tauri-bridge.js"></script>
+<script type="module" src="wardrobe.js"></script>
+</body>
+</html>
