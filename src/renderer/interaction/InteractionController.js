@@ -14,8 +14,8 @@ function labelFor(key, code) {
 }
 
 export class InteractionController {
-  constructor(canvas, renderer, state, api) {
-    Object.assign(this, { canvas, renderer, state, api });
+  constructor(canvas, renderer, state, api, onTyping) {
+    Object.assign(this, { canvas, renderer, state, api, onTyping });
     this.lastKey = -Infinity;
     this.privateFormUntil = 0;
     if (typeof window.BroadcastChannel === 'function') {
@@ -225,6 +225,7 @@ export class InteractionController {
     this.input({ kind: 'local', code: event.code, key: event.key, ctrl: Boolean(event.ctrlKey || event.metaKey) });
   }
   input(input) {
+    if (input.kind !== 'mouse') this.onTyping?.();
     if(this.state.playtime?.tool&&input.code==='Escape'){this.state.playtime.returnHome();return}
     if (this.state.playtime?.input(input.kind === 'mouse')) return;
     if (this.state.standbyMode) return;

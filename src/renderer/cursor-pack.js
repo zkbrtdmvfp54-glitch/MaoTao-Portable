@@ -1,3 +1,4 @@
+import { drawBerryCat, blueberryPalette } from './cursor-blueberry.js';
 // High-craft 15-state animated chibi-mochi cat mouse cursor pack (8-frame supersampled renderer + Windows .ani encoder)
 
 export const CURSOR_STATES = [
@@ -259,10 +260,25 @@ function drawMochiCat(ctx, cx, cy, r, phase, pal, style, opts = {}) {
   ctx.restore();
 }
 
+// The two collections remember their coat link separately. Neither changes the pet.
+export function cursorOptions(prefs = {}) {
+  const pack = prefs.cursorPack === 'blueberry' ? 'blueberry' : 'classic';
+  const linked = pack === 'blueberry' ? prefs.cursorBerryLink === true : prefs.cursorLinkCoat !== false;
+  const size = Number(prefs.cursorSize);
+  return {pack, linked, coat: linked ? prefs.coat || 'solidblack' : 'solidblack',
+    style: prefs.cursorStyle === 'doodle' ? 'doodle' : 'mochi',
+    size: [32,48,64,80,96].includes(size) ? size : 48};
+}
+export function encodeCursorPack(opts) {
+  return Object.fromEntries(CURSOR_STATES.map(def=>[def.ocr, Array.from(buildAniBytes(def,opts))]));
+}
+
 export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) {
   const size = ctx.canvas.width;
   const phase = (frameIdx / totalFrames) * Math.PI * 2;
-  const pal = COAT_HEX[opts.coat] || COAT_HEX.solidblack;
+  const berry = opts.pack === 'blueberry';
+  const drawCat = berry ? drawBerryCat : drawMochiCat;
+  const pal = berry && !opts.linked ? blueberryPalette : COAT_HEX[opts.coat] || COAT_HEX.solidblack;
   const style = opts.style || 'mochi';
 
   ctx.clearRect(0, 0, size, size);
@@ -271,12 +287,12 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
   switch (stateId) {
     case 'pointer':
       drawRoundedTriangle(ctx, 13 * s, 13 * s, 12.5 * s, -0.68 + Math.sin(phase) * 0.08);
-      drawMochiCat(ctx, 37 * s, 40 * s, 16.5 * s, phase, pal, style);
+      drawCat(ctx, 37 * s, 40 * s, 16.5 * s, phase, pal, style);
       break;
 
     case 'link':
       drawRoundedTriangle(ctx, 12 * s, 13 * s, 11.5 * s, -0.68);
-      drawMochiCat(ctx, 33 * s, 42 * s, 15.5 * s, phase, pal, style, { lookX: 1, lookY: -0.7 });
+      drawCat(ctx, 33 * s, 42 * s, 15.5 * s, phase, pal, style, { lookX: 1, lookY: -0.7 });
       // Glossy sky-blue magnifying glass
       ctx.save();
       ctx.translate(46 * s, 26 * s + Math.sin(phase) * 2.2 * s);
@@ -292,7 +308,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       break;
 
     case 'text':
-      drawMochiCat(ctx, 41 * s, 37 * s, 14.5 * s, phase, pal, style, { tail: false, paws: false, lookX: -1 });
+      drawCat(ctx, 41 * s, 37 * s, 14.5 * s, phase, pal, style, { tail: false, paws: false, lookX: -1 });
       // Rounded warm-orange I-beam
       ctx.save();
       ctx.lineCap = 'round';
@@ -310,20 +326,20 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
 
     case 'busy':
       drawRoundedTriangle(ctx, 13 * s, 13 * s, 11.5 * s, -0.68);
-      drawMochiCat(ctx, 36 * s, 40 * s, 15.5 * s, phase * 2, pal, style, { happy: true, tail: false });
+      drawCat(ctx, 36 * s, 40 * s, 15.5 * s, phase * 2, pal, style, { happy: true, tail: false });
       drawPomPom(ctx, 19 * s, 34 * s + Math.sin(phase * 2) * 5 * s, 8.2 * s);
       drawPomPom(ctx, 53 * s, 34 * s - Math.sin(phase * 2) * 5 * s, 8.2 * s);
       break;
 
     case 'work':
-      drawMochiCat(ctx, 36 * s, 42 * s, 15.5 * s, phase, pal, style, { blink: true });
+      drawCat(ctx, 36 * s, 42 * s, 15.5 * s, phase, pal, style, { blink: true });
       // Glossy sleepy nose bubble
       ctx.save();
       const br = (5.5 + Math.sin(phase) * 2.4) * s;
-      ctx.beginPath(); ctx.arc(38 * s, 30 * s, br, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc((berry ? 45 : 38) * s, (berry ? 41 : 30) * s, br, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(155, 214, 255, 0.72)'; ctx.fill();
       ctx.strokeStyle = '#4f94cf'; ctx.lineWidth = 1.7 * s; ctx.stroke();
-      ctx.beginPath(); ctx.arc(36.5 * s, 28.5 * s, br * 0.35, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc((berry ? 43.5 : 36.5) * s, (berry ? 39.5 : 28.5) * s, br * 0.35, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
       ctx.restore();
       // 4 rotating warm-gold dots
@@ -338,7 +354,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
 
     case 'help':
       drawRoundedTriangle(ctx, 13 * s, 13 * s, 11.5 * s, -0.68);
-      drawMochiCat(ctx, 33 * s, 42 * s, 15.5 * s, phase, pal, style, { tilt: 0.08 });
+      drawCat(ctx, 33 * s, 42 * s, 15.5 * s, phase, pal, style, { tilt: 0.08 });
       ctx.save();
       ctx.font = `900 ${Math.round(23 * s)}px "Segoe UI", sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -348,7 +364,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       break;
 
     case 'cross':
-      drawMochiCat(ctx, 39 * s, 41 * s, 15 * s, phase, pal, style);
+      drawCat(ctx, 39 * s, 41 * s, 15 * s, phase, pal, style);
       for (let i = 0; i < 4; i++) {
         const a = i * Math.PI * 0.5;
         drawRoundedTriangle(ctx, 16 * s + Math.cos(a) * 8.5 * s, 16 * s + Math.sin(a) * 8.5 * s, 5.5 * s, a + Math.PI * 0.5);
@@ -357,7 +373,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       break;
 
     case 'hand':
-      drawMochiCat(ctx, 38 * s, 38 * s, 15.5 * s, phase, pal, style, { tail: false });
+      drawCat(ctx, 38 * s, 38 * s, 15.5 * s, phase, pal, style, { tail: false });
       // Cute blue crayon
       ctx.save();
       ctx.translate(17 * s, 39 * s + Math.sin(phase) * 2.2 * s);
@@ -370,7 +386,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       break;
 
     case 'no':
-      drawMochiCat(ctx, 32 * s, 36 * s, 15 * s, phase, pal, style, { tail: false, blink: true });
+      drawCat(ctx, 32 * s, 36 * s, 15 * s, phase, pal, style, { tail: false, blink: true });
       ctx.save();
       ctx.strokeStyle = '#f28ca8'; ctx.lineWidth = 4.5 * s;
       ctx.beginPath(); ctx.arc(32 * s, 32 * s, 22 * s, 0, Math.PI * 2); ctx.stroke();
@@ -380,22 +396,22 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
 
     case 'alternate':
       drawRoundedTriangle(ctx, 13 * s, 13 * s, 11.5 * s, -0.68);
-      drawMochiCat(ctx, 34 * s, 40 * s, 15.5 * s, phase * 1.5, pal, style);
+      drawCat(ctx, 34 * s, 40 * s, 15.5 * s, phase * 1.5, pal, style);
       drawSparkle4(ctx, 54 * s, 24 * s, (4 + Math.sin(phase * 2) * 1.5) * s, '#ffd447');
       break;
 
     case 'horz':
-      drawMochiCat(ctx, 32 * s, 34 * s, 14 * s, phase, pal, style, { tail: false });
+      drawCat(ctx, 32 * s, 34 * s, 14 * s, phase, pal, style, { tail: false });
       drawRoundedTriangle(ctx, 8.5 * s - Math.sin(phase) * 2 * s, 34 * s, 7.5 * s, -Math.PI / 2);
       drawRoundedTriangle(ctx, 55.5 * s + Math.sin(phase) * 2 * s, 34 * s, 7.5 * s, Math.PI / 2);
-      drawFish(ctx, 31 * s, 43 * s, 8.5 * s, phase);
+      drawFish(ctx, 31 * s, (berry ? 46 : 43) * s, (berry ? 7.2 : 8.5) * s, phase);
       break;
 
     case 'vert':
-      drawMochiCat(ctx, 32 * s, 33 * s, 14 * s, phase, pal, style, { tail: false });
+      drawCat(ctx, 32 * s, 33 * s, 14 * s, phase, pal, style, { tail: false });
       drawRoundedTriangle(ctx, 32 * s, 8.5 * s - Math.sin(phase) * 2 * s, 7.5 * s, 0);
       drawRoundedTriangle(ctx, 32 * s, 55.5 * s + Math.sin(phase) * 2 * s, 7.5 * s, Math.PI);
-      drawFish(ctx, 31 * s, 42 * s, 8.5 * s, phase);
+      drawFish(ctx, 31 * s, (berry ? 45 : 42) * s, (berry ? 7.2 : 8.5) * s, phase);
       break;
 
     case 'dgn1':
@@ -404,6 +420,9 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       ctx.save();
       ctx.translate(32 * s, 32 * s);
       ctx.rotate(Math.sin(phase) * 0.14);
+      if (berry) {
+        drawCat(ctx, 0, 2 * s, 12.5 * s, phase, pal, style, {tail:false,shadow:false,tilt:sign*.14});
+      } else {
       const pts = [];
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
@@ -427,6 +446,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       ctx.beginPath(); ctx.arc(-4.2 * s, -0.5 * s, 2.0 * s, 0, Math.PI * 2); ctx.arc(4.2 * s, -0.5 * s, 2.0 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#f598aa';
       ctx.beginPath(); ctx.ellipse(-7.5 * s, 2.5 * s, 2.4 * s, 1.3 * s, 0, 0, Math.PI * 2); ctx.ellipse(7.5 * s, 2.5 * s, 2.4 * s, 1.3 * s, 0, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
       const d = 19.5 * s + Math.sin(phase) * 2 * s;
       drawRoundedTriangle(ctx, 32 * s - d, 32 * s - d * sign, 7.5 * s, sign > 0 ? -Math.PI * 0.25 : -Math.PI * 0.75);
@@ -447,7 +467,7 @@ export function drawCursorFrame(ctx, stateId, frameIdx, totalFrames, opts = {}) 
       ctx.fillStyle = mg; ctx.fill();
       ctx.strokeStyle = '#d98f26'; ctx.lineWidth = 2.0 * s; ctx.stroke();
       ctx.restore();
-      drawMochiCat(ctx, 36 * s, 34 * s, 9.8 * s, phase, pal, style, { tail: false, shadow: false });
+      drawCat(ctx, 36 * s, 34 * s, 9.8 * s, phase, pal, style, { tail: false, shadow: false });
       drawRoundedTriangle(ctx, 32 * s, 8.5 * s, 6.8 * s, 0);
       drawRoundedTriangle(ctx, 32 * s, 55.5 * s, 6.8 * s, Math.PI);
       drawRoundedTriangle(ctx, 8.5 * s, 32 * s, 6.8 * s, -Math.PI / 2);

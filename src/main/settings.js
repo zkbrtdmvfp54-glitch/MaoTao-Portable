@@ -148,7 +148,7 @@ const defaults = Object.freeze({
   keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
   autoEdgeSnap: true, snowEnabled: false, snowMode: 'screen', showNoteFab: true, keyBubbleStyle: 'classic',
   snowBuddies: [0,1,1,0,0,0], snowPlow: 'yellow', snowSleigh: true,
-  cursorEnabled: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
+  cursorEnabled: false, cursorPack: 'classic', cursorBerryLink: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
@@ -201,6 +201,7 @@ const choices = {
   gamepadMode: ['auto', 'keyboard', 'gamepad'],
   gamepadStyle: ['cream', 'obsidian', 'sakura', 'ocean', 'mint', 'taro'],
   keyBubbleStyle: ['classic', 'xmas', 'iridescent'],
+  cursorPack: ['classic', 'blueberry'],
   cursorStyle: ['mochi', 'doodle'],
   cursorSize: [32, 48, 64, 80, 96],
   sleepMinutes: [0, 1, 2, 3, 5, 10]

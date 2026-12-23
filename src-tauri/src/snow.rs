@@ -154,6 +154,23 @@ pub async fn pet_snow_windows(app: AppHandle, window: WebviewWindow) -> Vec<Rect
     window_edges(&app, [pos.x as f64, pos.y as f64], dpr)
 }
 
+// Transparent CSS corners still receive native clicks. Clip the actual HWND
+// in physical pixels, including after a move to a monitor with different DPI.
+#[cfg(target_os = "windows")]
+fn clip_ball(handle: windows_sys::Win32::Foundation::HWND, extent: PhysicalSize<u32>) -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{CreateEllipticRgn, DeleteObject, SetWindowRgn};
+    unsafe {
+        let circle = CreateEllipticRgn(0, 0, extent.width as i32, extent.height as i32);
+        if circle.is_null() { return false; }
+        if SetWindowRgn(handle, circle, 1) == 0 {
+            DeleteObject(circle);
+            return false;
+        }
+        // SetWindowRgn takes ownership on success.
+        true
+    }
+}
+
 // The fullscreen layer ALWAYS ignores the cursor. A separate, non-activating
 // target no bigger than the ball can capture a long press without blocking the desktop.
 #[tauri::command]
@@ -168,8 +185,10 @@ pub async fn pet_snow_ball(app: AppHandle, window: WebviewWindow, ball: Option<[
     let pos = layer.inner_position().map_err(|e| e.to_string())?;
     let size = layer.inner_size().map_err(|e| e.to_string())?;
     let scale = layer.scale_factor().map_err(|e| e.to_string())?;
-    let (origin,extent) = ball_bounds(pos,size,scale,[x,y,radius])
-        .ok_or_else(|| "Invalid snowball bounds".to_owned())?;
+    let Some((origin,extent)) = ball_bounds(pos,size,scale,[x,y,radius]) else {
+        if let Some(win) = old { let _ = win.hide(); }
+        return Err("Invalid snowball bounds".into());
+    };
     let target = match old {
         Some(win) => win,
         None => WebviewWindowBuilder::new(&app, "snowball", WebviewUrl::App("/src/renderer/snowball.html".into()))
@@ -180,6 +199,11 @@ pub async fn pet_snow_ball(app: AppHandle, window: WebviewWindow, ball: Option<[
     };
     if target.outer_position().ok() != Some(origin) { target.set_position(origin).map_err(|e| e.to_string())?; }
     if target.inner_size().ok() != Some(extent) { target.set_size(extent).map_err(|e| e.to_string())?; }
+    #[cfg(target_os = "windows")]
+    if !target.hwnd().is_ok_and(|hwnd| clip_ball(hwnd.0, extent)) {
+        let _ = target.hide();
+        return Err("Could not clip snow input to the visible ball".into());
+    }
     if !target.is_visible().unwrap_or(false) { target.show().map_err(|e| e.to_string())?; }
     Ok(())
 }
@@ -198,6 +222,19 @@ mod tests {
         assert_eq!(target, PhysicalPosition::new(-1785,-60));
         assert_eq!(size, PhysicalSize::new(30,30));
         assert_eq!(target.y + size.height as i32, -30);
+    }
+
+    #[test]
+    fn fractional_dpi_keeps_grabs_inside_one_pixel_of_the_rendered_center() {
+        for dpi in [1., 1.25, 1.5, 1.75, 2., 2.5] {
+            for radius in [6.4, 13.7, 21.] {
+                let anchor = PhysicalPosition::new(-1920,-832);
+                let display = PhysicalSize::new(1920,1080);
+                let (p,s) = ball_bounds(anchor, display, dpi, [154.25,89.87,radius]).unwrap();
+                assert!(((p.x-anchor.x) as f64 + s.width as f64 / 2. - dpi * 154.25).abs()<1.);
+                assert!(((p.y-anchor.y) as f64 + s.height as f64 / 2. - dpi * 89.87).abs()<1.);
+            }
+        }
     }
 
     // This requires an interactive desktop, so opt in explicitly on a Windows host.
@@ -223,9 +260,17 @@ mod tests {
             let omitted = !check(vec![win as usize], -14123., -14231.);
             SetWindowPos(win, null_mut(), -14105, -14200, 220, 150, SWP_NOACTIVATE);
             let moved = check(vec![], -14105., -14200.) && !check(vec![], -14123., -14231.);
+            use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, GetWindowRgn, PtInRegion};
+            let clipped = clip_ball(win, PhysicalSize::new(32,32));
+            let region = CreateRectRgn(0,0,0,0);
+            let hit = !region.is_null() && GetWindowRgn(win, region) > 0
+                && PtInRegion(region, 16, 16) != 0 && PtInRegion(region, 1, 1) == 0
+                && PtInRegion(region, 31, 31) == 0 && PtInRegion(region, 33, 16) == 0;
+            DeleteObject(region);
             ShowWindow(win, SW_HIDE);
             let hidden = !check(vec![], -14105., -14200.);
             DestroyWindow(win);
+            assert!(clipped && hit, "transparent corners must never receive a click");
             assert!(shown && omitted && moved && hidden,
                 "shown={shown} omitted={omitted} moved={moved} hidden={hidden}");
         }

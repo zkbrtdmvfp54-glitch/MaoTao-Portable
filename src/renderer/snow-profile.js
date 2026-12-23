@@ -71,6 +71,7 @@ export function localSnowRect(prefs, silhouette) {
 export function petSnow(api, renderer, scene) {
   const screenSnow=desktopSnow(api,renderer);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let passive=false;
   let local=null, ballKey='', capture=null;
   const control=typeof BroadcastChannel==='function'?new BroadcastChannel('maotao.desktop.snow'):null;
   if(control)control.onmessage=({data})=>{
@@ -82,7 +83,7 @@ export function petSnow(api, renderer, scene) {
   // the current 4px hit grid, leaving the pet silhouette and scale intact.
   function setMask(mask) {
     if(!mask)return;
-    const b=local?.field.target();
+    const b=!passive && local?.field.target();
     if(!b||renderer.edgePeekClip()) {
       ballKey='';
       api.setHitMask(mask);
@@ -90,10 +91,11 @@ export function petSnow(api, renderer, scene) {
     }
     const x=local.left+b.x;
     const y=local.top+b.y;
-    const r=b.r+2, copy=mask.slice();
+    // Each 4px hit cell must fit inside the visible disc, including its corners.
+    const r=b.r, copy=mask.slice();
     for(let j=Math.max(0,Math.floor((y-r)/4));j<85&&j*4<=y+r;j++)
       for(let i=Math.max(0,Math.floor((x-r)/4));i<105&&i*4<=x+r;i++)
-        if(Math.hypot(i*4+2-x,j*4+2-y)<=r)copy[j*105+i]=1;
+        if(Math.hypot(Math.abs(i*4+2-x)+2,Math.abs(j*4+2-y)+2)<=r)copy[j*105+i]=1;
     api.setHitMask(copy);
   }
   const target=renderer.canvas;
@@ -102,7 +104,7 @@ export function petSnow(api, renderer, scene) {
     return [(e.clientX-rect.left)*local.width/rect.width,(e.clientY-rect.top)*local.height/rect.height];
   };
   target.addEventListener('pointerdown',e=>{
-    if(!local||e.button!==0||renderer.edgePeekClip()||capture!==null)return;
+    if(passive||!local||e.button!==0||renderer.edgePeekClip()||capture!==null)return;
     const [x,y]=point(e);
     if(!local.field.press(performance.now(),x,y))return;
     capture=e.pointerId;
@@ -123,13 +125,23 @@ export function petSnow(api, renderer, scene) {
     },true);
   }
   api.onCursor?.(({x,y})=>{
-    if(!local||capture!==null||renderer.state.dragging||renderer.edgePeekClip())return;
+    if(passive||!local||capture!==null||renderer.state.dragging||renderer.edgePeekClip())return;
     local.field.pointer(x-local.left,y-local.top,performance.now());
   });
+  function typing() {
+    screenSnow.typing();
+    if(!local)return;
+    local.field.typing(performance.now());
+    if(capture!==null && target.hasPointerCapture(capture))target.releasePointerCapture(capture);
+    capture=null;
+    if(ballKey)setMask(renderer.mask);
+  }
   function configure(prefs, silhouette) {
+    passive=Boolean(prefs.clickThrough);
+    if(passive && local)typing();
     const rect=localSnowRect(prefs,silhouette);
     const options=snowOptions(prefs);
-    screenSnow.configure(!!prefs.snowEnabled && !rect,options);
+    screenSnow.configure(!!prefs.snowEnabled && !rect,options,passive);
     if (!rect) {
       local?.canvas.remove();
       local=null;
@@ -176,11 +188,11 @@ export function petSnow(api, renderer, scene) {
     painter.paint(dt,now);
     if(!renderer.edgePeekClip())paintSnowPlay(ctx,field,now,width,height);
     const b=field.target();
-    const key=b&&!renderer.edgePeekClip()?
-      [b.x,b.y,b.r].map(n=>Math.round(n/2)).join('/'):'';
+    const key=!passive&&b&&!renderer.edgePeekClip()?
+      [b.x,b.y,b.r].join('/'):'';
     if(key!==ballKey){ballKey=key;setMask(renderer.mask);}
   }
-  return {configure,tick,setMask,wand:screenSnow.wand,cannon:screenSnow.cannon};
+  return {configure,tick,setMask,typing,wand:screenSnow.wand,cannon:screenSnow.cannon};
 }
 
 export function desktopSnow(api, renderer) {
@@ -293,17 +305,28 @@ export function desktopSnow(api, renderer) {
     finally { positioning = false; }
   }
   function onCursor(point) {
-    if (!enabled || !display || !channel || renderer.state?.dragging) return;
+    if (!enabled || passive || !display || !channel || renderer.state?.dragging) return;
     if (!Number.isFinite(point.screenX) || !Number.isFinite(point.screenY)) return;
     const { origin, scale } = display;
     const x = (point.screenX - origin[0])/scale;
     const y = (point.screenY - origin[1])/scale;
     if (previousPoint?.x === x && previousPoint?.y === y) return;
     previousPoint = { x, y };
+    if(performance.now()<quietUntil)return;
     channel.postMessage({kind:'pointer', x, y});
   }
-  let festival;
-  function configure(on,options) {
+  let festival, passive=false, quietUntil=0;
+  function typing() {
+    if(!enabled)return;
+    const now=performance.now();
+    // Only the suspension signal crosses the channel. Never forward keystrokes.
+    if(now+1000>=quietUntil)channel?.postMessage({kind:"typing"});
+    quietUntil=now+1250;
+    if(lastTarget){lastTarget=0;target(null);}
+  }
+  function configure(on,options,through=false) {
+    if(through && !passive)typing();
+    passive=through;
     festival=options;
     if (enabled === on) return;
     enabled = on;
@@ -315,6 +338,7 @@ export function desktopSnow(api, renderer) {
         if (!enabled || instance !== channel) return;
         if (data?.kind === 'shake') renderer.model?.api?.shakeSnow?.();
         if (data?.kind === 'target') {
+          if(data.ball && (passive || performance.now()<quietUntil))return;
           lastTarget = data.ball ? performance.now() : 0;
           target(data.ball);
         }
@@ -360,5 +384,5 @@ export function desktopSnow(api, renderer) {
     lastSync = performance.now();
     sync();
   }
-  return {configure,tick,forceSync,wand,cannon};
+  return {configure,tick,forceSync,typing,wand,cannon};
 }

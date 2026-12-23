@@ -5,6 +5,9 @@ const snow = new BroadcastChannel('maotao.desktop.snow');
 let pointer = null;
 button.addEventListener('pointerdown', event => {
   if (event.button !== 0 || pointer !== null) return;
+  const {left,top,width,height}=button.getBoundingClientRect();
+  if(Math.hypot(event.clientX-left-width/2,event.clientY-top-height/2)>Math.min(width,height)/2)return;
+  event.preventDefault();
   pointer = event.pointerId;
   button.setPointerCapture(pointer);
   snow.postMessage({ kind: 'press' });

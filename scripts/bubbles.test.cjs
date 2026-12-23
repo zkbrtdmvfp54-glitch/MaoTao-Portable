@@ -133,6 +133,7 @@ test('the first completed game pays 200 once, even across restarts and failed wr
   const next=storeAt({wardrobe:s.wardrobe});
   assert.equal(next.wardrobe.bubbleDay,localDate());
   assert.deepEqual(next.bubbleRound('out',10),{award:0,claimed:true,fish:207});
-  assert.equal(next.unlockOrEquip('mug:paw').fish,27);
+  assert.equal(next.unlockOrEquip('mug:paw').fish,117);
+  assert.equal(next.unlockOrEquip('mug:paw').fish,117);
   assert.equal(next.bubbleRound('status').claimed,true);
 });

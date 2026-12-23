@@ -3,7 +3,7 @@ import { bindDesk } from './console-desk.js';
 import { canUseMug } from './wardrobe-catalog.js';
 import { bindSnowOptions } from './console-snow.js';
 import { KEY_SWITCH_PROFILES, SoundManager } from './audio/SoundManager.js';
-import { CURSOR_STATES, drawCursorFrame, buildAniBytes, applyLiveWebCursor } from './cursor-pack.js';
+import { CURSOR_STATES, drawCursorFrame, cursorOptions, applyLiveWebCursor, encodeCursorPack } from './cursor-pack.js';
 import { MaoAuth } from './auth.js';
 import { createCatStudio } from './cat-studio.js';
 import { bindDownloads } from './download-library.js';
@@ -351,7 +351,13 @@ function render(state) {
   // Cursor Studio state
   if ($('chk-cursor-enabled')) {
     $('chk-cursor-enabled').checked = Boolean(p.cursorEnabled);
-    document.querySelectorAll('#seg-cur-link button').forEach(b => b.classList.toggle('active', String(p.cursorLinkCoat !== false) === b.dataset.curlink));
+    const {pack,linked}=cursorOptions(p);
+    document.querySelectorAll('#seg-cur-pack button').forEach(b => {
+      b.classList.toggle('active', b.dataset.curpack === pack);
+      b.setAttribute('aria-pressed', String(b.dataset.curpack === pack));
+    });
+    document.querySelector('#seg-cur-link [data-curlink="false"]').textContent = pack==='blueberry' ? '固定蓝莓原色' : '固定液态黑猫';
+    document.querySelectorAll('#seg-cur-link button').forEach(b => b.classList.toggle('active', String(linked) === b.dataset.curlink));
     document.querySelectorAll('#seg-cur-style button').forEach(b => b.classList.toggle('active', b.dataset.curstyle === (p.cursorStyle || 'mochi')));
     document.querySelectorAll('#seg-cur-size button').forEach(b => b.classList.toggle('active', Number(b.dataset.cursize) === Number(p.cursorSize || 48)));
     refreshCursorThumbs();
@@ -609,17 +615,16 @@ let activeCursorId = 'pointer';
 let showHotspot = false;
 let cursorFrameIdx = 0;
 
-function getCursorOpts() {
-  const p = stateCache?.prefs || {};
-  return {
-    coat: p.cursorLinkCoat === false ? 'solidblack' : (p.coat || 'solidblack'),
-    style: p.cursorStyle || 'mochi',
-    size: Number(p.cursorSize || 48)
-  };
-}
+const getCursorOpts = () => cursorOptions(stateCache?.prefs);
+let thumbKey;
 
 function refreshCursorThumbs() {
   const opts = getCursorOpts();
+  const key = JSON.stringify(opts);
+  if(thumbKey === key)return;
+  thumbKey = key;
+  const preview=$('cur-preview-canvas')?.getContext('2d');
+  if(preview)drawCursorFrame(preview,activeCursorId,cursorFrameIdx,8,opts);
   document.querySelectorAll('#cur-grid15 .cur-cell canvas').forEach(cv => {
     const ctx = cv.getContext('2d');
     if (ctx) drawCursorFrame(ctx, cv.dataset.state, 0, 8, opts);
@@ -637,10 +642,7 @@ async function applySystemOrWebCursor(enabled) {
   }
   if (api?.applyCursorPack) {
     try {
-      const pack = {};
-      for (const def of CURSOR_STATES) {
-        pack[def.ocr] = Array.from(buildAniBytes(def, opts));
-      }
+      const pack = encodeCursorPack(opts);
       const count = await api.applyCursorPack(pack);
       if (stEl) stEl.textContent = count ? `已应用 ${count} 态 Windows 全局动态指针（退出自动还原）` : '已在当前窗口启用动态小猫指针预览';
     } catch (err) {
@@ -685,35 +687,24 @@ function initCursorStudio() {
     setPref('cursorEnabled', e.target.checked);
     applySystemOrWebCursor(e.target.checked);
   });
-  document.querySelectorAll('#seg-cur-link button').forEach(b => b.addEventListener('click', () => {
-    const val = b.dataset.curlink === 'true';
-    if (stateCache?.prefs) stateCache.prefs.cursorLinkCoat = val;
-    document.querySelectorAll('#seg-cur-link button').forEach(x => x.classList.toggle('active', x === b));
-    setPref('cursorLinkCoat', val);
-    refreshCursorThumbs();
+  function changeCursor(key, val) {
+    setPref(key, val);
     if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
-  }));
-  document.querySelectorAll('#seg-cur-style button').forEach(b => b.addEventListener('click', () => {
-    const val = b.dataset.curstyle;
-    if (stateCache?.prefs) stateCache.prefs.cursorStyle = val;
-    document.querySelectorAll('#seg-cur-style button').forEach(x => x.classList.toggle('active', x === b));
-    setPref('cursorStyle', val);
-    refreshCursorThumbs();
-    if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
-  }));
-  document.querySelectorAll('#seg-cur-size button').forEach(b => b.addEventListener('click', () => {
-    const val = Number(b.dataset.cursize);
-    if (stateCache?.prefs) stateCache.prefs.cursorSize = val;
-    document.querySelectorAll('#seg-cur-size button').forEach(x => x.classList.toggle('active', x === b));
-    setPref('cursorSize', val);
-    refreshCursorThumbs();
-    if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
-  }));
+  }
+  for (const b of document.querySelectorAll('#seg-cur-pack button'))
+    b.onclick = () => changeCursor('cursorPack', b.dataset.curpack);
+  for (const b of document.querySelectorAll('#seg-cur-link button'))
+    b.onclick = () => changeCursor(getCursorOpts().pack==='blueberry' ? 'cursorBerryLink' : 'cursorLinkCoat', b.dataset.curlink==='true');
+  for (const b of document.querySelectorAll('#seg-cur-style button'))
+    b.onclick = () => changeCursor('cursorStyle', b.dataset.curstyle);
+  for (const b of document.querySelectorAll('#seg-cur-size button'))
+    b.onclick = () => changeCursor('cursorSize', Number(b.dataset.cursize));
 
   refreshCursorThumbs();
   const prevCv = $('cur-preview-canvas');
   const prevCtx = prevCv?.getContext('2d');
   setInterval(() => {
+    if (document.hidden || !prevCv?.getClientRects().length) return;
     cursorFrameIdx = (cursorFrameIdx + 1) % 8;
     const def = CURSOR_STATES.find(x => x.id === activeCursorId) || CURSOR_STATES[0];
     if (prevCtx) drawCursorFrame(prevCtx, def.id, cursorFrameIdx, 8, getCursorOpts());

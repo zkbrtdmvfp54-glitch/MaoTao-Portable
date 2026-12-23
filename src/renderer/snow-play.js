@@ -178,7 +178,7 @@ export function paintSnowPlay(c,field,now,width,height) {
     c.strokeStyle=snap?'#25976b':progress===1?'#ffa844':'#4c97d8';c.lineWidth=2;
     c.beginPath();c.arc(b.x,b.y,r+2,-Math.PI/2,-Math.PI/2+progress*Math.PI*2);c.stroke();
   }
-  if(snap||b.phase==='ready'&&b.age>.62&&b.age<5.6) {
+  if(snap||b.phase==='ready'&&b.age>.62&&b.age<5.6&&field.target()===b) {
     const text=snap?'松手堆雪人':a?'长按拖到另一个球上':b.parked?'去旁边滚第二个球':'点一下放好，长按抛';
     const tiny=width<150;
     c.font=(tiny?'11':'12')+'px system-ui';
