@@ -1,6 +1,7 @@
 (() => {
   const D = window.MaoDesign;
   const cats = [
+    ...Object.entries(D.portraits).map(([id,{name,bg}])=>[id,name,bg,'custom','velvet','none','auto','auto',D.portraitData(id)]),
     ['cranberry','莓果小博士','#efdacc','custom','fluffy','glasses','star','auto',
       {pattern:'cranberry',fur:'#bd2635',stripe:'#a30d1d',bib:'#fff2f0',eye:'#394544',headSize:96,earSize:99,bodyW:95,volume:88,ruff:81,chest:61,tail:96}],
     ['ribbon','草莓缎带','#f7e3dc','custom','velvet','ribbon','star','auto',

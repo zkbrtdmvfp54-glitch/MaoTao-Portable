@@ -36,12 +36,222 @@
     floss:['#ffdde1','#ffb3b7','#fffefa','#ffafb0'],
     frost:['#e4f3ff','#c4e3ff','#95b8d3','#b7c9dc']
   };
+  // The atelier stores a coat id, never executable drawing commands. These
+  // markings use the same spherical UVs as hand-painted studio cats.
+  const portraits = {
+    xiaoguai:{name:'猫咪小怪',bg:'#ffefc7',fur:'#fffefe',stripe:'#282190',eye:'#1b1722',bib:'#ccff79',
+      headSize:114,earSize:82,eyeSize:93,bodyW:94,studio:{noseColor:'#d8311f',lineColor:'#3c3344',showInnerEar:false,eyeTilt:0,eyeSpread:1.03,earSpread:1.04,tailThick:.86}},
+    xiaoba:{name:'猫咪小八',bg:'#d6e8f4',fur:'#fffffe',stripe:'#80a9bd',eye:'#15151b',bib:'#fffffe',
+      headSize:122,earSize:89,eyeSize:99,bodyW:99,studio:{noseColor:'#1d1920',lineColor:'#48444b',showInnerEar:false,eyeTilt:0,eyeSpread:.88,headW:1.03,earSpread:1.02}}
+  };
+  function portraitData(id) {
+    const {name,bg,...look}=portraits[id];
+    return {coat:'custom',length:'short',furStyle:'velvet',hat:'none',eyeStyle:'auto',eyeColor:'auto',
+      pattern:id,...look,studio:{...look.studio,eyeLeft:look.eye,eyeRight:look.eye,blushEnabled:false}};
+  }
+  function brush(g) {
+    g.lineJoin=g.lineCap='round';
+    return {
+      path(d,c,ink,width=2){
+        const p=new Path2D(d);
+        if(c){g.fillStyle=c;g.fill(p)}
+        if(ink){g.lineWidth=width;g.strokeStyle=ink;g.stroke(p)}
+        return p;
+      },
+      oval(x,y,a,b,c,r=0){
+        g.beginPath();g.ellipse(x,y,a,b,r,0,2*Math.PI);g.fillStyle=c;g.fill();
+      }
+    };
+  }
+  function paintPortrait(c,h,b) {
+    const id=c.finish, accent=c.stripe;
+    for(const g of [h,b]){
+      g.save();
+      g.setTransform(g.canvas.width/1000,0,0,g.canvas.height/1000,0,0);
+      g.fillStyle=c.fur;g.fillRect(0,0,1000,1000);
+    }
+    const {path,oval}=brush(h), body=brush(b);
+    if(id==='xiaoguai'){
+      for(const du of [0,1000]){
+        h.save();h.translate(du,0);
+        path('M-20 416 C40 404 64 400 101 353 C149 292 217 281 222 349 Q221 373 230 394 C244 421 224 458 226 476 C227 533 192 577 126 560 Q53 526-17 540Z','#fff326');
+        h.restore();
+      }
+      path('M302 20 L592 0 L557 257 Q523 292 483 285 Q459 314 432 313 C410 305 400 350 375 333 Q363 326 351 331 C318 338 332 295 310 283 C287 258 310 236 303 211Z',c.faceWhite);
+      for(const [x,y] of [[322,228],[336,287],[366,248],[387,306],[418,257],[463,282],[481,196]]){
+        oval(x,y,7.1,12.4,'#205d36');oval(x,y,4.3,7.7,'#3aaf45');
+      }
+      body.path('M0 0H1000V271 Q700 340 522 296 Q470 286 360 369 Q305 388 266 432 Q238 457 211 419 Q145 414 128 354 Q80 315 0 320Z',accent);
+      body.oval(707,422,109,132,'#191624',-.17);
+      body.oval(671,365,16,27,'#5770ae');body.oval(742,446,12,23,'#5770ae');
+      body.path('M502 428q26 29 37-12M548 488q25 19 46-8',null,accent,16);
+      body.path('M411 412 C445 366 460 434 450 447 Q470 480 439 519 C413 533 391 467 411 412Z','#e44434');
+    } else if(id==='xiaoba'){
+      path('M0 0H1000V292 L501 292 C456 282 463 266 422 285 Q321 403 254 249 Q250 237 245 250 Q171 396 78 285 C30 266 41 286 0 292Z',accent);
+      for(const s of [-1,1]){
+        h.save();h.translate(250,0);h.scale(s,1);
+        oval(95,566,36,62,'#f8b7c0',-.06);
+        for(let j=0;j<3;j++)oval(76+j*18,567,4.1,21,'#35242d',.17);
+        h.restore();
+      }
+    }
+    h.restore();b.restore();
+  }
+
+  // Artwork is evaluated once per change of gaze/expression. The meshes follow
+  // the same curved head, eyelids, handover, yaw and scale as native eyes.
+  function createPortraitRig({T,makePatch,fillPatch,head,hindFeet,paws,M,paintedTail,tail}) {
+    let current=null;
+    const resources=new Set();
+    function own(obj){resources.add(obj);return obj}
+    function sheet(size) {
+      const cv=document.createElement('canvas');cv.width=cv.height=size;
+      const map=own(new T.CanvasTexture(cv));map.minFilter=T.LinearFilter;map.generateMipmaps=false;
+      return {map,g:cv.getContext('2d')};
+    }
+    function patch(order){
+      const {map,g}=sheet(256);
+      const material=own(new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,
+        polygonOffset:true,polygonOffsetFactor:-10,polygonOffsetUnits:-10}));
+      const mesh=makePatch(material,order);own(mesh.geometry);mesh.visible=false;
+      return {mesh,update(key,draw){
+        if(this.key===key)return;
+        this.key=key;
+        g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256);
+        g.save();g.setTransform(1.28,0,0,1.28,128,128);draw(g);g.restore();map.needsUpdate=true;
+      }};
+    }
+    const lenses=[patch(7),patch(7)], mouth=patch(8), whiskers=[patch(6),patch(6)];
+    function drawEye(g,id,s,iris,x,y,shut,smile){
+      const {oval,path}=brush(g);
+      if(shut){
+        path(smile?'M-38 4Q0-33 38 4':'M-38 0Q0 24 38 0',null,iris,9);
+      }else if(id==='xiaoguai'){
+        oval(x*.7,y*.72,27,36,iris,-.04*s);oval(x*.7-7,y*.72-14,8.5,10,'white');
+      }else{
+        g.save();g.scale(s,1);path('M-24-69Q-5-71 6-78',null,'#23191d',7.3);g.restore();
+        g.translate(x*.5,y*.55);
+        oval(0,7,36,41,iris);oval(-5,-7,14,13,'#fff');
+        path('M-15 23 Q-2 30 15 20Q5 37-15 23Z','#fff');
+      }
+    }
+    function drawMouth(g,id){
+      const {path,oval}=brush(g), color=current.nose;
+      if(id==='xiaoguai'){
+        path('M-28-17 C-36-41 36-41 28-17 Q0 21-28-17Z',color,'#461b26',4);
+        path('M0 3Q2 15 10 22 M-22 20Q14 35 43 10 Q28 67-5 24Z','#9c1b31','#321524',4.5);
+      }else{
+        path('M-40-6 Q-27 17 0-7 Q21 15 40-4 M0-7L-1-17',null,color,10);
+        oval(0,30,9,4,color,.17);
+      }
+    }
+    function stripeMap(){
+      // Taper three stripes in tail UV space. Vertex interpolation alone
+      // smears narrow bands when the tail bends between adjacent rings.
+      const {g,map}=sheet(512);g.fillStyle='#fff';g.fillRect(0,0,512,512);
+      g.fillStyle='#ea4831';
+      for(const t of [.568,.726,.912]){
+        const y=(1-t)*512;
+        g.beginPath();g.moveTo(0,y-16);
+        g.bezierCurveTo(138,y-15,231,y-10,368,y);
+        g.quadraticCurveTo(378,y+1,368,y+2);
+        g.bezierCurveTo(226,y+8,134,y+14,0,y+16);g.closePath();g.fill();
+      }
+      return map;
+    }
+    function dotted(color,spots,ear=false){
+      const {map,g}=sheet(256),{oval}=brush(g);g.fillStyle=color;g.fillRect(0,0,256,256);
+      for(const [u,v] of spots){
+        for(const offset of [-1,0,1]){
+          const x=256*(u+offset), y=256*v;
+          if(ear)oval(x,y,6,9,'#245036');
+          oval(x,y,ear?3.8:7,ear?6:11,ear?'#49ab41':color==='#191622'?'#fff':'#419b3b');
+        }
+      }
+      return map;
+    }
+    let spots,foldedUV;
+    const nativeUV=tail.geometry.attributes.uv;
+    // Each ring shares its first vertex with its last triangle. Project both
+    // sides to the same ordinate so the seam cannot cross the visible face.
+    function bandUV(){
+      if(!foldedUV){
+        foldedUV=nativeUV.clone();
+        for(let i=0;i<foldedUV.count;i++)
+          foldedUV.setX(i,.5+.5*Math.sin(2*Math.PI*nativeUV.getX(i)));
+      }
+      return foldedUV;
+    }
+    function wear(c,gloves){
+      current=c;
+      for(const part of [...lenses,mouth])part.mesh.visible=false;
+      for(const w of whiskers)w.mesh.visible=false;
+      const id=c?.finish;
+      const marked=id==='xiaoguai';
+      if(marked&&!spots)spots={
+        green:dotted('#ffffff',[[.94,.59],[.036,.44],[.96,.292],[.04,.735],[.5,.27],[.46,.56],[.59,.47]],true),
+        dark:dotted('#191622',[[.12,.31],[.242,.2],[.32,.37],[.21,.55],[.44,.4],[.76,.25],[.67,.48],[.85,.48]]),
+        foot:dotted('#cafa79',[[.14,.39],[.23,.21],[.28,.42],[.41,.45],[.36,.26],[.69,.23],[.85,.41]]),
+        bands:stripeMap()};
+      const earMap=marked?spots.green:null;
+      if(M.earR.map!==earMap){M.earR.map=earMap;M.earR.needsUpdate=true}
+      if(marked)M.earR.color.set(c.faceWhite);
+      tail.geometry.setAttribute('uv',marked?bandUV():nativeUV);
+      for(const m of [M.tail,paintedTail]){
+        const pattern=marked?spots.bands:null;
+        if(m.map!==pattern){m.map=pattern;m.needsUpdate=true}
+      }
+      for(const [i,mesh] of feet.entries()){
+        const mat=mittens[i], extra=marked&&i!==2&&!(gloves&&i<2);
+        mesh.material=extra?mat:base[i];
+        if(extra){
+          mat.map=i===1?spots.dark:i===3?spots.foot:null;
+          mat.color.set(i===0?'#ed3825':'#ffffff');mat.needsUpdate=true;
+        }
+      }
+    }
+    const feet=[paws.L,paws.R].map(p=>p.foot.children[1]).concat(hindFeet.map(f=>f.children[1]));
+    const base=feet.map(f=>f.material),mittens=feet.map(()=>own(new T.MeshBasicMaterial()));
+    function update({style,ex,ey,er,lid,dir,anger,gazeX,gazeY,showWhiskers,showSmileMouth,tilt}){
+      if(!current)return false;
+      const id=current.finish;
+      mouth.mesh.visible=showSmileMouth;
+      if(showSmileMouth){
+        mouth.update(id+current.nose,g=>drawMouth(g,id));
+        fillPatch(mouth.mesh,0,-.126,.252,.204,0,.025);
+      }
+      const use=!style||style==='auto';
+      const x=Math.round(gazeX*10),y=Math.round(-gazeY*9),shut=lid>.74,smile=dir<0;
+      for(let i=0;i<2;i++){
+        const p=lenses[i],s=i?1:-1,w=whiskers[i];
+        w.mesh.visible=showWhiskers&&id==='xiaoguai';
+        if(w.mesh.visible){
+          w.update(current.line,g=>{
+            g.scale(s,1);
+            brush(g).path('M-66 -14 Q-14-43 67-36 M-63 14 Q0 -6 66 4 M-57 37 Q-2 24 46 46',null,current.line,6.4);
+          });
+          fillPatch(w.mesh,s*.525,-.205,.27,.201,0,.019);
+        }
+        p.mesh.visible=use;
+        if(!use)continue;
+        const iris='#'+(i?M.eyeAlt:M.eye).color.getHexString();
+        p.update([id,iris,x,y,shut,smile].join('/'),g=>drawEye(g,id,s,iris,x,y,shut,smile));
+        fillPatch(p.mesh,s*ex,ey-(id==='xiaoba'?.04:0),er*1.29,er*1.29*(shut?.81:1-lid*.91),s*(tilt+anger*.31),.016);
+      }
+      return use;
+    }
+    return {wear,update,dispose(){
+      for(const p of [...lenses,...whiskers,mouth])head.remove(p.mesh);
+      for(const r of resources)r.dispose();resources.clear();
+    }};
+  }
+
   const enumerations={
     species:['cat'],length:['auto','long','short'],groom:['smooth','soft','plush'],furStyle:['velvet','fluffy','cards'],
     eyeStyle:['auto','round','ring','slit','cat','star','sleepy'],
     eyeColor:['auto','gold','amber','emerald','blue','odd','violet','rose'],
     hat:['none','crown','headphones','shades','beret','wizard','fish','halo','sprout','star','retro','glasses','ribbon'],
-    pattern:[...Object.keys(finishes),'plain','tabby','spots','points','tuxedo','calicoPatches','shaded','vanCap'],
+    pattern:[...Object.keys(portraits),...Object.keys(finishes),'plain','tabby','spots','points','tuxedo','calicoPatches','shaded','vanCap'],
     mugStyle:['auto','paw','berry','matcha','ocean','cocoa','night'],
     layout:['65','104'],shape:['round','soft','square'],charm:['none','paw','matcha','fish','strawberry','bow','prism','dessert','coffee'],
     light:['off','ripple','pulse','hit','sweep']
@@ -183,7 +393,7 @@
       refresh(){if(saved)read()}
     };
   }
-  window.MaoDesign={fromStudio,paintFields,hasPaint,key,themes,theme,defaults,decode,bind,keyboardFields,withKeyboard,useNativeBoard,useNativeHat,encode:data=>({format:'maotao/1',data})};
+  window.MaoDesign={portraits,portraitData,createPortraitRig,paintPortrait,fromStudio,paintFields,hasPaint,key,themes,theme,defaults,decode,bind,keyboardFields,withKeyboard,useNativeBoard,useNativeHat,encode:data=>({format:'maotao/1',data})};
 
   window.makeMaoDesign=ctx=>{
     const {T,cat,headMesh,bodyMesh,camera,renderer,layout,P,applyShape,unit,roundedSlab}=ctx;
@@ -519,7 +729,11 @@
       if(!d.boardOnly||live){
         const customCat={fur:d.fur,patternColor:d.stripe,chestColor:d.bib,tabby:false,longHair:d.length==='long'};
         if(d.studio)Object.assign(customCat,studioDetails(d.studio));
-        if(Object.hasOwn(finishes,d.pattern)){
+        if(Object.hasOwn(portraits,d.pattern)){
+          Object.assign(customCat,portraits[d.pattern].studio,studioDetails(d.studio),{finish:d.pattern,
+            ear:d.stripe,pupil:d.eye,eyeLeft:d.eye,eyeRight:d.eye,lightBib:false,lightMuzzle:false,
+            whiteSocks:false,blushEnabled:false,sockHeight:0,facePattern:'none',bodyPattern:'none'});
+        }else if(Object.hasOwn(finishes,d.pattern)){
           const [ear,inner,iris,nose]=finishes[d.pattern];
           Object.assign(customCat,{finish:d.pattern,ear,innerColor:inner,noseColor:nose,
             eyeLeft:iris,eyeRight:iris,pupil:d.eye,lineColor:d.stripe,whiteSocks:true,
