@@ -295,7 +295,7 @@
   function script(src){
     return new Promise((resolve,reject)=>{
       const el=document.createElement('script');
-      el.src='./demo/'+src+'.js?v=219a';el.onload=resolve;el.onerror=reject;document.head.append(el);
+      el.src='./demo/'+src+'.js?v=atelier225';el.onload=resolve;el.onerror=reject;document.head.append(el);
     });
   }
   async function renderer(){
