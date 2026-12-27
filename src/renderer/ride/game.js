@@ -1,9 +1,33 @@
 /* Interaction stays local to this window, regardless of document focus. */
+import {watchPlayer} from '../resource-key.js';
+const playerScope=watchPlayer();
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
 const game=$('game'),canvas=$('screen'),electron=window.maotao?.rideCruise?window.maotao:null;
 const native=!!(electron||window.__TAURI__?.core?.invoke);
+// Local review links start directly in a late segment or reward round.
+ // They never enter the personal-best path or the native desktop scene.
+const local=!native&&location.hostname==='127.0.0.1';
+const trial=local?new URLSearchParams(location.search).get('trial'):'';
+const testMetres=['900','3000','5500','9000','12500','18000'].includes(trial)?Number(trial):0;
+const testBonus=window.CoastDrive.bonuses.find(mode=>mode.id===trial);
+const practice=testMetres>0||!!testBonus;
+function testStart(){
+  if(!practice)return;
+  if(testBonus){
+     const visit=[1,2,3,4].find(n=>window.CoastDrive.bonusOrder(ride.seed,n)===testBonus);
+     ride.visits=visit-1;ride.ascend();
+     ride.nextSky=ride.score+3500;
+  }else{
+     ride.list=[];ride.dist=testMetres*ride.k.metre;ride.segment=Math.floor(ride.metres/ride.k.section);
+     ride.n=50;ride.speed=ride.baseSpeed(ride.dist);
+     ride.next=ride.dist+ride.speed*2.44;ride.nextSky=ride.score+5650;
+     ride.introduced=new Set(Object.keys(window.CoastDrive.traps));
+     ride.populate();
+  }
+  ride.trial=true;
+}
 async function invoke(id,arg){
  if(!electron)return window.__TAURI__.core.invoke(id,arg);
  switch(id){
@@ -31,9 +55,11 @@ const buttons={
 const svg=id=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35" aria-hidden="true">'+buttons[id]+'</svg>';
 for(const id of ['sound','pause','exit','home'])$(id).innerHTML=svg(id);
 for(const cl of ['flag','arrow','jumpArrows'])document.querySelector('.'+cl).innerHTML=svg(cl);
-function read(key){try{return Math.max(0,Number(localStorage.getItem('maotao.ride.'+key))||0)}catch{return 0}}
-function save(key,v){try{localStorage.setItem('maotao.ride.'+key,String(v))}catch{}}
+const savePath=key=>key==='distance'?playerScope.key('maotao.ride.'+key):'maotao.ride.'+key;
+function read(key){try{return Math.max(0,Number(localStorage.getItem(savePath(key)))||0)}catch{return 0}}
+function save(key,v){try{localStorage.setItem(savePath(key),String(v))}catch{}}
 let best=Math.floor(read('distance')),silent=!!read('silent'),audio;
+window.addEventListener('storage',e=>{if(e.key===savePath('distance'))best=Math.max(best,Math.floor(read('distance')))});
 function unlock(){
  if(silent)return;
  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
@@ -71,6 +97,8 @@ function sfx(k,d){
  if(k==='block'){note(960,510,.18,.048);note(1319,740,.33,.036,'triangle',.045)}
  if(k==='warning')for(const t of [0,.22,.44])note(681,893,.121,.029,'triangle',t);
  if(k==='launch')note(590,95,.4,.042,'triangle');
+ if(k==='prize')note(749+Math.min(7,d.combo)*37,1130,.103,.027);
+ if(k==='perfect')note(1121,1796,.36,.036);
  if(k==='sky')for(let i=0;i<5;i++)note([523,659,784,1046,1318][i],[533,669,794,1056,1328][i],.48,.048,'sine',i*.084);
  if(k==='return')for(let i=0;i<3;i++)note(1175-i*196,1184-i*196,.28,.038,'sine',i*.074);
  if(k==='boost')for(let i=0;i<4;i++)note(392*1.22**i,693*1.25**i,.24,.059,'triangle',i*.072);
@@ -83,10 +111,11 @@ function applyPrefs(snapshot){
  const prefs=snapshot?.prefs;
  if(!prefs)return;
  masterMute=prefs.sound===false;
+ if(prefs.lightRenderer&&rider&&!rider.flat)paperRide();
  if(prefs.standbyMode)pause();
  soundIcon();
 }
-let mode='loading',rider,view,ride,clock=0,elapsed=0,remaining=0,prev=0,screenChanged=true,dirty=true,tripSeed=184,since=0;
+let mode='loading',rider,view,ride,clock=0,elapsed=0,remaining=0,prev=0,screenChanged=true,dirty=true,tripSeed=crypto.getRandomValues(new Uint32Array(1))[0],since=0;
 let hover=false,dir=1,turnCount=0,mouseDown=null,cruising=false,screenBusy=false,first=false;
 const heldLowKeys=new Set();let keyLow=false,ptrLow=new Set(),effectTime=0,pausedFrom='play';
 const low=() => keyLow||ptrLow.size>0;
@@ -94,10 +123,11 @@ function event(name,d){
  view.effect(name,d,ride);sfx(name,d);
  if(name==='item')$('announce').textContent='拾到'+RideExtras.itemInfo[d.kind].name;
  if(name==='warning')$('announce').textContent='导弹即将沿红线飞过，按空格跳跃';
- if(name==='sky')$('announce').textContent='进入云上奖励关，猫爪双倍计分';
+ if(name==='sky')$('announce').textContent='进入'+d.mode.name+'，'+d.mode.goal;
+ if(name==='teach'&&window.CoastDrive.traps[d.guest])$('announce').textContent=window.CoastDrive.traps[d.guest].label;
  if(name==='block')$('announce').textContent='护盾挡住了一次碰撞';
  if(name==='end'){
-    first=ride.metres>best;
+    first=!practice&&ride.metres>best;
     if(first){best=ride.metres;save('distance',best)}
     setMode('finish')
  }
@@ -113,8 +143,16 @@ function setMode(next){
    $('medal').innerHTML=svg(lost?'trophy':'pause');
    $('heading').textContent=lost?(first?'刷新最远纪录！':'兜风结束'):'休息一下';
    $('stats').innerHTML=[[ride.metres+' 米','行驶距离'],[ride.coins,'猫爪'],[ride.score,'得分']].map(([a,b])=>'<div><b>'+a+'</b>'+b+'</div>').join('');
-   $('report').textContent=lost?'最远 '+best+' 米  ·  连续通过 '+ride.recordChain+' 个障碍':(ride.sky?'云上奖励关 · 猫爪双倍计分 · 剩余 '+Math.ceil(ride.sky)+' 秒':'空格跳跃，连按二段跳，按住 ↓ 压弯');
-   $('again').textContent=lost?'再来一局':'继续跑';
+   $('report').textContent=lost?(practice?'练习局 · 不计入纪录':'最远 '+best+' 米')+'  ·  连续通过 '+ride.recordChain+' 个障碍':(ride.sky?ride.skyTitle+' · '+ride.bonus.goal+' · 剩余 '+Math.ceil(ride.sky)+' 秒':'空格跳跃，连按二段跳，按住 ↓ 急落压弯');
+   $('itinerary').replaceChildren(...ride.ticket.map((_,i)=>{
+      const stop=document.createElement('li'),j=ride.segment%6,site=ride.region(ride.segment-j+i);
+      stop.textContent=window.CoastDrive.courses[site];
+      if(i===j)stop.setAttribute('aria-current','step');
+      stop.classList.toggle('done',i<j);
+      return stop;
+   }));
+   $('again').textContent=lost?'换条新路':'继续跑';
+   $('retry').hidden=!lost;
    $('again').focus({preventScroll:true});
  }
 }
@@ -143,7 +181,7 @@ function draw(){
  }else{
     const w=clamp(Math.round(game.clientWidth*devicePixelRatio/16)*16,960,1920);
     view.frame(w,Math.round(w*9/16));
-    if(mode==='menu')view.menu(clock,best);
+    if(mode==='menu')view.menu(clock,practice?0:best);
     else view.gameplay(ride,ride.time,mode,clamp(elapsed/1.35,0,1));
  }
  dirty=false;
@@ -185,11 +223,17 @@ async function screen(stage){
    screenChanged=true;hover=false;prev=0;mouseDown=null
  }catch(e){exit();throw e}finally{screenBusy=false}
 }
-async function start(){
+async function start(replay=false){
  if(screenBusy||mode==='loading')return;
  unlock();note(520,680,.123);note(775,961,.152,.041,'sine',.135);
  if(native&&mode==='ride')await screen(true);
- ride.start(tripSeed++);view.reset();elapsed=0;prev=0;setMode('ready');screenChanged=true;draw();if(native)await invoke('ride_present').catch(e=>{console.warn(e);exit()});
+ let seed=ride.seed;
+ if(!replay){
+   const old=ride.ticket[0],same=id=>id===old||id<3&&old<3;
+   seed=tripSeed++>>>0;
+   for(let i=0;i<10&&same(window.CoastDrive.routeFor(seed)[0]);i++)seed=tripSeed++>>>0;
+ }
+ ride.start(seed);view.reset();testStart();elapsed=0;prev=0;setMode('ready');screenChanged=true;draw();if(native)await invoke('ride_present').catch(e=>{console.warn(e);exit()});
 }
 async function home(){
  if(screenBusy)return;
@@ -218,7 +262,8 @@ function pushLow(){
 }
 function exit(){if(native)invoke('close_fishing').catch(console.warn)}
 function bind(){
- $('go').onclick=start;$('again').onclick=()=>mode==='end'?start():resume();
+ $('retry').onclick=()=>{if(mode==='end')start(true)};
+ $('go').onclick=()=>start();$('again').onclick=()=>mode==='end'?start():resume();
  $('pause').onclick=pause;$('back').onclick=home;
  $('exit').onclick=exit;$('sound').onclick=soundToggle;
  $('home').onclick=home;
@@ -275,7 +320,7 @@ function bind(){
    e.preventDefault();if(e.repeat)return;unlock();
    if(e.code==='Escape'||e.code==='KeyP'){mode==='pause'?resume():pause()}
    else if(e.code==='KeyM')soundToggle();
-   else if(e.code==='KeyR'){if(mode==='end')start()}
+   else if(e.code==='KeyR'){if(mode==='end')start(true)}
    else if(e.code==='ArrowDown'||e.code==='KeyS'){heldLowKeys.add(e.code);keyLow=true;pushLow()}
    else press()
  });
@@ -285,10 +330,33 @@ function bind(){
  window.addEventListener('resize',()=>{dirty=true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)lost();else{prev=0;dirty=true}});
 }
+function paperRide(){
+ if(rider?.flat)return;
+ const previous=rider?.renderer;
+ rider=window.makePaperRider(native?440:590);
+ game.dataset.graphics='light';
+ if(view){view.setRider(rider);screenChanged=true;dirty=true}
+ previous?.dispose?.();
+}
 async function init(){
+ if(local&&new URLSearchParams(location.search).has('gallery')){
+   const {showGallery}=await import('./cast-preview.js');
+   return showGallery();
+ }
+ if(practice){
+    $('go').querySelector('span:nth-child(2)').textContent=testBonus?testBonus.name:'挑战 '+testMetres+' 米';
+    document.title='跑酷练习 · '+(testBonus?.name||testMetres+' 米');
+ }
  soundIcon();bind();
- await Promise.all(['harbour','shops','sky','logo'].map(id=>$(id).decode()));
- rider=window.makeRider(native?440:1036);
+ await Promise.all([window.RideGuests.prepare(native?['mint','mochi','puff']:undefined),
+   ...['harbour','shops','sky','logo'].map(id=>$(id).decode())]);
+ const prefs=native?await invoke('menu_get_state').catch(()=>null):null;
+ if(prefs?.prefs?.lightRenderer)paperRide();
+ else try{
+   if(typeof WebGLRenderingContext==='undefined'&&typeof WebGL2RenderingContext==='undefined')paperRide();
+   else rider=window.makeRider(native?440:1036);
+ }catch{paperRide()}
+ if(prefs)applyPrefs(prefs);
  view=window.rideView(canvas,rider);
  ride=new Ride({},event);
  setMode(native?'ride':'menu');draw();
@@ -297,15 +365,16 @@ async function init(){
     if(electron)electron.onMenuState(applyPrefs);
     const events=window.__TAURI__?.event;
     if(events?.listen)await events.listen('menu:state',e=>applyPrefs(e.payload)).catch(console.warn);
-    invoke('menu_get_state').then(applyPrefs).catch(console.warn);
+    if(!prefs)invoke('menu_get_state').then(applyPrefs).catch(console.warn);
  }
- rider.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});
- rider.renderer.domElement.addEventListener('webglcontextrestored',()=>{dirty=true});
+ if(!rider.flat)rider.renderer.domElement.addEventListener('webglcontextlost',e=>{
+   e.preventDefault();pause();paperRide();draw()
+ },{once:true});
  requestAnimationFrame(animate);
 }
 init().catch(e=>{
    console.error(e);
-   $('load').textContent='启动失败，请使用支持 WebGL 的浏览器打开。';game.dataset.state='loading';
+   $('load').textContent='跑酷场景加载失败，请重新打开。';game.dataset.state='loading';
    if(native)exit();
 });
 })();

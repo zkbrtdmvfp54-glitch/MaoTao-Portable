@@ -1,7 +1,11 @@
+import { paperPoint } from './PaperAssets.js';
 import { clamp, lerp } from '../geometry.js';
 import { createPaw, springStep, strike, updatePaw } from './PawMotion.js';
 import { WellnessMonitor } from './WellnessAndLoop.js';
 
+// Screen projection of the rig's two raised wrists while typing.
+const hoverLeft = paperPoint(190.5,215);
+const hoverRight = paperPoint(229.5,215);
 export class PetStateMachine {
   constructor(assets, keyboard, sound, effects, status) {
     Object.assign(this, { assets, keyboard, sound, effects, status });
@@ -115,6 +119,12 @@ export class PetStateMachine {
   }
   setModel(model) {
     this.model = model;
+    this.keyboard.setDesk?.(this.prefs, !model);
+    if (!model) {
+      // Neutral paws sit at the back of the desk, matching the 3D rest pose.
+      Object.assign(this.leftPaw, createPaw(192,254));
+      Object.assign(this.rightPaw, createPaw(228,254));
+    }
     this.model?.setOnHandoverStage?.(stage => {
       if (stage === 'argue-in') this.sound.playHandoverArgue?.('incoming');
       else if (stage === 'argue-out') this.sound.playHandoverArgue?.('outgoing');
@@ -160,7 +170,12 @@ export class PetStateMachine {
   configure(prefs) {
     const wasFocusMode = this.focusMode;
     const wasStandbyMode = this.standbyMode;
+    if (Boolean(this.prefs.leftMouse) !== Boolean(prefs.leftMouse)) {
+      this.mouseX = this.targetMouseX = prefs.leftMouse ? 350 : 70;
+      this.lean = 0;
+    }
     this.prefs = prefs;
+    this.keyboard.setDesk?.(prefs,!this.model);
     this.focusMode = Boolean(prefs.focusMode);
     this.standbyMode = Boolean(prefs.standbyMode);
     this.model?.setStandbyMode?.(this.standbyMode);
@@ -337,6 +352,7 @@ export class PetStateMachine {
     if (this.edgePeek || this.playtime?.active) return;
     const now = performance.now();
     if (this.dragging) return;
+    if (!this.model && !this.edgePeek) ({x,y}=paperPoint(x,y));
     const moved = !this.lastPointer || Math.hypot(x - this.lastPointer.x, y - this.lastPointer.y) >= 1;
     if (moved) {
       if (!this.manualSleep) this.wake(now);
@@ -352,7 +368,7 @@ export class PetStateMachine {
     this.targetTilt = clamp(((x - 199) * mirror) / 8000, -0.026, 0.026);
     if (followMouse && this.prefs.keyboard) {
       this.lastMouse = now;
-      this.targetMouseX = 70 + clamp(((x - 199) * mirror) / 19, -7, 7);
+      this.targetMouseX = (this.prefs.leftMouse ? 350 : 70) + clamp(((x - 199) * mirror) / 19, -7, 7);
       this.targetMouseY = 287 + clamp(((y - 139) * mirror) / 22, -5, 5);
     }
   }
@@ -425,12 +441,13 @@ export class PetStateMachine {
       fire(this.rightPaw, keyObj.cx + 14);
       this.effects.spawnKeyRipple(keyObj.cx, keyObj.cy, 'space');
     } else if (space) {
-      if (holdingMouse) return fire(this.rightPaw, keyObj.cx + 14);
+      if (holdingMouse) return this.prefs.leftMouse ? fire(this.leftPaw,keyObj.cx-14) : fire(this.rightPaw,keyObj.cx+14);
       this.spaceToggle = (this.spaceToggle + 1) % 3;
       if (this.spaceToggle !== 1) fire(this.leftPaw, keyObj.cx - 16);
       if (this.spaceToggle !== 0) fire(this.rightPaw, keyObj.cx + 16);
     } else {
-      const left = keyObj.uCenter < (holdingMouse ? -0.42 : -0.02);
+      const left = this.model ? keyObj.uCenter < (holdingMouse ? -0.42 : -0.02) :
+        keyObj.cx < 210 + (holdingMouse ? (this.prefs.leftMouse ? 44 : -44) : 0);
       fire(left ? this.leftPaw : this.rightPaw, keyObj.cx);
     }
   }
@@ -590,8 +607,14 @@ export class PetStateMachine {
       this.emitEvent('pet:state_change', { from: prevFsm, to: nextFsm });
     }
     const mouseTarget = wantsMouse || this.lean > 0.04 ? { x: this.mouseX, y: this.mouseY } : null;
-    updatePaw(this.leftPaw, dt, mouseTarget && this.leftPaw.timer <= 0 ? mouseTarget : null, true, this.lean, this.mousePress);
-    updatePaw(this.rightPaw, dt, null, false, this.lean, this.mousePress);
+    const mouseOnRight = !!this.prefs.leftMouse;
+    const lastKey=this.keyTimestamps[this.keyTimestamps.length-1];
+    const hover=!this.model && free && !this.prefs.reduceMotion && !mouseTarget &&
+      this.prefs.keyboard && this.prefs.gamepadMode!=='gamepad' && now-lastKey<900;
+    this.leftPaw.hover = hover ? hoverLeft : null;
+    this.rightPaw.hover = hover ? hoverRight : null;
+    updatePaw(this.leftPaw,dt,!mouseOnRight && this.leftPaw.timer<=0 ? mouseTarget : null,!mouseOnRight,this.lean,this.mousePress);
+    updatePaw(this.rightPaw,dt,mouseOnRight && this.rightPaw.timer<=0 ? mouseTarget : null,mouseOnRight,this.lean,this.mousePress);
     this.blink = 0;
     if (free && now >= this.nextBlink) {
       const p = (now - this.nextBlink) / 180;
@@ -623,10 +646,9 @@ export class PetStateMachine {
     this.blink = 1;
     this.lastActivity = performance.now();
     this.model?.slowBlink?.();
-    const [x, y] = this.model?.headTop?.() ?? this.assets.hotspots.head;
+    const [x, y] = this.model?.headTop?.() ?? this.assets.hotspots.head ?? [210, 56];
     this.effects.spawnHeartBubbles?.(x, y);
     this.sound.playPurr?.();
     this.status('对你慢眨了眨眼');
   }
 }
-

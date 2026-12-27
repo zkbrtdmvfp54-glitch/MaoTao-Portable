@@ -1,0 +1,91 @@
+'use strict';
+// Bake offline on the build machine. The game itself only decodes local WebP.
+// node scripts/ride-art/bake.cjs <Blender PNG directory> [names,comma,separated]
+const fs=require('node:fs/promises'),path=require('node:path');
+const {chromium}=require('playwright-core');
+const src=path.resolve(process.argv[2]),output=path.resolve(__dirname,'../../src/renderer/ride/art/cast');
+const selected=process.argv[3]?.split(',');
+async function bake(){
+  const definitions=await fs.readFile(path.join(__dirname,'characters.py'),'utf8');
+  const rigs=Object.fromEntries([...definitions.matchAll(/^    '(\w+)':\(\w+,(\d+),(\d+),(\d+)\),/gm)].map(([,id,w,h,b])=>[id,[+w,+h,+b]]));
+  const files=await fs.readdir(src);
+  if(!Object.keys(rigs).length)throw Error('Rig book is empty');
+  await fs.mkdir(output,{recursive:true});
+  const browser=await chromium.launch({channel:process.env.MAOTAO_BAKE_BROWSER||'chrome',headless:true,args:['--disable-gpu','--disable-background-networking']});
+  const manifest={};
+  try{
+    const p=await browser.newPage();
+    for(const [id,[w,h,base]] of Object.entries(rigs)){
+      if(selected&&!selected.includes(id))continue;
+      const frames=files.filter(s=>s.startsWith(id+'-')&&s.endsWith('.png')).sort();
+      if(!frames.length)continue;
+      for(let j=0;j<frames.length;j++)if(frames[j]!==id+'-'+String(j).padStart(2,'0')+'.png')throw Error('Frame gap in '+id);
+      const input=await Promise.all(frames.map(async f=>(await fs.readFile(path.join(src,f))).toString('base64')));
+      const {atlas,columns,bounds}=await p.evaluate(async({w,h,input})=>{
+        const columns=Math.min(5,input.length),rows=Math.ceil(input.length/columns);
+        const surface=(w,h)=>{const out=document.createElement('canvas');out.width=w;out.height=h;return out};
+        const sheet=surface(columns*w*2,rows*h*2),draw=sheet.getContext('2d');
+        draw.imageSmoothingQuality='high';
+        const bounds=[w,h,w,h];
+        const img=new Image(),src=surface(1,1),tile=surface(1,1),ink=surface(1,1),out=surface(1,1);
+        let m,s,u,t;
+        for(let n=0;n<input.length;n++){
+          img.src='data:image/png;base64,'+input[n];await img.decode();
+          const sc=img.width/w;
+          if(!Number.isInteger(sc)||img.height!==sc*h)throw Error('Mismatched rig dimensions');
+          const W=w*sc,H=h*sc;
+          if(n===0){
+            for(const c of [src,tile,ink,out]){c.width=W;c.height=H}
+            m=src.getContext('2d',{willReadFrequently:true});
+            s=tile.getContext('2d');u=ink.getContext('2d');t=out.getContext('2d');
+          }
+          for(const context of [m,s,u,t]){
+            context.globalCompositeOperation='source-over';context.filter='none';
+            context.clearRect(0,0,W,H);
+          }
+          m.drawImage(img,0,0);
+          const pix=m.getImageData(0,0,W,H),a=pix.data;
+          for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+            const k=(y*W+x)*4;
+            if(a[k+3]<16)continue;
+            bounds[0]=Math.min(bounds[0],x/sc);bounds[1]=Math.min(bounds[1],y/sc);
+            bounds[2]=Math.min(bounds[2],(W-1-x)/sc);bounds[3]=Math.min(bounds[3],(H-1-y)/sc);
+            // Candy dyes and milky highlights read through the small sprites.
+            const luma=a[k]*.22+a[k+1]*.69+a[k+2]*.09;
+            for(let j=0;j<3;j++){
+              const value=a[k+j];
+              a[k+j]=Math.round(value+(value-luma)*.12+Math.sin(Math.PI*value/255)*8.6);
+            }
+          }
+          m.putImageData(pix,0,0);
+          // A second silhouette in warm ink, with slightly more weight on
+          // the underside. No bevel or shadow is flattened into the road.
+          u.drawImage(src,0,0);
+          u.globalCompositeOperation='source-in';u.fillStyle='#382139';u.fillRect(0,0,W,H);
+          for(let j=0;j<20;j++){
+            const angle=j*Math.PI/10;
+            s.drawImage(ink,Math.cos(angle)*sc*1.04,(Math.sin(angle)*1.1+.23)*sc);
+          }
+          t.globalAlpha=.80;t.drawImage(tile,0,0);
+          t.globalAlpha=1;t.drawImage(src,0,0);
+          draw.drawImage(out,n%columns*w*2,Math.floor(n/columns)*h*2,w*2,h*2);
+        }
+        return {atlas:sheet.toDataURL('image/webp',.953),columns,bounds:bounds.map(n=>+n.toFixed(2))};
+      },{w,h,input});
+      if(!atlas.startsWith('data:image/webp;'))throw Error('WebP support required');
+      if(Math.min(...bounds)<1.75)throw Error(id+' touches the edge '+bounds);
+      const data=Buffer.from(atlas.split(',')[1],'base64');
+      await fs.writeFile(path.join(output,id+'.webp'),data);
+      manifest[id]=[w,h,base,frames.length,columns];
+      console.log(id,frames.length+' frames',Math.round(data.length/1024)+' KiB',bounds.join('/'));
+    }
+    if(!Object.keys(manifest).length)throw Error('No PNG frames matched');
+    const index=path.join(output,'index.js');
+    const preamble='// Rig atlas dimensions [width, height, ground inset, frames, columns] at 2x. Generated by scripts/ride-art/bake.cjs.\nwindow.RideCast=';
+    let old={};
+    try{old=JSON.parse((await fs.readFile(index,'utf8')).split('window.RideCast=')[1].split(';')[0])}catch(e){if(e.code!=='ENOENT')throw e}
+    const entries=Object.entries({...old,...manifest}).sort(([a],[b])=>a.localeCompare(b));
+    await fs.writeFile(index,preamble+'{\n'+entries.map(([id,v])=>'  '+JSON.stringify(id)+':'+JSON.stringify(v)).join(',\n')+'\n};\n');
+  }finally{await browser.close()}
+}
+bake().catch(e=>{console.error(e);process.exitCode=1});

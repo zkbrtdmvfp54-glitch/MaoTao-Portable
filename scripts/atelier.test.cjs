@@ -33,16 +33,13 @@ test('the two atelier designs survive export, keyboard merge and a new custom pa
   assert.equal(D.decode(D.encode({pattern:'__proto__'}),['custom']).pattern,D.defaults().pattern);
 });
 
-test('the second cursor pack keeps system roles and independent colour preferences', async () => {
+test('retired cursor settings keep the 15 classic roles, while follow uses a separate overlay', async () => {
   const {cursorOptions,CURSOR_STATES} = await import('../src/renderer/cursor-pack.js');
   const pref={coat:'orange',cursorLinkCoat:true,cursorSize:64,cursorStyle:'doodle'};
   assert.equal(cursorOptions(pref).pack,'classic');
-  const berry={...pref,cursorPack:'blueberry'};
-  assert.equal(cursorOptions(berry).linked,false);
-  assert.deepEqual(cursorOptions({...berry,cursorBerryLink:true}),{
-    pack:'blueberry',linked:true,coat:'orange',size:64,style:'doodle'
-  });
-  assert.equal(cursorOptions({...pref,cursorLinkCoat:false,cursorBerryLink:true}).linked,false);
+  assert.deepEqual(cursorOptions({...pref,cursorPack:'blueberry',cursorBerryLink:false}),cursorOptions(pref));
+  assert.equal(cursorOptions({...pref,cursorPack:'follow'}).pack,'follow');
+  assert.equal(cursorOptions({...pref,cursorLinkCoat:false}).linked,false);
   assert.equal(cursorOptions({cursorPack:'missing',cursorSize:1}).size,48);
   assert.equal(new Set(CURSOR_STATES.map(state=>state.ocr)).size,15);
   for(const def of CURSOR_STATES) assert.ok(def.hx>=0 && def.hx<1 && def.hy>=0 && def.hy<1);

@@ -262,7 +262,7 @@ test('SettingsStore validates all active breeds, customCat flags, paintLayers, f
     store.set('keyboardStyle', 'custom');
     store.set('keyboardCustom', { case: '#121314', plain: '#fffaf0', mod: '#d0cbb8', accent: '#ff77aa', mug: '#77bbff' });
 
-    for (const acc of ['xmas', 'birthday', 'flower', 'glasses']) {
+    for (const acc of ['xmas', 'birthday', 'flower', 'retro']) {
       store.set('accessory', acc);
       assert.equal(store.prefs.accessory, acc);
     }

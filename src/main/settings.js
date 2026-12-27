@@ -138,21 +138,43 @@ const defaults = Object.freeze({
   showMug: true, mugStyle: 'auto', mugColor: 'auto', showWhiskers: true, pawGloves: 'auto', theme: 'cream',
   coat: 'silvertabby', furLength: 'auto', eyeColor: 'auto', eyeHighlight: 'sparkle', eyeStyle: 'auto',
   accessory: 'crown', accessoryColor: 'auto', neckAccessory: 'none', neckColor: 'auto',
-  mouthAccessory: 'none', ambientEffect: 'none',
+  tailAccessory: 'none', mouthAccessory: 'none', ambientEffect: 'none',
+  faceAccessory:'none', wingAccessory:'none', knitAutoWear:true,
   companionEnabled: false, companionCoat: 'calico', companionFurLength: 'auto', customCat: DEFAULT_CUSTOM_CAT,
   personality: 'balanced', sleepMinutes: 5, leftMouse: false, numpad: false, showKeyChips: true,
-  privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false,
+  privacyMode: false, clickThrough: false, petOpacity: 1, passThroughOpacity: 0.28, powerSave: false, lightRenderer: false,
   easterEggsEnabled: true, idleFpsThrottle: true,
   keyPitch: 0, mouseSound: 'crisp', purrSound: true, mirrorMouse: false, fullscreenHide: false,
   stickerOutline: true, stickerOutlineColor: '#EFE9DC', keyboardMaterial: 'matte',
   keyboardRgbMode: 'wave', gamepadMode: 'auto', gamepadStyle: 'cream', gamepadDeadzone: 0.15,
   autoEdgeSnap: true, snowEnabled: false, snowMode: 'screen', showNoteFab: true, keyBubbleStyle: 'classic',
   snowBuddies: [0,1,1,0,0,0], snowPlow: 'yellow', snowSleigh: true,
-  cursorEnabled: false, cursorPack: 'classic', cursorBerryLink: false, cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
+  cursorEnabled: false, cursorPack: 'classic', cursorFollowCoat: 'solidblack', cursorFollowSpeed: 2000, cursorGap:15, cursorColor: 'auto', cursorStyle: 'mochi', cursorSize: 48, cursorLinkCoat: true,
   focusMinutes: 25, breakMinutes: 5,
   hideOnClose: true, launchAtStartup: false, keySwitch: 'brown', position: null
 });
+const FITTINGS = require('../renderer/pet-closets.json');
+const family = id => Object.hasOwn(FITTINGS,id) ? id : 'cat';
+const wearable = (pet, slot, id) => id==='none'|| !['head','mouth','tail','neck','face','wing'].includes(slot) ||
+  (family(pet)==='cat' ? !id.startsWith('buddy-') : FITTINGS[pet][slot].includes(id));
+const petSlots = {accessory:'head',neckAccessory:'neck',mouthAccessory:'mouth',tailAccessory:'tail',faceAccessory:'face',wingAccessory:'wing'};
+const styleKeys = [...Object.keys(petSlots),'accessoryColor','neckColor','eyeColor','eyeStyle','furLength'];
+function remember(p, pet, owned) {
+  const from=family(p.coat), to=family(pet);
+  if(from===to)return;
+  const saved=p.petOutfits?.[to]||{};
+  p.petOutfits={...p.petOutfits,[from]:Object.fromEntries(styleKeys.map(k=>[k,p[k]]))};
+  delete p.petOutfits[to];
+  for (const key of styleKeys) {
+    const slot=petSlots[key],id=saved[key];
+    if(slot){
+      const item=slot+':'+id;
+      p[key]=validate(key,id) && wearable(pet,slot,id) && (!WARDROBE_PRICES[item]||owned.includes(item))?id:'none';
+    } else p[key]=validate(key,id)?id:'auto';
+  }
+}
 const COAT_LIST = [
+  ...Object.keys(FITTINGS),
   'silvertabby', 'solidblack', 'black', 'orange', 'bluegrey', 'white', 'calico', 'siamese', 'ragdoll',
   'lihua', 'goldenshaded', 'silvershaded', 'mainecoon', 'devon', 'maotao', 'custom'
 ];
@@ -190,6 +212,9 @@ const choices = {
   accessoryColor: ['auto', 'crimson', 'sage', 'obsidian', 'cream', 'caramel', 'mist', 'sakura'],
   neckAccessory: idsFor('neck'),
   mouthAccessory: idsFor('mouth'),
+  tailAccessory: idsFor('tail'),
+  faceAccessory: idsFor('face'),
+  wingAccessory: idsFor('wing'),
   ambientEffect: idsFor('aura'),
   neckColor: ['auto', 'crimson', 'mist', 'sakura', 'sage', 'obsidian', 'cream', 'caramel'],
   personality: ['balanced', 'aloof', 'clingy', 'feisty', 'timid'],
@@ -201,7 +226,8 @@ const choices = {
   gamepadMode: ['auto', 'keyboard', 'gamepad'],
   gamepadStyle: ['cream', 'obsidian', 'sakura', 'ocean', 'mint', 'taro'],
   keyBubbleStyle: ['classic', 'xmas', 'iridescent'],
-  cursorPack: ['classic', 'blueberry'],
+  cursorPack: ['classic', 'follow'],
+  cursorFollowCoat: ['current','solidblack','black','silvertabby','siamese','ragdoll','calico','custom'],
   cursorStyle: ['mochi', 'doodle'],
   cursorSize: [32, 48, 64, 80, 96],
   sleepMinutes: [0, 1, 2, 3, 5, 10]
@@ -209,6 +235,8 @@ const choices = {
 const STARTER_UNLOCKED = [
   'rod:sprout',
   'head:none', 'head:crown', 'head:headphones', 'head:xmas', 'head:antler', 'head:birthday',
+  'tail:none', 'tail:tip-band', 'neck:street-id',
+  'face:none','wing:none','face:face-bandage','wing:wing-bud',
   'mouth:none', 'mouth:lolly', 'aura:none', 'aura:letters', 'mug:auto', 'mug:moonbun', 'neck:bag-bear',
   'neck:none', 'neck:bell', 'neck:xmascape', 'neck:xmasscarf',
   'desk:cream', 'desk:matcha', 'desk:custom'
@@ -218,8 +246,10 @@ function localDate(date = new Date()) {
     .map(value => String(value).padStart(2, '0')).join('-');
 }
 function validate(key, value) {
+  if(key==='cursorFollowSpeed') return Number.isInteger(value)&&value>=300&&value<=2500;
+  if(key==='cursorGap') return Number.isInteger(value)&&value>=0&&value<=60;
   if (choices[key]) return choices[key].includes(value);
-  if (key === 'mugColor') return typeof value === 'string' && (value === 'auto' || /^#[0-9a-f]{6}$/i.test(value));
+  if (key === 'mugColor' || key === 'cursorColor') return typeof value === 'string' && (value === 'auto' || /^#[0-9a-f]{6}$/i.test(value));
   if (typeof defaults[key] === 'boolean') return typeof value === 'boolean';
   if (key === 'volume') return Number.isFinite(value) && value >= 0 && value <= 1;
   if (key === 'keyPitch') return Number.isFinite(value) && Math.abs(value) <= .25;
@@ -247,6 +277,18 @@ class SettingsStore {
       data = JSON.parse(fs.readFileSync(this.file, 'utf8')) || {};
     } catch {}
     migrateMouth(data.prefs, data.wardrobe);
+    for(const [from,to,field,next,ids] of [
+      ['head','face','accessory','faceAccessory',['glasses','shades']],
+      ['neck','wing','neckAccessory','wingAccessory',['angelwings','butterflywings','snowwings']]
+    ]){
+      if(Array.isArray(data.wardrobe?.unlocked)) data.wardrobe.unlocked=data.wardrobe.unlocked.map(k=>
+        ids.some(id=>k===from+':'+id)?to+':'+k.split(':')[1]:k);
+      for(const p of [data.prefs,...Object.values(data.prefs?.petOutfits||{})]){
+        if(!ids.includes(p?.[field]))continue;
+        if(!p[next]||p[next]==='none')p[next]=p[field];
+        p[field]='none';
+      }
+    }
     this.prefs = { ...defaults, customCat: { ...DEFAULT_CUSTOM_CAT }, keyboardCustom: { ...DEFAULT_KEYBOARD_CUSTOM } };
     for (const key of Object.keys(defaults)) {
       if (key === 'customCat') {
@@ -276,6 +318,10 @@ class SettingsStore {
     this.fishingReceipt = data.fishingReceipt || null;
     this.kitchen = Array.isArray(data.kitchen)?data.kitchen.slice(0,2):[];
     this.tankLayout = data.tankLayout||null;
+    const old=data.prefs?.petOutfits||{};
+    if(typeof old==='object') this.prefs.petOutfits=Object.fromEntries(['cat',...Object.keys(FITTINGS)].filter(k=>Object.hasOwn(old,k))
+      .map(k=>[k,Object.fromEntries(styleKeys.filter(s=>validate(s,old[k]?.[s])).map(s=>[s,old[k][s]]))]));
+    for(const [key,slot] of Object.entries(petSlots))if(!wearable(this.prefs.coat,slot,this.prefs[key]))this.prefs[key]='none';
     const rawW = data.wardrobe || {};
     const unlockedSet = new Set(STARTER_UNLOCKED);
     if (Array.isArray(rawW.unlocked)) {
@@ -287,6 +333,9 @@ class SettingsStore {
     unlockedSet.add(`head:${this.prefs.accessory}`);
     unlockedSet.add(`neck:${this.prefs.neckAccessory}`);
     unlockedSet.add(`mouth:${this.prefs.mouthAccessory}`);
+    unlockedSet.add(`tail:${this.prefs.tailAccessory}`);
+    unlockedSet.add(`face:${this.prefs.faceAccessory}`);
+    unlockedSet.add(`wing:${this.prefs.wingAccessory}`);
     unlockedSet.add(`aura:${this.prefs.ambientEffect}`);
     unlockedSet.add(`mug:${this.prefs.mugStyle}`);
     unlockedSet.add(`desk:${this.prefs.keyboardStyle}`);
@@ -297,6 +346,7 @@ class SettingsStore {
     if (gotDailyBonus) fish = Math.min(Number.MAX_SAFE_INTEGER, fish + 3);
     this.wardrobe = {
       fish,
+      looks:Array.from({length:3},(_,i)=>rawW.looks?.[i]?.outfit&&typeof rawW.looks[i].outfit==='object'?rawW.looks[i]:null),
       rod: unlockedSet.has('rod:'+rawW.rod) ? rawW.rod : 'sprout',
       unlocked: [...unlockedSet],
       keyProgress: Number.isSafeInteger(rawW.keyProgress) && rawW.keyProgress >= 0 ? rawW.keyProgress % 120 : 0,
@@ -381,10 +431,17 @@ class SettingsStore {
   }
   set(key, value) {
     if (!validate(key, value)) return;
+    if(Object.hasOwn(petSlots,key)){
+      const slot=petSlots[key];
+      if(!wearable(this.prefs.coat,slot,value))return;
+      if((['face','wing','tail'].includes(slot)||/^(?:knit|parade|street)-/.test(value))&&
+        WARDROBE_PRICES[slot+':'+value]>0&&!this.wardrobe.unlocked.includes(slot+':'+value))return;
+    }
     const slot=key==='mugStyle'?'mug':key==='ambientEffect'?'aura':
       key==='neckAccessory'&&value.startsWith('bag-')?'neck':null;
     if(slot && WARDROBE_PRICES[slot+':'+value]>0 && !this.wardrobe.unlocked.includes(slot+':'+value))return;
     this._pushHistory();
+    if(key==='coat')remember(this.prefs,value,this.wardrobe.unlocked);
     this.prefs[key] = key === 'customCat'
       ? sanitizeCustomCat(value)
       : key === 'keyboardCustom'
@@ -466,7 +523,7 @@ class SettingsStore {
     return {ok:false};
   }
   unlockOrEquip(itemKey) {
-    if (!Object.hasOwn(WARDROBE_PRICES, itemKey)) return { ok: false, needed: 0, fish: this.wardrobe.fish };
+    if (!Object.hasOwn(WARDROBE_PRICES, itemKey) || !wearable(this.prefs.coat,...itemKey.split(':'))) return { ok: false, needed: 0, fish: this.wardrobe.fish };
     const price = WARDROBE_PRICES[itemKey];
     const already = this.wardrobe.unlocked.includes(itemKey);
     if (!already) {
@@ -477,14 +534,14 @@ class SettingsStore {
       this.wardrobe.unlocked.push(itemKey);
     }
     const [slot, id] = itemKey.split(':');
-    if(slot==='mug'||slot==='aura'||itemKey.startsWith('neck:bag-')){
+    if(slot==='mug'||slot==='aura'||Object.values(petSlots).includes(slot)){
       const before=this.prefs;
       this.prefs={...before};
       if(slot==='mug'){
         this.prefs.mugStyle=id;
         this.prefs.showMug=true;
       }else if(slot==='aura')this.prefs.ambientEffect=id;
-      else this.prefs.neckAccessory=id;
+      else this.prefs[Object.keys(petSlots).find(k=>petSlots[k]===slot)]=id;
       if(!this.flush()){
         this.prefs=before;
         if(!already){this.wardrobe.fish+=price;this.wardrobe.unlocked.pop();}
@@ -503,12 +560,57 @@ class SettingsStore {
       }
       return {ok:true,unlockedNow:!already,fish:this.wardrobe.fish};
     }
-    if (slot === 'head') this.set('accessory', id);
-    else if (slot === 'neck') this.set('neckAccessory', id);
-    else if (slot === 'mouth') this.set('mouthAccessory', id);
-    else if (slot === 'desk') { this.set('keyboardStyle', id); this.prefs.keyboardNeon = false; }
+    if (slot === 'desk') { this.set('keyboardStyle', id); this.prefs.keyboardNeon = false; }
     this.schedule();
     return { ok: true, unlockedNow: !already, fish: this.wardrobe.fish };
+  }
+  wardrobeLook(action,id,name='',expected=0) {
+    const p=structuredClone(this.prefs),w=structuredClone(this.wardrobe);
+    const fields=["coat","furLength","eyeColor","eyeHighlight","eyeStyle","showWhiskers","accessory","accessoryColor","neckAccessory","neckColor","mouthAccessory","faceAccessory","tailAccessory","wingAccessory","ambientEffect","mugStyle","mugColor","showMug","keyboardStyle","keyboardNeon","mouseStyle","gamepadStyle","pawGloves"];
+    const names={...petSlots,ambientEffect:'aura'};
+    if(action==='collect'){
+      const group=require('../renderer/wardrobe-sets.json').find(s=>s.id===id);
+      if(!group)throw Error('未找到套装');
+      let due=0;
+      p.accessoryColor=p.neckColor='auto';
+      for(const k of Object.keys(names))p[k]='none';
+      for(const key of group.parts){
+        const [slot,item]=key.split(':'),k=Object.keys(names).find(f=>names[f]===slot);
+        if(!k||!wearable(p.coat,slot,item)||!Object.hasOwn(WARDROBE_PRICES,key))throw Error('当前伙伴不适合这套穿搭');
+        if(!w.unlocked.includes(key)){
+          w.unlocked.push(key);
+          due+=WARDROBE_PRICES[key];
+        }
+        p[k]=item;
+      }
+      if(due!==expected)throw Error('请重新核对差价');
+      if(due>w.fish)throw Error('小鱼干不足');
+      w.fish-=due;
+    } else {
+      if(!/^[012]$/.test(String(id)))throw Error('未找到这个位置');
+      const i=Number(id);
+      if(action==='clear')w.looks[i]=null;
+      else if(action==='save')w.looks[i]={name:String(name).trim().slice(0,16),outfit:Object.fromEntries(fields.map(k=>[k,p[k]]))};
+      else if(action==='wear'){
+        const saved=w.looks[i]?.outfit;
+        if(!saved||!validate('coat',saved.coat))throw Error('没有保存这套穿搭');
+        remember(p,saved.coat,w.unlocked);
+        for(const k of fields){
+          if(!Object.hasOwn(saved,k))continue;
+          const slot=({...names,mugStyle:'mug',keyboardStyle:'desk'})[k],value=saved[k],key=slot+':'+value;
+          if(!validate(k,value) || (slot&&(!wearable(saved.coat,slot,value)||
+            (WARDROBE_PRICES[key]!==0&&!w.unlocked.includes(key)))) ||
+            (k==='keyboardNeon'&&value&&!w.unlocked.includes('desk:neon')))throw Error('这套搭配有不可用的单品');
+          p[k]=value;
+        }
+      }else throw Error('未知操作');
+    }
+    const oldPrefs=this.prefs,oldWardrobe=this.wardrobe;
+    this.prefs=p;this.wardrobe=w;
+    if(!this.flush()){
+      this.prefs=oldPrefs;this.wardrobe=oldWardrobe;
+      throw Error('保存失败，未消费小鱼干');
+    }
   }
   fishingTrade(id, amount) {
     if (typeof id!=='string' || !/^[a-zA-Z0-9-]{12,64}$/.test(id) || !Number.isSafeInteger(amount)
@@ -592,6 +694,12 @@ function resolveWardrobePreview(basePrefs, trial) {
     if (typeof trial.colorId === 'string' && choices.neckColor.includes(trial.colorId)) next.neckColor = trial.colorId;
   } else if (slot === 'mouth') {
     next.mouthAccessory = id;
+  } else if (slot === 'tail') {
+    next.tailAccessory = id;
+  } else if (slot === 'face') {
+    next.faceAccessory = id;
+  } else if (slot === 'wing') {
+    next.wingAccessory = id;
   } else if (slot === 'aura') {
     next.ambientEffect = id;
   } else if (slot === 'mug') {

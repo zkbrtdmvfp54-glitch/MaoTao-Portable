@@ -380,7 +380,7 @@ export class Effects {
     }
   }
 
-  drawFloatingLetters(ctx) {
+  drawFloatingLetters(ctx, cameraScale = 1) {
     const drawSparkle = (x, y, size, color, rotation = 0) => {
       ctx.save();
       ctx.translate(x, y);
@@ -406,13 +406,15 @@ export class Effects {
       const style = fl.bubbleStyle || 'classic';
       const pillW = Math.max(28, textW + (style === 'xmas' ? 18 : style === 'iridescent' ? 20 : 14));
       const pillH = style === 'xmas' ? 25 : style === 'iridescent' ? 26 : 21;
-      const safeMarginX = pillW * 0.5 * tf.scale + 10;
+      // Positions are in rig space, while bubble size and rise use screen units.
+      const scale = tf.scale * cameraScale;
+      const safeMarginX = pillW * 0.5 * scale + 10;
       const drawX = clamp(tf.x, safeMarginX, 420 - safeMarginX);
 
       ctx.save();
-      ctx.translate(drawX, tf.y);
+      ctx.translate(drawX, fl.y + (tf.y - fl.y) * cameraScale);
       ctx.rotate(tf.rot);
-      ctx.scale(tf.scale, tf.scale);
+      ctx.scale(scale, scale);
       ctx.globalAlpha = tf.alpha;
 
       if (tf.glowAlpha > 0.02) {

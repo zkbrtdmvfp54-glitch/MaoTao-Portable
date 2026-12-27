@@ -11,12 +11,17 @@ function companionOptions(prefs) {
 }
 
 export class SevenPawsRenderer {
-  constructor(host, preferences) {
+  constructor(host, preferences, onFrameError) {
     if (typeof window.createCat !== 'function' || !window.THREE) {
       throw new Error('7paws 的本地 3D 渲染资源未加载');
     }
     this.host = host;
-    this.api = window.createCat(host, {
+    this.lastPaint = performance.now();
+    const prior = new Set(host.querySelectorAll('canvas'));
+    try {
+      this.api = window.createCat(host, {
+      onFrameError,
+      onFramePainted: t => { this.lastPaint = t; },
       coat: preferences.coat || 'maotao',
       furLength: preferences.furLength || 'auto',
       eyeColor: preferences.eyeColor || 'auto',
@@ -26,6 +31,9 @@ export class SevenPawsRenderer {
       accessoryColor: preferences.accessoryColor || 'auto',
       neckAccessory: preferences.neckAccessory || 'none',
       mouthAccessory: preferences.mouthAccessory || 'none',
+      tailAccessory: preferences.tailAccessory || 'none',
+      faceAccessory: preferences.faceAccessory || 'none',
+      wingAccessory: preferences.wingAccessory || 'none',
       ambientEffect: preferences.ambientEffect || 'none',
       neckColor: preferences.neckColor || 'auto',
       keyboardStyle: preferences.keyboardStyle || 'cream',
@@ -48,7 +56,7 @@ export class SevenPawsRenderer {
       gamepadDeadzone: Number.isFinite(preferences.gamepadDeadzone) ? preferences.gamepadDeadzone : 0.15
     });
     if (!this.api) throw new Error('当前设备未能初始化 WebGL 3D 角色');
-    this.canvas = [...host.querySelectorAll('canvas')].find(canvas => canvas.id !== 'pet');
+    this.canvas = [...host.querySelectorAll('canvas')].find(canvas => !prior.has(canvas));
     if (!this.canvas) throw new Error('7paws 没有创建 3D 画布');
     this.keys = new Set();
     this.buttons = new Set();
@@ -66,6 +74,11 @@ export class SevenPawsRenderer {
       const {mugStyle='auto',mugColor='auto'}=this.preferences;
       if(!design.nativeBoard && design.mugStyle!==mugStyle)this.api.setOptions({mugStyle,mugColor});
     });
+    } catch (error) {
+      try { this.api?.destroy(); } catch {}
+      for (const canvas of host.querySelectorAll('canvas')) if (!prior.has(canvas)) canvas.remove();
+      throw error;
+    }
   }
 
   setPreferences(preferences) {
@@ -124,6 +137,9 @@ export class SevenPawsRenderer {
       accessoryColor: preferences.accessoryColor || 'auto',
       neckAccessory: preferences.neckAccessory || 'none',
       mouthAccessory: preferences.mouthAccessory || 'none',
+      tailAccessory: preferences.tailAccessory || 'none',
+      faceAccessory: preferences.faceAccessory || 'none',
+      wingAccessory: preferences.wingAccessory || 'none',
       ambientEffect: preferences.ambientEffect || 'none',
       neckColor: preferences.neckColor || 'auto',
       keyboardStyle: preferences.keyboardStyle || 'cream',
@@ -347,7 +363,10 @@ export class SevenPawsRenderer {
   }
 
   destroy() {
-    this.clearInput();
-    this.api.destroy();
+    try { this.clearInput(); }
+    finally {
+      try { this.api.destroy(); }
+      finally { this.canvas.remove(); }
+    }
   }
 }

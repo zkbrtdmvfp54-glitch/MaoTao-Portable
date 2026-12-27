@@ -1,7 +1,10 @@
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo, icon, token } from './desk-ui.js';
 import {setupReceipt,checkedToday} from './receipt/dialog.js';
+import {resourceKey} from './resource-key.js';
+import {monitorResources} from './resource-sync.js';
 import { MaoAuth } from './auth.js';
 import { createSkillMenu } from './skills/menu.js';
+import {updateFlow} from './native-update.js';
 import { createUpdateChecker } from './update-checker.js';
 import { downloadIndex, syncDownloads } from './download-store.js';
 
@@ -11,6 +14,7 @@ let currentState = null;
 let draggingScale = false;
 let updateChecker = null;
 let updateModalOpen = false;
+const upgrades=updateFlow(api,()=>renderUpdateNotice());
 
 const $ = id => document.getElementById(id);
 
@@ -138,6 +142,7 @@ function render(state) {
     updateChecker = createUpdateChecker({
       localVersion: state.version,
       initialState: state.updateNotice,
+      probe:api.desktopUpdate?()=>api.desktopUpdate('probe'):null,
       persist: value => api?.setUpdateNotice?.(value),
       openExternal: url => api?.openExternalUrl?.(url),
       onChange: renderUpdateNotice
@@ -281,7 +286,7 @@ function renderUpdateNotice(snapshot = updateChecker?.snapshot()) {
     }));
     if (!release.highlights.length) {
       const li = document.createElement('li');
-      li.textContent = '查看官网了解本次更新内容。';
+      li.textContent = upgrades?'包含体验改进和问题修复。':'查看官网了解本次更新内容。';
       list.append(li);
     }
   }
@@ -309,18 +314,27 @@ function renderUpdateNotice(snapshot = updateChecker?.snapshot()) {
   };
   const ignored = hasNewer && snapshot.ignoredVersion === release.version && !release.forceNotice;
 
+  if(upgrades?.paint(addAction,closeUpdateModal,checkAgain))return;
   if (snapshot.status === 'checking') {
     setText('update-title', '正在检查更新');
-    setText('update-message', '正在连接官网，通常只需几秒。');
+    setText('update-message', '正在连接更新服务，通常只需几秒。');
   } else if (snapshot.status === 'offline') {
+    if(upgrades){
+      setText('update-title','暂时无法检查更新');
+      setText('update-message','请检查网络或稍后重试，当前版本仍可正常使用。');
+      addAction('重新检查','primary',checkAgain);
+      addAction('关闭','secondary',closeUpdateModal);
+      return;
+    }
     setText('update-title', '暂时无法连接官网');
     setText('update-message', '网络暂时不可用，可以稍后重试或直接访问官网。');
     addAction('直接打开官网', 'primary', visitOfficial);
     addAction('重新检查', 'secondary', checkAgain);
   } else if (hasNewer) {
-    setText('update-title', '发现新版本');
+    setText('update-title', upgrades?.demo?'本地更新演练':'发现新版本');
     setText('update-message', `当前版本 v${snapshot.localVersion} → 最新版本 v${release.version}`);
-    addAction('前往官网查看/下载', 'primary', openDownload);
+    if(upgrades)addAction(upgrades.demo?'验证测试包':'下载更新','primary',()=>upgrades.download(release.version));
+    else addAction('前往官网查看/下载', 'primary', openDownload);
     if (release.forceNotice) return;
     addAction(ignored ? '已忽略此版本' : '忽略此版本', 'secondary', () => {
       if (ignored) return;
@@ -330,12 +344,13 @@ function renderUpdateNotice(snapshot = updateChecker?.snapshot()) {
     setText('update-title', '已是最新版本');
     setText('update-message', `当前版本 v${snapshot.localVersion} 已是最新版。`);
     addAction('重新检查', 'primary', checkAgain);
-    addAction('访问官网', 'secondary', visitOfficial);
+    if(upgrades)addAction('完成','secondary',closeUpdateModal);
+    else addAction('访问官网', 'secondary', visitOfficial);
   } else {
     setText('update-title', '检查更新');
-    setText('update-message', `当前版本 v${snapshot.localVersion}。你可以检查新版本，或访问官网。`);
+    setText('update-message', `当前版本 v${snapshot.localVersion}。`);
     addAction('检查更新', 'primary', checkAgain);
-    addAction('访问官网', 'secondary', visitOfficial);
+    if(!upgrades)addAction('访问官网', 'secondary', visitOfficial);
   }
 }
 
@@ -345,7 +360,7 @@ function openUpdateModal() {
   $('update-modal').hidden = false;
   renderUpdateNotice();
   $('btn-close-update').focus();
-  void updateChecker.check({ manual: true });
+  if(!upgrades?.active())void updateChecker.check({ manual: true });
 }
 
 function closeUpdateModal() {
@@ -405,7 +420,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
     const syncFishAutoUi = () => {
       let enabled = true;
       try {
-        const raw = localStorage.getItem('maotao.fishing.v2');
+        const raw = localStorage.getItem(resourceKey('maotao.fishing.v2'));
         if (raw) { const d = JSON.parse(raw); if (typeof d.autoMode === 'boolean') enabled = d.autoMode; }
       } catch {}
       chkFishAuto.checked = enabled;
@@ -413,16 +428,17 @@ $('chk-note-envelope')?.addEventListener('change', e => {
       lblFishAuto?.classList.toggle('is-on', enabled);
     };
     syncFishAutoUi();
-    window.addEventListener('storage',e=>{if(e.key==='maotao.fishing.v2')syncFishAutoUi()});
+    window.addEventListener('maotao:resource-switch',syncFishAutoUi);
+    window.addEventListener('storage',e=>{if(e.key===resourceKey('maotao.fishing.v2'))syncFishAutoUi()});
     chkFishAuto.addEventListener('change', () => {
       const enabled = chkFishAuto.checked;
       if (txtFishAuto) txtFishAuto.textContent = enabled ? '自动钓' : '手动钓';
       lblFishAuto?.classList.toggle('is-on', enabled);
       try {
-        const raw = localStorage.getItem('maotao.fishing.v2');
+        const raw = localStorage.getItem(resourceKey('maotao.fishing.v2'));
         const d = raw ? JSON.parse(raw) : {};
         d.autoMode = enabled;
-        localStorage.setItem('maotao.fishing.v2', JSON.stringify(d));
+        localStorage.setItem(resourceKey('maotao.fishing.v2'), JSON.stringify(d));
       } catch {}
     });
   }
@@ -667,6 +683,21 @@ async function importSkinAndCheck() {
   renderAccountModal();
   const hint = result?.status === 'offline' ? ' · 暂时无法连接官网' : '';
   setMsg(`分享码导入 ${loadSyncedSkins().length} 套${hint}`, !hint);
+}
+
+const resources=monitorResources({
+  api,auth:MaoAuth,
+  status:s=>setText('resource-status',s),
+  refresh:changed=>{
+    receipt?.resourcesChanged(changed);
+    if(changed)window.dispatchEvent(new Event('maotao:resource-switch'));
+    api.getMenuState().then(render).catch(()=>{});
+  }
+});
+if(resources){
+  $('resource-row').hidden=$('resource-privacy').hidden=false;
+  $('sync-resources').onclick=()=>resources.run();
+  window.addEventListener('maotao:award-earned',resources.save);
 }
 
 MaoAuth.configure({

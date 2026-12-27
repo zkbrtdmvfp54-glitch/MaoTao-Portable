@@ -1,15 +1,16 @@
-import {badges,papers,milestones,dayKey,collect,rareChance,level,snapshot,fmt,hourSpan} from './journal.js';
+import {badges,loadCollections,papers,milestones,dayKey,collect,rareChance,level,snapshot,fmt,hourSpan} from './journal.js';
 import {drawPaper} from './paper.js';
 import {cardFoil} from './foil.js';
 import {token} from '../desk-ui.js';
 
 const $=id=>document.getElementById(id);
+import {bindPlayer,resourceKey} from '../resource-key.js';
 const key='maotao.receipt.v1';
 function read(name,parse=false) {
-  try {const v=localStorage.getItem(name);return parse?JSON.parse(v):v;} catch {return null}
+  try {const v=localStorage.getItem(resourceKey(name));return parse?JSON.parse(v):v;} catch {return null}
 }
 function write(name,value) {
-  try {localStorage.setItem(name,value);return true} catch {return false}
+  try {localStorage.setItem(resourceKey(name),value);return true} catch {return false}
 }
 export function checkedToday(state) {
   return (state?.activity?.lastCheckIn||read('maotao.clockOutDate'))===dayKey();
@@ -20,14 +21,19 @@ export function setupReceipt(api,state,render) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const card=sheet.parentElement,frame=card.parentElement,wrap=$('co-wrap');
   const foil=cardFoil(frame,sheet,reduced);
-  const original=read(key,true);
+  let original=read(key,true);
   let book=collect({done:false},original?.earned),day,pending=false,timer,signature='',hintTimer,request=0;
   const album={};
   for(const p of papers)if(/^\d{4}-\d{2}-\d{2}$/.test(original?.album?.[p.id]))album[p.id]=original.album[p.id];
   const archive=()=> {
     if(!write(key,JSON.stringify({earned:book,album})))status('设备存储不可用，本次成就仅保留到关闭窗口');
+    else window.dispatchEvent(new Event('maotao:award-earned'));
   };
   const status=s=>{message.textContent=s;clearTimeout(hintTimer);hintTimer=setTimeout(()=>{message.textContent=''},3500)};
+  loadCollections().then(()=>{
+    book=collect(day||{done:false},{...original?.earned,...book});
+    if(day&&!collection.hidden)renderBook();
+  }).catch(()=>{});
   function openBook(yes){
     collection.hidden=!yes; paperArea.hidden=yes;
     $('co-bottom').hidden=yes; switchView.setAttribute('aria-expanded',String(yes));
@@ -97,7 +103,7 @@ export function setupReceipt(api,state,render) {
     showHour(e.key==='Home'?0:e.key==='End'?23:Number(graph.getAttribute('aria-valuenow'))+(e.key==='ArrowRight'?1:-1));
   };
   function update(s,force=false) {
-    if(modal.hidden||!s)return;
+    if(modal.hidden||!s||!bindPlayer().active(s))return;
     const data=snapshot(s,read('maotao.fishing.v2',true),read('maotao.clockOutDate'));
     if(!day||day.today!==data.today){note.value='';force=true;paperArea.scrollTop=0;}
     const sig=JSON.stringify({...data,customCat:data.coat==='custom'?data.customCat:null,seconds:Math.ceil(data.seconds/60),focus:Math.ceil(data.focus/60)});
@@ -136,7 +142,11 @@ export function setupReceipt(api,state,render) {
     incoming.onfinish=()=>{if(!modal.hidden&&collection.hidden)foil.reveal()};
   }
   switchView.onclick=()=>{openBook(collection.hidden);if(collection.hidden)foil.reveal()};
-  $('btn-open-clockout').onclick=()=>{
+  $('btn-open-clockout').onclick=async()=>{
+    if (api?.openReview) {
+      try { await api.openReview(); return; }
+      catch { /* Legacy clients can still reveal the original card in place. */ }
+    }
     modal.hidden=false;$('qc-shell').inert=true;
     message.textContent='';
     openBook(false);update(state()||{},true);paperArea.scrollTop=0;
@@ -159,11 +169,12 @@ export function setupReceipt(api,state,render) {
   stamp.onclick=async()=>{
     if(pending||!day||day.done)return;
     pending=true;request++;face();
-    const date=day.today;
+    const date=day.today,player=bindPlayer();
     paperArea.scrollTop=0;
     wrap.hidden=reduced.matches;
     try{
       const s=await api.checkIn(date,level(Object.keys(book).length));
+      if(!player.active(s))return;
       if(s?.activity?.lastCheckIn!==date)throw Error();
       write('maotao.clockOutDate',date);
       render(s);
@@ -180,5 +191,17 @@ export function setupReceipt(api,state,render) {
     a.download='毛桃陪伴小票-'+day.today+'-'+sheet.dataset.paper+'.png';
     a.href=foil.png();a.click();
   };
-  return {update};
+  function resourcesChanged(switched){
+    if(switched){
+      if(!modal.hidden)close();
+      day=null;signature='';note.value='';request++;
+    }
+    original=read(key,true);
+    book=collect(day||{done:false},original?.earned);
+    for(const id of Object.keys(album))delete album[id];
+    for(const p of papers)if(/^\d{4}-\d{2}-\d{2}$/.test(original?.album?.[p.id]))album[p.id]=original.album[p.id];
+    update(state(),true);
+    if(!modal.hidden&&!collection.hidden)renderBook();
+  }
+  return {update,resourcesChanged};
 }

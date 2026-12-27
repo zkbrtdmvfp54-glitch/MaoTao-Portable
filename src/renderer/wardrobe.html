@@ -12,11 +12,20 @@
 <div class="wd-app">
   <aside class="wd-side">
     <div class="wd-brand"><span data-brand></span><strong>小鱼干衣柜</strong></div>
+    <label class="wd-pet">
+      <img alt="" id="wd-avatar" width="35" height="35">
+      <span><small>当前伙伴</small><select id="wd-pet" aria-label="切换桌面伙伴"></select></span>
+    </label>
     <nav id="wd-slots" aria-label="衣柜分类">
+      <button type="button" class="wd-slot theme-tab" data-slot="sets"><i data-icon="presets"></i><span>主题套装</span><em id="cnt-sets"></em></button>
+      <button type="button" class="wd-slot" data-slot="presets"><i data-icon="desk"></i><span>我的搭配</span><em>03</em></button>
       <small>装扮</small>
       <button type="button" class="wd-slot active" data-slot="head"><i data-icon="crown"></i><span>头饰</span><em id="cnt-head"></em></button>
       <button type="button" class="wd-slot" data-slot="neck"><i data-icon="neck"></i><span>颈饰与挎包</span><em id="cnt-neck"></em></button>
+      <button type="button" class="wd-slot" data-slot="face"><i data-icon="face"></i><span>脸部配饰</span><em id="cnt-face"></em></button>
       <button type="button" class="wd-slot" data-slot="mouth"><i data-icon="mouth"></i><span>嘴部配饰</span><em id="cnt-mouth"></em></button>
+      <button type="button" class="wd-slot" data-slot="wing"><i data-icon="wing"></i><span>翅膀</span><em id="cnt-wing"></em></button>
+      <button type="button" class="wd-slot" data-slot="tail"><i data-icon="tail"></i><span>尾巴配饰</span><em id="cnt-tail"></em></button>
       <button type="button" class="wd-slot" data-slot="aura"><i data-icon="aura"></i><span>氛围特效</span><em id="cnt-aura"></em></button>
       <small>桌面</small>
       <button type="button" class="wd-slot" data-slot="desk"><i data-icon="desk"></i><span>键盘市场</span><em id="cnt-desk"></em></button>
@@ -24,8 +33,7 @@
       <button type="button" class="wd-slot" data-slot="gamepad"><i data-icon="gamepad"></i><span>手柄配色</span><em id="cnt-gamepad"></em></button>
       <button type="button" class="wd-slot" data-slot="mug"><i data-icon="mug"></i><span>桌面摆件</span><em id="cnt-mug"></em></button>
       <button type="button" class="wd-slot" data-slot="rod"><i data-icon="rod"></i><span>钓鱼竿</span><em id="cnt-rod"></em></button>
-      <hr>
-      <button type="button" class="wd-slot" data-slot="presets"><i data-icon="presets"></i><span>套装与分享</span></button>
+
     </nav>
     <section class="wd-fish-card mt-wallet" aria-label="小鱼干余额">
       <i class="mt-token" aria-hidden="true"></i>
@@ -58,10 +66,12 @@
       <button type="button" class="wd-cdot" data-cid="sakura" style="background:#f29bb2" title="樱粉"></button>
     </div>
       <small id="wd-caption"></small>
+      <input id="wd-search" type="search" placeholder="搜索本栏" aria-label="搜索本栏" maxlength="28">
     </div>
     <div class="wd-grid-wrap" id="wd-grid-wrap">
       <div class="wd-grid" id="wd-grid"></div>
         <div class="wd-presets-pane" id="wd-presets-pane" hidden>
+          <section id="wd-quick" aria-label="三个自由搭配位"></section>
           <div class="wd-pcard">
             <h3>把当前搭配存成本地套装</h3>
             <div class="wd-prow">
@@ -91,6 +101,7 @@
     </div>
   </main>
 </div>
+<div id="wd-announcement" role="status" hidden></div>
 <section class="wd-preview" id="wd-preview" role="dialog" aria-modal="true" aria-labelledby="wd-preview-name" aria-describedby="wd-preview-cost wd-preview-balance wd-requirement" hidden>
   <div class="wd-preview-card">
     <div class="wd-preview-head">
@@ -100,6 +111,12 @@
     <div class="wd-preview-well">
       <div class="wd-preview-stage mt-turntable" id="wd-preview-stage"></div>
       <div id="wd-rod-stage" class="wd-preview-stage" aria-label="鱼竿 3D 预览，拖动旋转，双击复位" hidden></div>
+      <img id="wd-static" alt="" hidden>
+      <div id="wd-poses" hidden aria-label="试穿动作">
+        <button data-pose="sit" aria-pressed="true">坐姿</button>
+        <button data-pose="move" aria-pressed="false">走动</button>
+        <button data-pose="down" aria-pressed="false">俯身</button>
+      </div>
       <div class="mt-turn-actions">
         <button type="button" data-turn="spin" aria-pressed="false"><i data-icon="rotate"></i>旋转</button>
         <button type="button" data-turn="home"><i data-icon="reset"></i>复位</button>
@@ -107,6 +124,8 @@
       <span class="wd-preview-hint">拖动旋转 · 滚轮缩放</span>
     </div>
     <div class="wd-checkout">
+      <div id="wd-parts" hidden></div>
+      <button id="wd-rank-gift" type="button" hidden></button>
       <div class="wd-condition" id="wd-condition" hidden>
         <div>
           <strong id="wd-requirement" role="status"></strong>
@@ -126,6 +145,9 @@
 <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
 <script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
 <script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="./pet/Streetwear.js"></script>
+<script src="./pet/Couture.js"></script>
+<script src="./pet/Atelier.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <script src="tauri-bridge.js"></script>

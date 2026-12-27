@@ -16,7 +16,7 @@ const COAT_LOGO_PALETTES = {
   mainecoon:    { fur: '#9c7e63', mark: '#4d3a2a', muzzle: '#efe6da', ear: '#e2a6ae', eye: '#c49d31', tabby: true }
 };
 
-function getCoatLogoStyle(coatId, customCat) {
+export function getCoatLogoStyle(coatId, customCat) {
   if (coatId === 'custom' && customCat) {
     return {
       fur: customCat.fur || '#ebb064',

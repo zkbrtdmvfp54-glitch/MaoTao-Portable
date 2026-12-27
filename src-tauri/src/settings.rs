@@ -171,8 +171,18 @@ fn mug_style(value: &str) -> bool {
     valid_item("mug", value)
 }
 
-fn mug_color(value: &str) -> bool {
+fn accent_color(value: &str) -> bool {
     value == "auto" || (value.starts_with('#') && value.len() == 7 && value[1..].bytes().all(|c| c.is_ascii_hexdigit()))
+}
+
+fn mug_color(value: &str) -> bool {
+    accent_color(value)
+}
+
+// A malformed or missing colour must not discard other preferences on upgrade.
+fn cursor_saved_color<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    let value = Value::deserialize(d)?;
+    Ok(value.as_str().filter(|s| accent_color(s)).unwrap_or("auto").to_ascii_lowercase())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -200,6 +210,7 @@ pub struct Preferences {
     pub paw_gloves: String,
     pub theme: String,
     pub coat: String,
+    pub pet_outfits: std::collections::BTreeMap<String, crate::closets::Outfit>,
     pub fur_length: String,
     pub eye_color: String,
     pub eye_highlight: String,
@@ -211,6 +222,10 @@ pub struct Preferences {
     pub accessory_color: String,
     pub neck_accessory: String,
     pub mouth_accessory: String,
+    pub tail_accessory: String,
+    pub face_accessory: String,
+    pub wing_accessory: String,
+    pub knit_auto_wear: bool,
     pub ambient_effect: String,
     pub neck_color: String,
     pub mouse_style: String,
@@ -227,6 +242,8 @@ pub struct Preferences {
     pub click_through: bool,
     pub pass_through_opacity: f64,
     pub power_save: bool,
+    #[serde(default)]
+    pub light_renderer: bool,
     pub easter_eggs_enabled: bool,
     pub idle_fps_throttle: bool,
     pub focus_minutes: u32,
@@ -254,12 +271,32 @@ pub struct Preferences {
     pub snow_sleigh: bool,
     pub key_bubble_style: String,
     pub cursor_enabled: bool,
+    #[serde(deserialize_with = "cursor_family")]
     pub cursor_pack: String,
-    pub cursor_berry_link: bool,
+    #[serde(deserialize_with = "cursor_saved_coat")]
+    pub cursor_follow_coat: String,
+    pub cursor_follow_speed: u32,
+    pub cursor_gap: u32,
+    #[serde(deserialize_with = "cursor_saved_color")]
+    pub cursor_color: String,
     pub cursor_style: String,
     pub cursor_size: u32,
     pub cursor_link_coat: bool,
     pub position: Option<Position>,
+}
+
+fn cursor_coat_allowed(value: &str) -> bool {
+    matches!(value, "current" | "solidblack" | "black" | "silvertabby" | "siamese" | "ragdoll" | "calico" | "custom")
+}
+
+fn cursor_saved_coat<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    let saved = String::deserialize(d)?;
+    Ok(if cursor_coat_allowed(&saved) { saved } else { "solidblack".into() })
+}
+
+fn cursor_family<'de,D:serde::Deserializer<'de>>(d:D)->Result<String,D::Error>{
+    let saved=String::deserialize(d)?;
+    Ok(if saved=="follow" {saved} else {"classic".into()})
 }
 
 impl Default for Preferences {
@@ -287,6 +324,7 @@ impl Default for Preferences {
             paw_gloves: "auto".into(),
             theme: "cream".into(),
             coat: "maotao".into(),
+            pet_outfits: Default::default(),
             fur_length: "auto".into(),
             eye_color: "auto".into(),
             eye_highlight: "sparkle".into(),
@@ -296,6 +334,10 @@ impl Default for Preferences {
             accessory_color: "auto".into(),
             neck_accessory: "none".into(),
             mouth_accessory: "none".into(),
+            tail_accessory: "none".into(),
+            face_accessory: "none".into(),
+            wing_accessory: "none".into(),
+            knit_auto_wear: true,
             ambient_effect: "none".into(),
             neck_color: "auto".into(),
             mouse_style: "classic".into(),
@@ -312,6 +354,7 @@ impl Default for Preferences {
             click_through: false,
             pass_through_opacity: 0.28,
             power_save: false,
+            light_renderer: false,
             easter_eggs_enabled: true,
             idle_fps_throttle: true,
             focus_minutes: 25,
@@ -340,7 +383,10 @@ impl Default for Preferences {
             key_bubble_style: "classic".into(),
             cursor_enabled: false,
             cursor_pack: "classic".into(),
-            cursor_berry_link: false,
+            cursor_follow_coat: "solidblack".into(),
+            cursor_follow_speed: 2000,
+            cursor_gap: 15,
+            cursor_color: "auto".into(),
             cursor_style: "mochi".into(),
             cursor_size: 48,
             cursor_link_coat: true,
@@ -389,6 +435,11 @@ impl PomodoroState {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WardrobeState {
+    // Real debits and once-per-day credits allow a safe three-way merge.
+    pub paid: std::collections::BTreeMap<String,u64>,
+    pub credits: std::collections::BTreeSet<String>,
+    pub looks: [Option<crate::looks::Look>;3],
+    pub collected_sets: std::collections::BTreeMap<String,String>,
     pub fish: u64,
     pub rod: String,
     pub unlocked: Vec<String>,
@@ -408,6 +459,11 @@ const STARTER_UNLOCKED: &[&str] = &[
     "head:birthday",
     "mouth:none",
     "mouth:lolly",
+    "tail:none",
+    "face:none", "wing:none",
+    "face:face-bandage", "wing:wing-bud",
+    "tail:tip-band",
+    "neck:street-id",
     "aura:none",
     "aura:letters",
     "mug:auto",
@@ -455,6 +511,10 @@ fn migrate_mouth_inventory(items: &mut Vec<String>) {
 impl Default for WardrobeState {
     fn default() -> Self {
         Self {
+            paid: Default::default(),
+            credits: Default::default(),
+            looks: Default::default(),
+            collected_sets: Default::default(),
             fish: 30,
             rod: "sprout".into(),
             unlocked: STARTER_UNLOCKED.iter().map(|s| (*s).into()).collect(),
@@ -488,6 +548,7 @@ pub struct PetPreferences {
 pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTrial>) -> Preferences {
     let mut out = prefs.clone();
     if let Some(t) = trial {
+        if !crate::closets::item_fits(&prefs.coat, &t.item_key) { return out; }
         if let Some((slot, id)) = t.item_key.split_once(':') {
             let col = if t.color_id.is_empty() { "auto" } else { t.color_id.as_str() };
             match slot {
@@ -501,6 +562,9 @@ pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTria
                     out.neck_color = col.into();
                 }
                 "mouth" => out.mouth_accessory = id.into(),
+                "tail" => out.tail_accessory = id.into(),
+                "face" => out.face_accessory = id.into(),
+                "wing" => out.wing_accessory = id.into(),
                 "aura" => out.ambient_effect = id.into(),
                 "mug" => {
                     out.mug_style = id.into();
@@ -519,6 +583,8 @@ pub fn resolve_wardrobe_preview(prefs: &Preferences, trial: Option<&WardrobeTria
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuStateSnapshot {
+    pub cursor_status: &'static str,
+    pub resource_owner: String,
     pub prefs: Preferences,
     pub stats: Stats,
     pub activity: Activity,
@@ -570,6 +636,8 @@ pub struct TankLayout {
 #[derive(Debug, Serialize, Deserialize)]
 struct PersistedFile {
     #[serde(default)]
+    locker: crate::locker::Cache,
+    #[serde(default)]
     tank_layout: Option<TankLayout>,
     #[serde(default)]
     kitchen: [crate::kitchen::Book; 2],
@@ -609,17 +677,19 @@ pub fn local_date() -> String {
 }
 
 pub struct SettingsStore {
+    pub(crate) locker: crate::locker::Cache,
+    pub journal: crate::review::Journal,
     pub tank_layout: Option<TankLayout>,
-    kitchen: [crate::kitchen::Book; 2],
-    file: PathBuf,
-    fishing_receipt: Option<(String, i64)>,
+    pub(crate) kitchen: [crate::kitchen::Book; 2],
+    pub(crate) file: PathBuf,
+    pub(crate) fishing_receipt: Option<(String, i64)>,
     pub prefs: Preferences,
     pub stats: Stats,
     pub activity: Activity,
     pub wardrobe: WardrobeState,
     pub presets: Vec<Value>,
     pub update_notice: UpdateNoticeState,
-    history: Vec<Preferences>,
+    pub(crate) history: Vec<Preferences>,
 }
 
 impl SettingsStore {
@@ -638,6 +708,7 @@ impl SettingsStore {
     }
 
     pub fn load(dir: &Path) -> Self {
+        let mut locker=crate::locker::Cache::default();
         let file = dir.join("preferences.json");
         let mut prefs = Preferences::default();
         let mut stats = Stats::today();
@@ -653,9 +724,10 @@ impl SettingsStore {
         if let Ok(raw) = fs::read_to_string(&file) {
             if let Ok(parsed) = serde_json::from_str::<PersistedFile>(&raw) {
                 prefs = sanitize_prefs(parsed.prefs);
+                locker=parsed.locker;
                 activity = parsed.activity;
                 if let Some(s) = parsed.stats {
-                    if s.date == local_date() {
+                    if s.date.parse::<chrono::NaiveDate>().is_ok() {
                         stats = s;
                     }
                 }
@@ -672,14 +744,18 @@ impl SettingsStore {
         }
 
         let today = local_date();
-        let got_bonus = had_wardrobe && !wardrobe.last_daily_bonus.is_empty() && wardrobe.last_daily_bonus != today;
+        let daily_credit=format!("open:{today}");
+        let got_bonus = had_wardrobe && !wardrobe.last_daily_bonus.is_empty() && wardrobe.last_daily_bonus != today && !wardrobe.credits.contains(&daily_credit);
         if got_bonus {
             wardrobe.fish = wardrobe.fish.saturating_add(5);
+            wardrobe.credits.insert(daily_credit);
         }
         wardrobe.last_daily_bonus = today;
         wardrobe.key_progress %= 120;
         wardrobe.pet_progress %= 5;
         migrate_mouth_inventory(&mut wardrobe.unlocked);
+        crate::looks::remember(&mut wardrobe);
+        for key in &mut wardrobe.unlocked { *key = crate::closets::upgrade_key(key); }
         let mut clean_unlocked: Vec<String> = Vec::new();
         for k in STARTER_UNLOCKED {
             if !clean_unlocked.iter().any(|existing| existing == k) {
@@ -700,6 +776,9 @@ impl SettingsStore {
             format!("head:{}", prefs.accessory),
             format!("neck:{}", prefs.neck_accessory),
             format!("mouth:{}", prefs.mouth_accessory),
+            format!("tail:{}", prefs.tail_accessory),
+            format!("face:{}", prefs.face_accessory),
+            format!("wing:{}", prefs.wing_accessory),
             format!("aura:{}", prefs.ambient_effect),
             format!("mug:{}", prefs.mug_style),
             format!("desk:{}", prefs.keyboard_style),
@@ -713,7 +792,15 @@ impl SettingsStore {
             wardrobe.rod = "sprout".into();
         }
 
+        // Older versions retained only the most recent date and counters.
+        // Seed from that verifiable day exactly once. Never extrapolate.
+        if activity.date.is_empty() {
+            activity.date = stats.date.clone();
+        }
+        activity.seed_counters(stats.keys, stats.clicks);
         let mut store = Self {
+            journal: crate::review::Journal::load(&locker.location(dir)),
+            locker,
             file,
             fishing_receipt,
             kitchen,
@@ -738,6 +825,11 @@ impl SettingsStore {
     }
 
     fn rollover_at(&mut self, today: String) {
+        if self.activity.date != today {
+            self.journal.archive(&self.stats, &self.activity, &self.prefs, self.wardrobe.fish);
+            // Persist the outgoing draw even when no keys are pressed today.
+            let _ = self.journal.flush();
+        }
         self.activity.rollover(&today);
         if self.stats.date != today {
             self.stats = Stats {
@@ -758,9 +850,12 @@ impl SettingsStore {
         if !self.activity.check_in(level) {
             return Ok(false);
         }
-        self.wardrobe.fish = balance.saturating_add(10);
+        let credit=format!("stamp:{date}");
+        let paid=self.wardrobe.credits.insert(credit.clone());
+        if paid {self.wardrobe.fish = balance.saturating_add(10);}
         if self.try_flush().is_err() {
             self.activity = old;
+            if paid {self.wardrobe.credits.remove(&credit);}
             self.wardrobe.fish = balance;
             return Err("保存失败，请重试".into());
         }
@@ -814,16 +909,19 @@ impl SettingsStore {
         if result != "status" && (!matches!(result, "win" | "out") || shots == 0) {
             return Err("请先完成一局".into());
         }
-        let claimed = self.wardrobe.bubble_day == today;
+        let credit=format!("bubble:{today}");
+        let claimed = self.wardrobe.bubble_day == today || self.wardrobe.credits.contains(&credit);
         let before = self.wardrobe.fish;
         if result == "status" || claimed {
             return Ok((0, claimed, before));
         }
         let previous = std::mem::replace(&mut self.wardrobe.bubble_day, today.into());
+        self.wardrobe.credits.insert(credit.clone());
         self.wardrobe.fish = before.saturating_add(200);
         if self.try_flush().is_err() {
             self.wardrobe.fish = before;
             self.wardrobe.bubble_day = previous;
+            self.wardrobe.credits.remove(&credit);
             return Err("小鱼干保存失败，请重试".into());
         }
         Ok((self.wardrobe.fish - before, true, self.wardrobe.fish))
@@ -855,7 +953,40 @@ impl SettingsStore {
         true
     }
 
+    pub fn rank_outfit(&mut self, id: &str, wear: bool) -> Result<(), String> {
+        let gifts = crate::review::reward(id, self.activity.total_keys).ok_or("段位尚未达到")?;
+        let hat = gifts[0].strip_prefix("head:").ok_or("无效头饰")?;
+        let neck = gifts[1].strip_prefix("neck:").ok_or("无效颈饰")?;
+        if gifts.iter().any(|key| wardrobe_price(key).is_none()) {
+            return Err("套装尚未开放".into());
+        }
+        if wear && !gifts.iter().all(|key| crate::closets::item_fits(&self.prefs.coat, key)) {
+            return Err("请先领取，换回适合的伙伴后再穿戴".into());
+        }
+        let prior = self.wardrobe.clone();
+        let prefs = self.prefs.clone();
+        for item in gifts {
+            if !self.wardrobe.unlocked.contains(item) {
+                self.wardrobe.unlocked.push(item.clone());
+            }
+        }
+        if wear {
+            self.prefs.accessory = hat.into();
+            self.prefs.neck_accessory = neck.into();
+            self.prefs.accessory_color = "auto".into();
+            self.prefs.neck_color = "auto".into();
+        }
+        crate::looks::remember(&mut self.wardrobe);
+        if self.try_flush().is_err() {
+            self.wardrobe = prior;
+            self.prefs = prefs;
+            return Err("套装保存失败，稍后再试".into());
+        }
+        Ok(())
+    }
+
     pub fn unlock_or_equip(&mut self, item_key: &str) -> bool {
+        if !crate::closets::item_fits(&self.prefs.coat, item_key) { return false; }
         let Some(price) = wardrobe_price(item_key) else {
             return false;
         };
@@ -865,6 +996,7 @@ impl SettingsStore {
                 return false;
             }
             self.wardrobe.fish -= price;
+            if price>0 { self.wardrobe.paid.insert(item_key.to_string(),price); }
             self.wardrobe.unlocked.push(item_key.to_string());
         }
         let prefs_before = self.prefs.clone();
@@ -876,6 +1008,9 @@ impl SettingsStore {
                 "head" => self.prefs.accessory = id.into(),
                 "neck" => self.prefs.neck_accessory = id.into(),
                 "mouth" => self.prefs.mouth_accessory = id.into(),
+                "tail" => self.prefs.tail_accessory = id.into(),
+                "face" => self.prefs.face_accessory = id.into(),
+                "wing" => self.prefs.wing_accessory = id.into(),
                 "aura" => self.prefs.ambient_effect = id.into(),
                 "mug" => {
                     self.prefs.mug_style = id.into();
@@ -888,6 +1023,7 @@ impl SettingsStore {
                 _ => { self.wardrobe = before; return false; }
             }
         }
+        crate::looks::remember(&mut self.wardrobe);
         if self.try_flush().is_err() {
             self.wardrobe = before;
             self.prefs = prefs_before;
@@ -962,6 +1098,7 @@ impl SettingsStore {
             self.wardrobe.bubble_day = local_date();
         }
         migrate_mouth_inventory(&mut self.wardrobe.unlocked);
+        crate::looks::remember(&mut self.wardrobe);
         for key in [format!("mug:{}", self.prefs.mug_style), format!("aura:{}", self.prefs.ambient_effect)] {
             if !self.wardrobe.unlocked.contains(&key) { self.wardrobe.unlocked.push(key); }
         }
@@ -976,6 +1113,23 @@ impl SettingsStore {
 
     pub fn set_value(&mut self, key: &str, value: Value) -> bool {
         if let Some(id) = value.as_str() {
+            let wearable = match key {
+                "accessory" => Some("head"),
+                "neckAccessory" => Some("neck"),
+                "mouthAccessory" => Some("mouth"),
+                "tailAccessory" => Some("tail"),
+                "faceAccessory" => Some("face"),
+                "wingAccessory" => Some("wing"),
+                _ => None,
+            };
+            if let Some(slot) = wearable {
+                if !crate::closets::fits(&self.prefs.coat, slot, id) { return false; }
+                if (matches!(slot,"face"|"wing"|"tail") || id.starts_with("knit-") || id.starts_with("street-") || id.starts_with("parade-"))
+                    && wardrobe_price(&format!("{slot}:{id}")) != Some(0)
+                    && !self.wardrobe.unlocked.contains(&format!("{slot}:{id}")) {
+                    return false;
+                }
+            }
             let slot = match key {
                 "mugStyle" => Some("mug"),
                 "ambientEffect" => Some("aura"),
@@ -1026,6 +1180,8 @@ impl SettingsStore {
                 .map(|v| self.prefs.paw_gloves = v.into())
                 .is_some(),
             "powerSave" => value.as_bool().map(|v| self.prefs.power_save = v).is_some(),
+            "lightRenderer" => value.as_bool().map(|v| self.prefs.light_renderer = v).is_some(),
+            "knitAutoWear" => value.as_bool().map(|v| self.prefs.knit_auto_wear=v).is_some(),
             "easterEggsEnabled" => value.as_bool().map(|v| self.prefs.easter_eggs_enabled = v).is_some(),
             "idleFpsThrottle" => value.as_bool().map(|v| self.prefs.idle_fps_throttle = v).is_some(),
             "purrSound" => value.as_bool().map(|v| self.prefs.purr_sound = v).is_some(),
@@ -1081,10 +1237,20 @@ impl SettingsStore {
             "cursorEnabled" => value.as_bool().map(|v| self.prefs.cursor_enabled = v).is_some(),
             "cursorPack" => value
                 .as_str()
-                .filter(|v| matches!(*v, "classic" | "blueberry"))
+                .filter(|v| matches!(*v, "classic" | "follow"))
                 .map(|v| self.prefs.cursor_pack = v.into())
                 .is_some(),
-            "cursorBerryLink" => value.as_bool().map(|v| self.prefs.cursor_berry_link = v).is_some(),
+            "cursorFollowSpeed" => value.as_u64().filter(|n|(300..=2500).contains(n))
+                .map(|n| self.prefs.cursor_follow_speed=n as u32).is_some(),
+            "cursorGap" => value.as_u64().filter(|n|*n<=60)
+                .map(|n| self.prefs.cursor_gap=n as u32).is_some(),
+            "cursorColor" => value.as_str()
+                .filter(|v| accent_color(v))
+                .map(|v| self.prefs.cursor_color = v.to_ascii_lowercase())
+                .is_some(),
+            "cursorFollowCoat" => value.as_str()
+                .filter(|v| cursor_coat_allowed(v))
+                .map(|v| self.prefs.cursor_follow_coat = v.into()).is_some(),
             "cursorStyle" => value
                 .as_str()
                 .filter(|v| matches!(*v, "mochi" | "doodle"))
@@ -1218,7 +1384,7 @@ impl SettingsStore {
             "coat" => value
                 .as_str()
                 .filter(|v| valid_coat(v))
-                .map(|v| self.prefs.coat = v.into())
+                .map(|v| crate::closets::change(&mut self.prefs, v, &self.wardrobe.unlocked))
                 .is_some(),
             "eyeColor" => value
                 .as_str()
@@ -1246,6 +1412,12 @@ impl SettingsStore {
                 .map(|v| self.prefs.neck_accessory = v.into()).is_some(),
             "mouthAccessory" => value.as_str().filter(|v| valid_item("mouth", v))
                 .map(|v| self.prefs.mouth_accessory = v.into()).is_some(),
+            "tailAccessory" => value.as_str().filter(|v| valid_item("tail", v))
+                .map(|v| self.prefs.tail_accessory = v.into()).is_some(),
+            "faceAccessory" => value.as_str().filter(|v| valid_item("face", v))
+                .map(|v| self.prefs.face_accessory = v.into()).is_some(),
+            "wingAccessory" => value.as_str().filter(|v| valid_item("wing", v))
+                .map(|v| self.prefs.wing_accessory = v.into()).is_some(),
             "ambientEffect" => value.as_str().filter(|v| valid_item("aura", v))
                 .map(|v| self.prefs.ambient_effect = v.into()).is_some(),
             "neckColor" => value
@@ -1340,11 +1512,13 @@ impl SettingsStore {
         Ok((self.kitchen[mode].clone().statement(self.wardrobe.fish), paid > 0))
     }
 
-    fn try_flush(&self) -> std::io::Result<()> {
+    pub(crate) fn try_flush(&self) -> std::io::Result<()> {
+        self.journal.flush()?;
         if let Some(parent) = self.file.parent() {
             fs::create_dir_all(parent)?;
         }
         let payload = PersistedFile {
+            locker: self.locker.clone(),
             tank_layout: self.tank_layout.clone(),
             kitchen: self.kitchen.clone(),
             fishing_receipt: self.fishing_receipt.clone(),
@@ -1405,16 +1579,16 @@ fn valid_semver_core(value: &str) -> bool {
     })
 }
 
-fn valid_coat(id: &str) -> bool {
+pub(crate) fn valid_coat(id: &str) -> bool {
     matches!(
         id,
         "maotao" | "silvertabby" | "solidblack" | "black" | "orange" | "bluegrey"
             | "white" | "calico" | "siamese" | "ragdoll" | "devon" | "lihua"
             | "goldenshaded" | "silvershaded" | "mainecoon" | "custom"
-    )
+    ) || crate::closets::family(id) != "cat"
 }
 
-fn sanitize_prefs(mut p: Preferences) -> Preferences {
+pub(crate) fn sanitize_prefs(mut p: Preferences) -> Preferences {
     let d = Preferences::default();
     if !matches!(p.snow_mode.as_str(), "local" | "screen") {
         p.snow_mode = d.snow_mode;
@@ -1423,6 +1597,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.snow_plow.as_str(), "off" | "yellow" | "red" | "ginger" | "ice") {
         p.snow_plow = d.snow_plow;
     }
+    if !valid_coat(&p.coat) { p.coat = d.coat; }
     if !valid_coat(&p.companion_coat) {
         p.companion_coat = d.companion_coat;
     }
@@ -1461,14 +1636,19 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
         if p.mouth_accessory == "none" { p.mouth_accessory = p.accessory.clone(); }
         p.accessory = "none".into();
     }
+    crate::closets::split_slots(&mut p.accessory, &mut p.neck_accessory, &mut p.face_accessory, &mut p.wing_accessory);
     if !valid_item("head", &p.accessory) { p.accessory = d.accessory; }
     if !valid_item("neck", &p.neck_accessory) { p.neck_accessory = d.neck_accessory; }
     if !valid_item("mouth", &p.mouth_accessory) { p.mouth_accessory = d.mouth_accessory; }
+    if !valid_item("tail", &p.tail_accessory) { p.tail_accessory = d.tail_accessory; }
+    if !valid_item("face", &p.face_accessory) { p.face_accessory = d.face_accessory; }
+    if !valid_item("wing", &p.wing_accessory) { p.wing_accessory = d.wing_accessory; }
     if !valid_item("aura", &p.ambient_effect) { p.ambient_effect = d.ambient_effect; }
     if !matches!(p.eye_style.as_str(), "auto" | "cat" | "ring" | "round" | "slit" | "sleepy" | "star") {
         p.eye_style = d.eye_style;
     }
     if !mug_color(&p.mug_color) { p.mug_color = d.mug_color; }
+    if !accent_color(&p.cursor_color) { p.cursor_color = d.cursor_color; }
     if !mug_style(&p.mug_style) { p.mug_style = d.mug_style; }
     if !matches!(p.mouse_style.as_str(), "classic" | "cheese" | "ladybug" | "orange" | "bone" | "seed" | "gift") {
         p.mouse_style = d.mouse_style;
@@ -1482,6 +1662,7 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
     if !matches!(p.paw_gloves.as_str(), "auto" | "white" | "black" | "pink") {
         p.paw_gloves = d.paw_gloves;
     }
+    crate::closets::clean(&mut p);
     p
 }
 
@@ -1489,19 +1670,47 @@ fn sanitize_prefs(mut p: Preferences) -> Preferences {
 mod desktop_style_tests {
     use super::*;
     #[test]
-    fn previous_cursor_preferences_keep_the_classic_pack_and_independent_links() {
-        let mut json = serde_json::to_value(Preferences::default()).unwrap();
+    fn pointer_tint_migrates_and_rejects_broken_colours_without_losing_the_coat() {
+        let mut data = serde_json::json!({"cursorFollowCoat":"siamese","cursorSize":80});
+        for (value, expected) in [
+            (Value::Null,"auto"), (Value::from("#Fa0561"),"#fa0561"), (Value::from("red"),"auto"),
+            (Value::from("#0777"),"auto"), (Value::from("#FEFEFE00"),"auto"),
+            (Value::from("url(example)"),"auto"), (Value::from(2),"auto")
+        ] {
+            data["cursorColor"] = value;
+            let p: Preferences = serde_json::from_value(data.clone()).unwrap();
+            assert_eq!(p.cursor_color,expected);
+            assert_eq!(p.cursor_follow_coat,"siamese");
+            assert_eq!(p.cursor_size,80);
+            assert_eq!(serde_json::to_value(p).unwrap()["cursorColor"],expected);
+        }
+        data.as_object_mut().unwrap().remove("cursorColor");
+        assert_eq!(serde_json::from_value::<Preferences>(data).unwrap().cursor_color,"auto");
+    }
+
+    #[test]
+    fn saved_cursor_family_is_migrated_without_losing_size_or_enabled() {
+        let mut json=serde_json::to_value(Preferences::default()).unwrap();
+        json.as_object_mut().unwrap().remove("cursorFollowCoat");
+        json["cursorSize"]=serde_json::json!(80);
+        json["cursorEnabled"]=serde_json::json!(true);
+        for (key,expected) in [("blueberry","classic"),("other","classic"),("follow","follow")] {
+            json["cursorPack"]=serde_json::json!(key);
+            let old:Preferences=serde_json::from_value(json.clone()).unwrap();
+            assert_eq!(old.cursor_pack,expected);
+            assert_eq!(old.cursor_follow_coat,"solidblack");
+            assert!(old.cursor_enabled);
+            assert_eq!(old.cursor_size,80);
+        }
+        json["cursorFollowCoat"]=serde_json::json!("retired");
+        json["coat"]=serde_json::json!("siamese");
+        let legacy:Preferences=serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(legacy.coat,"siamese");
+        assert_eq!(legacy.cursor_follow_coat,"solidblack");
+        json["cursorFollowCoat"]=serde_json::json!("siamese");
+        assert_eq!(serde_json::from_value::<Preferences>(json.clone()).unwrap().cursor_follow_coat,"siamese");
         json.as_object_mut().unwrap().remove("cursorPack");
-        json.as_object_mut().unwrap().remove("cursorBerryLink");
-        json["cursorLinkCoat"] = serde_json::json!(true);
-        let old: Preferences = serde_json::from_value(json).unwrap();
-        assert_eq!(old.cursor_pack, "classic");
-        assert!(!old.cursor_berry_link);
-        let next = Preferences { cursor_pack: "blueberry".into(), ..old };
-        let saved = serde_json::to_value(next).unwrap();
-        assert_eq!(saved["cursorPack"], "blueberry");
-        assert_eq!(saved["cursorLinkCoat"], true);
-        assert_eq!(saved["cursorBerryLink"], false);
+        assert_eq!(serde_json::from_value::<Preferences>(json).unwrap().cursor_pack,"classic");
     }
 
     #[test]

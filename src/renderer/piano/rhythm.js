@@ -6,6 +6,9 @@ export const hitWindow = .165;
 // Avoid fast repetitions on the same finger. Every note has a matching sound.
 export function chartFor(score, lanes) {
   if(!Object.hasOwn(layouts,lanes))throw Error('未知轨道');
+  if(score.drill&&score.drill.lanes===lanes){
+    return score.melody.map(note=>({...note,lane:note.targetLane,grade:''}));
+  }
   const keys=score.melody.map(e=>e.midi);
   const low=Math.min(...keys), span=Math.max(1,Math.max(...keys)-low);
   let last=-1, time=-1;

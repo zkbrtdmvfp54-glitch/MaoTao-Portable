@@ -1,12 +1,13 @@
 import { REWARD_SPECIES_IDS } from './fishing-catalog.js';
 
-export const FISHING_KEY = 'maotao.fishing.v2';
-export const NEON_UNLOCK_KEY = 'maotao.chromaticKeyboardUnlocked';
+import {resourceKey,scopeKey} from './resource-key.js';
+export const FISHING_KEY = resourceKey('maotao.fishing.v2');
+export const NEON_UNLOCK_KEY = resourceKey('maotao.chromaticKeyboardUnlocked');
 
 function readDex() {
   const found = new Set();
   try {
-    const saved = JSON.parse(localStorage.getItem(FISHING_KEY));
+    const saved = JSON.parse(localStorage.getItem(resourceKey('maotao.fishing.v2')));
     if (Array.isArray(saved?.discovered)) for (const key of saved.discovered) found.add(key);
     // Older saves can contain fish that have not yet been copied into discovered.
     if (Array.isArray(saved?.inventory)) {
@@ -22,7 +23,7 @@ export function keyboardReward(discovered = readDex()) {
   let count = 0;
   for (const id of REWARD_SPECIES_IDS) if (discovered.has(id + ':chromatic')) count++;
   let owned = false;
-  try { owned = localStorage.getItem(NEON_UNLOCK_KEY) === '1'; } catch {}
+  try { owned = localStorage.getItem(resourceKey('maotao.chromaticKeyboardUnlocked')) === '1'; } catch {}
   const total = REWARD_SPECIES_IDS.length;
   return {count, total, remaining: total - count, complete: count === total, owned};
 }
@@ -46,11 +47,11 @@ export async function equipReward(api, state, allowClaim) {
   if (!next?.prefs?.keyboardNeon || !next.wardrobe?.unlocked?.includes('desk:neon')) {
     throw Error('未能装备万象幻彩');
   }
-  try { localStorage.setItem(NEON_UNLOCK_KEY, '1'); } catch { /* Saved in the native wardrobe. */ }
+  try { localStorage.setItem(resourceKey('maotao.chromaticKeyboardUnlocked'), '1'); } catch { /* Saved in the native wardrobe. */ }
 }
 
 export function watchKeyboardReward(refresh) {
   window.addEventListener('storage', event => {
-    if (event.key === FISHING_KEY || event.key === NEON_UNLOCK_KEY || event.key === null) refresh();
+    if (event.key === scopeKey || event.key === resourceKey('maotao.fishing.v2') || event.key === resourceKey('maotao.chromaticKeyboardUnlocked') || event.key === null) refresh();
   });
 }

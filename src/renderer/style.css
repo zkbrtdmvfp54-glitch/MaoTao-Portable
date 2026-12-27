@@ -1,4 +1,6 @@
 * { box-sizing: border-box; }
+#desk-rank:not([hidden]) {pointer-events:none;position:absolute;z-index:3;transform:translateX(-50%);display:flex;align-items:center;gap:1cqw;border-radius:9cqw;padding:.45cqw 2.35cqw .45cqw 1cqw;background:#fffaf1f7;box-shadow:0 .25cqw 1.14cqw #5328122b,inset 0 0 0 .26cqw #fff;color:var(--shade);white-space:nowrap;font:730 2.86cqw/1.16 "Microsoft Yahei UI",system-ui,sans-serif}
+#desk-rank svg {height:5.5cqw;width:5.5cqw}
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
 body { font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; user-select: none; }
 #pet-scene { container-type: size; position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
@@ -7,6 +9,9 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #local-snow { position:absolute; pointer-events:none; z-index:4; }
 #pet-scene > canvas:not(#pet):not(#local-snow) {
   position: absolute; inset: 0; z-index: 0; opacity: 1; pointer-events: none;
+}
+#pet-scene[data-graphics="light"] > #pet,
+#pet-scene > canvas:not(#pet):not(#local-snow) {
   filter:
     drop-shadow(1.5px 0 0 var(--sticker-color))
     drop-shadow(-1.5px 0 0 var(--sticker-color))
@@ -14,7 +19,22 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     drop-shadow(0 -1.5px 0 var(--sticker-color))
     drop-shadow(0 2px 3px rgba(24, 20, 16, 0.22));
 }
-#pet-scene[data-sticker-outline="off"] > canvas:not(#pet) { filter: none; }
+#pet-scene[data-sticker-outline="off"] > canvas:not(#pet),
+#pet-scene[data-graphics="light"][data-sticker-outline="off"] > #pet { filter: none; }
+.pet-repair #pet-scene { visibility: hidden; }
+.pet-repair #status {
+  position:fixed; inset:0; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:6px; color:#473528; line-height:1.3;
+}
+.pet-repair #status img {
+  width:min(91vw,76vh); flex:none; height:auto; max-height:76vh; object-fit:contain;
+  filter:drop-shadow(1px 0 0 #efe9dc) drop-shadow(-1px 0 0 #efe9dc) drop-shadow(0 1px 0 #efe9dc);
+}
+.pet-repair #status button {
+  border:1px solid #dbccb8; border-radius:16px; background:#fff9ed; color:inherit;
+  font:600 clamp(10px,6vw,13px)/1.5 "Microsoft YaHei UI",sans-serif; padding:3px 11px;
+  max-width:98vw; cursor:pointer;
+}
 /* Head-top Cloud Todo Reminder Bubbles (anchored by bottom right above cat ears across all scales) */
 .pet-note-cloud {
   position: absolute; left: 50%; bottom: 71%; z-index: 20;

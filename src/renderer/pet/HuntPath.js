@@ -16,6 +16,7 @@ export class HuntPath {
     this.reduced=reduced;
     this.token=serial=(serial+1)>>>0;
     this.x=this.y=this.yaw=this.phase=this.stride=this.stance=this.wiggle=this.tension=0;
+    this.lead=this.trot=0;
     this.goal=null;
     this.closed=this.pending=this.done=this.returning=false;
     this.limit=null;
@@ -94,7 +95,7 @@ export class HuntPath {
     const prep=home?(distance<1?0:.22+Math.abs(pivot)*.122):.72;
     const duration=journeyTime(distance,home);
     this.goal={startX:this.x,startY:this.y,tx,ty,duration,prep,home,
-      pivot,from:this.yaw,initial:this.stance,effort:this.tension,sway:this.wiggle,pace:this.stride,elapsed:0};
+      pivot,from:this.yaw,initial:this.stance,effort:this.tension,sway:this.wiggle,pace:this.stride,trot:this.trot,elapsed:0};
   }
   step(dt,s){
     const path=this.goal;
@@ -145,13 +146,24 @@ export class HuntPath {
     const nextYaw=headed+deltaYaw(headed,0)*align;
     const rotation=Math.abs(deltaYaw(this.yaw,nextYaw));
     this.yaw=nextYaw;
+    // The eyes lock first. Keep the neck inside its natural range as the
+    // feet pivot. Lose interest in a decoy crossing behind us at takeoff.
+    const bearing=home ? path.from+path.pivot : Math.atan2(
+      s.lure.x-path.chest.x,s.lure.y-path.chest.y);
+    const theta=deltaYaw(nextYaw,bearing);
+    const follow=(1-sCurve((end+.33)/.29))*(this.reduced?.2:1);
+    const lead=clamp(theta,-.63,.63)*follow;
+    this.lead+=(lead-this.lead)*(1-Math.exp(-20*dt));
     const rise=sCurve(t/.31);
     const sit=home?sCurve((end-.25)/.39):sCurve((end+.014)/.427);
     this.stance=(path.initial*(1-rise)+(duration?rise:0))*(1-sit);
     const stretch=home?1:.86;
     const speed=dt>0?step/dt:0;
     // Tie footfalls to distance instead of frame count.
-    const length=clamp(64+speed*.115,68,139);
+    this.trot+=((home?0:sCurve((speed-265)/215))-this.trot)*(1-Math.exp(-12*dt));
+    // A running diagonal pair travels farther per cycle. Smooth the change
+    // instead of snapping to a different walk loop at the speed threshold.
+    const length=clamp(74+speed*.065+47*this.trot,74,181);
     // A pivot needs short steps, too. Blend out a previous chase if the
     // player closes the toy mid-swing or mid-stride.
     const carry=1-sCurve(t/.19);
@@ -163,7 +175,7 @@ export class HuntPath {
     if(end>=.64){
       this.x=path.tx;this.y=path.ty;
       this.goal=null;
-      this.stance=this.stride=this.tension=this.yaw=this.wiggle=0;
+      this.stance=this.stride=this.tension=this.yaw=this.wiggle=this.lead=this.trot=0;
       if(home)this.done=true;
     }
   }

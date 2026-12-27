@@ -48,6 +48,9 @@
       accessory: payload?.accessory || 'none',
       accessoryColor: payload?.accessoryColor || 'auto',
       mouthAccessory: payload?.mouthAccessory || 'none',
+      tailAccessory: payload?.tailAccessory || 'none',
+      faceAccessory: payload?.faceAccessory || 'none',
+      wingAccessory: payload?.wingAccessory || 'none',
       neckAccessory: payload?.neckAccessory || 'none',
       neckColor: payload?.neckColor || 'auto',
       showKeyboard: false,
@@ -74,6 +77,9 @@
       accessory: payload.accessory || 'none',
       accessoryColor: payload.accessoryColor || 'auto',
       mouthAccessory: payload.mouthAccessory || 'none',
+      tailAccessory: payload.tailAccessory || 'none',
+      faceAccessory: payload.faceAccessory || 'none',
+      wingAccessory: payload.wingAccessory || 'none',
       neckAccessory: payload.neckAccessory || 'none',
       neckColor: payload.neckColor || 'auto'
     });

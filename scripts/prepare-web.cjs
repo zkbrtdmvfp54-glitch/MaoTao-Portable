@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const OUT = path.join(ROOT, process.argv.includes('--skills-preview') ? 'dist-web-skills' : 'dist-web');
+const OUT = path.join(ROOT, process.argv.includes('--studio-preview') ? 'dist-web-studio' : process.argv.includes('--skills-preview') ? 'dist-web-skills' : 'dist-web');
 
 function copyDir(src, dst) {
   if (!fs.existsSync(src)) return;
@@ -61,4 +61,7 @@ for (const [srcName, dstName] of [
   if (fs.existsSync(s)) fs.copyFileSync(s, path.join(iconDir, dstName));
 }
 
+// WebView2 looks up /favicon.ico for each new auxiliary window.
+const fav = path.join(iconDir, 'icon.ico');
+if (fs.existsSync(fav)) fs.copyFileSync(fav, path.join(OUT, 'favicon.ico'));
 console.log('Prepared lightweight Tauri frontend at:', OUT);

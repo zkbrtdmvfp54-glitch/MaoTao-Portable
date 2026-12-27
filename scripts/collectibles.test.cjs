@@ -45,7 +45,7 @@ test('all new store items have rendered thumbnails, ids survive settings validat
   const renderer=path.join(__dirname,'../src/renderer');
   const figures=['moonbun','puddingcat','berrycream','gelato','cloudcocoa','fairyhouse','musicbox','sail','ghostlamp','wishpine','pumpkin','macaron','pretzel','pinebun','flan','souffle','canele'];
   const rows=Object.keys(prices).filter(key=>/^(mouth:|aura:|neck:bag-)/.test(key));
-  assert.equal(rows.length,31);
+  assert.equal(rows.length,43);
   for(const key of [...rows,...figures.map(id=>'mug:'+id)]){
     const [slot,id]=key.split(':');
     const field={neck:'neckAccessory',mouth:'mouthAccessory',mug:'mugStyle',aura:'ambientEffect'}[slot];

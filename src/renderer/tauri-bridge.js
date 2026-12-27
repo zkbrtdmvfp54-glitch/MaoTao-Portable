@@ -2,6 +2,11 @@
   if (window.maotao || !window.__TAURI__) return;
   const { invoke } = window.__TAURI__.core;
   const { listen } = window.__TAURI__.event;
+  // Long-lived menu follows the signed-in account. A game, journal or
+  // checkout belongs to its original owner until its page is recreated.
+  const ownerNow=()=>{try{return localStorage.getItem('maotao.active-resource-owner.v1')||''}catch{return ''}};
+  const mountedOwner=ownerNow();
+  const owner=location.pathname.endsWith('/menu.html')?ownerNow:()=>mountedOwner;
 
   function on(channel, callback) {
     if (typeof callback !== 'function') return;
@@ -11,7 +16,7 @@
   window.maotao = Object.freeze({
     notifyReady: () => { invoke('pet_ready').catch(() => {}); },
     cannon: (op,token,id=0) => invoke('pet_cannon',{op,token,id}),
-    bubbleRound: (result,shots=0) => invoke('bubble_round',{result,shots}),
+    bubbleRound: (result,shots=0) => invoke('bubble_round',{result,shots,owner:owner()}),
     onCannonPoint: callback => on('pet:cannon-point',callback),
     hunt: (op,token,x=0,y=0) => invoke('pet_hunt',{op,token,x,y}),
     snowScreen: enabled => invoke('pet_snow_screen', { enabled }),
@@ -53,15 +58,22 @@
         invoke('try_key', { input: { code, key } }).catch(() => {});
       }
     },
+    accountResources: (op,owner,data={}) => invoke('account_resources',{op,owner,data}),
     getMenuState: () => invoke('menu_get_state'),
+    desktopUpdate: (op,version='') => invoke('desktop_update',{op,version}),
+    onUpdateProgress: callback => on('update:progress',callback),
     setUpdateNotice: state => invoke('menu_set_update_notice', { state }),
     openExternalUrl: url => invoke('open_external_url', { url: String(url || '') }),
     setAutostart: enabled => invoke('menu_set_autostart', { enabled: Boolean(enabled) }),
-    checkIn: (date,level=1) => invoke('menu_check_in', {date,level}),
+    openReview: () => invoke('open_review_window'),
+    reviewHistory: () => invoke('review_history',{owner:owner()}),
+    wardrobeLook: (action,id,name='',expected=0) => invoke('wardrobe_look', {action,id:String(id),name,expected,owner:owner()}),
+    reviewOutfit: (tier, wear) => invoke('review_outfit', {tier,wear,owner:owner()}),
+    checkIn: (date,level=1) => invoke('menu_check_in', {date,level,owner:owner()}),
     onMenuState: callback => on('menu:state', callback),
     menuCommand: cmd => {
       if (cmd && typeof cmd.type === 'string') {
-        return invoke('menu_command', { cmd }).catch(() => {});
+        return invoke('menu_command', {cmd,owner:owner()}).catch(() => {});
       }
       return Promise.resolve();
     },
@@ -75,10 +87,10 @@
     openFishing: () => { invoke('open_fishing_window').catch(() => {}); },
     openScene: mode => invoke('open_scene', { mode }),
     openSkillPlaza: () => invoke('open_skill_plaza'),
-    kitchenOrder: order => invoke('kitchen_order', { order:order || null }),
+    kitchenOrder: order => invoke('kitchen_order', {order:order || null,owner:owner()}),
     fishingMask: bytes => invoke('fishing_mask', { mask: Array.from(bytes) }),
     resizeFishing: percent => invoke('fishing_resize', { percent }),
-    fishingTrade: (id,amount) => invoke('fishing_trade', { id, amount }),
+    fishingTrade: (id,amount) => invoke('fishing_trade', {id,amount,owner:owner()}),
     fishingHold: held => invoke('fishing_hold', { held }).catch(() => {}),
     dragFishing: () => invoke('fishing_drag').catch(() => {}),
     closeFishing: () => invoke('close_fishing').catch(() => {}),
@@ -95,6 +107,7 @@
     onStudioPreviewHideFur: callback => on('studio-preview:hide-fur', callback),
     applyCursorPack: pack => invoke('cursor_apply_pack', { pack }),
     restoreCursorPack: () => invoke('cursor_restore'),
+    onCursorStatus: callback => on('cursor:status', callback),
     onConsoleTab: callback => on('console:tab', callback),
     undoPreferences: () => invoke('settings_undo'),
     resetPreferenceKey: key => invoke('settings_reset_key', { key: String(key || '') }),

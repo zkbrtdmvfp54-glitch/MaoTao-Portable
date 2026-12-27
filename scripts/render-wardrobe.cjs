@@ -1,5 +1,5 @@
 // Optional asset build: Node + playwright-core + Chrome. No runtime network or browser dependency.
-// node scripts/render-wardrobe.cjs [head|neck|desk|studio|mouse|gamepad|mug|fish|coat|collectibles|ornaments|wand|cannon]
+// node scripts/render-wardrobe.cjs [sets|face|wing|head|neck|desk|studio|mouse|gamepad|mug|fish|coat|knits|street|tail|species|collectibles|ornaments|wand|cannon]
 const { chromium } = require('playwright-core');
 const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
@@ -13,7 +13,8 @@ async function main() {
     const page=await browser.newPage({viewport:{width:900,height:640}, reducedMotion:'reduce'});
     page.on('pageerror', e=>{console.error(e.message);process.exitCode=1});
     await page.goto(pathToFileURL(path.join(root,'wardrobe.html')).href);
-    const kinds=await page.evaluate(async()=>{
+    const sets=require('../src/renderer/wardrobe-sets.json');
+    const kinds=await page.evaluate(async(sets)=>{
       const {CATALOG}=await import('./wardrobe-catalog.js');
       const {setProduct,poses}=await import('./desk-preview.js');
       const host=document.createElement('div');
@@ -63,7 +64,7 @@ async function main() {
         cat.setPlayPose(null);pose.dispose();session.close();
         return cv.toDataURL('image/webp',.95).split(',')[1];
       };
-      window.thumbnail=async(slot,id,full)=>{
+      window.thumbnail=async(slot,id,full,model)=>{
         const cv=document.createElement('canvas');cv.width=330;cv.height=198;
         const ctx=cv.getContext('2d');
         if (poses[slot]) {
@@ -73,11 +74,19 @@ async function main() {
           const canvas=product.renderProduct(slot,cv.width,cv.height,yaw,pitch,slot==='desk'?1.04:1.01);
           ctx.drawImage(canvas,0,0);
         } else {
-          if(slot==='coat') cat.setOptions({coat:id,furLength:'auto',accessory:'none',neckAccessory:'none'});
-          else cat.setOptions({coat:'silvertabby',accessory:slot==='head'?id:'none',neckAccessory:slot==='neck'?id:'none',
-            mouthAccessory:slot==='mouth'?id:'none',ambientEffect:slot==='aura'?id:'none'});
+          const fields={head:'accessory',neck:'neckAccessory',face:'faceAccessory',wing:'wingAccessory',mouth:'mouthAccessory',tail:'tailAccessory',aura:'ambientEffect'};
+          if(slot==='sets'||slot==='coat'){
+            const look=Object.fromEntries(Object.values(fields).map(f=>[f,'none']));
+            if(slot==='sets')for(const key of sets.find(x=>x.id===id).parts){
+              const [group,part]=key.split(':');look[fields[group]]=part;
+            }
+            cat.setOptions({...look,coat:slot==='coat'?id:model||'silvertabby',furLength:'auto'});
+          }
+          else cat.setOptions({furLength:"auto",coat:model||window.MaoAnimals?.coats[window.MaoAnimals?.studio.indexOf(id.replace(/-wrap$/,''))]?.id||'silvertabby',accessory:slot==='head'?id:'none',neckAccessory:slot==='neck'?id:'none',
+            faceAccessory:slot==='face'?id:'none',wingAccessory:slot==='wing'?id:'none',
+            mouthAccessory:slot==='mouth'?id:'none',tailAccessory:slot==='tail'?id:'none',ambientEffect:slot==='aura'?id:'none'});
           const bag=slot==='neck' && id.startsWith('bag-');
-          cat.setOrbitYaw(bag?-.37:slot==='neck' && id.includes('wing') ? .55:0);
+          cat.setOrbitYaw(slot==='wing'?2.55:slot==='tail'?(model?-.588:-.112):bag?-.37:slot==='neck' && id.includes('wing') ? .55:0);
           await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
           const {head,S}=cat.getWokContext();
           head.rotation.set(0,0,0); S.lidDir=0; S.blinkAt=Infinity;
@@ -85,22 +94,36 @@ async function main() {
           const source=host.querySelectorAll('canvas')[1];
           if(slot==='coat') {
             cv.width=cv.height=144;
-            ctx.drawImage(source,121,40,230,230,0,0,144,144);
-          } else if(slot==='mouth') ctx.drawImage(source,130,108,220,132,0,0,330,198);
+            if(id==='grey-rabbit')ctx.drawImage(source,102,2,276,276,0,0,144,144);
+            else if(window.MaoAnimals?.ids.includes(id))ctx.drawImage(source,119,id==='hamster'?117:72,242,242,0,0,144,144);
+            else ctx.drawImage(source,121,40,230,230,0,0,144,144);
+          } else if(slot==='sets'){
+            cv.width=cv.height=360;
+            ctx.drawImage(source,4,0,472,472,0,0,360,360);
+            const layer=host.querySelector('.maotao-aura');
+            if(layer?.width&&layer?.height)ctx.drawImage(layer,layer.width/120,0,layer.width*472/480,layer.height*472/480,0,0,360,360);
+          } else if(slot==='face'){
+            ctx.drawImage(source,98,model==='hamster'?143:model?114:85,284,170,0,0,330,198);
+          } else if(slot==='wing'){
+            ctx.drawImage(source,0,77,480,288,0,0,330,198);
+          } else if(slot==='tail'){
+            ctx.drawImage(source,model?212:243,model?168:140,model?268:226,model?161:136,0,0,330,198);
+          } else if(slot==='mouth')ctx.drawImage(source,120,model==='hamster'?156:model?128:103,240,144,0,0,330,198);
+          else if(slot==='neck'&&id.startsWith('street-'))ctx.drawImage(source,95,model==='hamster'?209:model?192:176,290,174,0,0,330,198);
           else if(bag)ctx.drawImage(source,145,214,250,150,0,0,330,198);
           else if(slot==='aura'){
             const layer=host.querySelector('.maotao-aura');
             ctx.drawImage(source,0,8,480,350,29,0,272,198);
             if(layer && layer.width && layer.height)
               ctx.drawImage(layer,0,layer.height/60,layer.width,layer.height*350/480,29,0,272,198);
-          } else if (slot==='head') ctx.drawImage(source,31,6,406,244,0,0,330,198);
+          } else if (slot==='head') ctx.drawImage(source,31,model==='hamster'||id==='buddy-bloom'?63:6,406,244,0,0,330,198);
           else ctx.drawImage(source,0,58,480,288,0,0,330,198);
         }
         return cv.toDataURL('image/webp',.95).split(',')[1];
       };
-      return {...Object.fromEntries(Object.entries(CATALOG).map(([k,items])=>[k,items.map(it=>it.id)])),coat:cat.coats};
-    });
-    const selected=process.argv.slice(2);
+      return {...Object.fromEntries(Object.entries(CATALOG).map(([k,items])=>[k,items.map(it=>it.id)])),coat:cat.coats,sets:sets.map(it=>it.id)};
+    },sets);
+    const selected=process.argv.slice(2),species=require('../src/renderer/pet-closets.json');
     if (!selected.length || selected.includes('fish')) {
       const data=await page.evaluate(require('./fish-token.cjs'));
       fs.writeFileSync(path.join(folder,'fish-token.webp'),Buffer.from(data,'base64'));
@@ -109,7 +132,9 @@ async function main() {
     for (const [slot,ids] of Object.entries(kinds)) {
       if(slot==='rod') continue; // Baked with the real models in render-fishing.cjs.
       const subset=selected.length && !selected.includes(slot)
-        ? ids.filter(id=>slot==='desk' && selected.includes('studio') && id.startsWith('studio-') ||
+        ? ids.filter(id=>selected.includes('species')&&(slot==='coat'&&Object.hasOwn(species,id)||id.startsWith('buddy-'))||
+          selected.includes('street') && (slot==='tail'||id.startsWith('street-')||id.startsWith('parade-')) ||
+          selected.includes('knits') && id.startsWith('knit-') || slot==='desk' && selected.includes('studio') && id.startsWith('studio-') ||
           selected.includes('ornaments') && (slot==='mug' && figures.includes(id) || slot==='aura' && id!=='none' ||
             slot==='neck' && ['bag-lamb','bag-chefmouse'].includes(id)) ||
           selected.includes('collectibles') && (slot==='mug' && figures.includes(id) ||
@@ -121,6 +146,24 @@ async function main() {
         fs.writeFileSync(file,Buffer.from(data,'base64'));
       }
       console.log(slot,subset.length);
+    }
+    if(!selected.length || selected.includes('species')){
+      for(const [pet,book] of Object.entries(species)){
+        for(const set of sets) {
+          if(!set.parts.every(key=>{const [slot,id]=key.split(':');return !book[slot]||book[slot].includes(id)}))continue;
+          const data=await page.evaluate(args=>window.thumbnail(...args),['sets',set.id,false,pet]);
+          fs.writeFileSync(path.join(folder,[pet,'sets',set.id].join('-')+'.webp'),Buffer.from(data,'base64'));
+        }
+        for(const slot of ['head','neck','mouth','tail','face','wing']){
+          if(!book[slot]?.length)continue;
+          for(const id of ['none',...book[slot]]){
+            if(id.startsWith('buddy-'))continue;
+            const data=await page.evaluate(args=>window.thumbnail(...args),[slot,id,false,pet]);
+            fs.writeFileSync(path.join(folder,[pet,slot,id].join('-')+'.webp'),Buffer.from(data,'base64'));
+          }
+        }
+        console.log('专属试戴',pet);
+      }
     }
     if(!selected.length || selected.includes('wand') || selected.includes('collectibles')){
       const data=await page.evaluate(()=>window.wandCard());

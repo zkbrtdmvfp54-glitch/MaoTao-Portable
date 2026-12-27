@@ -1,3 +1,4 @@
+import {watchGraphicsNotice} from './pet/RenderHealth.js';
 import { balance, decorate, COATS, coatPortrait, companionCoatInfo } from './desk-ui.js';
 import { bindDesk } from './console-desk.js';
 import { canUseMug } from './wardrobe-catalog.js';
@@ -6,9 +7,11 @@ import { KEY_SWITCH_PROFILES, SoundManager } from './audio/SoundManager.js';
 import { CURSOR_STATES, drawCursorFrame, cursorOptions, applyLiveWebCursor, encodeCursorPack } from './cursor-pack.js';
 import { MaoAuth } from './auth.js';
 import { createCatStudio } from './cat-studio.js';
+import { createKittenStudio } from './kitten/studio.js';
 import { bindDownloads } from './download-library.js';
 
 const api = window.maotao;
+let kittenStudio;
 const $ = id => document.getElementById(id);
 let downloads;
 function bindCreator() {
@@ -344,6 +347,8 @@ function render(state) {
   $('chk-through').checked = Boolean(p.clickThrough);
   $('chk-fs-hide').checked = Boolean(p.fullscreenHide);
   $('chk-autostart').checked = Boolean(p.launchAtStartup);
+  $('chk-render').checked = Boolean(p.lightRenderer);
+  $('chk-knit').checked = p.knitAutoWear!==false;
   $('chk-powersave').checked = Boolean(p.powerSave);
   $('chk-idle-fps').checked = p.idleFpsThrottle !== false;
   $('chk-auto-edge-snap').checked = p.autoEdgeSnap !== false;
@@ -356,7 +361,8 @@ function render(state) {
       b.classList.toggle('active', b.dataset.curpack === pack);
       b.setAttribute('aria-pressed', String(b.dataset.curpack === pack));
     });
-    document.querySelector('#seg-cur-link [data-curlink="false"]').textContent = pack==='blueberry' ? '固定蓝莓原色' : '固定液态黑猫';
+    kittenStudio?.configure(p);
+    if(window.__TAURI__)showCursorStatus(state.cursorStatus);
     document.querySelectorAll('#seg-cur-link button').forEach(b => b.classList.toggle('active', String(linked) === b.dataset.curlink));
     document.querySelectorAll('#seg-cur-style button').forEach(b => b.classList.toggle('active', b.dataset.curstyle === (p.cursorStyle || 'mochi')));
     document.querySelectorAll('#seg-cur-size button').forEach(b => b.classList.toggle('active', Number(b.dataset.cursize) === Number(p.cursorSize || 48)));
@@ -567,6 +573,9 @@ function bindEvents() {
   $('chk-through').addEventListener('change', e => setPref('clickThrough', e.target.checked));
   $('chk-fs-hide').addEventListener('change', e => setPref('fullscreenHide', e.target.checked));
   $('chk-autostart').addEventListener('change', e => api?.setAutostart?.(e.target.checked));
+  watchGraphicsNotice($('render-note'));
+  $('chk-render').addEventListener('change', e => setPref('lightRenderer', e.target.checked));
+  $('chk-knit').addEventListener('change', e => setPref('knitAutoWear',e.target.checked));
   $('chk-powersave').addEventListener('change', e => setPref('powerSave', e.target.checked));
   $('chk-idle-fps').addEventListener('change', e => setPref('idleFpsThrottle', e.target.checked));
   $('chk-auto-edge-snap').addEventListener('change', e => setPref('autoEdgeSnap', e.target.checked));
@@ -616,13 +625,13 @@ let showHotspot = false;
 let cursorFrameIdx = 0;
 
 const getCursorOpts = () => cursorOptions(stateCache?.prefs);
-let thumbKey;
+let thumbKey,previewCursorOptions;
 
-function refreshCursorThumbs() {
-  const opts = getCursorOpts();
+function refreshCursorThumbs(opts=getCursorOpts()) {
   const key = JSON.stringify(opts);
   if(thumbKey === key)return;
   thumbKey = key;
+  previewCursorOptions=opts;
   const preview=$('cur-preview-canvas')?.getContext('2d');
   if(preview)drawCursorFrame(preview,activeCursorId,cursorFrameIdx,8,opts);
   document.querySelectorAll('#cur-grid15 .cur-cell canvas').forEach(cv => {
@@ -631,12 +640,46 @@ function refreshCursorThumbs() {
   });
 }
 
+function showCursorStatus(status){
+  const p=stateCache?.prefs;
+  if(!p)return;
+  const pack=cursorOptions(p).pack,follow=pack==='follow';
+  const hint=$('cursor-summary'),msg=$('cursor-status');
+  const isolated=status==='isolated',failed=status==='failed';
+  const pending=status!==pack;
+  const text=isolated?'隔离测试 · 仅预览，未替换 Windows 指针':
+    status==='unsupported'?'当前系统仅支持窗口内预览':
+    !p.cursorEnabled?'下方可预览，打开开关后在桌面生效':
+    p.privacyMode||p.standbyMode?'隐私或待机期间暂停，回到桌面后恢复':
+    failed?'系统指针切换失败，请关闭开关再试一次':
+    pending?'正在应用系统指针…':
+    follow?'桌面箭头已变为圆点，文字区保留 I 形光标':'经典小猫已应用，退出时自动还原';
+  if(hint)hint.textContent=text;
+  if(msg){
+    msg.setAttribute('role','status');
+    msg.style.color=isolated||failed?'#a54d2d':'';
+    msg.textContent=isolated?'请打开「Windows本地体验」里的毛桃桌宠，体验桌面圆点。':
+      failed?'Windows 没有确认指针切换。':
+      p.cursorEnabled&&follow&&status==='follow'?'移动鼠标画一圈，试试让小猫转晕。':'';
+  }
+}
+
 async function applySystemOrWebCursor(enabled) {
   const opts = getCursorOpts();
-  applyLiveWebCursor(enabled, opts);
+  const follow=opts.pack==='follow';
+  applyLiveWebCursor(enabled&&!follow, opts);
   const stEl = $('cursor-status');
-  if (!enabled) {
+  // The main window owns system changes, even with the settings panel closed.
+  if(window.__TAURI__){
+    showCursorStatus(stateCache?.cursorStatus);
+    return;
+  }
+  if (follow || !enabled) {
     try { await api?.restoreCursorPack?.(); } catch {}
+    if(enabled&&follow){
+      if(stEl)stEl.textContent=window.__TAURI__?'已开启随行小猫，点击位置以系统指针为准':'当前窗口可以预览，桌面跟随需在毛桃桌面客户端开启';
+      return;
+    }
     if (stEl) stEl.textContent = '已恢复系统默认指针';
     return;
   }
@@ -656,6 +699,11 @@ async function applySystemOrWebCursor(enabled) {
 function initCursorStudio() {
   const grid = $('cur-grid15');
   if (!grid) return;
+  kittenStudio=createKittenStudio({
+    setPref,switchTab,
+    setColor:code=>changeCursor('cursorColor',code),
+    previewClassic:code=>refreshCursorThumbs({...getCursorOpts(),color:code})
+  });
   grid.innerHTML = CURSOR_STATES.map(s =>
     `<button type="button" class="cur-cell${s.id === activeCursorId ? ' active' : ''}" data-state="${s.id}">` +
     `<canvas width="64" height="64" data-state="${s.id}"></canvas><span>${s.name}</span></button>`
@@ -688,13 +736,14 @@ function initCursorStudio() {
     applySystemOrWebCursor(e.target.checked);
   });
   function changeCursor(key, val) {
+    $('cursor-status').textContent='';
     setPref(key, val);
     if (stateCache?.prefs?.cursorEnabled) applySystemOrWebCursor(true);
   }
   for (const b of document.querySelectorAll('#seg-cur-pack button'))
     b.onclick = () => changeCursor('cursorPack', b.dataset.curpack);
   for (const b of document.querySelectorAll('#seg-cur-link button'))
-    b.onclick = () => changeCursor(getCursorOpts().pack==='blueberry' ? 'cursorBerryLink' : 'cursorLinkCoat', b.dataset.curlink==='true');
+    b.onclick = () => changeCursor('cursorLinkCoat', b.dataset.curlink==='true');
   for (const b of document.querySelectorAll('#seg-cur-style button'))
     b.onclick = () => changeCursor('cursorStyle', b.dataset.curstyle);
   for (const b of document.querySelectorAll('#seg-cur-size button'))
@@ -707,7 +756,7 @@ function initCursorStudio() {
     if (document.hidden || !prevCv?.getClientRects().length) return;
     cursorFrameIdx = (cursorFrameIdx + 1) % 8;
     const def = CURSOR_STATES.find(x => x.id === activeCursorId) || CURSOR_STATES[0];
-    if (prevCtx) drawCursorFrame(prevCtx, def.id, cursorFrameIdx, 8, getCursorOpts());
+    if (prevCtx) drawCursorFrame(prevCtx, def.id, cursorFrameIdx, 8, previewCursorOptions||getCursorOpts());
     const hs = $('cur-hotspot');
     if (hs && showHotspot) {
       hs.style.left = `${12 + def.hx * 112}px`;
@@ -730,3 +779,7 @@ api?.onConsoleTab?.(tab => { if (tab) switchTab(tab); });
 if (api) api.getMenuState?.().then(render).catch(() => {});
 else render(stateCache);
 api?.onMenuState?.(render);
+api?.onCursorStatus?.(status=>{
+  if(stateCache)stateCache.cursorStatus=status;
+  showCursorStatus(status);
+});

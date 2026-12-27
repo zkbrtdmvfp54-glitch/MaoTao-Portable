@@ -1,3 +1,5 @@
+import {watchPlayer} from './resource-key.js';
+watchPlayer();
 import { decorate } from './desk-ui.js';
 import { createHitMask } from './fishing/hit-mask.js';
 import { readResidents,FISHING_KEY } from './fishing/residents.js';

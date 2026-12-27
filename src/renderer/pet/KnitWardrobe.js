@@ -26,8 +26,9 @@ export class KnitWardrobe {
     this.source = source;
     this.current = prefs;
     slots.forEach(({name, item, color}, index) => {
+      if(prefs.knitAutoWear===false)delete this.worn[name];
       if (name === previewSlot) return;
-      const key = [prefs[item], prefs[color], outfitRevision[index]].join(':');
+      const key = [prefs.coat,prefs[item], prefs[color], outfitRevision[index]].join(':');
       const removed = this.worn[name] && !ownedWearables.includes(name+':'+this.worn[name]);
       if (this.saved[name] !== key || removed) {
         delete this.worn[name];
@@ -48,7 +49,7 @@ export class KnitWardrobe {
 
   options(allowHead) {
     const groups = [[], []];
-    if (this.tryingOn) return groups;
+    if (this.tryingOn||['brown-pup','pug','dachshund','hamster','grey-rabbit'].includes(this.current?.coat)) return groups;
     for (const key of this.source?.ownedWearables || []) {
       if (!patterns.has(key)) continue;
       const [slot, id] = key.split(':');
@@ -78,7 +79,7 @@ export class KnitWardrobe {
   }
 
   dress(plan, allowHead) {
-    if (!this.available(plan, allowHead)) return false;
+    if (this.source?.knitAutoWear===false||!this.available(plan, allowHead)) return false;
     this.worn[plan.slot] = plan.id;
     return true;
   }

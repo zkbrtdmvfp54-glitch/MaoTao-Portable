@@ -9,6 +9,9 @@ function appearance(p) {
     eyeStyle:p.eyeStyle || 'auto', showWhiskers:p.showWhiskers !== false, pawGloves:p.pawGloves || 'auto',
     accessory:p.accessory || 'none', accessoryColor:p.accessoryColor || 'auto',
     mouthAccessory:p.mouthAccessory || 'none',
+    tailAccessory:p.tailAccessory || 'none',
+    faceAccessory:p.faceAccessory || 'none',
+    wingAccessory:p.wingAccessory || 'none',
     neckAccessory:p.neckAccessory || 'none', neckColor:p.neckColor || 'auto',
     powerSaveMode:Boolean(p.powerSave), previewHead:Boolean(p.previewHead)
   };

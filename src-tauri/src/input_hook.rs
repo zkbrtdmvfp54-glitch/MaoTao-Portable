@@ -308,13 +308,23 @@ mod platform {
     unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 {
             match wparam as u32 {
+                0x0202 => crate::follow::button(1,false),
+                0x0205 => crate::follow::button(2,false),
+                0x0207 => crate::follow::button(4,true),
+                0x0208 => crate::follow::button(4,false),
+                0x020A | 0x020E => {
+                    let event=&*(lparam as *const MSLLHOOKSTRUCT);
+                    crate::follow::wheel((event.mouseData as i32)>>16);
+                }
                 WM_LBUTTONDOWN => {
+                    crate::follow::button(1,true);
                     LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
                     // Use the button-down position, not a later cursor polling tick.
                     let event = &*(lparam as *const MSLLHOOKSTRUCT);
                     emit_mouse(false, Some([event.pt.x as f64, event.pt.y as f64]));
                 }
                 WM_RBUTTONDOWN => {
+                    crate::follow::button(2,true);
                     LAST_MS_HOOK_MS.store(now_ms(), Ordering::Relaxed);
                     emit_mouse(true, None);
                 }
@@ -517,8 +527,12 @@ mod platform {
                     emit_key("KeyA", "•", false, false);
                 }
             },
-            K_CG_EVENT_LEFT_MOUSE_DOWN => emit_mouse(false, None),
-            K_CG_EVENT_RIGHT_MOUSE_DOWN => emit_mouse(true, None),
+            K_CG_EVENT_LEFT_MOUSE_DOWN => {crate::follow::button(1,true);emit_mouse(false, None)},
+            K_CG_EVENT_RIGHT_MOUSE_DOWN => {crate::follow::button(2,true);emit_mouse(true, None)},
+            2 => crate::follow::button(1,false),
+            4 => crate::follow::button(2,false),
+            25 | 26 => crate::follow::button(4,event_type==25),
+            22 => crate::follow::wheel(unsafe {CGEventGetIntegerValueField(event,11)} as i32),
             _ => {}
         }
         event
@@ -528,7 +542,8 @@ mod platform {
         unsafe {
             let mask: CGEventMask = (1u64 << K_CG_EVENT_KEY_DOWN)
                 | (1u64 << K_CG_EVENT_LEFT_MOUSE_DOWN)
-                | (1u64 << K_CG_EVENT_RIGHT_MOUSE_DOWN);
+                | (1u64 << K_CG_EVENT_RIGHT_MOUSE_DOWN)
+                | (1u64<<2) | (1u64<<4) | (1u64<<22) | (1u64<<25) | (1u64<<26);
             let tap = CGEventTapCreate(
                 K_CG_SESSION_EVENT_TAP,
                 K_CG_HEAD_INSERT_EVENT_TAP,
@@ -640,8 +655,13 @@ mod platform {
                     emit_key("KeyA", "•", false, false);
                 }
             }
-            EventType::ButtonPress(Button::Left) => emit_mouse(false, None),
-            EventType::ButtonPress(Button::Right) => emit_mouse(true, None),
+            EventType::ButtonPress(Button::Left) => {crate::follow::button(1,true);emit_mouse(false, None)},
+            EventType::ButtonPress(Button::Right) => {crate::follow::button(2,true);emit_mouse(true, None)},
+            EventType::ButtonPress(Button::Middle) => crate::follow::button(4,true),
+            EventType::ButtonRelease(Button::Left) => crate::follow::button(1,false),
+            EventType::ButtonRelease(Button::Right) => crate::follow::button(2,false),
+            EventType::ButtonRelease(Button::Middle) => crate::follow::button(4,false),
+            EventType::Wheel{delta_y,..} => crate::follow::wheel(delta_y as i32),
             _ => {}
         });
         if res.is_err() {
