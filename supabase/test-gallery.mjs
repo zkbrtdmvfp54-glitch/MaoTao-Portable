@@ -212,6 +212,39 @@ try{
  await db.exec(migrations.find(m=>m.includes("'pet','xiaoguai'")))
  await asUser(a,'peach_a')
  assert.equal((await skills()).items.find(r=>r.id==='eyes').revision,2)
+ // Two computers sign into the same account. A stale or retried request must
+ // never double the wallet delta or silently overwrite a newer outfit.
+ const dev1='a'.repeat(32),dev2='b'.repeat(32),receipt1='1'.repeat(32),receipt2='2'.repeat(32)
+ const lockerRead=(owner,dev)=>first('select mt_locker_read($1,$2)',[owner,dev])
+ const lockerWrite=(owner,dev,revision,key,value)=>first('select mt_locker_write($1,$2,$3,$4,$5)',[owner,dev,revision,key,value])
+ const initial={schema:1,fish:480,items:[],slots:[null,null,null],progress:{pins:[]},wearing:{},collections:{},paid:{},credits:[],rod:'bamboo'}
+ const secondLook={...initial,fish:380,slots:[{coat:'silvertabby'},null,null]}
+ const empty={revision:0,receipt:null,value:null}
+ await asUser()
+ await assert.rejects(lockerRead(a,dev1),/permission denied/)
+ await assert.rejects(lockerWrite(a,dev1,0,receipt1,initial),/permission denied/)
+ await asUser(a,'peach_a')
+ await assert.rejects(sql('select * from maotao_private.resource_locker'),/permission denied/)
+ await assert.rejects(lockerRead(b,dev2),/mt_login_required/)
+ await assert.rejects(lockerWrite(b,dev2,0,receipt2,initial),/mt_login_required/)
+ for(const bad of [{fish:-1},{schema:2},{slots:[]},{progress:{private:true}},{alien:true}]){
+   await assert.rejects(lockerWrite(a,dev1,0,receipt1,{...initial,...bad}),/mt_bad_resource/)
+ }
+ assert.deepEqual(await lockerRead(a,dev1),empty)
+ assert.deepEqual(await lockerWrite(a,dev1,0,receipt1,initial),{revision:1,receipt:receipt1})
+ assert.deepEqual(await lockerRead(a,dev2),{revision:1,receipt:null,value:initial})
+ assert.deepEqual(await lockerWrite(a,dev2,0,receipt2,secondLook),{conflict:true,revision:1})
+ assert.deepEqual(await lockerWrite(a,dev2,1,receipt2,secondLook),{revision:2,receipt:receipt2})
+ assert.deepEqual(await lockerWrite(a,dev1,2,receipt1,initial),{conflict:true,revision:2})
+ assert.deepEqual(await lockerRead(a,dev1),{revision:2,receipt:receipt1,value:secondLook})
+ await asUser(b,'peach_b')
+ assert.deepEqual(await lockerRead(b,dev1),empty)
+ await assert.rejects(lockerRead(a,dev1),/mt_login_required/)
+ await db.exec('reset role')
+ await db.exec(migrations.find(m=>m.includes('public.mt_locker_write')))
+ await asUser(a,'peach_a')
+ assert.deepEqual(await lockerRead(a,dev2),{revision:2,receipt:receipt2,value:secondLook})
+ console.log('PASS resource locker: two devices, account boundaries, replay protection, stale writes, payload validation and repeat migration')
  console.log('PASS skill installs, repeat download, actor isolation, no guest writes, unmodified older clients, repeat migration')
  console.log('PASS private download sync: owner isolation, two categories, self-download, pagination, redownload, visibility and deduplication')
  console.log('PASS PostgreSQL: migration, public IDs, profiles, privacy, registration limits, publishing, hand-drawn paint, search, deduplication, author controls, community and curated statistics')

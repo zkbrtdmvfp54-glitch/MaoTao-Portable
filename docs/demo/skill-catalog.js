@@ -14,10 +14,10 @@ export const catalogue = Object.freeze([
 ].map(x=>Object.freeze(x)));
 
 export const builtIns = Object.freeze([
-  {id:'ride',name:'毛桃兜风',icon:'paw',since:'2.2.4',keywords:'赛车 小绵羊 电动车 骑车 海边 跑酷 晴海小镇 史莱姆 导弹 护盾 奖励关',description:'点小猫去海边跑酷。跳过史莱姆，压弯躲横幅，500 分上云端。'},
-  {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',updated:'2.2.2',keywords:'烟花 猫爪炮 果冻猫爪 泡泡消 消除 反弹 炮弹 春节',description:'点亮夜空，或玩一局泡泡消。桌面版每天打完首局可得 200 小鱼干。'},
+  {id:'ride',name:'毛桃兜风',icon:'paw',since:'2.2.4',updated:'2.3.0',keywords:'赛车 小绵羊 电动车 骑车 海边 跑酷 晴海小镇 史莱姆 导弹 护盾 奖励关',description:'八处风景随机串成六站。避开机关，冲进穿环、节拍和接星等奖励关。'},
+  {id:'cannon',name:'果冻爪炮',icon:'cannon',since:'2.2.0',updated:'2.3.0',keywords:'烟花 猫爪炮 果冻猫爪 泡泡消 消除 反弹 炮弹 春节',description:'点亮夜空，或闯过六章 36 关泡泡消。桌面版每天打完首局得 200 小鱼干。'},
   {id:'wand',name:'逗猫棒',icon:'wand',since:'2.2.0',keywords:'捕猎 羽毛 追逐',description:'轻晃羽毛，小猫会扭扭屁股再扑过去，扑空了还会生气。'},
-  {id:'piano',name:'猫爪钢琴',icon:'sound',updated:'2.2.3',keywords:'圣诞结 诀别书 陈奕迅 邓垚 MIDI 接奏 音游',description:'内置 13 首曲目，新增《圣诞结》《诀别书》钢琴独奏。支持听曲、打字接奏、自由弹琴和音游。'},
+  {id:'piano',name:'猫爪钢琴',icon:'sound',updated:'2.3.0',keywords:'圣诞结 诀别书 陈奕迅 邓垚 MIDI 接奏 音游',description:'新增五章 30 关，随节拍接奏。也可以听曲、打字接奏或自由弹琴。'},
   {id:'fishing',name:'四季钓鱼',icon:'fish',description:'去小岛上抛竿，带喜欢的鱼回桌面鱼缸。'},
   {id:'wok',name:'猫猫小炒',icon:'wok',description:'毛桃夜市开张，按键翻锅，出餐换小鱼干。'},
   {id:'coffee',name:'猫爪咖啡',icon:'mug',description:'磨豆、萃取、注奶，做一杯猫爪拿铁。'}

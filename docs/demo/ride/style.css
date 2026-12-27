@@ -53,3 +53,15 @@ h1{font-size:3.2cqw;line-height:1.1;letter-spacing:.07em;margin:0 auto 1.6cqw;co
 #choices .hero{border-color:#fff0b3;box-shadow:0 .37cqw #da7925,0 .56cqw #955021,inset 0 -.24cqw #ff9512}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#retry[hidden]{display:none}
+#retry{background:#ddf4ef;color:#176f6d;border:.24cqw solid #216267;box-shadow:0 .33cqw #9ccac0}
+#itinerary{margin:1.3cqw 0 .2cqw;display:flex;list-style:none;padding:0;position:relative;justify-content:space-between;font-size:1.13cqw;color:#766e62;font-weight:800}
+#itinerary::before{content:"";position:absolute;left:8.3%;right:8.3%;top:.47cqw;border-top:.16cqw solid #e7cfad}
+#itinerary li{position:relative;flex:1}
+#itinerary li::before{display:block;content:"";width:.84cqw;height:.84cqw;border:.17cqw solid #fffaf0;background:#dec59c;border-radius:50%;margin:0 auto .3cqw}
+#itinerary .done::before{background:#1f9386}
+#itinerary [aria-current]{color:#bd481d}
+#itinerary [aria-current]::before{background:#f66b29;box-shadow:0 0 0 .14cqw #ee792a}
+#game[data-state="end"] #choices{gap:.83cqw}
+#game[data-state="end"] #choices button{width:33%;font-size:1.75cqw}

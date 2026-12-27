@@ -52,6 +52,35 @@ aside{position:absolute;top:46px;right:10px;width:183px;height:374px;text-align:
 #primary{background:#22695c;color:#fffaf0;box-shadow:inset 0 -3px #18574b}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 
+#levels{flex:none;width:auto;border-radius:20px;gap:5px;background:#d9eee2;color:#19594d;padding:0 11px;font:800 12px/1 "Microsoft YaHei",sans-serif}
+#levels:hover,#classic:hover{background:#c7e6dd}
+.score span{text-align:left;display:flex;flex-direction:column;gap:1px}
+.score small{font:600 11px/1.25 "Microsoft YaHei",sans-serif;color:#dcf4dc}
+.score strong{font-size:25px;max-width:82px}
+#atlas{position:absolute;inset:0;display:grid;place-items:center;background:#112d39a8;backdrop-filter:blur(4px);cursor:default;z-index:4}
+.map{position:relative;width:432px;border-radius:26px;background:linear-gradient(#fffdf3,#fff4dd);border:2px solid white;box-shadow:0 4px #e7c699,0 12px 30px #183c4847;padding:17px 22px 15px}
+.mapHead,.chapter,.mapFoot{display:flex;align-items:center;justify-content:space-between}
+.map h2{font-size:19px;letter-spacing:.6px;margin:0}
+#earned{margin:0 auto 0 10px;color:#ab6222;background:#ffebbf;border-radius:18px;padding:3px 8px;font-size:12px}
+#closeMap,.chapter button{width:28px;height:28px;border-radius:50%;background:#f2e5cf;font-size:22px;line-height:1}
+.chapter{margin-top:11px;border-top:1px dashed #e9d2ac;padding-top:11px;font-size:16px}
+.chapter span{display:flex;align-items:center;gap:8px}
+.chapter span:before,.chapter span:after{content:"";width:7px;height:7px;transform:rotate(45deg);border-radius:2px;background:var(--theme)}
+#rule{text-align:center;margin:4px 0 12px;font-size:12px;color:#8e603a}
+#stops{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#stops button{border-radius:15px;display:grid;gap:3px;justify-items:center;background:#fffefa;border:1px solid #f2dbae;box-shadow:0 2px #ecd0aa;padding:8px;color:#204f46;font-weight:800}
+#stops button:not(:disabled):hover{transform:translateY(-1px);border-color:var(--theme)}
+#stops button[aria-current]{background:#27695d;color:#fffdf0;border-color:#216155;box-shadow:0 2px #17463e}
+#stops button:disabled{background:#f2ebdd;color:#978670;border-color:#ebdec7;box-shadow:0 2px #dfceae;opacity:1;cursor:default}
+#stops .stars{font-family:"Segoe UI Symbol",sans-serif;color:#ffb332;font-size:14px;letter-spacing:3px;text-shadow:0 1px #ca6b28}
+#stops .stars i{font-style:normal;opacity:.55;color:#ccb28a;text-shadow:none}
+#stops small{font-size:10.5px;font-weight:600;opacity:.88}
+.mapFoot{margin-top:16px;color:#976f4e;font-size:12px}
+#classic{padding:7px 12px;border-radius:16px;color:#236153;background:#d9eee4}
+#explore{display:block;margin:12px auto 0;padding:3px 8px;background:none;font-size:12px;color:#206657}
+#veil{z-index:3}
+#hint{font-size:11.5px;white-space:nowrap}
+
 body{background:radial-gradient(ellipse at 50% 105%,#ffc18c77,transparent 54%),linear-gradient(180deg,#171f42,#473f70 52%,#ba7687)}
 .mt-token{width:var(--fish-size);height:var(--fish-size);background:left center/3200% 100% no-repeat url('../fishing/wardrobe-assets/fish-token.webp');display:inline-block}
 #veil{border-radius:28px}
@@ -70,3 +99,5 @@ body{background:radial-gradient(ellipse at 50% 105%,#ffc18c77,transparent 54%),l
 .stacked #swap{height:39px;top:77px}
 .stacked #reserve{width:35px;height:35px}
 .stacked #hint{bottom:3px}
+
+.stacked header{padding:0 9px;gap:4px}.stacked .rail,.stacked .brand{display:none}.stacked h1{font-size:14px;letter-spacing:0;margin:0 auto 0 0}.stacked #levels{font-size:11px;padding:0 7px}.stacked header #exit{font-size:12px;padding:0 9px}.stacked #stage{top:1px}.stacked .score{height:37px;padding:0 9px 3px}.stacked .score span{font-size:11px}.stacked .score small{font-size:10px}.stacked .details{top:38px}.stacked .pace{top:56px}.stacked #hint{font-size:10px;white-space:normal}.stacked #swap{height:37px;top:78px}.stacked .map{width:304px;padding:16px 11px}.stacked #stops{grid-template-columns:repeat(2,1fr);gap:8px}.stacked #stops button{padding:10px 2px}.stacked .chapter{font-size:14px}.stacked .mapHead h2{font-size:17px}.stacked .ticket{width:303px}.stacked #atlas{border-radius:28px}

@@ -1,5 +1,5 @@
 import { MaoAuth } from './auth.js?v=skills28';
-import { catalogue, builtIns } from './skill-catalog.js?v=224';
+import { catalogue, builtIns } from './skill-catalog.js?v=230';
 
 const $=id=>document.getElementById(id);
 const symbol=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
@@ -148,7 +148,7 @@ function card(def,installed){
     const play=document.createElement('a');
     play.href=ride?'./demo/ride/':'./index.html#cannon';
     play.className=ride?'play-ride':'play-cannon';
-    play.setAttribute('aria-label',ride?'试玩毛桃兜风，去晴海小镇跑酷':'试玩果冻爪炮，放烟花或玩泡泡消');
+    play.setAttribute('aria-label',ride?'试玩毛桃兜风，挑战随机六站环游':'试玩果冻爪炮，放烟花或玩泡泡消');
     play.innerHTML=symbol(ride?'cat':'spark')+(ride?'去跑酷':'试玩');
     node.append(play);
   }
