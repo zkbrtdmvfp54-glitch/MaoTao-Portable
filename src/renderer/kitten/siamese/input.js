@@ -1,15 +1,4 @@
 // Type-neutral port of CatCursor-Siamese Input.swift. See LICENSE.txt.
-export class DragGestureState {
-  constructor(){this.origin=null;this.start=0;this.dragging=false}
-  sample(point,down,time) {
-    if(!down){this.origin=null;this.dragging=false;return false}
-    if(this.origin){
-      const d=Math.hypot(point.x-this.origin.x,point.y-this.origin.y),elapsed=time-this.start;
-      if(elapsed>=.22||(elapsed>=.14&&d>=4)||d>=12)this.dragging=true;
-    }else{this.origin={...point};this.start=time}
-    return this.dragging;
-  }
-}
 export class CatFollower {
   constructor(){this.point=null;this.previous=0}
   advance(target,time,speed=2000,dragging=false){

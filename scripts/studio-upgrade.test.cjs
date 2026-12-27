@@ -8,6 +8,7 @@ test('stable update metadata lists all supported artifacts without including the
   const time = new Date('2026-12-26T12:00:00Z');
   const updates = manifest('2.3.1', () => signature + '\r\n', time);
   assert.equal(updates.version, '2.3.1');
+  if(!process.env.MAOTAO_RELEASE_SUMMARY) assert.match(updates.notes, /长按.*毛线球/);
   assert.equal(updates.pub_date, time.toISOString());
   assert.deepEqual(Object.keys(updates.platforms).sort(), ['darwin-aarch64', 'darwin-x86_64', 'linux-x86_64', 'windows-x86_64']);
   for (const [platform, name] of Object.entries(files('2.3.1'))) {

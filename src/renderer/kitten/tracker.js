@@ -2,7 +2,7 @@ import {KittenMotion,clamp} from './motion.js';
 import {Yarn} from './yarn.js';
 import {PointerTurns} from './gestures.js';
 import {ToyContact,inReach} from './chase.js';
-import {DragGestureState,CatFollower} from './siamese/input.js';
+import {CatFollower} from './siamese/input.js';
 
 // Mouse buttons are latched across native polling ticks. A brief press/release
 // can be delivered together and still produces one complete gesture.
@@ -12,14 +12,15 @@ export class Tracker {
     this.reset();
   }
   reset(){
-    this.motion.clear();this.turns=new PointerTurns();this.follow=new CatFollower();this.touch=new DragGestureState();
-    this.toy=new Yarn();this.chase=null;this.yard=false;this.returning=false;this.nearSide=0;this.dragStarted=false;this.size=48;
+    this.motion.clear();this.turns=new PointerTurns();this.follow=new CatFollower();
+    this.toy=new Yarn();this.chase=null;this.yard=false;this.returning=false;this.nearSide=0;this.size=48;
     this.mouse={x:0,y:0};this.lastButtons=0;this.time=0;
     this.room=[316,316,316,316];this.ax=0;this.ay=0;
     this.follow.advance(this.mouse,0);this.mx=this.my=0;
   }
   enter(catX,catY,toyX,toyY,size){
     this.ax=catX;this.ay=catY;this.yard=true;this.size=size;
+    // Only a play area places a ball. Holding or dragging on the desktop is ordinary input.
     this.toy.place(toyX,toyY,size);
     this.motion.yaw=this.motion.facing=0;this.motion.stand=0;
   }
@@ -59,9 +60,7 @@ export class Tracker {
     if(pressed&1){
       const side=this.toy.hit()&&inReach(this,this.size);
       if(side&&!this.chase)this.chase=new ToyContact(this,side);
-      this.dragStarted=!!this.toy.ball;
     }
-    if(!(down&1))this.dragStarted=false;
     if(this.chase&&(wheel||(pressed&6))){
       this.chase=null;this.returning=true;this.motion.lock=-1;
     }
@@ -72,25 +71,12 @@ export class Tracker {
     }
     this.lastButtons=down;
     if(wheel)this.motion.wheel(-wheel);
-    this.touch.sample(this.mouse,!!(down&1),this.time);
   }
   advance(seconds,{cursorSize=48,cursorGap=15,cursorFollowSpeed=2000,keepYarn=false,yardSize}={}){
     const dt=clamp(seconds,.001,.08),m=this.motion;
     this.time+=dt;
     const size=keepYarn&&Number.isFinite(yardSize)?clamp(yardSize,32,310):clamp(cursorSize,32,96);
-    const drag=this.touch.sample(this.mouse,!!(this.lastButtons&1),this.time);
     this.size=size;
-    // On the floating OS pointer there is no permanent play area. A fresh
-    // native drag can produce a toy at a nearby paw, never summon a distant one.
-    if(drag&&!this.dragStarted&&!this.yard&&!keepYarn&&!this.chase&&!this.toy.ball){
-      this.dragStarted=true;
-      const dir=this.ax>0?-1:1;
-      const x=this.ax+dir*size*.466,y=this.ay+size*.318;
-      if(Math.hypot(x,y)<size*.79){
-        this.toy.place(x,y,size);
-        this.chase=new ToyContact(this,dir);
-      }
-    }
     if(this.chase){
       const pose=this.chase.tick(this,dt,size,cursorFollowSpeed,keepYarn);
       if(pose)return pose;
