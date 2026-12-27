@@ -318,8 +318,10 @@ function paperRide(){
 }
 async function init(){
  soundIcon();bind();
- await Promise.all([window.RideGuests.prepare(native?['mint','mochi','puff']:undefined),
-   ...['harbour','shops','sky','logo'].map(id=>$(id).decode())]);
+ // Keep the web menu independent of the 21 encounter atlases on slow connections.
+ const scenery=['harbour','shops','sky','logo'].map(id=>$(id).decode());
+ if(native)scenery.push(window.RideGuests.prepare(['mint','mochi','puff']));
+ await Promise.all(scenery);
  const prefs=native?await invoke('menu_get_state').catch(()=>null):null;
  if(prefs?.prefs?.lightRenderer)paperRide();
  else try{
@@ -330,6 +332,12 @@ async function init(){
  view=window.rideView(canvas,rider);
  ride=new Ride({},event);
  setMode(native?'ride':'menu');draw();
+ if(!native){
+   // The tutorial starts in this order. RideGuests.want streams later encounters.
+   const warm=()=>window.RideGuests.prepare(['cone','banner','boxes','mint','fairy']);
+   if(document.readyState==='complete')warm();
+   else window.addEventListener('load',warm,{once:true});
+ }
  if(native){
     await cruise();draw();await invoke('ride_present');
     if(electron)electron.onMenuState(applyPrefs);
