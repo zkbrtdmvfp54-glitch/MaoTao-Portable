@@ -163,7 +163,7 @@ fire.onclick=()=>{
 };
 $('bubbles').onclick=()=>{
   if(bridge?.switchCannon)bridge.switchCannon();
-  else location.replace('bubbles.html?v=222');
+  else location.replace('bubbles.html?v=230');
 };
 sound.hidden=!window.AudioContext;
 sound.onclick=async()=>{

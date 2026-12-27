@@ -1,11 +1,13 @@
-import {RADIUS,ROW,WIDTH,ORIGIN,LIMIT,along} from './PawBubbles.js';
+import {RADIUS,ROW,WIDTH,ORIGIN,LIMIT,along} from './PawBubbles.js?v=230';
 
 const tau=Math.PI*2;
 const colors=[
   ['#ffb1b4','#ff637d','#c22b62','#ffe2dc'],
   ['#a3f7fc','#41b8fc','#3662c4','#f2ffff'],
   ['#fff493','#ffbd3b','#e47720','#fffcdc'],
-  ['#b6ffc7','#4ddda4','#148e84','#ebffdb']
+  ['#b6ffc7','#4ddda4','#148e84','#ebffdb'],
+  ['#f2cbff','#b580f5','#663db9','#fff2ff'],
+  ['#ffffff','#fff2e0','#978987','#ab7170']
 ];
 
 function disk(c,x,y,r,fill){
@@ -38,6 +40,13 @@ function symbol(c,i,tint){
     for(const k of [-1,0,1])disk(c,k*16,Math.abs(k)*7-16,7,tint);
     c.beginPath();c.moveTo(-16,9);c.bezierCurveTo(-4,-11,4,-11,16,9);
     c.bezierCurveTo(23,28,9,19,0,19);c.bezierCurveTo(-9,19,-23,28,-16,9);c.fill();
+  }else if(i===4){
+    c.beginPath();c.moveTo(-4,-23);c.bezierCurveTo(-41,-16,-22,34,12,21);
+    c.quadraticCurveTo(21,18,23,6);c.bezierCurveTo(0,16,-14,-2,-4,-23);c.fill();
+    sparkle(c,13,-11,14,tint);
+  }else if(i===5){
+    c.beginPath();c.moveTo(0,-29);c.lineTo(21,0);c.lineTo(0,28);c.lineTo(-21,0);c.closePath();
+    c.strokeStyle=tint;c.lineWidth=9;c.stroke();disk(c,0,0,5,tint);
   }else{
     for(let j=0;j<5;j++)disk(c,14*Math.sin(j*tau/5),-14*Math.cos(j*tau/5),11.6,tint);
     disk(c,0,0,7,'#42b990');
@@ -96,6 +105,34 @@ function launcher(c,angle,recoil){
 function ball(c,color,x,y,r=RADIUS){
   c.drawImage(candies[color],x-r,y-r,2*r,2*r);
 }
+const crystal=art(96,96,c=>{
+ c.translate(48,48);c.beginPath();
+ for(let i=0;i<6;i++)c.lineTo(44*Math.sin(i*tau/6),44*Math.cos(i*tau/6));
+ c.closePath();c.fillStyle='#b8f6ff42';c.fill();c.lineJoin='round';
+ c.strokeStyle='#07739e';c.lineWidth=8;c.stroke();
+ c.strokeStyle='#b8f4ff';c.lineWidth=6;c.stroke();
+ c.strokeStyle='#ffffffec';c.lineWidth=4;
+ c.beginPath();c.moveTo(-38,-20);c.lineTo(0,-44);c.lineTo(14,-36);c.stroke();
+ c.beginPath();c.moveTo(-37,-14);c.lineTo(-10,-35);c.lineTo(3,-32);c.lineTo(-36,4);c.fillStyle='#ffffffbf';c.fill();
+ sparkle(c,32,20,10,'#fff');
+});
+const gem=art(80,80,c=>{
+ c.translate(40,40);c.beginPath();
+ for(let j=0;j<10;j++){
+   const r=j%2?18:34;c.lineTo(r*Math.sin(j*tau/10),-r*Math.cos(j*tau/10));
+ }
+ c.closePath();c.lineJoin='round';c.strokeStyle='#a65216';c.lineWidth=10;c.stroke();
+ c.fillStyle='#ffcd23';c.fill();c.strokeStyle='#fffbd7';c.lineWidth=5;c.stroke();
+ sparkle(c,-8,-6,10,'white');
+});
+const core=art(80,80,c=>{
+ c.translate(40,40);c.beginPath();
+ c.moveTo(0,-33);c.bezierCurveTo(37,-9,33,30,0,33);
+ c.bezierCurveTo(-30,32,-35,-2,-17,-8);c.quadraticCurveTo(-19,13,-11,-4);c.quadraticCurveTo(-2,-25,0,-33);
+ c.lineWidth=8;c.strokeStyle='#702941';c.stroke();c.fillStyle='#ff6c31';c.fill();
+ c.lineWidth=4;c.strokeStyle='#ffffef';c.stroke();sparkle(c,3,8,18,'#ffef6b');
+});
+function charm(c,x,y,size,sprite){c.drawImage(sprite,x-size,y-size,size*2,size*2)}
 export function paintBoard(canvas){
   const c=canvas.getContext('2d',{alpha:false});
   const fx=[];
@@ -103,6 +140,8 @@ export function paintBoard(canvas){
   function effects(event,plan,now,reduced){
     if(reduced)return;
     if(event.pushed)slide=now;
+    for(const p of event.cracked)fx.push({...p,start:now,type:3});
+    for(const p of event.flashed)fx.push({...p,start:now,type:4});
     if(!event.popped.length)bump={when:now,id:plan.cell+(event.pushed?10:0)};
     for(const {x,y,color} of event.popped){
       fx.push({x,y,color,start:now,type:0});
@@ -116,6 +155,13 @@ export function paintBoard(canvas){
   function draw(board,aim,flight,now,reduced){
     c.setTransform(canvas.width/WIDTH,0,0,canvas.height/374,0,0);
     c.drawImage(glass,0,0,WIDTH,374);
+    if(board.stage){
+      c.fillStyle=board.stage.tone+'12';c.fillRect(0,0,WIDTH,374);
+      for(let i=0;i<11;i++){
+        const x=15+(i*67)%276,y=216+(i*17)%84;
+        sparkle(c,x,y,2.5+(reduced?0:1.1*Math.sin(i+now/523)),board.stage.tone+'66');
+      }
+    }
     const risk=[...board.grid.keys()].some(id=>board.pos(id).y>LIMIT-ROW*2.5);
     c.save();c.setLineDash([4,5]);c.lineWidth=risk?1.75:1.3;
     c.strokeStyle=risk?'#ff8d85':'#c0f7e390';
@@ -124,7 +170,11 @@ export function paintBoard(canvas){
     for(const [id,color] of board.grid){
       const p=board.pos(id);
       const hit=bump?.id===id?Math.max(0,1-(now-bump.when)/215):0;
-      ball(c,color,p.x,p.y-push,RADIUS*(1+.22*hit*Math.sin(hit*tau)));
+      const y=p.y-push;
+      ball(c,color,p.x,y,RADIUS*(1+.22*hit*Math.sin(hit*tau)));
+      if(board.ice.has(id))charm(c,p.x,y,16,crystal);
+      if(board.stars.has(id))charm(c,p.x,y,11,gem);
+      if(board.flares.has(id))charm(c,p.x,y,10.5,core);
     }
     const plan=flight?.plan||aim;
     let angle=0;
@@ -157,6 +207,11 @@ export function paintBoard(canvas){
       if(v>=1){fx.splice(j,1);continue}
       c.globalAlpha=1-v*v;
       if(e.type===2)ball(c,e.color,e.x+e.vx*v,e.y-75*v+452*v*v,15-6*v);
+      else if(e.type===3||e.type===4){
+        c.beginPath();c.arc(e.x,e.y,11+(e.type===3?16:41)*v,0,tau);
+        c.strokeStyle=e.type===3?'#b5faff':'#ffae5a';c.lineWidth=5*(1-v);c.stroke();
+        for(let k=0;k<6;k++)sparkle(c,e.x+28*v*Math.sin(k*tau/6),e.y+28*v*Math.cos(k*tau/6),4*(1-v),'#fffbd8');
+      }
       else if(e.type===1)sparkle(c,e.x+e.vx*v,e.y+e.vy*v+14*v*v,5*(1-v),colors[e.color][0]);
       else{
         c.beginPath();c.arc(e.x,e.y,12+16*v,0,tau);

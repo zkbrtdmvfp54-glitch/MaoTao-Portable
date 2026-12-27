@@ -4,7 +4,7 @@
 
 ## 部署与更新
 
-1. 准备 Supabase 项目，启用密码登录。按文件名顺序执行 `migrations/` 中的 SQL。第二个文件补齐桌面自由捏猫的细节参数，第三个文件 `202612150003_gallery_author_stats.sql` 给新老账号分配固定公开编号，并为毛桃精选增加互动统计。第四个文件 `202612150004_desktop_downloads.sql` 新增个人下载记录及两个仅限登录账号的接口。第五个文件 `202612180001_skills.sql` 单独保存技能下载记录。已安装的项目只运行尚未执行的迁移。先更新数据库，再发布页面，原有客户端可继续使用。
+1. 准备 Supabase 项目，启用密码登录。按文件名顺序执行 `migrations/` 中的 SQL。第二个文件补齐桌面自由捏猫的细节参数，第三个文件 `202612150003_gallery_author_stats.sql` 给新老账号分配固定公开编号，并为毛桃精选增加互动统计。第四个文件 `202612150004_desktop_downloads.sql` 新增个人下载记录及两个仅限登录账号的接口。第五个文件 `202612180001_skills.sql` 单独保存技能下载记录。第六个文件补齐小猫工坊的两款精选作品。第七个文件 `202612260001_resource_locker.sql` 为 2.3.0 新增账号资源同步表和仅本人可用的读写接口。已安装的项目只运行尚未执行的迁移。先更新数据库，再发布页面，原有客户端可继续使用。
 2. 使用已登录的 Supabase CLI，在本仓库根目录执行 `supabase functions deploy maotao-signup --project-ref <项目引用> --no-verify-jwt`。仅注册函数需要接受尚未登录的调用。托管函数通过环境读取 `SUPABASE_URL` 和 `SUPABASE_SERVICE_ROLE_KEY`。禁止把服务端凭据放到前端、配置示例、构建日志或版本库。
 3. 在桌面源码的 `src/renderer/email-auth-config.js` 填入项目 URL 和可发布的客户端标识。若替换项目，同步调整 `src-tauri/tauri.conf.json` 允许的连接域名。文件名沿用旧路径，登录不依赖邮件。
 4. 在桌面源码根目录执行下列命令。第二条的参数指向含 `docs/demo/creator.html` 的官网工作区。该命令会更新两端共用的账号代码、配置、SDK 与许可文件。

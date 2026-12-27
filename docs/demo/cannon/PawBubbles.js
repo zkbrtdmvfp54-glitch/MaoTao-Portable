@@ -11,12 +11,18 @@ const key=(x,y)=>y*COLS+x;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 
 export class BubbleBoard {
-  constructor(random=Math.random){
-    this.random=random;
-    this.grid=new Map();
+  constructor(random=Math.random,ticket=null){
+    this.random=ticket?.random??random;
+    this.stage=ticket?.stage;
+    this.pressure=this.stage?.pressure??MISSES;
+    this.grid=ticket?.grid??new Map();
+    this.stars=ticket?.stars??new Set();
+    this.ice=ticket?.ice??new Set();
+    this.flares=ticket?.flares??new Set();
+    this.startingStars=this.stars.size;
     this.phase=this.combo=this.shots=this.score=this.misses=this.cleared=0;
     this.result='';
-    for(let y=0;y<5;y++)this.fillRow(y);
+    if(!ticket)for(let y=0;y<5;y++)this.fillRow(y);
     this.current=this.nextColor();
     this.next=this.nextColor(this.current);
   }
@@ -37,15 +43,23 @@ export class BubbleBoard {
     // Short runs give the first round obvious targets. Avoid one enormous
     // random colour spanning an entire edge.
     let prev=-1;
+    const count=this.stage?.colors||4;
     for(let x=0;x<COLS-this.offset(y);){
-      const color=(prev+1+Math.floor(this.random()*(prev===-1?4:3)))%4;
+      const color=(prev+1+Math.floor(this.random()*(prev===-1?count:count-1)))%count;
       const n=this.random()<.22?1:2+Math.floor(this.random()*2);
       for(let i=0;i<n&&x<COLS-this.offset(y);i++,x++)this.grid.set(key(x,y),color);
       prev=color;
     }
   }
   nextColor(avoid=-1){
-    const colors=[...new Set(this.grid.values())];
+    let colors=[...new Set(this.grid.values())];
+    if(this.stage){
+      // Favour colours a player can actually reach. Only draw from the
+      // remaining lattice, including when a top row was added by pressure.
+      const exposed=new Set();
+      for(const [i,tint] of this.grid)if(this.neighbors(i).some(n=>n>i&&!this.grid.has(n)))exposed.add(tint);
+      if(exposed.size&&this.random()<.92)colors=[...exposed];
+    }
     if(colors.length>1&&colors.includes(avoid)&&this.random()<.78)colors.splice(colors.indexOf(avoid),1);
     return colors[Math.floor(this.random()*colors.length)]??0;
   }
@@ -102,38 +116,52 @@ export class BubbleBoard {
   }
   land(plan){
     if(this.result||!plan||this.grid.has(plan.cell)||plan.color!==this.current)return null;
-    const popped=[],fallen=[];
+    const popped=[],fallen=[],cracked=[],flashed=[];
+    const before=this.stars.size;
     const take=(id,list)=>{
       list.push({...this.pos(id),color:this.grid.get(id)});
       this.grid.delete(id);
+      this.ice.delete(id);this.stars.delete(id);this.flares.delete(id);
     };
     let pushed=false;
     this.grid.set(plan.cell,this.current);
     this.shots++;
     const group=this.flood([plan.cell],this.current);
     if(group.size>=3){
-      for(const id of group)take(id,popped);
+      // Every flare fires once. Expand the blast before damaging ice so
+      // hitting the same protected bubble twice in one volley is still one hit.
+      for(const id of group)if(this.flares.has(id)){
+        flashed.push(this.pos(id));
+        for(const other of this.neighbors(id))if(this.grid.has(other))group.add(other);
+      }
+      for(const id of group){
+        if(this.ice.delete(id)){cracked.push(this.pos(id));continue}
+        take(id,popped);
+      }
       const anchored=this.flood([...this.grid.keys()].filter(id=>row(id)===0));
       for(const id of this.grid.keys())if(!anchored.has(id))take(id,fallen);
+      this.score+=cracked.length*15+flashed.length*35+(before-this.stars.size)*50;
       this.combo++;
       this.cleared+=popped.length+fallen.length;
       this.score+=(popped.length*10+fallen.length*20)*Math.min(this.combo,5);
       if(this.combo%3===0)this.misses=Math.max(0,this.misses-1);
     }else{
       this.combo=0;
-      if(++this.misses>=MISSES){
+      if(++this.misses>=this.pressure){
         this.misses=0;
         this.grid=new Map([...this.grid].map(([id,color])=>[id+COLS,color]));
+        for(const k of ['stars','ice','flares'])this[k]=new Set([...this[k]].map(id=>id+COLS));
         this.phase^=1;this.fillRow(0);pushed=true;
       }
     }
-    if(!this.grid.size)this.result='win';
+    if(!this.grid.size||(this.stage?.rescue&&!this.stars.size))this.result='win';
+    else if(this.stage&&this.shots>=this.stage.limit)this.result='out';
     else if([...this.grid.keys()].some(id=>this.pos(id).y+RADIUS>LIMIT))this.result='out';
     else{
       this.current=[...this.grid.values()].includes(this.next)?this.next:this.nextColor();
       this.next=this.nextColor(this.current);
     }
-    return {popped,fallen,pushed,result:this.result};
+    return {popped,fallen,pushed,flashed,cracked,rescued:before-this.stars.size,result:this.result};
   }
 }
 

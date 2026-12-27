@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="bubbles.css?v=222">
+<link rel="stylesheet" href="bubbles.css?v=230">
 <title>毛桃 · 爪爪泡泡消</title>
 </head>
 <body>
@@ -23,6 +23,10 @@
     </svg>
     <h1>爪爪泡泡消</h1>
     <span class="prize"><i class="mt-token" aria-hidden="true"></i><b id="daily">网页试玩</b></span>
+    <button id="levels" aria-label="选择关卡" title="选择关卡">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3 4l6-2 6 3 6-2v17l-6 2-6-3-6 2zM9 2v17M15 5v17"/></svg>
+      <span id="level">第 1 关</span>
+    </button>
     <i class="rail" aria-hidden="true"></i>
     <button id="audio" aria-pressed="false" aria-label="泡泡音效" title="开启音效"><svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9H3v6h3l5 5z"/><path class="on" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
     <button id="pause" aria-label="暂停与玩法" title="暂停与玩法（P）"><svg viewBox="0 0 18 18" width="16" aria-hidden="true"><path d="M6 4v10M12 4v10" stroke="currentColor" stroke-linecap="round" stroke-width="3"/></svg></button>
@@ -33,7 +37,7 @@
     <span id="combo" aria-hidden="true"></span>
   </section>
   <aside>
-    <div class="score"><span>本局得分</span><strong id="score">0</strong></div>
+    <div class="score"><span><b id="goal">清空泡泡</b><small id="stock">本局得分</small></span><strong id="score">0</strong></div>
     <div class="details"><span>已消除 <b id="cleared">0</b></span><span>最佳 <b id="best">0</b></span></div>
     <div id="stage" aria-hidden="true"></div>
     <div class="pace"><span id="warning">落下一行前</span><div id="dots" aria-hidden="true"></div></div>
@@ -49,6 +53,27 @@
       <p id="detail"></p><p id="reward" role="status"></p>
       <button id="primary">继续游戏</button>
       <button id="secondary">重新开局</button>
+      <button id="explore">选择关卡</button>
+    </div>
+  </section>
+  <section id="atlas" role="dialog" aria-modal="true" aria-labelledby="voyageTitle" hidden>
+    <div class="map">
+      <div class="mapHead">
+        <h2 id="voyageTitle">星岛航线</h2>
+        <span id="earned"></span>
+        <button id="closeMap" aria-label="关闭关卡选择">×</button>
+      </div>
+      <div class="chapter">
+        <button id="islandPrev" aria-label="上一章">‹</button>
+        <span id="island"></span>
+        <button id="islandNext" aria-label="下一章">›</button>
+      </div>
+      <p id="rule"></p>
+      <div id="stops"></div>
+      <div class="mapFoot">
+        <button id="classic">经典随机局</button>
+        <span>选择关卡会重新开局</span>
+      </div>
     </div>
   </section>
 </main>
@@ -56,6 +81,6 @@
 <script src="collectibles.js?v=222"></script>
 <script src="design-engine.js?v=atelier225"></script>
 <script src="7paws.js?v=atelier225"></script>
-<script type="module" src="bubbles.js?v=222"></script>
+<script type="module" src="bubbles.js?v=230"></script>
 </body>
 </html>

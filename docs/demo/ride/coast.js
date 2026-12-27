@@ -216,6 +216,7 @@ function coin(c,x,y,t,k=1){
 }
 function drawItems(c,run,t){
  const {playerX,road}=run.k,ext=host.RideExtras;
+ host.RideGuests.want(run.list);
  for(const o of run.list){
     if(o.type==='paw'||o.type==='item'||o.collected||o.broken)continue;
     const x=run.offset(o)+playerX;
@@ -223,10 +224,11 @@ function drawItems(c,run,t){
        if(!o.launched)continue;
     }
     if(x< -120||x>1410)continue;
-    c.save();c.translate(x,road-(o.base||o.track||0));
+    c.save();c.translate(x,road-run.bottom(o));
     if(o.free||o.damaged)c.globalAlpha=.48;
     if(o.damaged){c.rotate(.285);c.translate(12,3)}
-    if(o.type==='cone')cone(c);
+    if(host.RideGuests.paint(c,o,t,run)){c.restore();continue}
+    else if(o.type==='cone')cone(c);
     else if(o.type==='banner')banner(c,t);
     else if(o.type==='boxes')crates(c);
     else if(o.type==='rocket')ext.rocket(c,t);
@@ -242,6 +244,7 @@ function drawItems(c,run,t){
     }
     if(o.type!=='paw')continue;
     const p=run.pawPosition(o),x=p.x+playerX;if(x< -35||x>1315)continue;
+    if(o.prize){host.RideRewards.prize(c,o,x,road-p.y,t,run);continue}
     const mix=run.boost>0&&!o.pull?Math.max(0,1-p.x/410):0;
     const tx=x-p.x*mix*mix,ty=road-p.y+sin(t*6+o.x*.018)*3+(p.y-run.y-90)*mix*mix;
     if(o.pull)streak(c,tx,ty,tx+34*o.pull,ty-17*o.pull,'#ffeebb9c',7);
