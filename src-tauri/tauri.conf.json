@@ -2,8 +2,15 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MAOTAO Desktop Pet",
   "mainBinaryName": "MAOTAO",
-  "version": "2.2.5",
+  "version": "2.3.0",
   "identifier": "studio.maotao.desktop.pet",
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
   "build": {
     "beforeBuildCommand": "node scripts/prepare-web.cjs",
     "frontendDist": "../dist-web"

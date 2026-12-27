@@ -7,6 +7,8 @@
 <title>毛桃 · 桌面控制台</title>
 <link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="console.css">
+<link rel="stylesheet" href="kitten/studio.css">
+<link rel="stylesheet" href="kitten/palette.css">
 <link rel="stylesheet" href="download-library.css">
 <link rel="stylesheet" href="auth.css">
 </head>
@@ -212,17 +214,37 @@
 
       <!-- TAB 1.5: 鼠标指针 -->
       <section class="con-panel" data-panel="cursor">
-        <div class="panel-head"><h2>鼠标指针</h2><span>15 态动效小猫指针 · 退出自动无痕还原</span></div>
+        <div class="panel-head"><h2>鼠标指针</h2><span id="cursor-description">经典指针 · 15 种状态</span></div>
         <div class="card">
           <div class="row-toggle">
-            <div><strong>桌面鼠标指针皮肤</strong><small>开启后实时替换系统 15 态动态指针（预览页内立即体验）</small></div>
+            <div><strong>启用桌面指针</strong><small id="cursor-summary">开启后替换系统指针，退出时还原</small></div>
             <label class="switch"><input type="checkbox" id="chk-cursor-enabled"><i></i></label>
           </div>
           <div class="row-inline">
             <span>指针系列</span>
             <div class="seg-inline" id="seg-cur-pack" role="group" aria-label="指针系列">
               <button type="button" data-curpack="classic">经典小猫</button>
-              <button type="button" data-curpack="blueberry">蓝莓猫</button>
+              <button type="button" data-curpack="follow">随行小猫</button>
+            </div>
+          </div>
+          <div id="cursor-palette" class="point-palette" role="group" aria-label="指针颜色"></div>
+          <div id="kitten-studio" hidden>
+            <div class="kitten-panel">
+              <div id="kitten-yard">
+                <canvas aria-label="随行小猫互动预览" aria-describedby="kitten-tip" id="kitten-canvas" tabindex="0"></canvas>
+              </div>
+              <div class="kitten-sign">
+                <span id="kitten-act">坐下</span>
+                <span id="kitten-tip">移入试试，点一下让它伸爪</span>
+                <button id="kitten-free" type="button" title="结束动作预览">自由互动</button>
+              </div>
+            </div>
+            <div class="kitten-row"><span>动作预览</span><div id="kitten-acts"></div></div>
+            <div class="kitten-row"><span>指针毛色</span><div id="kitten-coats"></div></div>
+            <div class="kitten-row" id="kitten-diy"><span id="kitten-name"></span><button class="btn-outline sm" id="kitten-create" type="button">自由捏猫</button></div>
+            <div class="kitten-row kitten-range">
+              <label for="kitten-speed">跟随速度</label><input type="range" min="300" max="2500" step="100" id="kitten-speed"><output for="kitten-speed"></output>
+              <label for="kitten-gap">距离</label><input type="range" min="0" max="60" step="1" id="kitten-gap"><output for="kitten-gap"></output>
             </div>
           </div>
           <div class="cur-stage">
@@ -242,14 +264,14 @@
             <div class="cur-grid15" id="cur-grid15"></div>
           </div>
           <div class="divider"></div>
-          <div class="row-inline">
+          <div class="row-inline" id="cur-link-row">
             <span>联动方式</span>
             <div class="seg-inline" id="seg-cur-link">
               <button type="button" data-curlink="true">跟随当前桌宠毛色</button>
               <button type="button" data-curlink="false">固定液态黑猫</button>
             </div>
           </div>
-          <div class="row-inline">
+          <div class="row-inline" id="cur-style-row">
             <span>指针画风</span>
             <div class="seg-inline" id="seg-cur-style">
               <button type="button" data-curstyle="mochi">软萌团子</button>
@@ -697,6 +719,14 @@
             <label class="switch"><input type="checkbox" id="chk-powersave"><i></i></label>
           </div>
           <div class="row-toggle">
+            <div><strong>织好后自动换装</strong><small>关掉后仍可在待机时织围巾和帽子，保留当前穿搭</small></div>
+            <label class="switch"><input type="checkbox" id="chk-knit" aria-label="织好后自动换装"><i></i></label>
+          </div>
+          <div class="row-toggle">
+            <div><strong>兼容模式</strong><small id="render-note">显卡异常时自动使用轻量小猫</small></div>
+            <label class="switch"><input type="checkbox" id="chk-render" aria-label="兼容模式"><i></i></label>
+          </div>
+          <div class="row-toggle">
               <div><strong>空闲自适应降帧</strong><small>不敲键时约 30 FPS，打盹时约 20 FPS；有交互时恢复流畅帧率</small></div>
             <label class="switch"><input type="checkbox" id="chk-idle-fps"><i></i></label>
           </div>
@@ -724,6 +754,9 @@
 <script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
 <script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
 <script src="../../assets/pet/third-party/7paws/plaza-data.js"></script>
+<script src="./pet/Streetwear.js"></script>
+<script src="./pet/Couture.js"></script>
+<script src="./pet/Atelier.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <dialog id="creator-window"><iframe title="毛桃创作台"></iframe><button id="creator-close" type="button" aria-label="关闭创作台">×</button></dialog>

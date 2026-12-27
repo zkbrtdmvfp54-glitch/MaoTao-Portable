@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本机技能广场 · 毛桃桌宠</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffaf1;color:#372c21;font:15px/1.6 system-ui,'Microsoft Yahei',sans-serif}
+main{width:min(660px,90%);margin:6vh auto 32px}header{display:flex;align-items:center;gap:12px}
+small{font-weight:700;color:#a05037}h1{letter-spacing:-1px;margin:5px 0}p{margin-top:0;color:#6e5d4a}
+section{display:flex;align-items:center;background:#fff;padding:18px;border-radius:20px;margin:10px 0;gap:16px;box-shadow:0 2px 0 #56412b15}
+span{display:grid;place-items:center;min-width:52px;height:52px;border-radius:17px;background:#f3efe8;font-size:27px}
+b{display:block;font-size:17px}section div{flex:1}button{cursor:pointer;border:0;border-radius:100px;color:white;background:#26584c;font:inherit;font-weight:700;padding:9px 19px}button:disabled{background:#ebf2e4;color:#48644d}
+</style><main><small id="id"></small><h1>给日常加点小习惯</h1><p>选好后回到桌面技能栏试试。这里的提醒和安装记录只保存在本机体验版。</p><div id="list"></div></main>
+<script type="module">
+import {skillAccount as account} from '../src/renderer/skills/account.js';
+async function render(){
+  const packet=await account.service.mySkills();
+  document.querySelector('#id').textContent='毛桃  /  技能广场     ·     '+account.getUser().nickname;
+  const list=document.querySelector('#list');list.replaceChildren();
+  for(const [id,icon,name,desc] of [['water','🥛','喝水提醒','记得给自己也续上水。'],['eyes','🌿','远眺一会','眼睛需要休息，绿叶也值得一看。'],['stretch','🙆','伸个懒腰','和小猫一起活动肩颈。'],['breathe','🍃','呼吸练习','给忙碌的间隙留几口深呼吸。'],['daily','🗓️','每日小事','别忘了今天想做的事。']]){
+    const row=document.createElement('section');
+    row.innerHTML='<span>'+icon+'</span><div><b>'+name+'</b>'+desc+'</div><button>添加</button>';
+    const btn=row.querySelector('button');
+    if(packet.items.some(i=>i.id===id)){btn.textContent='已添加';btn.disabled=true}
+    btn.onclick=async()=>{await account.service.downloadSkill(id);render()};
+    list.append(row);
+  }
+}
+account.onChange(render);addEventListener('storage',render);render();
+</script></html>

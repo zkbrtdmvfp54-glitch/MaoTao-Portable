@@ -124,6 +124,7 @@ pub(super) async fn kitchen_order(
     app: AppHandle,
     window: WebviewWindow,
     order: Option<Order>,
+    owner: String,
 ) -> Result<Statement, String> {
     // Prices, date, quota and mode never come from the calling JavaScript.
     let mode = match window.label() {
@@ -134,6 +135,7 @@ pub(super) async fn kitchen_order(
     let (statement, changed) = {
         let st = app.state::<AppState>();
         let mut g = st.0.lock().map_err(|_| "钱包不可用")?;
+        g.store.guard_owner(&owner)?;
         g.store.kitchen_order(mode, order, &local_date())?
     };
     if changed {

@@ -1,6 +1,6 @@
 [package]
 name = "maotao-desktop-pet"
-version = "2.2.5"
+version = "2.3.0"
 description = "毛桃桌面宠物"
 authors = ["MAOTAO Desktop Pet <maotao@example.com>"]
 license = "MIT"
@@ -9,13 +9,18 @@ edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+local-preview = []
+
 [dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy", "stream"] }
 fastrand = "2"
 tauri = { version = "2.2", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-autostart = "2"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

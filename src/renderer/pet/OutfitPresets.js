@@ -6,7 +6,7 @@
 export const OUTFIT_KEYS = Object.freeze([
   'coat', 'furLength', 'eyeColor', 'eyeHighlight', 'eyeStyle',
   'accessory', 'accessoryColor', 'neckAccessory', 'neckColor',
-  'mouthAccessory', 'ambientEffect', 'mugStyle', 'mugColor',
+  'mouthAccessory', 'tailAccessory','faceAccessory','wingAccessory', 'ambientEffect', 'mugStyle', 'mugColor',
   'keyboardStyle', 'mouseStyle', 'pawGloves'
 ]);
 
@@ -23,6 +23,8 @@ export function extractOutfitFromPrefs(prefs = {}) {
     out.mouthAccessory ||= out.accessory;
     out.accessory = 'none';
   }
+  if(['glasses','shades'].includes(out.accessory)){out.faceAccessory=out.accessory;out.accessory='none'}
+  if(['angelwings','snowwings','butterflywings'].includes(out.neckAccessory)){out.wingAccessory=out.neckAccessory;out.neckAccessory='none'}
   return out;
 }
 
@@ -119,6 +121,10 @@ export function applyOutfitToApi(outfit, unlockedList, api) {
     }
     if (key === 'neckAccessory' && value !== 'none' && unlocked.size > 0 && !unlocked.has(`neck:${value}`)) {
       skipped.push(`neck:${value}`);
+      continue;
+    }
+    if (key === 'tailAccessory' && !['none','tip-band'].includes(value) && !unlocked.has(`tail:${value}`)) {
+      skipped.push(`tail:${value}`);
       continue;
     }
     if (key === 'mouthAccessory' && !['none','lolly'].includes(value) &&

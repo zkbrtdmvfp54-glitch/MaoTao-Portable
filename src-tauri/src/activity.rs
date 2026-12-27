@@ -23,17 +23,33 @@ pub struct Activity {
     minute: i64,
     minute_keys: u64,
     pub last_check_in: String,
+    // Counters survive the 24 h grid and the rolling history window.
+    pub total_keys: u64,
+    pub total_clicks: u64,
+    pub total_focus_sec: u64,
+    pub total_pets: u64,
     draw: Option<Draw>,
     days: u64,
     streak: u64,
 }
 
 impl Activity {
+    pub fn seed_counters(&mut self, keys: u64, clicks: u64) {
+        self.total_keys = self.total_keys.max(keys).max(self.keys.iter().copied().fold(0, u64::saturating_add));
+        self.total_clicks = self.total_clicks.max(clicks).max(self.clicks.iter().copied().fold(0, u64::saturating_add));
+        self.total_focus_sec = self.total_focus_sec.max(self.focus_sec);
+        self.total_pets = self.total_pets.max(self.pets);
+    }
+
     pub fn rollover(&mut self, today: &str) {
         if self.date != today {
             *self = Self {
                 date: today.into(),
                 last_check_in: std::mem::take(&mut self.last_check_in),
+                total_keys: self.total_keys,
+                total_clicks: self.total_clicks,
+                total_focus_sec: self.total_focus_sec,
+                total_pets: self.total_pets,
                 days: self.days,
                 streak: self.streak,
                 ..Self::default()
@@ -44,6 +60,7 @@ impl Activity {
         let hour = time.hour() as usize;
         match kind {
             "keys" => {
+                self.total_keys = self.total_keys.saturating_add(1);
                 self.keys[hour] = self.keys[hour].saturating_add(1);
                 let minute = time.timestamp().div_euclid(60);
                 if self.minute != minute {
@@ -53,14 +70,21 @@ impl Activity {
                 self.minute_keys = self.minute_keys.saturating_add(1);
                 self.peak = self.peak.max(self.minute_keys);
             }
-            "clicks" => self.clicks[hour] = self.clicks[hour].saturating_add(1),
-            "pets" => self.pets = self.pets.saturating_add(1),
+            "clicks" => {
+                self.total_clicks = self.total_clicks.saturating_add(1);
+                self.clicks[hour] = self.clicks[hour].saturating_add(1);
+            }
+            "pets" => {
+                self.total_pets = self.total_pets.saturating_add(1);
+                self.pets = self.pets.saturating_add(1);
+            }
             _ => {}
         }
     }
     pub fn tick(&mut self, focus: bool) {
         self.companion_sec = self.companion_sec.saturating_add(1);
         if focus {
+            self.total_focus_sec = self.total_focus_sec.saturating_add(1);
             self.focus_sec = self.focus_sec.saturating_add(1);
         }
     }

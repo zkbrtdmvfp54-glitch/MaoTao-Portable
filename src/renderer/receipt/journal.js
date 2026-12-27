@@ -95,6 +95,26 @@ group('奇遇',[
 ]);
 export { badges };
 
+// Read the same inventory manifest as the wardrobe. A collection is owned
+// regardless of how its pieces were obtained or which pet is active.
+export function registerCollections(sets,prices) {
+  for(const set of sets) {
+    const id='set-'+set.id;
+    if(badges.some(b=>b.id===id))continue;
+    const parts=[...new Set(set.parts)];
+    if(!parts.length||!parts.every(k=>Number.isSafeInteger(prices[k])))continue;
+    const count=day=>parts.reduce((n,k)=>n+Number(prices[k]===0||day.unlocked?.includes(k)===true),0);
+    badges.push({id,category:'套装',title:set.title,name:set.name,story:set.story,
+      requirement:'集齐「'+set.name+'」的 '+parts.length+' 件单品',parts,count,
+      meets:day=>count(day)===parts.length});
+  }
+}
+export async function loadCollections(){
+  const [sets,prices]=await Promise.all(['wardrobe-sets','wardrobe-prices'].map(
+    name=>fetch(new URL('../'+name+'.json',import.meta.url)).then(r=>r.json())));
+  registerCollections(sets,prices);
+}
+
 export function snapshot(state, fishing, legacyDate, date=new Date()) {
   const today=dayKey(date), s=state?.stats || {}, a=state?.activity||{}, p=state?.prefs||{};
   const current=s.date===today||!s.date, fresh=a.date===today;
@@ -111,6 +131,7 @@ export function snapshot(state, fishing, legacyDate, date=new Date()) {
     missing:bars.reduce((n,v)=>n+v,0)<keys+clicks,
     active:bars.filter(Boolean).length, peak:fresh?number(a.peak):0, pets:fresh?number(a.pets):0,
     seconds:fresh?number(a.companionSec):0,focus:fresh?number(a.focusSec):0,rounds:fresh?number(a.focusSessions):0,
+    unlocked:state?.wardrobe?.unlocked||[],collectedSets:state?.wardrobe?.collectedSets||{},
     fish:number(state?.wardrobe?.fish),coat:p.coat||'maotao',customCat:p.customCat,
     snow:!!p.snowEnabled,duo:!!p.companionEnabled,bag:p.neckAccessory?.startsWith('bag-'),
     treat:!!p.mouthAccessory&&p.mouthAccessory!=='none',moon:p.mugStyle==='moonbun'&&p.showMug!==false&&p.keyboard!==false,
@@ -121,7 +142,10 @@ export function collect(day, saved) {
   for(const b of badges) {
     const date=saved?.[b.id];
     if(typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)) book[b.id]=date;
-    else if(day.done&&b.meets(day)) book[b.id]=day.today;
+    else if(b.parts&&b.meets(day)){
+      const completed=day.collectedSets?.[b.id.slice(4)];
+      book[b.id]=typeof completed==='string'&&/^\d{4}-\d\d-\d\d$/.test(completed)&&completed<=day.today?completed:day.today;
+    } else if(day.done&&!b.parts&&b.meets(day)) book[b.id]=day.today;
   }
   return book;
 }

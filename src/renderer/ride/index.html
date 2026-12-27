@@ -5,13 +5,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d4465">
-<title>毛桃兜风 · 晴海小镇</title>
+<title>毛桃兜风 · 六站环游</title>
 <link rel="stylesheet" href="style.css">
 <script src="boot.js"></script>
 </head>
 <body>
 <main id="game" data-state="loading" aria-label="毛桃兜风">
- <canvas id="screen" width="1280" height="720" aria-label="小猫骑上小绵羊电动车，在海边收集金色猫爪。按空格跳跃，连按两次可二段跳，按住下方向键压弯。跳过薄荷史莱姆和导弹，压弯避开飞行史莱姆。沿路捡取吸铁石、加速和护盾，500 分进入云上奖励关。"></canvas>
+ <canvas id="screen" width="1280" height="720" aria-label="小猫骑上小绵羊电动车，在六站环游中收集金色猫爪。按空格跳跃，连按两次可二段跳，按住下方向键压弯。跳过滚轮和弹簧刺球，压弯躲避落闸，二段跳越过音箱。高速段在空中按住下方向键快速落地。500 分进入奖励关，之后轮换穿环、节拍和接星挑战。"></canvas>
  <div id="load" role="status">小猫戴头盔中…</div>
  <div id="drag" title="拖动游戏窗口"></div>
  <nav id="bar" aria-label="游戏设置">
@@ -30,9 +30,11 @@
     <div id="medal"></div>
     <h1 id="heading"></h1>
     <div id="stats"></div>
+    <ol id="itinerary" aria-label="本程路线"></ol>
     <div id="report"></div>
     <div id="choices">
       <button id="back">返回兜风</button>
+      <button id="retry" title="R · 用相同路线再挑战一次" hidden>重跑原路</button>
       <button id="again" class="hero">再来一局</button>
     </div>
   </section>
@@ -48,6 +50,9 @@
 <script src="../../../assets/pet/third-party/7paws/three.min.js"></script>
 <script src="../../../assets/pet/third-party/7paws/collectibles.js"></script>
 <script src="../../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="../pet/Streetwear.js"></script>
+<script src="../pet/Couture.js"></script>
+<script src="../pet/Atelier.js"></script>
 <script src="../../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="engine.js"></script>
 <script src="atelier.js"></script>
@@ -56,6 +61,12 @@
 <script src="rider.js"></script>
 <script src="coast.js"></script>
 <script src="extras.js"></script>
+<script src="districts.js"></script>
+<script src="art/cast/index.js"></script>
+<script src="guests.js"></script>
+<script src="hazards.js"></script>
+<script src="rewards.js"></script>
+<script src="paper-rider.js"></script>
 <script src="view.js"></script>
-<script src="game.js"></script>
+<script type="module" src="game.js"></script>
 </body></html>

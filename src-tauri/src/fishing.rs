@@ -471,14 +471,17 @@ pub(super) fn fishing_mask(
 
 #[tauri::command]
 pub(super) fn bubble_round(
-    app: AppHandle, window: WebviewWindow, result: String, shots: u32,
+    app: AppHandle, window: WebviewWindow, result: String, shots: u32, owner: String,
 ) -> Result<serde_json::Value, String> {
     if window.label() != "bubbles" || current(&app) != Some("bubbles") {
         return Err("请在泡泡消窗口结算".into());
     }
     let state = app.state::<AppState>();
-    let (award, claimed, fish) = state.0.lock().map_err(|_| "钱包暂不可用")?
-        .store.bubble_round(&result, shots, &crate::settings::local_date())?;
+    let (award, claimed, fish) = {
+        let mut g = state.0.lock().map_err(|_| "钱包暂不可用")?;
+        g.store.guard_owner(&owner)?;
+        g.store.bubble_round(&result, shots, &crate::settings::local_date())?
+    };
     if award > 0 {
         push_menu_state(&app);
     }
@@ -491,6 +494,7 @@ pub(super) fn fishing_trade(
     window: WebviewWindow,
     id: String,
     amount: i64,
+    owner: String,
 ) -> Result<(bool, u64), String> {
     if window.label() != "fishing" {
         return Err("only the fishing window can trade".into());
@@ -498,6 +502,7 @@ pub(super) fn fishing_trade(
     let result = {
         let state = app.state::<AppState>();
         let mut g = state.0.lock().map_err(|_| "wallet unavailable")?;
+        g.store.guard_owner(&owner)?;
         let accepted = g.store.fishing_trade(id, amount)?;
         (accepted, g.store.wardrobe.fish)
     };

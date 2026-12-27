@@ -1,13 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activity;
+mod review;
 mod cannon;
 mod cursor_skin;
+mod follow;
 mod fishing;
 mod input_hook;
 mod hunt;
 mod kitchen;
 mod settings;
+mod locker;
+mod updates;
+mod closets;
+mod looks;
 mod snow;
 mod tray;
 
@@ -701,6 +707,8 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
         guard.pomodoro.remaining_sec = guard.store.prefs.focus_minutes.max(1) * 60;
     }
     MenuStateSnapshot {
+        cursor_status: cursor_skin::status(),
+        resource_owner: guard.store.resource_owner().to_owned(),
         prefs: guard.store.prefs.clone(),
         stats: guard.store.stats.clone(),
         activity: guard.store.activity.clone(),
@@ -718,7 +726,7 @@ fn build_menu_state(app: &AppHandle) -> MenuStateSnapshot {
 
 fn push_menu_state(app: &AppHandle) {
     let mut state = build_menu_state(app);
-    for target in ["menu", "console", "wardrobe", "notes"] {
+    for target in ["menu", "console", "wardrobe", "notes", "review"] {
         let _ = app.emit_to(target, "menu:state", &state);
     }
     if let Some(tray_icon) = app.tray_by_id("main-tray") {
@@ -749,6 +757,7 @@ fn send_prefs(app: &AppHandle) {
         guard.pet_preferences()
     };
     input_hook::set_privacy(snapshot.prefs.privacy_mode);
+    follow::update();
     let _ = app.emit_to("pet", "pet:preferences", &snapshot);
     push_menu_state(app);
 }
@@ -835,6 +844,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
         let st = app.state::<AppState>();
         let mut guard = st.0.lock().unwrap();
         let changed = guard.store.set_value(key, value);
+        if changed && key=="coat" { guard.wardrobe_trial=None; }
         if changed {
             guard.outfit_selected(key);
         }
@@ -867,6 +877,7 @@ fn apply_set(app: &AppHandle, key: &str, value: Value) -> bool {
 }
 
 fn set_launch_at_startup(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    if cfg!(feature="local-preview"){return Err("本机体验版不修改开机启动".into())}
     let manager = app.autolaunch();
     if enabled {
         manager.enable().map_err(|error| error.to_string())?;
@@ -1095,6 +1106,7 @@ fn run_command(
     key: Option<&str>,
     value: Option<Value>,
     color_id: Option<&str>,
+    owner: Option<&str>,
 ) -> bool {
     match cmd_type {
         "set" => {
@@ -1289,7 +1301,7 @@ fn run_command(
                         }
                     }
                     Some(Value::String(ref s)) => {
-                        if wardrobe_price(s).is_some() {
+                        if wardrobe_price(s).is_some() && closets::item_fits(&g.store.prefs.coat,s) {
                             g.wardrobe_trial = Some(WardrobeTrial {
                                 item_key: s.clone(),
                                 color_id: "auto".into(),
@@ -1299,7 +1311,7 @@ fn run_command(
                     }
                     Some(Value::Object(ref map)) => {
                         if let Some(item_key) = map.get("itemKey").and_then(|v| v.as_str()) {
-                            if wardrobe_price(item_key).is_some() {
+                            if wardrobe_price(item_key).is_some() && closets::item_fits(&g.store.prefs.coat,item_key) {
                                 let color_id = map
                                     .get("colorId")
                                     .and_then(|v| v.as_str())
@@ -1327,6 +1339,7 @@ fn run_command(
                 let ok = {
                     let st = app.state::<AppState>();
                     let mut g = st.0.lock().unwrap();
+                    if owner.is_none_or(|id|g.store.guard_owner(id).is_err()) {return false;}
                     let unlocked = if item_key == CHROMATIC_KEYBOARD {
                         g.store.equip_chromatic_keyboard(value.as_ref())
                     } else {
@@ -1791,11 +1804,104 @@ fn menu_get_state(app: AppHandle, window: WebviewWindow) -> MenuStateSnapshot {
 }
 
 #[tauri::command]
-fn menu_check_in(app: AppHandle, window: WebviewWindow, date: String, level: u8) -> Result<MenuStateSnapshot, String> {
-    if window.label() != "menu" {
+async fn open_review_window(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    if !matches!(window.label(), "menu" | "wardrobe") { return Err("请从桌宠菜单打开复盘".into()); }
+    let win = if let Some(win) = app.get_webview_window("review") { win } else {
+        let mut size = (962.0_f64, 700.0_f64);
+        if let Ok(Some(screen)) = window.current_monitor() {
+            let work = screen.work_area().size;
+            size.0 = size.0.min((work.width as f64 / screen.scale_factor() - 30.).max(320.));
+            size.1 = size.1.min((work.height as f64 / screen.scale_factor() - 68.).max(350.));
+        }
+        WebviewWindowBuilder::new(&app, "review", WebviewUrl::App("/src/renderer/receipt/index.html".into()))
+            .title("毛桃 · 陪伴手账")
+            .inner_size(size.0, size.1)
+            .min_inner_size(320.0, 350.0)
+            .resizable(true).decorations(true).center()
+            .build().map_err(|e|e.to_string())?
+    };
+    let _ = win.unminimize();
+    win.show().map_err(|e| e.to_string())?;
+    let _ = window.hide();
+    let _ = win.set_focus();
+    Ok(())
+}
+
+#[tauri::command]
+fn review_history(app: AppHandle, window: WebviewWindow, owner: String) -> Result<Vec<review::Day>, String> {
+    if window.label() != "review" {return Err("请从陪伴手账查看".into());}
+    let st = app.state::<AppState>();
+    let mut g = st.0.lock().unwrap();
+    g.store.guard_owner(&owner)?;
+    g.store.rollover();
+    Ok(g.store.journal.entries.values().cloned().collect())
+}
+
+#[tauri::command]
+fn account_resources(app: AppHandle, window: WebviewWindow, op: String, owner: String, data: Value) -> Result<Value,String>{
+    if window.label()!="menu" {return Err("请从账号菜单同步".into())}
+    let output={
+        let state=app.state::<AppState>();
+        let mut g=state.0.lock().map_err(|_|"本机存档忙")?;
+        let output=g.store.resources(&op,&owner,data)?;
+        if output["changed"]==true {
+            g.wardrobe_trial=None;
+            g.outfit_selected("head");
+            g.outfit_selected("neck");
+        }
+        output
+    };
+    if output["changed"]==true {send_prefs(&app);}
+    Ok(output)
+}
+
+#[tauri::command]
+fn wardrobe_look(app: AppHandle, window: WebviewWindow, action: String, id: String, name: String, expected: u64, owner: String) -> Result<MenuStateSnapshot,String> {
+    if window.label()!="wardrobe" { return Err("请从衣柜操作".into()); }
+    {
+        let state=app.state::<AppState>();
+        let mut g=state.0.lock().unwrap();
+        g.store.guard_owner(&owner)?;
+        g.store.look_action(&action, &id, &name, expected)?;
+        if matches!(action.as_str(),"wear"|"collect"){
+            g.wardrobe_trial=None;
+            g.outfit_selected("head");
+            g.outfit_selected("neck");
+        }
+    }
+    send_prefs(&app);
+    Ok(build_menu_state(&app))
+}
+
+#[tauri::command]
+fn review_outfit(app: AppHandle, window: WebviewWindow, tier: String, wear: bool, owner: String) -> Result<MenuStateSnapshot, String> {
+    if window.label() != "review" {return Err("请从陪伴手账领取".into());}
+    {
+        let st = app.state::<AppState>();
+        let mut g = st.0.lock().unwrap();
+        g.store.guard_owner(&owner)?;
+        g.store.rank_outfit(&tier, wear)?;
+        if wear {
+            g.wardrobe_trial = None;
+            g.outfit_selected("head");
+            g.outfit_selected("neck");
+        }
+    }
+    send_prefs(&app);
+    Ok(build_menu_state(&app))
+}
+
+#[tauri::command]
+fn menu_check_in(app: AppHandle, window: WebviewWindow, date: String, level: u8, owner: String) -> Result<MenuStateSnapshot, String> {
+    if !matches!(window.label(), "menu" | "review") {
         return Err("仅限今日复盘".into());
     }
-    let paid = app.state::<AppState>().0.lock().unwrap().store.check_in(&date, level)?;
+    let paid = {
+        let st = app.state::<AppState>();
+        let mut g = st.0.lock().unwrap();
+        g.store.guard_owner(&owner)?;
+        g.store.check_in(&date, level)?
+    };
     if paid {
         push_menu_state(&app);
     }
@@ -1828,7 +1934,7 @@ async fn open_skill_plaza(app: AppHandle, window: WebviewWindow) -> Result<(), S
     if window.label() != "menu" {
         return Err("请从技能栏打开技能广场".into());
     }
-    if app.config().identifier != "studio.maotao.desktop.pet.preview" {
+    if !cfg!(feature="local-preview") && app.config().identifier != "studio.maotao.desktop.pet.preview" {
         return open_external_url("https://maotao-desk.top/skills.html".into());
     }
     let site = match app.get_webview_window("skill-plaza") {
@@ -1853,6 +1959,7 @@ async fn open_skill_plaza(app: AppHandle, window: WebviewWindow) -> Result<(), S
 
 #[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
+    if cfg!(feature="local-preview") {return Err("本机体验版不打开外部链接".into())}
     if !is_safe_https_url(&url) {
         return Err("只允许打开 HTTPS 网页".into());
     }
@@ -1869,13 +1976,14 @@ fn open_external_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn menu_command(app: AppHandle, cmd: MenuCommand) {
+async fn menu_command(app: AppHandle, cmd: MenuCommand, owner: Option<String>) {
     if !run_command(
         &app,
         &cmd.cmd_type,
         cmd.key.as_deref(),
         cmd.value,
         cmd.color_id.as_deref(),
+        owner.as_deref(),
     ) {
         push_menu_state(&app);
     }
@@ -1957,7 +2065,8 @@ async fn open_console_window(app: AppHandle, tab: Option<String>) {
 
 #[tauri::command]
 async fn open_wardrobe_window(app: AppHandle, target: Option<String>) {
-    let target = target.filter(|key| matches!(key.as_str(), "presets" | "mug" | "desk" | "rod" | CHROMATIC_KEYBOARD)
+    let target = target.filter(|key| matches!(key.as_str(), "sets" | "presets" | "mug" | "desk" | "rod" | CHROMATIC_KEYBOARD)
+        || key.strip_prefix("sets:").is_some_and(|id|looks::collections().iter().any(|x|x.id==id))
         || (key.starts_with("desk:") || key.starts_with("rod:") || key.starts_with("mug:")) && wardrobe_price(key).is_some());
     // Return to the desktop before trying the keyboard. The transparent
     // island has no taskbar button to restore it from a minimized state.
@@ -2156,13 +2265,22 @@ async fn studio_preview_hide_fur(app: AppHandle, hidden: bool) {
 }
 
 #[tauri::command]
-fn cursor_apply_pack(pack: std::collections::HashMap<u32, Vec<u8>>) -> Result<usize, String> {
-    cursor_skin::apply_windows_cursors(&pack)
+fn cursor_apply_pack(app:AppHandle,pack: std::collections::HashMap<u32, Vec<u8>>) -> Result<usize, String> {
+    // An isolated test window must not claim a system change it skipped.
+    let result=if cursor_skin::status()=="isolated" {
+        Ok(0)
+    } else {
+        cursor_skin::apply_windows_cursors(&pack)
+    };
+    cursor_skin::record_result(&result,pack.len()==1 && pack.contains_key(&32512));
+    let _=app.emit_to("console","cursor:status",cursor_skin::status());
+    result
 }
 
 #[tauri::command]
-fn cursor_restore() {
+fn cursor_restore(app:AppHandle) {
     cursor_skin::restore_windows_cursors();
+    let _=app.emit_to("console","cursor:status",cursor_skin::status());
 }
 
 #[tauri::command]
@@ -2249,6 +2367,7 @@ fn system_is_elevated() -> bool {
 
 #[tauri::command]
 fn system_relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    if cfg!(feature="local-preview") { return Err("本机体验版不会提权运行".into()); }
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -2315,9 +2434,9 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
         };
         apply_set(app, key, Value::Bool(next));
     } else if let Some(action) = id.strip_prefix("perform:") {
-        run_command(app, "perform", None, Some(Value::String(action.to_string())), None);
+        run_command(app, "perform", None, Some(Value::String(action.to_string())), None, None);
     } else if let Some(side) = id.strip_prefix("dock:") {
-        run_command(app, "dock", None, Some(Value::String(side.to_string())), None);
+        run_command(app, "dock", None, Some(Value::String(side.to_string())), None, None);
     } else if let Some(act) = id.strip_prefix("action:") {
         match act {
             "openMenu" => show_menu_near(app),
@@ -2343,19 +2462,21 @@ fn handle_tray_menu_click(app: &AppHandle, id: &str) {
                 tauri::async_runtime::spawn(async move { let _ = fishing::open_scene(h, mode).await; });
             }
             _ => {
-                run_command(app, act, None, None, None);
+                run_command(app, act, None, None, None, None);
             }
         }
     }
 }
 
 fn start_poll_thread(app: AppHandle) {
+    let mut kitten=follow::Overlay::default();
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_millis(16));
 
         // 1. Handle menu window drag
-        let (menu_drag, island, tank) = app.state::<AppState>().0.lock()
-            .map(|g| (g.menu_drag.clone(), g.island.as_ref().map(|i| i.label), g.tank.is_some())).unwrap_or_default();
+        let (menu_drag, island, tank, following) = app.state::<AppState>().0.lock()
+            .map(|g| (g.menu_drag.clone(), g.island.as_ref().map(|i| i.label), g.tank.is_some(), follow::requested(&g.store.prefs))).unwrap_or_default();
+        kitten.poll(&app,following);
         if tank { fishing::poll(&app, "desk-tank"); }
         if let Some(md) = menu_drag {
             if let Some(mwin) = app.get_webview_window("menu") {
@@ -2537,8 +2658,20 @@ fn start_pomodoro_thread(app: AppHandle) {
     });
 }
 
+#[cfg(feature="local-preview")]
+fn local_test_data()->std::path::PathBuf{
+    std::env::current_exe().expect("test executable").parent().expect("test root").join("毛桃测试数据")
+}
 fn main() {
+    #[cfg(feature="local-preview")]
+    {
+        let dir=local_test_data();
+        std::fs::create_dir_all(&dir).expect("测试包应放在可写目录中");
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER",dir.join("WebView"));
+    }
     tauri::Builder::default()
+        .manage(updates::Upgrades::default())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![])))
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if app.get_webview_window("pet").is_some() {
@@ -2605,9 +2738,15 @@ fn main() {
             pet_finish_focus,
             try_key,
             menu_get_state,
+            account_resources,
+            updates::desktop_update,
             menu_set_update_notice,
             menu_command,
             menu_check_in,
+            open_review_window,
+            review_history,
+            review_outfit,
+            wardrobe_look,
             open_external_url,
             open_skill_plaza,
             menu_set_autostart,
@@ -2635,6 +2774,7 @@ fn main() {
             studio_preview_update,
             studio_preview_paint,
             studio_preview_hide_fur,
+            follow::cursor_kitten_ready,
             cursor_apply_pack,
             cursor_restore,
             settings_undo,
@@ -2647,12 +2787,28 @@ fn main() {
         ])
         .manage(cannon::Cannon::default())
         .setup(|app| {
+            #[cfg(not(feature="local-preview"))]
             let data_dir = app
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("maotao-desktop-pet"));
+            #[cfg(feature="local-preview")]
+            let data_dir=local_test_data();
             let mut store = SettingsStore::load(&data_dir);
-            if store.prefs.launch_at_startup && app.autolaunch().enable().is_err() {
+            #[cfg(feature="local-preview")]
+            {
+                if app.config().identifier!="studio.maotao.desktop.pet.studio230"{
+                    return Err("测试环境标识不匹配".into());
+                }
+                if !data_dir.join("preferences.json").exists(){
+                    store.wardrobe.fish=88888;
+                    store.prefs.cursor_pack="follow".into();
+                    store.flush();
+                }
+                store.prefs.launch_at_startup=false;
+                if std::env::var_os("MAOTAO_LOCAL_QA").is_some(){store.prefs.cursor_enabled=false;}
+            }
+            if !cfg!(feature="local-preview") && store.prefs.launch_at_startup && app.autolaunch().enable().is_err() {
                 store.set_value("launchAtStartup", Value::Bool(false));
             }
             let focus_min = store.prefs.focus_minutes;
@@ -2754,7 +2910,11 @@ fn main() {
                 }
             });
 
-            if !standby && input_hook::unavailable_reason().is_empty() {
+            // Local cursor integration checks can verify the real Windows arrow
+            // independently of global keyboard/mouse hooks.
+            let skip_input=cfg!(feature="local-preview") && (std::env::var_os("MAOTAO_LOCAL_QA").is_some()
+                || std::env::var_os("MAOTAO_LOCAL_NO_INPUT").is_some());
+            if !standby && !skip_input && input_hook::unavailable_reason().is_empty() {
                 if input_hook::set_active(true).is_ok() {
                     if let Ok(mut guard) = app.state::<AppState>().0.lock() {
                         guard.input_resume_requested = true;
@@ -2872,6 +3032,11 @@ fn main() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running MAOTAO Desktop Pet");
+        .build(tauri::generate_context!())
+        .expect("error while building MAOTAO Desktop Pet")
+        .run(|_app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                cursor_skin::restore_windows_cursors();
+            }
+        });
 }

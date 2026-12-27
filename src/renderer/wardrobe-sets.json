@@ -1,0 +1,18 @@
+[
+  {"id":"circus","name":"糖果小丑","title":"巡演第一站","story":"攒一口袋纸屑，给今天谢幕。","base":"#ee786c","deep":"#953f58","light":"#ffeab0","parts":["head:parade-hat","face:face-circus","aura:glow-carnival"]},
+  {"id":"block","name":"西岸嘻哈","title":"街区主理人","story":"球衣 07 号，路灯亮起时开场。","base":"#486bbc","deep":"#263559","light":"#ffd261","parts":["head:knit-night","face:face-club","neck:street-gold","aura:glow-spray"]},
+  {"id":"idol","name":"星团主唱","title":"闪耀返场","story":"把最亮的一颗星留到安可。","base":"#a278dc","deep":"#493376","light":"#fbd7ff","parts":["head:street-mix","face:face-comet","neck:street-ice","tail:tip-ring","aura:glow-stage"]},
+  {"id":"wave","name":"潮汐船长","title":"向海出发","story":"下一站，藏着珍珠的浅海。","base":"#38b3af","deep":"#195287","light":"#ffdfa7","parts":["head:knit-mint","wing:wing-tide","aura:glow-pearl","neck:knit-mint-wrap"]},
+  {"id":"campus","name":"书页午后","title":"课后读书会","story":"藏起一片枫叶，夹在喜欢的那一页。","base":"#bf7742","deep":"#703e3d","light":"#ffedbe","parts":["head:beret","face:face-amber","neck:bowtie","aura:glow-book"]},
+  {"id":"cake","name":"草莓茶会","title":"甜品品鉴家","story":"奶油顶上那颗草莓是给你的。","base":"#ec87a7","deep":"#8e3a56","light":"#ffead2","parts":["face:face-peach","mouth:strawberry","tail:tip-bow","aura:glow-satin"]},
+  {"id":"night","name":"月下奇遇","title":"夜游邀请函","story":"蝙蝠翅膀里藏着一场恶作剧。","base":"#855da9","deep":"#40285e","light":"#ffc06f","parts":["head:wizard","wing:wing-velvet","aura:halloween","neck:street-orbit"]},
+  {"id":"choir","name":"云端圣歌","title":"日光收藏家","story":"第一缕金光，落在翅膀上。","base":"#dfa651","deep":"#824c28","light":"#fff1c9","parts":["head:halo","wing:wing-choir","aura:glow-crown"]},
+  {"id":"snow","name":"雪松星夜","title":"冬日来信","story":"冬天的风，吹动了小小的毛线球。","base":"#488780","deep":"#21435f","light":"#ffe1d9","parts":["head:knit-berry","wing:snowwings","aura:christmas","neck:knit-berry-wrap"]},
+  {"id":"meadow","name":"雏菊假期","title":"花园漫步","story":"绸带系住了一个春天。","base":"#80b980","deep":"#3b6659","light":"#ffebaf","parts":["head:flower","wing:wing-candy","aura:glow-orchid"]},
+  {"id":"pilot","name":"极速车队","title":"终点格旗","story":"在最后一个弯道亮起尾灯。","base":"#f05942","deep":"#6e3540","light":"#f3f5d0","parts":["head:parade-visor","face:face-wave","wing:wing-pilot","aura:glow-flag"]},
+  {"id":"bakery","name":"凌晨面包铺","title":"满屋焦糖香","story":"面粉沾到鼻尖，烤箱叮了一声。","base":"#d6975e","deep":"#813e2e","light":"#ffeeaa","parts":["head:parade-baker","mouth:toast","aura:glow-bakery"]},
+  {"id":"mist","name":"星云观测员","title":"追光日记","story":"在云层尽头，接住一片流光。","base":"#6fa3d8","deep":"#48326a","light":"#cbfff2","parts":["head:parade-orrery","face:face-lavender","wing:wing-starry","aura:glow-north"]},
+  {"id":"lemon","name":"柠檬小雨","title":"雨天散步","story":"隔着小雨，数一数亮起来的窗。","base":"#e5ae45","deep":"#91642a","light":"#ffffc2","parts":["face:face-bandage","aura:rain","wing:wing-bud"]},
+  {"id":"paper","name":"云上纸鹤","title":"千纸心愿","story":"把一句想念折进纸鹤。","base":"#d36f6f","deep":"#692d46","light":"#ffefdf","parts":["head:knit-tide","wing:wing-crane","aura:letters"]},
+  {"id":"soda","name":"苏打街拍","title":"夏日画报","story":"街角的唱片店又换了新歌。","base":"#4fa1c4","deep":"#245579","light":"#fffcb5","parts":["neck:street-id","face:face-freckle","head:street-ace","aura:glow-photo"]}
+]

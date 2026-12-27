@@ -1,3 +1,4 @@
+import {watchGraphicsNotice} from '../pet/RenderHealth.js';
 import { icon } from '../desk-ui.js';
 import { catalogue } from './catalog.js';
 import { skillAccount } from './account.js';
@@ -229,6 +230,8 @@ export function createSkillMenu({api,closeCoats,setPref}){
   const poll=setInterval(()=>{if(!document.hidden&&shown&&!skillAccount.preview)session.sync();},45000);
   window.addEventListener('pagehide',()=>{clock.stop();clearInterval(poll);clearTimeout(refreshTimer);},{once:true});
   $('sys-listen').onchange=()=>api?.menuCommand?.({type:'toggleInput'});
+  watchGraphicsNotice($('sys-render-note'));
+  $('sys-render').onchange=e=>setPref('lightRenderer',e.target.checked);
   $('sys-power').onchange=e=>setPref('powerSave',e.target.checked);
   $('sys-boot').onchange=async e=>{
     try{await api.setAutostart(e.target.checked);$('sys-note').textContent='';}
@@ -239,6 +242,7 @@ export function createSkillMenu({api,closeCoats,setPref}){
     update(state){
       current=state;
       $('sys-listen').checked=!!state.listening;
+      $('sys-render').checked=!!state.prefs.lightRenderer;
       $('sys-power').checked=!!state.prefs.powerSave;
       $('sys-boot').checked=!!state.prefs.launchAtStartup;
       $('sys-version').textContent='毛桃 v'+(state.version||'—')+(skillAccount.preview?' 体验版':'');

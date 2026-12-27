@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>毛桃桌宠 · 本机体验版 2.3.0</title>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="cat" viewBox="0 0 48 48"><path fill="currentColor" d="M5 8C5 4 8 3 11 6L18 13Q24 11 30 13L37 6C40 3 43 4 43 8L45 26C46 37 38 43 24 43C10 43 2 37 3 26Z"/><g fill="#ffca61"><ellipse cx="16" cy="27" rx="4.5" ry="6"/><ellipse cx="32" cy="27" rx="4.5" ry="6"/></g><g fill="#272021"><ellipse cx="17" cy="27" rx="2.4" ry="3.9"/><ellipse cx="33" cy="27" rx="2.4" ry="3.9"/></g><path fill="#ffc0be" d="M22 32q2-1 4 0l-2 2z"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M12 1Q13 10 23 12Q13 13 12 23Q11 13 1 12Q11 10 12 1" fill="currentColor"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12H20M13 5L20 12L13 19"/></symbol>
+<symbol id="win" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 4L10 3V11H2ZM12 2.8L22 1V11H12ZM2 13H10V21L2 20ZM12 13H22V23L12 21.3Z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5Q6 2 9 4L20 11Q22 12 20 13L9 20Q6 22 6 19Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></symbol>
+<symbol id="turn" viewBox="0 0 24 24"><path d="M6 8C0 10 1 15 9 16M16 8C25 10 24 15 15 16H12L15 13M12 16L15 19"/><path d="M9 5V10H14V5Z"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 10L14 12L10 14Z"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M10 7Q3 4 2 13Q1 22 7 16H17Q23 22 22 13Q21 4 14 7Z"/><path d="M5 11H9M7 9V13M16 12H16.2M18 10H18.2"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 10H5.5M10 10H10.5M14.5 10H15M19 10H19.5M7 14H17"/></symbol>
+</defs></svg>
+<header><div class="bar wrap">
+  <a href="#start" class="brand"><svg><use href="#cat"/></svg>MAOTAO <span>DESK</span></a>
+  <nav aria-label="跳到"><a href="#start">试衣间</a><a href="#companion">随行小猫</a><a href="#journal">陪伴手账</a><a href="#games">技能广场</a></nav>
+  <button class="download solid" data-open="package"><svg><use href="#win"/></svg>Windows 测试版</button>
+</div></header>
+<main class="wrap">
+<section class="hero" id="start">
+  <div class="choose">
+    <span class="eyebrow"><i></i> 本机预览 <b>V2.3.0</b></span>
+    <h1>毛桃桌宠<span class="flourish"><svg><use href="#spark"/></svg></span></h1>
+    <p class="sub">今天，给小猫穿哪一套？</p>
+    <div class="looks" id="picks" aria-label="试穿主题套装"></div>
+    <div class="ctas"><button class="solid" data-open="looks">打开小鱼干衣柜 <svg><use href="#arrow"/></svg></button><button class="plain" data-open="movie"><svg><use href="#film"/></svg>看实机</button></div>
+  </div>
+  <div class="fitting">
+    <div class="stage" id="stage" role="group" aria-label="拖动旋转小猫，也可以打字、摸头或切换手柄"><div id="pet"></div>
+      <img id="placeholder" src="/src/renderer/wardrobe-assets/sets-idol.webp" alt="星团主唱套装">
+      <div id="little" hidden><i></i> 轻量预览</div>
+    </div>
+    <div class="mode" role="group" aria-label="桌面外设">
+      <button data-mode="keyboard" aria-pressed="true"><svg><use href="#key"/></svg>键鼠</button>
+      <button data-mode="gamepad" aria-pressed="false"><svg><use href="#pad"/></svg>手柄</button>
+      <button data-mode="solo" aria-pressed="false"><svg><use href="#cat"/></svg>坐姿</button>
+    </div>
+    <div id="guide"><svg><use href="#turn"/></svg>左右拖动看细节，敲一下键盘试试</div>
+  </div>
+</section>
+<div class="twin">
+<section id="companion" class="panel track">
+  <div class="copy"><h2>随行小猫</h2><p>快速画圈看小猫转晕，滚动滚轮让它翻身。</p>
+  <button class="white" data-open="cursor">试试指针 <svg><use href="#arrow"/></svg></button></div>
+  <button data-open="cursor" class="pointerArt" aria-label="进入随行小猫试玩"><canvas id="kit" width="580" height="435"></canvas></button>
+</section>
+<section id="journal" class="panel diary">
+  <div class="copy"><h2>陪伴手账</h2><p>开闪卡，收藏 60 枚立体徽章。</p>
+  <button class="white" data-open="journal">翻开手账 <svg><use href="#arrow"/></svg></button></div>
+  <button data-open="journal" id="medals" aria-label="打开成就册与每日复盘"></button>
+</section>
+</div>
+<section id="games"><div class="section-head"><h2>技能广场</h2><div class="road-links"><a href="/src/renderer/ride/index.html?gallery=1">伙伴图鉴</a><a href="/src/renderer/ride/index.html?trial=9000">9,000 米挑战 ↗</a></div></div>
+<div class="games">
+<button data-open="ride"><div class="art ride"><img src="/art/runner.png" alt="糖果坡道与棒棒糖路标"></div><div class="words"><h3>小猫跑酷</h3><p>8 处风景、5 种机关和 4 种奖励关。</p></div><span class="circle"><svg><use href="#play"/></svg></span></button>
+<button data-open="bubbles"><div class="art bubbles"><img src="/art/bubbles.png" alt="彩色泡泡和果冻爪炮"></div><div class="words"><h3>爪爪泡泡消</h3><p>6 章 36 关，解开冰层，救出星星。</p></div><span class="circle"><svg><use href="#play"/></svg></span></button>
+<button data-open="piano"><div class="art piano"><img src="/art/piano.png" alt="小猫的电子琴节奏练习"></div><div class="words"><h3>小猫钢琴</h3><p>30 关节奏练习，双手合奏拿满 90 星。</p></div><span class="circle"><svg><use href="#play"/></svg></span></button>
+</div></section>
+<section class="portable">
+<div><h2>把小猫放到桌面上</h2><p>体验逗猫棒、全局指针、待机织毛衣和更新演练。测试存档与日常版分开。</p>
+<a class="compare-link" href="/?check=pet">对照 3D 和兼容模式 ↗</a></div>
+<button class="solid" data-open="package"><svg><use href="#win"/></svg>获取本地测试包</button>
+</section>
+</main>
+<footer class="wrap"><span><svg><use href="#cat"/></svg> MAOTAO DESK</span>仅供本机测试 · 网页与客户端各自保存 · 尚未发布</footer>
+<dialog id="viewer" aria-labelledby="title">
+  <div class="dock"><b id="title"></b><span id="hint"></span><button class="x" aria-label="关闭并返回"><svg><use href="#close"/></svg></button></div>
+  <div id="body"></div>
+</dialog>
+<template id="installation">
+ <article class="instructions">
+   <div class="windows"><svg><use href="#win"/></svg>Windows 10 / 11 &nbsp; · &nbsp; x64</div>
+   <h2>在桌面试用毛桃</h2>
+   <p>完整解压后，双击「毛桃桌宠-本地体验.exe」。请保留旁边的 WebView2Loader.dll。无需卸载日常版。</p>
+   <ol>
+    <li><b>装扮和手账</b>　右键小猫，点余额试穿套装，点今日复盘拆闪卡、旋转徽章。</li>
+    <li><b>逗猫棒和指针</b>　从「技能」开始逗猫。到「全部设置 → 鼠标指针」预览随行小猫，再按需开启。退出时恢复指针。</li>
+    <li><b>本地账户和更新</b>　点昵称切换桃桃和星星。点更新按钮验证示例包，确认后仍停留在 2.3.0。</li>
+   </ol>
+   <a class="solid" href="/pack.zip" download="毛桃桌宠-2.3.0-本地体验版.zip" id="zip"><svg><use href="#win"/></svg>下载 ZIP 测试包</a>
+   <small>独立测试数据存放在程序旁的「毛桃测试数据」文件夹。测试小鱼干仅在本机生效。</small>
+ </article></template>
+<template id="compare-template">
+<header><div class="bar wrap">
+<a href="/" class="brand"><svg><use href="#cat"/></svg>MAOTAO <span>DESK</span></a>
+<a class="proof-back" href="/">返回本机试玩 <svg><use href="#arrow"/></svg></a>
+</div></header>
+<main class="compare wrap">
+<div class="proof-intro"><div>
+   <h1>毛桃的两种显示模式</h1>
+   <p>两边都是长毛毛桃，切换装扮或敲一下键盘，看看它们的反应。</p>
+</div>
+<div class="proof-switch" role="group" aria-label="选择演示">
+  <button type="button" data-sample="xmas" aria-pressed="true">圣诞帽 · 键盘</button>
+  <button type="button" data-sample="pad" aria-pressed="false">星云套装 · 手柄</button>
+</div></div>
+<div class="pair">
+ <figure><figcaption><b>3D 模式</b><span aria-live="polite">正在加载</span></figcaption><iframe title="桌宠的 3D 演示" name="normal" allow="gamepad"></iframe></figure>
+ <figure><figcaption><b>兼容模式</b><span aria-live="polite">正在加载</span></figcaption><iframe title="桌宠的轻量演示" name="light" allow="gamepad"></iframe></figure>
+</div>
+<div class="proof-actions"><div class="proof-keys" role="group" aria-label="演示按键">
+   <button data-key="KeyA">A</button><button data-key="KeyS">S</button><button data-key="KeyD">D</button><button data-key="Space">SPACE</button>
+</div><p id="proof-note">兼容模式使用原模型分层绘制，保留毛量和花色，简化部分动作、光效和配饰。</p></div>
+</main>
+</template>
+<script type="module" src="/lab.js"></script>
+</body></html>

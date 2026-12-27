@@ -290,7 +290,7 @@ export function drawPaper(canvas,{day:d,id,note='',book={}}) {
     text(v,x+width,y,24,ink,700,'right',numeric,width-(label.length*22+8));
   }
   value(36,407,'相伴',duration(d.seconds)); value(315,407,'专注',duration(d.focus));
-  value(36,449,'手速峰值',d.peak?fmt(d.peak)+' 键/分':'—');value(315,449,'今日钓获',fmt(d.caught)+' 尾');
+  value(36,449,'手速峰值',d.peak?fmt(d.peak)+' 键/分':'—');value(315,449,'今日钓获',d.hadFishing===false?'—':fmt(d.caught)+' 尾');
   rule(479);
   text('24 小时活跃',36,515,25,ink,750);
   text(d.best>=0?'峰值 '+hourSpan(d.best):d.missing?'暂无分时记录':'等待第一次敲键',565,515,22,accent,650,'right',numeric,236);
@@ -328,8 +328,9 @@ export function drawPaper(canvas,{day:d,id,note='',book={}}) {
   lines.forEach((l,i)=>text(l,36,(lines.length===1?799:783)+i*31,23,ink,650,'left',type,527));
   text('Lv.'+tier+'   '+(todayCount?'新成就 +'+todayCount:'成就 '+earned),36,847,20,accent,750,'left',numeric,174);
   const serial=d.today.replaceAll('-','');
+  if(d.rankLabel)text(d.rankLabel,319,847,20,ink,700,'center',type,205);
   let x=224;
-  for(let i=0;i<46;i++) {
+  for(let i=0;!d.rankLabel&&i<46;i++) {
     const value=(Number(serial[i%8])+3*i)%7;
     const w=1.4+(value%3)*1.3;
     rectangle(c,x,836,w,19,0,ink);x+=w+2;
@@ -342,5 +343,5 @@ export function drawPaper(canvas,{day:d,id,note='',book={}}) {
     for(let i=0;i<n;i++)twinkle(c,501+i*14,844,8,rare?'#ffdf85':accent);
   }else text('未打卡',565,847,21,sub,700,'right');
   c.restore();
-  canvas.setAttribute('aria-label',[d.today,d.done?edition.rank:'待开卡',name,title,chain,'敲键 '+d.keys+' 次，点击 '+d.clicks+' 次','相伴 '+duration(d.seconds),'专注 '+duration(d.focus)+'，完成 '+d.rounds+' 轮','峰值 '+d.peak+' 键每分','今日钓获 '+d.caught+' 尾','小鱼干余额 '+d.fish,body,d.done?'已打卡':'未打卡'].join('，'));
+  canvas.setAttribute('aria-label',[d.today,d.done?edition.rank:'待开卡',name,title,chain,'敲键 '+d.keys+' 次，点击 '+d.clicks+' 次','相伴 '+duration(d.seconds),'专注 '+duration(d.focus)+'，完成 '+d.rounds+' 轮','峰值 '+d.peak+' 键每分',d.hadFishing===false?'无钓获记录':'今日钓获 '+d.caught+' 尾','小鱼干余额 '+d.fish,body,d.done?'已打卡':'未打卡'].join('，'));
 }

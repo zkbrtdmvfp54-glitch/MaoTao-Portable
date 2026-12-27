@@ -1,6 +1,10 @@
-import {BubbleBoard,MISSES,WIDTH,ORIGIN} from './pet/PawBubbles.js';
+import {watchPlayer} from './resource-key.js';
+const playerScope=watchPlayer();
+import {ticket,islands,stageCount,medals,voyageKey as voyageRoot,book,finishStage} from './pet/BubbleVoyage.js';
+import {BubbleBoard,WIDTH,ORIGIN} from './pet/PawBubbles.js';
 import {paintBoard,nextBall} from './pet/PawBubblesView.js';
 import {cannonMotion,fitBubbleCannon} from './pet/CannonModel.js';
+import {lightCannon} from './pet/LightCannon.js';
 import {sceneCat} from './scene-cat.js';
 
 const $=id=>document.getElementById(id),api=window.maotao;
@@ -10,11 +14,93 @@ const rig={
   reduced,age:0,shot:null,sight:{x:78,y:83},muzzle:{x:0,y:0},
   step(dt){this.age+=dt}
 };
-let game,plan,flight,cat,pose,prefs={},best=0,aim={x:142,y:165};
+let flat,game,plan,flight,cat,pose,prefs={},best=0,aim={x:142,y:165};
 let paused=false,settling=false,doneAt=0,t=0,lastFrame=0,painted=-1,comboEnd=0;
 let press=null,sound,frame,scale=1,dayCheck=0;
-const storageKey='maotao.bubbles.best.v1';
+const storageKey=playerScope.key('maotao.bubbles.best.v1'),voyageKey=playerScope.key(voyageRoot);
 try{best=Math.max(0,Number(localStorage.getItem(storageKey))||0)}catch{}
+let progress=book();
+try{progress=book(JSON.parse(localStorage.getItem(voyageKey)))}catch{}
+let active=progress.selected,chapter=0,beforeAtlas=null;
+function absorbProgress(){
+  try{
+    const other=book(JSON.parse(localStorage.getItem(voyageKey)));
+    const stars=progress.stars.map((n,i)=>Math.max(n,other.stars[i]));
+    progress=book({stars,selected:Math.max(progress.selected,other.selected)});
+  }catch{}
+}
+window.addEventListener('storage',e=>{
+  if(e.key===voyageKey){absorbProgress();if(beforeAtlas)showIsland();}
+  if(e.key===storageKey)best=Math.max(best,Number(e.newValue)||0);
+});
+function writeProgress(){
+  absorbProgress();
+  try{localStorage.setItem(voyageKey,JSON.stringify(progress))}catch{}
+}
+function showIsland(){
+  const [name,hint,tone]=islands[chapter];
+  $('atlas').style.setProperty('--theme',tone);
+  $('island').textContent='第 '+(chapter+1)+' 章 · '+name;
+  $('rule').textContent=hint;
+  $('earned').textContent='★ '+progress.stars.reduce((a,b)=>a+b,0)+' / '+stageCount*3;
+  $('islandPrev').disabled=!chapter;$('islandNext').disabled=chapter===islands.length-1;
+  const stops=Array.from({length:6},(_,i)=>{
+    const n=chapter*6+i+1,stage=ticket(n).stage;
+    const button=document.createElement('button');
+    const locked=n>progress.open,stars=progress.stars[n-1];
+    button.disabled=locked;
+    if(n===active)button.setAttribute('aria-current','step');
+    const label=String(n).padStart(2,'0')+'　'+stage.name;
+    button.textContent=label;
+    button.setAttribute('aria-label','第 '+n+' 关 '+stage.name+' '+(locked?'未解锁':stars+' 星'));
+    const row=document.createElement('span');row.className='stars';row.setAttribute('aria-hidden','true');
+    row.textContent='★'.repeat(stars);
+    const blanks=document.createElement('i');blanks.textContent='★'.repeat(3-stars);row.append(blanks);
+    const cost=document.createElement('small');cost.textContent=locked?'通过前一关':stage.gold+' 发内获三星';
+    button.append(row,cost);
+    button.onclick=()=>playLevel(n);
+    return button;
+  });
+  $('stops').replaceChildren(...stops);
+}
+function openMap(){
+  if(settling||flight||doneAt||beforeAtlas)return;
+  beforeAtlas={paused,focus:document.activeElement};
+  chapter=Math.floor((Math.max(1,active||progress.open)-1)/6);
+  paused=true;cancelPress();cat?.api.setPreviewPaused(true);
+  showIsland();$('atlas').hidden=false;
+  ($('stops').querySelector('[aria-current]')||$('closeMap')).focus();
+}
+function closeMap(){
+  if(!beforeAtlas)return;
+  const state=beforeAtlas;beforeAtlas=null;
+  paused=state.paused;
+  $('atlas').hidden=true;
+  cat?.api.setPreviewPaused(paused);
+  if(paused)(state.focus?.isConnected?state.focus:$('primary')).focus();
+  else canvas.focus({preventScroll:true});
+}
+function flip(delta){
+  const n=chapter+delta;
+  if(n>=0&&n<islands.length){
+    chapter=n;showIsland();
+    if(!$('atlas').contains(document.activeElement))$('closeMap').focus();
+  }
+}
+function playLevel(n){
+  if(n>progress.open||settling)return;
+  closeMap();active=progress.selected=n;writeProgress();playAgain();
+}
+$('levels').onclick=$('explore').onclick=openMap;
+$('closeMap').onclick=closeMap;
+$('classic').onclick=()=>playLevel(0);
+$('islandPrev').onclick=()=>flip(-1);$('islandNext').onclick=()=>flip(1);
+function cycleFocus(e,region){
+  const buttons=Array.from(region.querySelectorAll('button:not(:disabled):not([hidden])'));
+  if(!buttons.length)return;
+  e.preventDefault();const index=buttons.indexOf(document.activeElement);
+  buttons[(index+buttons.length+(e.shiftKey?-1:1))%buttons.length].focus();
+}
 function size(){
   scale=Math.min(innerWidth/536,innerHeight/446);
   $('arcade').style.setProperty('--scale',scale);
@@ -53,6 +139,12 @@ function meter(){
   $('score').textContent=game.score;
   $('cleared').textContent=game.cleared;
   $('best').textContent=Math.max(best,game.score);
+  const s=game.stage,MISSES=game.pressure;
+  $('level').textContent=s?'第 '+s.n+' 关':'经典局';
+  $('levels').disabled=!!flight||!!game.result;
+  $('goal').textContent=!s?'本局得分':s.rescue?'金星 '+(game.startingStars-game.stars.size)+' / '+game.startingStars:'清空泡泡';
+  $('stock').textContent=s?'剩 '+Math.max(0,s.limit-game.shots)+' 发': '随机挑战';
+  $('best').parentElement.title='单局最佳得分';
   const lastTry=game.misses===MISSES-1;
   $('warning').textContent=lastTry?'再空一发下压':'还可失误';
   $('warning').parentElement.classList.toggle('warn',lastTry);
@@ -83,10 +175,13 @@ function cancelPress(){
 }
 function begin(){
   cancelPress();
-  game=new BubbleBoard();
+  game=new BubbleBoard(undefined,ticket(active));
+  showResult=null;
+  $('veil').hidden=true;$('atlas').hidden=true;
   doneAt=comboEnd=0;flight=rig.shot=null;
-  $('veil').hidden=true;$('combo').textContent='';
-  $('hint').textContent='点击发射 · 同色三颗消除';
+  $('combo').textContent='';
+  $('hint').textContent=game.stage?.hint||'点击发射 · 同色三颗消除';
+  if(game.stage?.chapter===0)$('hint').textContent='点击发射 · 同色三颗消除';
   paused=false;painted=-1;
   painter.reset();aimAt(144,134);meter();
   canvas.focus({preventScroll:true});
@@ -102,6 +197,7 @@ function modal(headline,detail,reward,yes,action,no,other){
   $('headline').textContent=headline;$('detail').textContent=detail;$('reward').textContent=reward;
   $('primary').textContent=yes;$('primary').onclick=action;
   $('secondary').textContent=no;$('secondary').onclick=other;
+  $('explore').hidden=!game||headline==='奖励还没保存'||headline==='小窗暂时打不开';
   $('veil').hidden=false;
   $('primary').focus();
   cat?.api.setPreviewPaused(true);
@@ -117,7 +213,8 @@ function pause(){
     paused=false;$('veil').hidden=true;cat?.api.setPreviewPaused(false);
     canvas.focus({preventScroll:true});meter();return;
   }
-  modal('休息一下','瞄准后松开发射，侧壁可反弹。\n同色连起三颗会消除，悬空的也会掉落。\n累计 '+MISSES+' 次未消除，下压一行。\n泡泡越过虚线，本局结束。',api?.bubbleRound?'打完每天第一局，得 200 小鱼干':'试玩不计入小鱼干','继续游戏',pause,'重新开局',playAgain);
+  const brief=game.stage?game.stage.hint+'\n'+game.stage.gold+' 发内通关获三星。':'';
+  modal(game.stage?game.stage.map+' · '+game.stage.name:'休息一下','瞄准后松开发射，侧壁可反弹。\n同色连起三颗消除，悬空的也会掉落。\n累计 '+game.pressure+' 次未消除，下压一行。\n泡泡越过虚线，本局结束。'+(brief?'\n'+brief:''),api?.bubbleRound?'每天完成首局得 200 小鱼干':'试玩不计入小鱼干','继续游戏',pause,'重开本关',playAgain);
 }
 async function settle(){
   if(settling)return;
@@ -129,7 +226,12 @@ async function settle(){
     prize(data?.claimed);
     const summary='消除 '+game.cleared+' 颗  ·  发射 '+game.shots+' 次  ·  '+game.score+' 分';
     const message=!data?'试玩不计入小鱼干':data.award?'今日首局 +'+data.award+' 小鱼干':'今天的 200 小鱼干已领取';
-    return ()=>modal(game.result==='win'?'全部消除！':'本局结束',summary,message,'再来一局',playAgain,api?.closeFishing?'返回小猫':'重新试玩',exit);
+    if(!game.stage)return ()=>modal(game.result==='win'?'全部消除！':'本局结束',summary,message,'再来一局',playAgain,api?.closeFishing?'返回小猫':'重新试玩',exit);
+    const won=game.result==='win',n=game.stage.n,again=won&&n<stageCount;
+    const grade='★'.repeat(medals(game))+'☆'.repeat(3-medals(game));
+    const reason=game.shots>=game.stage.limit?'炮弹用完了':'泡泡越线了';
+    const caption=won?n===stageCount?'六岛通关！':'第 '+n+' 关 · '+grade:reason;
+    return ()=>modal(caption,summary+'\n'+(won&&medals(game)===3?'拿到本关三颗星':game.stage.gold+' 发内过关可获三星'),message,again?'下一关':'重开本关',again?()=>playLevel(n+1):playAgain,again?'重开本关':'选关',again?playAgain:openMap);
   }catch{
     return ()=>modal('奖励还没保存','本局已结束，可以重试结算。','同一天只会发放一次','重试结算',async()=>{const show=await settle();show?.()},'返回小猫',exit);
   }finally{
@@ -159,6 +261,9 @@ function land(){
     playTone(pitch);playTone(pitch*1.25,.066);
     if(result.fallen.length)playTone(pitch*1.5,.13);
     $('combo').textContent=game.combo>1?game.combo+' 连消！':result.fallen.length?'掉落 '+result.fallen.length+' 颗':'';
+    if(result.rescued)$('combo').textContent='金星 +'+result.rescued;
+    else if(result.flashed.length)$('combo').textContent='焰心连爆！';
+    else if(result.cracked.length)$('combo').textContent='破冰 × '+result.cracked.length;
     comboEnd=t+560;
     $('hint').textContent=game.combo%3===0?'三连消 · 延缓下压':result.fallen.length?'漂亮！悬空的也掉下来了':'再来一发，试试连消';
   }else{
@@ -172,6 +277,7 @@ function land(){
       best=game.score;
       try{localStorage.setItem(storageKey,String(best))}catch{}
     }
+    if(game.result==='win'&&game.stage){progress=finishStage(progress,game);writeProgress()}
     if(game.result==='win')for(let i=0;i<4;i++)playTone([660,784,988,1320][i],.15+.088*i,.24);
     doneAt=t+(reduced?120:670);
     showResult=settle();
@@ -190,6 +296,7 @@ function animate(now){
   if(comboEnd&&t>=comboEnd){comboEnd=0;$('combo').textContent=''}
   if(painted<0||flight||game.result||t-painted>=38){
     painter.draw(game,plan,flight,t,reduced);
+    flat?.(prefs,t);
     painted=t;
   }
   if(doneAt&&t>=doneAt){
@@ -232,6 +339,12 @@ $('smaller').onclick=()=>zoom(-10);$('larger').onclick=()=>zoom(10);
 $('pause').onclick=pause;$('exit').onclick=exit;$('swap').onclick=()=>{swap();canvas.focus({preventScroll:true})};
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(beforeAtlas){
+    if(e.code==='Tab')cycleFocus(e,$('atlas'));
+    else if(e.code==='Escape'){e.preventDefault();closeMap()}
+    else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();flip(e.code==='ArrowLeft'?-1:1)}
+    return;
+  }
   if(e.code==='Escape'){
     e.preventDefault();
     if(game.result)exit();else if(!e.repeat)pause();
@@ -239,8 +352,7 @@ addEventListener('keydown',e=>{
   }
   if(paused){
     if(e.code==='Tab'){
-      e.preventDefault();
-      (document.activeElement===$('primary')?$('secondary'):$('primary')).focus();
+      cycleFocus(e,$('veil'));
     }else if(e.code==='KeyP'&&!e.repeat&&!game.result)pause();
     return;
   }
@@ -277,21 +389,29 @@ function mask(){
 async function start(){
   begin();
   let refit;
-  const state=await api?.getMenuState?.();
+  let state;
+  try{state=await api?.getMenuState?.()}catch{}
+  function recover(){
+    if(flat)return;
+    const actor=cat;
+    cat=null;refit=null;
+    try{actor?.api.setPlayPose(null);pose?.dispose?.();actor?.api.dispose?.()}catch{}
+    pose=null;
+    flat=lightCannon($('stage'),rig);
+    flat(prefs,t);
+  }
   prefs=state?.prefs||{coat:'silvertabby',accessory:'crown'};
   try{
-    cat=sceneCat($('stage'),prefs,null,null,'bubbles');
+    cat=prefs.lightRenderer?null:sceneCat($('stage'),prefs,null,null,'bubbles');
     if(cat){
       const context=cat.api.getWokContext();
       pose=cannonMotion(context,rig);
       refit=fitBubbleCannon(context,pose,$('stage'),reduced);
       cat.api.setPlayPose(pose);
       cat.api.notifyActivity();
-    }
-  }catch{
-    $('stage').textContent='猫咪正在休息';
-    $('stage').classList.add('resting');
-  }
+      $('stage').querySelector('canvas')?.addEventListener('webglcontextlost',e=>{e.preventDefault();recover()},{once:true});
+    }else recover();
+  }catch{recover()}
   api?.onMenuState?.(next=>{if(next?.prefs){prefs=next.prefs;if(cat?.setCat(prefs))refit?.()}});
   painter.draw(game,plan,null,t,reduced);
   await api?.fishingMask?.(mask());

@@ -186,3 +186,36 @@ test('a motionless cheek rub settles once, and quitting mid-swat cannot produce 
   assert.ok(s.expired&&!s.angry);
   assert.equal(s.event,1);
 });
+
+test('a quick tap aims at the new bell and cups it only for a frontal catch',async()=>{
+  for(const hz of [15,30,60,120])for(const offset of [-46,0,45]){
+    const s=new WandSession(false,remote());
+    await s.path.connect();
+    s.move({x:210+offset,y:178},true);
+    await advance(s,1,hz);
+    assert.deepEqual([s.phase.x,s.phase.y,s.phase.pair],[210+offset,215,offset===0]);
+    assert.equal(s.catches,0,'no catch before projected contact');
+    await advance(s,hz,hz);
+    assert.equal(s.result,'miss');
+  }
+});
+
+test('head leads a turn within its joint limits, trot blends to a walk on return',async()=>{
+  for(const hz of [15,30,60,120]){
+    const s=new WandSession(false,remote());await s.path.connect();
+    s.move({x:810,y:115},true);
+    await advance(s,1+Math.ceil(hz*.075),hz);
+    const path=s.path;
+    assert.ok(path.lead>.1&&path.lead<=.63);
+    let trot=0;
+    for(let i=0;i<hz*1.37;i++){
+      if(i===Math.floor(hz*.2))s.move({x:653,y:411});
+      await advance(s,1,hz);
+      assert.ok(Number.isFinite(path.lead)&&Math.abs(path.lead)<=.631);
+      trot=Math.max(path.trot,trot);
+    }
+    assert.ok(trot>.55);
+    s.returnHome();await advance(s,5*hz,hz);
+    assert.equal(path.lead,0);assert.equal(path.trot,0);assert.ok(path.done);
+  }
+});

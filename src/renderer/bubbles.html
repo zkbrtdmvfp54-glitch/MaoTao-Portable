@@ -23,6 +23,10 @@
     </svg>
     <h1>爪爪泡泡消</h1>
     <span class="prize"><i class="mt-token" aria-hidden="true"></i><b id="daily">每日首局 +200</b></span>
+    <button id="levels" aria-label="选择关卡" title="选择关卡">
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M3 4l6-2 6 3 6-2v17l-6 2-6-3-6 2zM9 2v17M15 5v17"/></svg>
+      <span id="level">第 1 关</span>
+    </button>
     <i class="rail" aria-hidden="true"></i>
     <button id="smaller" aria-label="缩小窗口" title="缩小窗口">−</button>
     <button id="larger" aria-label="放大窗口" title="放大窗口">+</button>
@@ -34,7 +38,7 @@
     <span id="combo" aria-hidden="true"></span>
   </section>
   <aside>
-    <div class="score"><span>本局得分</span><strong id="score">0</strong></div>
+    <div class="score"><span><b id="goal">清空泡泡</b><small id="stock">本局得分</small></span><strong id="score">0</strong></div>
     <div class="details"><span>已消除 <b id="cleared">0</b></span><span>最佳 <b id="best">0</b></span></div>
     <div id="stage" aria-hidden="true"></div>
     <div class="pace"><span id="warning">落下一行前</span><div id="dots" aria-hidden="true"></div></div>
@@ -50,6 +54,27 @@
       <p id="detail"></p><p id="reward" role="status"></p>
       <button id="primary">继续游戏</button>
       <button id="secondary">重新开局</button>
+      <button id="explore">选择关卡</button>
+    </div>
+  </section>
+  <section id="atlas" role="dialog" aria-modal="true" aria-labelledby="voyageTitle" hidden>
+    <div class="map">
+      <div class="mapHead">
+        <h2 id="voyageTitle">星岛航线</h2>
+        <span id="earned"></span>
+        <button id="closeMap" aria-label="关闭关卡选择">×</button>
+      </div>
+      <div class="chapter">
+        <button id="islandPrev" aria-label="上一章">‹</button>
+        <span id="island"></span>
+        <button id="islandNext" aria-label="下一章">›</button>
+      </div>
+      <p id="rule"></p>
+      <div id="stops"></div>
+      <div class="mapFoot">
+        <button id="classic">经典随机局</button>
+        <span>选择关卡会重新开局</span>
+      </div>
     </div>
   </section>
 </main>
@@ -57,6 +82,9 @@
 <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
 <script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
 <script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="./pet/Streetwear.js"></script>
+<script src="./pet/Couture.js"></script>
+<script src="./pet/Atelier.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <script type="module" src="bubbles.js"></script>

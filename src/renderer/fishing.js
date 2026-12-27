@@ -1,3 +1,5 @@
+import {watchPlayer} from './resource-key.js';
+watchPlayer();
 import { createMeters } from './fishing/meters.js';
 import { fishingControls } from './fishing/controls.js';
 import { decorate, icon, balance } from './desk-ui.js';

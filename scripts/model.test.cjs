@@ -283,10 +283,14 @@ test('coat switch triggers handover animation, argue sounds, and full-fps render
   let stageCb = null;
   let active = false;
   const fakeCanvas = { id: '3d-canvas', width: 420, height: 340 };
-  const fakeHost = { dataset: {}, querySelectorAll: () => [fakeCanvas] };
+  const lightCanvas = { id: 'fallback-canvas' };
+  const canvases = [lightCanvas];
+  const fakeHost = { dataset: {}, querySelectorAll: () => canvases.slice() };
   global.window = {
     THREE: {},
-    createCat: () => ({
+    createCat: () => {
+      canvases.push(fakeCanvas);
+      return {
       setOptions() {},
       setLayout() {},
       setFocusMode() {},
@@ -295,10 +299,12 @@ test('coat switch triggers handover animation, argue sounds, and full-fps render
       switchCoatWithHandover(coatId) { handovers.push(coatId); active = true; return true; },
       isHandoverActive() { return active; },
       setOnHandoverStage(cb) { stageCb = cb; }
-    })
+      };
+    }
   };
   try {
     const renderer = new SevenPawsRenderer(fakeHost, { coat: 'siamese', keyboard: true });
+    assert.equal(renderer.canvas, fakeCanvas);
     assert.deepEqual(handovers, []);
     renderer.setPreferences({ coat: 'siamese', keyboard: true });
     assert.deepEqual(handovers, []);

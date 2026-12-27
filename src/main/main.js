@@ -249,7 +249,7 @@ if (!app.requestSingleInstanceLock()) {
     },
     set(key, value) {
       if (key === 'launchAtStartup') return actions.setAutostart(value);
-      if (['accessory','neckAccessory','mouthAccessory','ambientEffect','keyboardStyle'].includes(key)) wardrobeTrial = null;
+      if (['accessory','neckAccessory','mouthAccessory','tailAccessory','faceAccessory','wingAccessory','ambientEffect','keyboardStyle'].includes(key)) wardrobeTrial = null;
       if (key === 'standbyMode' && value) {
         stopInput();
         if (store.prefs.focusMode) store.set('focusMode', false);
@@ -473,7 +473,8 @@ if (!app.requestSingleInstanceLock()) {
     const inWardrobe=event=>fromWindow(event,wardrobeWin,WARDROBE_URL);
     ipcMain.on('wardrobe:open',(event,target)=>{
       if(!onIsland(event) && !fromWindow(event,menuWin?.win,MENU_URL))return;
-      if(typeof target!=='string'||!['desk','mug','presets','rod','desk:neon'].includes(target)
+      if(typeof target!=='string'||!['desk','mug','sets','presets','rod','desk:neon'].includes(target)
+          && !(target.startsWith('sets:')&&require('../renderer/wardrobe-sets.json').some(item=>target==='sets:'+item.id))
           && !(/^(desk|rod|mug):/.test(target)&&Object.hasOwn(WARDROBE_PRICES,target)))target=null;
       menuWin.hide();
       if(target==='desk:neon' && activeScene?.win)activeScene.leave();
@@ -642,6 +643,15 @@ if (!app.requestSingleInstanceLock()) {
     });
     ipcMain.on('menu:drag-end', event => {
       if (fromWindow(event, menuWin?.win, MENU_URL)) menuWin.endDrag();
+    });
+    ipcMain.handle('wardrobe:look',(event,action,id,name,expected)=>{
+      if(!inWardrobe(event)) throw Error('请从衣柜操作');
+      store.wardrobeLook(action,id,name,expected);
+      if(action==='wear'||action==='collect'){
+        wardrobeTrial=null;outfitRevision[0]++;outfitRevision[1]++;
+      }
+      sendPrefs();menuWin.pushState();
+      return getMenuState();
     });
     ipcMain.handle('menu:check-in', (event,date,level) => {
       if(!fromWindow(event,menuWin?.win,MENU_URL)) throw Error('仅限今日复盘');

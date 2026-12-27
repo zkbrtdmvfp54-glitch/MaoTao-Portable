@@ -79,7 +79,16 @@ test('every native price matches checkout, freebies and collection rewards stay 
     prices[key]=item.price;
   }
   assert.deepEqual(prices,WARDROBE_PRICES);
-  const paid=Object.values(prices).filter(Boolean);
+  const seasonal=Object.entries(prices).filter(([key])=>key.includes(':knit-'));
+  assert.equal(seasonal.length,8);
+  assert.equal(seasonal.reduce((a,[,v])=>a+v,0),2420);
+  const street=Object.entries(prices).filter(([key])=>/:(?:street|tip)-/.test(key));
+  assert.equal(street.length,15);
+  assert.equal(street.reduce((a,[,v])=>a+v,0),3780);
+  const couture=Object.entries(prices).filter(([key])=>/:(?:face|wing|parade|glow)-/.test(key));
+  assert.equal(couture.length,35);
+  assert.equal(couture.reduce((a,[,v])=>a+v,0),8350);
+  const paid=Object.entries(prices).filter(([key])=>! /:(?:knit|street|tip|face|wing|parade|glow)-/.test(key)).map(([,v])=>v).filter(Boolean);
   // The 2.2.4 catalog cost 91,580 in all, excluding freebies and achievement rewards.
   assert.equal(paid.length,108);
   assert.equal(Math.min(...paid),40);

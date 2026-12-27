@@ -1,7 +1,10 @@
+import {watchPlayer} from '../resource-key.js';
+const playerScope=watchPlayer();
 import { decorate } from '../desk-ui.js';
 import { createHitMask } from '../fishing/hit-mask.js';
 import { sceneControls } from '../scene-controls.js';
-import { pianoStage } from './stage.js';
+import { pianoStage,notes } from './stage.js';
+import { paperPiano } from './paper-piano.js';
 import { instrument } from './sound.js';
 import { loadLibrary, importSong, removeSong } from './library.js';
 import { freeKeys, keyName, scores } from './scores.js';
@@ -13,11 +16,12 @@ const $=id=>document.getElementById(id);
 const api=window.maotao;
 const host=$('stage');
 const key='maotao.piano.';
+const saveKey=id=>id==='progress'?playerScope.key(key+id):key+id;
 function read(id, fallback) {
-  try {const value=JSON.parse(localStorage.getItem(key+id));if(typeof value===typeof fallback)return value;}catch{}
+  try {const value=JSON.parse(localStorage.getItem(saveKey(id)));if(typeof value===typeof fallback)return value;}catch{}
   return fallback;
 }
-function save(id,value){try{localStorage.setItem(key+id,JSON.stringify(value));}catch{}}
+function save(id,value){try{localStorage.setItem(saveKey(id),JSON.stringify(value));}catch{}}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 let stage, player, song, pieces, state, drag=null, hintTimer, restoring=null;
@@ -38,7 +42,12 @@ const controls=sceneControls(api,mask,{
     if(actual!=null)save('size',n);
   }
 });
-const game=rhythmView({read,save,start:startGame,tap:(i,at)=>{sound.unlock();player?.hit(i,at);},changed});
+const game=rhythmView({read,save,start:startGame,select(piece){
+  player.select(piece,'game');
+  $('current-song').textContent=piece.title;
+  $('song').title=piece.title+' · '+piece.credit+' · '+time(piece.length)+'，点此选曲';
+  showPlayState();
+},tap:(i,at)=>{sound.unlock();player?.hit(i,at);},changed});
 
 function hint(text,ms=2250) {
   clearTimeout(hintTimer);
@@ -49,6 +58,7 @@ function setLook(menu) {
   if(!menu?.prefs)return;
   state=menu;
   const p=menu.prefs;
+  if(p.lightRenderer&&stage&&!stage.flat)recover();
   stage?.setCat(p);
   document.body.classList.toggle('sticker',p.stickerOutline!==false);
   document.body.style.setProperty('--stroke',/^#[0-9a-f]{6}$/i.test(p.stickerOutlineColor||'')?p.stickerOutlineColor:'#efe9dc');
@@ -99,6 +109,7 @@ function toggle(){
 }
 function chooseMode(value,notify=true) {
   if(!player)return;
+  game.closeBook(false);
   mode=value;
   suspended=false;
   player.select(song,mode);
@@ -183,6 +194,7 @@ function openSheet(showLibrary) {
     library();$('pieces').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
     $('library-note').textContent='曲谱只保存在本机，支持 .mid 和 .midi';
   }else $('tips').textContent=mode==='game'?'下落音符抵达金线时按键。双排模式中蓝色按 D 或 F，金色按 J 或 K。空格暂停，按键偏晚可将校准向右调。':'按住 Shift 拖动旋转，Ctrl + 滚轮缩放。听曲时按空格暂停。接奏模式只接收敲击信号。';
+  if(stage?.flat&&mode!=='game')$('tips').textContent='轻量琴房 · 点按琴键试音，Ctrl + 滚轮缩放，听曲时按空格暂停。';
   hint('');$('done').focus({preventScroll:true});changed();
 }
 function hideSheet(){
@@ -193,6 +205,15 @@ function hideSheet(){
 function close(){
   pause();
   if(api?.closeFishing)api.closeFishing();else window.close();
+}
+function recover(){
+  if(stage?.flat)return;
+  try{stage?.dispose();}catch{}
+  $('bubbles').replaceChildren();
+  stage=paperPiano(host,state?.prefs||{},mask,notes($('bubbles'),state?.prefs||{}));
+  if(player)player.stage=stage;
+  $('show').hidden=$('reset').hidden=true;
+  mask.invalidate();
 }
 function showcase(){
   hideSheet();
@@ -271,6 +292,7 @@ function bind() {
   });
 }
 function keyDown(e) {
+  if(game.bookKeys(e))return;
   if(e.key==='Escape'){
     e.preventDefault();
     if(!$('sheet').hidden)hideSheet();
@@ -289,6 +311,7 @@ function keyDown(e) {
     return;
   }
   if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.repeat)return;
+  if(e.code==='Space'&&e.target.closest?.('#route,#results,#pregame')&&!player.running)return;
   if(e.code==='Space'&&(mode==='listen'||mode==='game')){
     e.preventDefault();toggle();return;
   }
@@ -355,15 +378,26 @@ window.addEventListener('pagehide',()=>{
 async function init(){
   decorate();
   api?.onMenuState?.(setLook);
-  const [look,library]=await Promise.all([api?.getMenuState?.()||{prefs:{}},loadLibrary()]);
+  const lessonsOnly=new URLSearchParams(location.search).get('practice')==='academy';
+  const [look,library]=await Promise.all([api?.getMenuState?.()||{prefs:{}},lessonsOnly?scores.slice():loadLibrary()]);
   pieces=library;
   setLook(state||look);
-  stage=pianoStage(host,state?.prefs||{},mask,$('bubbles'));
+  if(state?.prefs?.lightRenderer)recover();
+  else try{
+    stage=pianoStage(host,state?.prefs||{},mask,$('bubbles'));
+    host.querySelector('canvas')?.addEventListener('webglcontextlost',e=>{
+      e.preventDefault();recover();
+    },{once:true});
+  }catch(err){
+    console.warn('切换到轻量钢琴',err);
+    recover();
+  }
   const last=read('song','canon');
   song=pieces.find(s=>s.id===last)||scores[0];
   player=new Performer({sound,stage,game,onEnd,onProgress:p=>{$('progress').style.transform='scaleX('+p+')';}});
   bind();
-  chooseMode('listen',false);
+  chooseMode(lessonsOnly?'game':'listen',false);
+  if(lessonsOnly)$('lessons').click();
   // Load the bundled samples while the player is reading the toolbar.
   // Audio is only resumed by a user gesture.
   sound.prepare();

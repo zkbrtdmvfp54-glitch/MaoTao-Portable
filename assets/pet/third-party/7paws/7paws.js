@@ -406,7 +406,8 @@ const mouseGroup = new THREE.Group(); mouseGroup.position.copy(MOUSE_AT); scene.
 const gamepadGroup = new THREE.Group();
 gamepadGroup.position.set(0, 0.20, KB.z0 + 0.44);
 gamepadGroup.rotation.set(0.12, Math.PI, 0);
-gamepadGroup.scale.setScalar(1.42);
+const padSize=1.245;
+gamepadGroup.scale.setScalar(padSize);
 gamepadGroup.visible = false;
 scene.add(gamepadGroup);
 const gpBodyMat = litSoft(GAMEPAD_PALETTES.cream.body);
@@ -420,6 +421,7 @@ const gpAbxy = [];
 const gpStickL = new THREE.Group();
 const gpStickR = new THREE.Group();
 let gpSimBtn = -1, gpSimUntil = 0, gpSimStickX = 0, gpSimStickZ = 0;
+let gpButtonUntil=0;
 {
   const makeGamepadShape = (s = 1) => {
     const sh = new THREE.Shape();
@@ -1143,9 +1145,11 @@ function slingContact(point,y,angle,pad){
   point.x+=Math.sin(angle)*pad;
   point.z+=Math.cos(angle)*pad;
 }
+let napeKey='';
 function buildBody() {
-  if (builtNeck === NECK_W + SHOULDER_W * 100) return;
-  builtNeck = NECK_W + SHOULDER_W * 100;
+  const key=[NECK_W,SHOULDER_W,P.bodyW,P.bodyH,P.headSize,P.headW,P.neck].join('/');
+  if(napeKey===key)return;
+  napeKey=key;builtNeck++;
   bodyMesh.geometry.dispose();
   bodyMesh.geometry = new THREE.ParametricGeometry((u, v, out) => {
     const ring=v*bodyRows, a=u*Math.PI*2;
@@ -1154,6 +1158,18 @@ function buildBody() {
     const close=Math.sin(theta);
     const section=bodySection(y), top=1-.82*smooth(2.14,2.44,y);
     out.set(Math.cos(a)*section.x*close*top,y,section.center+.08*(1-top)+Math.sin(a)*section.z*close*top);
+    // Blend only the back of the neck to the head's elliptical tangent.
+    // The chest, whisker pads and lower back keep their original shape.
+    if(y>1.51 && Math.sin(a)<-.38){
+      const base=1.51, h=clamp(2.3+P.neck/P.bodyH-.014,2.005,2.29), t=clamp((y-base)/(h-base),0,1);
+      const fy=bodySection(base), z=fy.center+Math.sin(a)*fy.z;
+      const x=out.x*(P.bodyW/(P.headSize*P.headW*.90));
+      const high=.1-.72*P.headSize*Math.sqrt(Math.max(.08,1-x*x)) + .004;
+      const ramp=1-t;
+      const curve=high+(z-high)*ramp*ramp*(1+0.76*t);
+      const weight=smooth(.38,.879,-Math.sin(a))*(1-smooth(h-.014,h+.115,y));
+      out.z+=weight*clamp(curve-out.z,-.189,.132);
+    }
   },bodyCols,bodyRows);
   bodyMesh.geometry.computeVertexNormals();
   unwrapBody(bodyMesh.geometry);
@@ -1328,7 +1344,12 @@ M.body.onBeforeCompile=shader=>{
       vec3 down=diffuseColor.rgb;
       float turn=smoothstep(.21,.85,abs(vTorso.x));
       float side=rear*(1.0-smoothstep(.35,1.39,vTorso.y));
-      float light=(.021*turn-.006)*side-.033*seat+detail;
+      float light=(.038*turn-.006)*side-.062*seat+detail;
+      // Soft reflected sky along the haunch. It is locked to the body
+      // rather than the camera, including during the stand-to-sit morph.
+      float haunch = smoothstep(-1.1,-.73,vTorso.z)*(1.-smoothstep(-.6,.08,vTorso.z));
+      light += .049*haunch*(1.-smoothstep(.36,.89,abs(vTorso.y-.76)));
+      light -= .062*(1.-smoothstep(.06,.29,vTorso.y));
       diffuseColor.rgb=clamp(down+light*min(down+.09,vec3(.80)),0.,1.);
     `);
 };
@@ -1338,7 +1359,11 @@ let preferredFurStyle = FUR_STYLES.includes(options.furStyle) ? options.furStyle
 const furMode = { value: 1 };
 const FUR_SHELL_VERT = `
   attribute vec3 color;
-  uniform float uShellH, uMaxLen, uGravity, uZone, uBib, uStyle;
+  uniform float uShellH, uMaxLen, uGravity, uZone, uBib, uStyle, uTip;
+  #ifdef MAOTAO_COAT
+    attribute vec3 coatRest;
+    uniform float uCollar;
+  #endif
   varying vec2 vUv, vCylinder;
   varying vec3 vVertexColor;
   varying float vMask, vShade, vFacing;
@@ -1366,6 +1391,11 @@ const FUR_SHELL_VERT = `
       float mane = smoothstep(.84,1.42,p.y)*(1.-smoothstep(1.62,1.92,p.y));
       mask *= .70 + .24*mane + step(.5,uStyle)*(.09 + .075*mane)*lock*flank*flank;
       mask += .25*mane*flank;
+      // Comb the undercoat flat only beneath the collar, in bind pose
+      // coordinates. It springs back below the hem even when standing up.
+      #ifdef MAOTAO_COAT
+        if (uCollar>0.) mask*=1.-.77*smoothstep(uCollar-.21,uCollar+.03,coatRest.y);
+      #endif
       fall = .20+.29*flank+.26*bib;
     } else {
       if (uZone > 2.5) {
@@ -1377,6 +1407,7 @@ const FUR_SHELL_VERT = `
         fall = 0.;
       } else {
         mask = .86*smoothstep(0.,.19,vUv.y);
+        mask *= 1. - .89*(1.-smoothstep(.014,.069,abs(vUv.y-uTip)));
         fall = 0.;
       }
     }
@@ -1458,9 +1489,11 @@ function createFurShellStack(geometry, { count = 3, zone = 0, maxLen = 0.20, gra
   for (let i = 1; i <= count; i++) {
     const h = .74 + (i-1)*.091;
     const mat = new THREE.ShaderMaterial({
+      defines: zone===1?{MAOTAO_COAT:1}:{},
       vertexShader: FUR_SHELL_VERT,
       fragmentShader: FUR_SHELL_FRAG,
       uniforms: {
+        uCollar: {value: 0}, uTip: {value:-1},
         uStyle: furMode, uFurPattern: { value: furShellPatternTex },
         uColorMap: { value: colorMap },
         uSolidColor: { value: new THREE.Color(solidColor) },
@@ -1533,6 +1566,11 @@ function makePawPads(){
 }
 const pawPads=makePawPads();
 const hindFeet = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 0.6, 0.1, 0.25); cat.add(g); const rim = add(g, ball(1, M.line, 0.216, 0.118, 0.325), 0, -0.012, 0.022); const foot = add(g, ball(1, M.patch, 0.2, 0.11, 0.31), 0, 0, 0); pawPads.attach(foot); foot.renderOrder = 1; rim.renderOrder = 0; return g; });
+const tuckedHocks=hindFeet.map((g,i)=>{
+  const h=add(g,ball(1,M.patch,.171,.292,.204),i?-.048:.048,.167,-.161);
+  h.rotation.x=-.507; h.rotation.z=(i?1:-1)*.148;
+  return h;
+});
 
 const HEAD_R = [0.9, 0.7, 0.72];
 upper.matrixAutoUpdate = false;                              // the chest leans by shearing, so its base never leaves the desk
@@ -1763,6 +1801,62 @@ function paintFinish(c, h, b) {
   }
   b.restore();
 }
+// Mantles follow the arclength UV chart. Draw each colour once, including
+// its wrap over the side seam. The studio paint layer is applied afterward.
+function coatPatch(g, ink, strength, path, softness = 1.5) {
+  const tile = typeof path === 'string' ? new Path2D(path) : path;
+  const whole = new Path2D();
+  for (const x of [-1000,0,1000]) whole.addPath(tile, new DOMMatrix().translate(x,0));
+  g.save();
+  g.translate(0,TEX);g.scale(TEX/1000,-TEX/1000);
+  g.fillStyle=alphaColor(ink, Math.min(1,strength));
+  if(softness)g.filter='blur('+softness+'px)';
+  g.fill(whole);
+  g.restore();
+}
+function mackerel(g, ink, strength) {
+  // The markings fork at the spine and sweep forward over the hips.
+  // Staggered tips keep short coats from reading as even horizontal bands.
+  const coat=new Path2D();
+  for(const [y,width,t,depth,skew,gap] of [
+    [681,318,19,65,-10,0],[548,376,20,86,7,.073],[406,350,22,74,-9,0],[267,314,16,55,6,.108]
+  ]){
+    for(const s of [-1,1]) {
+      const tip=width+(s<0?skew:-skew)*1.55;
+      const curve=(u,v)=>[750+tip*s*u,y+v-depth*u*u+skew*u*s];
+      coat.moveTo(...curve(gap,gap?-8:t*.5));
+      coat.bezierCurveTo(...curve(.19,t*.66),...curve(.32,t*.34),...curve(.53,t*.70));
+      coat.bezierCurveTo(...curve(.73,t*.93),...curve(.88,t*.29),...curve(1,0));
+      coat.bezierCurveTo(...curve(.71,-t*1.58),...curve(.54,-t*.89),...curve(.36,-t*.72));
+      coat.bezierCurveTo(...curve(.24,-t*.65),...curve(.16,-t*1.22),...curve(gap,gap?-8:-t*.98));
+      coat.closePath();
+    }
+  }
+  coatPatch(g,ink,strength,coat,1.64);
+}
+function patchwork(g,ginger,soot,strength) {
+  coatPatch(g,ginger,strength,`
+    M 950 708 C 1034 744 1104 682 1101 592 C 1099 546 1053 541 1052 478
+    C 1044 376 1021 323 957 324 C 917 324 870 360 874 417
+    C 881 491 911 483 887 563 C 875 619 899 686 950 708 Z
+    M 432 780 C 492 843 568 775 566 716 C 564 659 603 618 547 578
+    C 487 539 465 623 430 635 C 385 654 381 724 432 780 Z
+    M 867 305 C 909 336 956 263 941 217 C 928 183 858 203 826 173
+    C 783 129 753 198 782 248 C 801 277 836 272 867 305 Z`,2.4);
+  coatPatch(g,soot,strength,`
+    M 410 424 C 443 519 492 538 532 494 C 581 433 551 381 613 356
+    C 685 329 653 228 598 214 C 554 200 542 157 490 172
+    C 425 189 453 256 407 296 C 378 319 395 383 410 424 Z
+    M 610 691 C 629 789 719 798 758 716 C 779 679 840 689 837 594
+    C 834 506 779 536 766 449 C 751 365 659 369 643 439
+    C 627 510 566 518 600 597 C 614 626 604 653 610 691 Z`,2);
+}
+function sealSaddle(g,ink,strength,softness) {
+  coatPatch(g,ink,strength,`M 508 627 C 500 784 620 880 769 858
+    C 927 845 996 732 1006 598 C 1013 480 953 430 934 341
+    C 911 252 836 237 770 259 C 706 279 640 203 577 322
+    C 551 387 518 481 508 627 Z`,softness);
+}
 function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
   const b = bTarget.g, h = hTarget.g, pat = c.pattern || '';
   const fl = coatFlags(c);
@@ -1813,20 +1907,7 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
     softCloud(b, 0.47, 0.50, 0.16, 0.34, shadeMid, 0, Math.min(1, 0.52 * intenScale));
   }
   if (fl.tabby && !skipBodyAuto) {
-    // Rich refined mackerel tabby bars along back/flanks & delicate eyebrow/cheek tonal depth
-    const stripeCol = c.stripe || c.point || '#4f5660';
-    const leaf = (g, u0, v0, u1, v1, th, strength = 0.82) => { for (const du of [-1, 0, 1]) { const x0 = (u0 + du) * TEX, y0 = (1 - v0) * TEX, x1 = (u1 + du) * TEX, y1 = (1 - v1) * TEX, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / len * th * TEX, ny = (x1 - x0) / len * th * TEX;
-      const st = Math.min(1, strength * intenScale);
-      const gradient = g.createLinearGradient(mx - nx * 1.6, my - ny * 1.6, mx + nx * 1.6, my + ny * 1.6);
-      gradient.addColorStop(0, alphaColor(stripeCol, 0)); gradient.addColorStop(0.14, alphaColor(stripeCol, st * 0.55)); gradient.addColorStop(0.28, alphaColor(stripeCol, st)); gradient.addColorStop(0.72, alphaColor(stripeCol, st)); gradient.addColorStop(0.86, alphaColor(stripeCol, st * 0.55)); gradient.addColorStop(1, alphaColor(stripeCol, 0));
-      g.save(); g.fillStyle = gradient; g.filter = 'none'; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx + nx, my + ny, x1, y1); g.quadraticCurveTo(mx - nx * 0.9, my - ny * 0.9, x0, y0); g.fill(); g.restore(); } };
-    const marks = [[0.22, 0.16, 0.04], [0.36, 0.19, 0.055], [0.51, 0.19, 0.055], [0.66, 0.16, 0.038]];
-    for (const [v, len, droop] of marks) { leaf(b, 0.86, v + 0.02, 0.86 + len + 0.12, v - droop, 0.023, 0.84); leaf(b, 0.64, v + 0.02, 0.64 - len - 0.12, v - droop, 0.023, 0.84); }
-    // Soften the spine into short curved markings where it meets the tail.
-    for(const [v,len,r,slant] of [[.581,.183,.018,.049],[.407,.133,.021,-.043],[.266,.091,.017,.13]]) {
-      softCloud(b,.75,v,r*1.78,len*1.13,stripeCol,slant,.184*intenScale);
-      blob(b,.75,v,r,len,stripeCol,slant,.224*intenScale);
-    }
+    mackerel(b, c.stripe || c.point || '#4f5660', .84 * intenScale);
     if (c.faceLight && !skipFaceAuto) {
       blob(h, 0.25, 0.56, 0.16 * spreadScale, 0.12 * spreadScale, c.faceLight, 0, Math.min(1, 0.20 * intenScale));
       blob(h, 0.17, 0.59, 0.055 * spreadScale, 0.04 * spreadScale, c.faceLight, 0.16, Math.min(1, 0.34 * intenScale));
@@ -1844,7 +1925,7 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
       [0.06, 0.50, 0.040, 0.032, 0.2], [0.44, 0.48, 0.040, 0.032, -0.2],
       [0.75, 0.72, 0.036, 0.028, 0], [0.54, 0.32, 0.035, 0.028, 0.4], [0.95, 0.31, 0.035, 0.028, -0.4]
     ]) {
-      blob(b, su, sv, ru*.63, rv*1.28, spotCol, rot, 0.88);
+      if(!skipBodyAuto)blob(b, su, sv, ru*.63, rv*1.28, spotCol, rot, .88 * intenScale);
     }
     for (const [hu, hv, ru, rv] of [[0.14, 0.68, 0.032, 0.024], [0.36, 0.68, 0.032, 0.024], [0.25, 0.74, 0.034, 0.024], [0.06, 0.54, 0.030, 0.024], [0.44, 0.54, 0.030, 0.024]]) {
       blob(h, hu, hv, ru, rv, spotCol, 0, 0.84);
@@ -1853,53 +1934,17 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
   if (fl.calicoPatches) {
     // Organic multi-lobe patches with soft fur-blended edges (asymmetric like a real calico cat).
     const cA = c.patchA || '#e48b3b', cB = c.patchB || '#262426';
-    const calicoPatch = (g, lobes, color, strength = 0.96) => {
-      for (const [u, v, ru, rv, rot = 0, s = 1] of lobes) {
-        blob(g, u, v, g===b?ru*.834:ru, g===b?rv*1.065:rv, color, rot, strength * s);
-      }
-    };
-    calicoPatch(b, [
-      [0.01, 0.56, 0.13, 0.18, 0.22, 0.96],
-      [0.95, 0.46, 0.14, 0.20, -0.18, 0.95],
-      [0.07, 0.36, 0.085, 0.11, 0.35, 0.88]
-    ], cA);
-    calicoPatch(b, [
-      [0.50, 0.72, 0.095, 0.12, -0.25, 0.92],
-      [0.56, 0.64, 0.075, 0.095, 0.15, 0.85]
-    ], cA);
-    calicoPatch(b, [
-      [0.88, 0.23, 0.10, 0.12, 0.24, 0.92],
-      [0.82, 0.16, 0.07, 0.08, -0.2, 0.84]
-    ], cA);
-    calicoPatch(b, [
-      [0.48, 0.34, 0.125, 0.17, -0.22, 0.96],
-      [0.57, 0.25, 0.11, 0.13, 0.18, 0.93],
-      [0.43, 0.45, 0.08, 0.10, -0.35, 0.86]
-    ], cB);
-    calicoPatch(b, [
-      [0.73, 0.52, 0.14, 0.21, 0.16, 0.96],
-      [0.67, 0.38, 0.11, 0.15, -0.2, 0.93],
-      [0.80, 0.62, 0.09, 0.12, 0.28, 0.88]
-    ], cB);
-    calicoPatch(h, [
-      [0.12, 0.76, 0.11, 0.18, 0.24, 0.95],
-      [0.05, 0.65, 0.105, 0.17, 0.38, 0.92],
-      [0.17, 0.84, 0.075, 0.11, 0.12, 0.88],
-      [0.95, 0.72, 0.10, 0.16, -0.15, 0.90]
-    ], cA);
-    calicoPatch(h, [
-      [0.39, 0.73, 0.125, 0.20, -0.22, 0.96],
-      [0.46, 0.62, 0.11, 0.18, -0.34, 0.93],
-      [0.34, 0.82, 0.09, 0.13, -0.10, 0.91],
-      [0.54, 0.74, 0.105, 0.16, 0.12, 0.90]
-    ], cB);
-    calicoPatch(h, [
-      [0.72, 0.66, 0.13, 0.19, 0.2, 0.94],
-      [0.64, 0.56, 0.09, 0.13, -0.25, 0.88]
-    ], cB);
-    calicoPatch(h, [
-      [0.85, 0.56, 0.11, 0.15, -0.18, 0.92]
-    ], cA);
+    if(!skipBodyAuto)patchwork(b,cA,cB,.96 * intenScale);
+    if(!skipFaceAuto){
+      coatPatch(h,cA,.96*intenScale,`M 1124 934 C 1242 956 1250 753 1183 629
+        C 1151 564 1165 472 1094 469 C 1007 474 979 539 947 470
+        C 902 393 809 374 806 506 C 801 630 906 748 996 795
+        C 1050 827 1028 925 1124 934 Z`,3.1);
+      coatPatch(h,cB,.96*intenScale,`M 336 916 C 381 972 488 877 572 851
+        C 641 834 676 905 752 820 C 843 691 756 456 675 434
+        C 613 412 593 521 525 475 C 441 423 398 431 369 516
+        C 347 603 273 663 309 804 C 317 869 313 893 336 916 Z`,3.1);
+    }
   }
   if (pat === 'ragdoll' && !c.flags) {
     // A continuous seal cap with a tapered blaze and cream cheeks.
@@ -1910,59 +1955,41 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
     }
     softCloud(h,.75,.72,.33,.34,c.saddle||c.point,0,.54);
     faceTriangle(h,.25,.633,.18,.237,c.chest||c.fur);
-    blob(b, 0.75, 0.54, 0.22, 0.26, c.saddle || c.point, 0, 0.58);
-    blob(b, 0.62, 0.44, 0.13, 0.20, c.saddle || c.point, -0.15, 0.42);
-    blob(b, 0.88, 0.44, 0.13, 0.20, c.saddle || c.point, 0.15, 0.42);
+    if(!skipBodyAuto)sealSaddle(b,c.saddle || c.point,.62*intenScale,29);
   }
   if (fl.tuxedo) {
     // Classic tuxedo cat: fuller mantle wrapping back/shoulders/flanks + bright open-face V blaze
     const ink = c.patchB || c.stripe || '#1b1a1c';
     const openCol = c.chest || c.patch || '#faf7f0';
-    blob(b, 0.75, 0.5, 0.31, 0.44, ink, 0, 0.98);
-    blob(b, 0.03, 0.46, 0.165, 0.29, ink, 0.15, 0.98);
-    blob(b, 0.47, 0.46, 0.165, 0.29, ink, -0.15, 0.98);
-    blob(b, 0.08, 0.25, 0.145, 0.175, ink, 0.08, 0.98);
-    blob(b, 0.42, 0.25, 0.145, 0.175, ink, -0.08, 0.98);
-    for (const du of [-1, 0, 1]) {
-      const x = u => (0.25 + du + u) * TEX, y = v => (1 - v) * TEX;
-      h.save();
-      h.filter = 'blur(4px)';
-      h.fillStyle = ink;
-      h.fillRect(x(-0.5), y(1.0), TEX, y(0.45) - y(1.0));
-      h.beginPath();
-      h.ellipse(x(-0.158), y(0.56), 0.15 * TEX, 0.225 * TEX, 0.16, 0, Math.PI * 2);
-      h.ellipse(x(0.158), y(0.56), 0.15 * TEX, 0.225 * TEX, -0.16, 0, Math.PI * 2);
-      h.fill();
-      h.restore();
-      const drawWhiteFace = (blurPx, alpha, liftY = 0) => {
-        h.save();
-        h.filter = `blur(${blurPx}px)`;
-        h.fillStyle = alphaColor(openCol, alpha);
-        h.beginPath();
-        h.moveTo(x(0), y(0.75 + liftY));
-        h.quadraticCurveTo(x(0.036), y(0.62 + liftY), x(0.072), y(0.46 + liftY));
-        h.quadraticCurveTo(x(0.15), y(0.44 + liftY), x(0.25), y(0.36 + liftY));
-        h.lineTo(x(0.5), y(0.3));
-        h.lineTo(x(0.5), y(0.0));
-        h.lineTo(x(-0.5), y(0.0));
-        h.lineTo(x(-0.5), y(0.3));
-        h.lineTo(x(-0.25), y(0.36 + liftY));
-        h.quadraticCurveTo(x(-0.15), y(0.44 + liftY), x(-0.072), y(0.46 + liftY));
-        h.quadraticCurveTo(x(-0.036), y(0.62 + liftY), x(0), y(0.75 + liftY));
-        h.closePath();
-        h.fill();
-        h.restore();
-      };
-      drawWhiteFace(6.5, 0.52, 0.014);
-      drawWhiteFace(3.8, 0.84, 0.005);
-      drawWhiteFace(1.8, 0.98, 0);
+    if(!skipBodyAuto){
+      b.fillStyle=alphaColor(ink,Math.min(1,intenScale));
+      b.fillRect(0,0,TEX,TEX);
+      if(c.id==='black')coatPatch(b,openCol,1,`M -10 1030
+        C -10 835 18 745 96 657
+        C 144 612 149 531 169 463 C 184 412 156 268 251 226
+        C 331 259 295 396 342 493 C 371 556 358 591 412 651
+        C 482 745 510 835 510 1030 Z`,5.8);
+    }
+    // A single asymmetric blaze wraps under the chin. The black nape
+    // sweeps down into the mantle instead of ending on a latitude line.
+    if(!skipFaceAuto){
+      h.fillStyle=ink;h.fillRect(0,0,TEX,TEX);
+      const blaze=`M -272 -65 L -272 81
+        C -135 67 -101 112 -57 239
+        Q -42 287 -22 324 Q -16 330 -16 305
+        C 19 374 96 423 178 460 Q 221 650 250 750
+        Q 279 650 322 460 C 413 437 488 357 513 291
+        Q 515 302 515 316 Q 543 284 558 222
+        C 603 71 683 86 755 83 L 755 -65 Z`;
+      coatPatch(h,openCol,.65,blaze,11);
+      coatPatch(h,openCol,1,blaze,5.9);
     }
   }
   if (fl.points && !skipFaceAuto) {
     // Seal-point mask halo fading into rich pointed muzzle & ear roots
     const pt = c.point || c.stripe || '#49332d';
     const toast = mixHex(c.fur || '#f0dfc4', pt, 0.52);
-    softCloud(b, 0.75, 0.54, 0.24, 0.34, toast, 0, Math.min(1, 0.24 * intenScale));
+    if(!skipBodyAuto)sealSaddle(b,toast,.19 * intenScale,67);
     softCloud(h, 0.25, 0.54, 0.185 * spreadScale, 0.23 * spreadScale, toast, 0, Math.min(1, 0.48 * intenScale));
     softCloud(h, 0.25, 0.535, 0.135 * spreadScale, 0.175 * spreadScale, pt, 0, Math.min(1, 0.78 * intenScale));
     softCloud(h, 0.25, 0.515, 0.085 * spreadScale, 0.11 * spreadScale, pt, 0, Math.min(1, 0.92 * intenScale));
@@ -1981,6 +2008,7 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
   }
   if (c.faceMark === 'triangle') faceTriangle(h, 0.25, 0.56, 0.24, 0.155 * spreadScale, c.chest || c.patch);
   if (fl.lightBib) bib(b, 0.25, c.chest || c.patch || '#f8fafc');
+  if (c.animal)window.MaoAnimals.paint(c,h,blob);
   if (fl.lightMuzzle && !fl.tuxedo && !fl.points && !skipFaceAuto) {
     const muzCol = c.chin || c.chest || c.patch || '#fafbfc';
     // Compact centered peanut whisker-pad framing the nose (v≈0.475) and :3 mouth (v≈0.435); leaves lower jawline clean coat fur.
@@ -2026,7 +2054,7 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
       softCloud(h, 0.25, 0.76, 0.12, 0.10, c1, 0, 0.68 * inten);
     }
     if (bp === 'saddle') {
-      blob(b, 0.75, 0.56, 0.28, 0.32, c1, 0, 0.92 * inten);
+      sealSaddle(b,c1,.92*inten,6);
     } else if (bp === 'shaded_back') {
       softCloud(b, 0.75, 0.58, 0.34, 0.42, c1, 0, 0.85 * inten);
     } else if (bp === 'tuxedo_bib') {
@@ -2034,13 +2062,9 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
       b.fillRect(0, 0, TEX, TEX);
       bib(b, 0.25, c.chest || c.patch || '#fafbfc');
     } else if (bp === 'tabby_mackerel') {
-      for (const vv of [0.24, 0.40, 0.56, 0.70]) {
-        softCloud(b, 0.88, vv, 0.16, 0.045, c1, 0.12, 0.86 * inten);
-        softCloud(b, 0.62, vv, 0.16, 0.045, c1, -0.12, 0.86 * inten);
-      }
+      mackerel(b,c1,.86*inten);
     } else if (bp === 'calico') {
-      blob(b, 0.64, 0.62, 0.18, 0.20, c1, 0.2, 0.94 * inten);
-      blob(b, 0.86, 0.44, 0.18, 0.20, c2, -0.2, 0.94 * inten);
+      patchwork(b,c1,c2,.94*inten);
     } else if (bp === 'tortie') {
       for (const [u, v, col] of [[0.62, 0.64, c1], [0.84, 0.56, c2], [0.72, 0.36, c1], [0.92, 0.32, c2], [0.56, 0.38, c2]]) {
         softCloud(b, u, v, 0.15, 0.16, col, 0.15, 0.86 * inten);
@@ -2055,8 +2079,12 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
   }
   // A continuous pigment at the underside keeps the many meridians from
   // pulling individual fur clumps into a starburst at the pole.
-  const hem=b.createLinearGradient(0,TEX*.922,0,TEX*.974);
-  const down=c.finish ? mixHex(c.fur,c.stripe,.12) : c.fur;
+  const hem=b.createLinearGradient(0,TEX*.973,0,TEX*.996);
+  // In a walk the pole faces the camera at the tail root. Use the cloak's
+  // own pigment here; the light base colour would paint a circular patch.
+  const mantle=fl.tuxedo&&!skipBodyAuto?mixHex(c.fur,c.patchB||c.stripe||'#1b1a1c',Math.min(1,intenScale)):c.fur;
+  const down=c.finish ? mixHex(c.fur,c.stripe,.12) : mk?.bodyPattern==='tuxedo_bib' ?
+    mixHex(mantle,mk.color1||c.stripe||c.point||'#4a372c',.94*clamp(Number(mk.patternIntensity??88)/100,.15,1)) : mantle;
   hem.addColorStop(0,alphaColor(down,0));hem.addColorStop(1,down);
   b.save();b.fillStyle=hem;b.fillRect(0,TEX*.92,TEX,TEX*.08);b.restore();
   // Snapshot procedural base textures for Studio 2D canvas before user paint overlay
@@ -2072,6 +2100,18 @@ function paintCoat(c, bTarget = bodyTex, hTarget = headTex) {
   bTarget.t.needsUpdate = hTarget.t.needsUpdate = true;
 }
 const headMesh = add(head, ball(1, M.head, HEAD_R[0], HEAD_R[1], HEAD_R[2]), 0, 0, 0);
+const browContact={value:0};
+M.head.onBeforeCompile=shader=>{
+  shader.uniforms.browContact=browContact;
+  shader.vertexShader='varying vec3 capLocal;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\ncapLocal=position;');
+  shader.fragmentShader='varying vec3 capLocal;uniform float browContact;\n'+shader.fragmentShader.replace(
+    '#include <map_fragment>', `#include <map_fragment>
+      float edge=capLocal.y-.22*pow(max(0.,capLocal.z),2.);
+      float contact=.14*smoothstep(.126,.33,edge)*browContact;
+      diffuseColor.rgb*=1.-contact;
+    `);
+};
 for (const k of ['eye', 'eyeAlt', 'pupil', 'nose', 'stripe', 'inner', 'eyeliner']) M[k].side = THREE.DoubleSide;
 
 // One continuous surface for the forehead, cheeks and muzzle.  A second shell
@@ -2083,9 +2123,9 @@ const headGroom = (() => {
   const base = pos.array.slice();
   let previous = -1, previousCrown, previousFringe;
   const profile = { volume: 1, fringe: 1, chest: 1, crown: 1, update, dispose: () => { full.dispose(); plain.dispose(); } };
-  function update(enabled) {
+  function update(enabled, knitted = false) {
     const amount = enabled ? clamp(profile.volume, 0, 1.5) : 0;
-    const revision = amount + furMode.value * 2;
+    const revision = amount + furMode.value * 2 + (knitted ? 8 : 0);
     if (revision === previous && previousCrown === profile.crown && previousFringe === profile.fringe) return;
     previous = revision;
     previousCrown = profile.crown;
@@ -2103,9 +2143,10 @@ const headGroom = (() => {
       const lock = (center, width) => Math.pow(Math.max(0, 1 - Math.abs(arc - center) / width), 1.4);
       const locks = .091*lock(.045,.212) + .067*lock(-.18,.184) + .052*lock(-.39,.19);
       const sweep = (.064 + .05*profile.fringe) * Math.exp(-10*(arc+.10)*(arc+.10));
-      const tips = amount * (1-front) * side * (furMode.value === 0 ? sweep : locks);
+      const loft = knitted ? amount*(1-smooth(.13,.41,y-.12*z)) : amount;
+      const tips = loft * (1-front) * side * (furMode.value === 0 ? sweep : locks);
       const crest = smooth(.55, .98, y) * (profile.crown - 1);
-      const fluff = amount * (1 - front) * (.042 + .02 * (1 - z) + cheek * .035 + .068 * crest);
+      const fluff = loft * (1 - front) * (.042 + .02 * (1 - z) + cheek * .035 + .068 * crest);
       pos.setXYZ(i, x * (1 + fluff + tips), y * (1 + fluff) - fluff * (.08 + .4 * cheek) - tips * .79,
         z * (1 + fluff) - fluff * .09 * cheek - tips * .29);
     }
@@ -2276,6 +2317,7 @@ const accessoryMap = {};
 const accTintable = { head: {}, neck: {} }; // slot -> id -> [{ mat, defaultHex, darken }]
 // Read the wardrobe model and original colour map once per knitting session.
 function knitPattern({slot, id}) {
+  if (/^(?:knit|buddy|street|parade)-/.test(id)) ensureKnit(id,slot);
   return {model:accessoryMap[id], tints:accTintable[slot]?.[id] || []};
 }
 const registerTint = (id, mat, defaultHex, darken = 0, slot = 'head') => {
@@ -4250,9 +4292,10 @@ let wizardHaloRing = null;
     accessoryMap.scarf.userData.tailPanel.position.z = 0.68;
   }
 }
-const NECK_ACCESSORIES = new Set(['bell', 'bowtie', 'bib', 'lace', 'scarf', 'xmasscarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron', ...(window.MaoCollectibles?.bags || [])]);
+const NECK_ACCESSORIES = new Set([...(window.MaoKnitwear?.scarves || []), 'bell', 'bowtie', 'bib', 'lace', 'scarf', 'xmasscarf', 'tie', 'pearl', 'omamori', 'workbadge', 'camera', 'magiccape', 'xmascape', 'butterflywings', 'snowwings', 'angelwings', 'apron', ...(window.MaoCollectibles?.bags || [])]);
 const FULL_HOOD_ACCESSORIES = new Set(['bunny', 'bear', 'panda', 'chick', 'frog', 'puppy']);
-const HOOD_ACCESSORIES = new Set(['shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish']);
+const HOOD_ACCESSORIES = new Set([...(window.MaoKnitwear?.keys || []), 'shark', 'bunny', 'bear', 'egg', 'panda', 'chick', 'frog', 'puppy', 'saltedfish']);
+HOOD_ACCESSORIES.delete('parade-orrery');
 let currentAccessory = 'crown';
 let currentAccessoryColor = 'auto';
 let currentNeckAccessory = 'none';
@@ -4345,9 +4388,21 @@ function syncHeadwear() {
   if (accessoryMap.angelWings) accessoryMap.angelWings.visible = showHaloWings;
   const wearingHood = !showPhones && HOOD_ACCESSORIES.has(currentAccessory);
   const wearingFullHood = !showPhones && FULL_HOOD_ACCESSORIES.has(currentAccessory);
-  ears.forEach(g => { g.visible = !wearingFullHood; });
+  const hooded=wearingHood && /^(?:knit-|street-(?:ace|loop)$|parade-(?:hat|baker)$)/.test(currentAccessory);
+  ears.forEach(g => { g.visible = !wearingFullHood && !currentCoat?.animal && !hooded; });
+  if(currentCoat)syncEarShape();
+}
+function ensureKnit(id,slot) {
+  const kit=window.MaoKnitwear;
+  if (!kit || accessoryMap[id] || !(slot==='neck'?kit.scarves:kit.keys).includes(id)) return;
+  const item=kit.make(THREE,id,registerTint);
+  item.visible=false;
+  (slot==='neck'?neckAccessoriesGroup:accessoriesGroup).add(item);
+  accessoryMap[id]=item;
+  applySlotTint(slot,slot==='neck'?currentNeckColor:currentAccessoryColor);
 }
 function setAccessory(id) {
+  if(/^(?:knit|buddy|street|parade)-/.test(id))ensureKnit(id,'head');
   if (id==='fish' || id==='rose') {
     setMouthAccessory(id,true);
     id='none';
@@ -4369,6 +4424,7 @@ function setAccessoryColor(id) {
   applySlotTint('head', currentAccessoryColor);
 }
 function setNeckAccessory(id) {
+  if(/^(?:knit|buddy|street)-/.test(id))ensureKnit(id,'neck');
   if (window.MaoCollectibles?.bags.includes(id) && !accessoryMap[id]) {
     const bag=window.MaoCollectibles.makeBag(THREE,id,bodySection);
     neckAccessoriesGroup.add(bag);
@@ -4789,12 +4845,38 @@ const tailFurStack = createFurShellStack(tail.geometry, {
   colorMap: null, solidColor: '#ffffff', baseOrder: 1.2
 });
 tail.add(tailFurStack.group);
+const tailWardrobe=new Map(), tipPress={value:-1};
+let currentTip='none', tipPiece=null;
+function setTailAccessory(id) {
+  const key=window.MaoStreet?.tails.includes(id)?id:'none';
+  if(key===currentTip)return;
+  if(tipPiece)tipPiece.visible=false;
+  if(key!=='none'&&!tailWardrobe.has(key)){
+    const piece=window.MaoStreet.make(THREE,key);
+    tail.add(piece);tailWardrobe.set(key,piece);
+  }
+  currentTip=key;tipPiece=tailWardrobe.get(key)||null;
+  stageEl.dataset.tailAccessory=key;
+}
+function fitTailAccessory(longHair) {
+  const allowed=tail.visible && currentCoat.id!=='pug' && !studioFurHidden;
+  const row=currentCoat.animal?35:40;
+  const press=tipPiece&&allowed?row/SEG:-1;
+  if(press!==tipPress.value){
+    tipPress.value=press;
+    for(const mat of tailFurStack.mats)mat.uniforms.uTip.value=press;
+  }
+  if(!tipPiece)return;
+  tipPiece.visible=allowed;
+  if(allowed)tipPiece.userData.fit(tail.geometry,SEG,SIDES,longHair,currentCoat.animal);
+}
+setTailAccessory(options.tailAccessory || 'none');
 // Short brush marks rooted in the live meshes. Their centre and colour follow
 // the same vertices as the pet, including a bending tail and hand-painted fur.
 const tailInk={value:null}, hasTailInk={value:false};
 function makeBrushCoat() {
   const parts = [];
-  const height = { value: 1 }, groom={value:new THREE.Vector3(1,1,1)};
+  const height = { value: 1 }, groom={value:new THREE.Vector3(1,1,1)}, knitPress={value:0};
   function attach(parent, source, zone, map, tint, order) {
     const geo = new THREE.BufferGeometry();
     const length = { value: 1 };
@@ -4802,7 +4884,7 @@ function makeBrushCoat() {
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, depthTest: true,
       uniforms: { tailInk, hasTailInk, coat: { value: map }, brush: { value: furCardTex },
-        tint: { value: tint }, groom, lengthScale: length, pixels: height },
+        tint: { value: tint }, groom, knitPress, tipPress, lengthScale: length, pixels: height },
       defines: { ZONE: zone },
       vertexShader: `
         attribute vec4 tuft;
@@ -4815,7 +4897,7 @@ function makeBrushCoat() {
           attribute vec3 fibreColor;
           attribute vec3 fibreDirection;
         #endif
-        uniform float pixels, lengthScale;
+        uniform float pixels, lengthScale, knitPress, tipPress;
         uniform vec3 groom;
         varying vec2 rootUV, axis;
         varying vec3 pigment;
@@ -4837,7 +4919,8 @@ function makeBrushCoat() {
           vec3 dir = vec3(0.,-1.,0.);
           pigment = tint;
           #if ZONE == 0
-            size *= mix(1.,groom.z,smoothstep(.6,.95,p.y));
+            float volume=1.-knitPress*smoothstep(.08,.385,p.y-.13*p.z);
+            size *= volume*mix(1.,groom.z,smoothstep(.6,.95,p.y));
             dir = vec3(p.x*.86, -.75, p.z*.36-.24);
             p += (dir*.18 + normalize(radial)*.07)*size;
           #elif ZONE == 1
@@ -4891,6 +4974,11 @@ function makeBrushCoat() {
             #endif
           #endif
           opacity = tuft.w*weight*min(1.,groom.x);
+          #endif
+          #if ZONE == 0
+            opacity *= volume;
+          #elif ZONE == 2
+            opacity *= smoothstep(.022,.065,abs(rootUV.y-tipPress));
           #endif
         }`,
       fragmentShader: `
@@ -5048,14 +5136,15 @@ function makeBrushCoat() {
   const brush=attach(tail,()=>tail.geometry,2,null,white,1.9);
   const earBrush=ears.map((ear,i)=>attach(ear.userData.earFluff,()=>earGeo,3,null,i?M.earR.color:M.earL.color,2));
   return {
-    update(open, exposed) {
+    update(open, exposed, knitted=false) {
+      knitPress.value=knitted?1:0;
       height.value=renderer.domElement.height;
       groom.value.set(headGroom.fringe,headGroom.chest,headGroom.crown);
       if(open)for(const m of bodyFurStack.mats)m.uniforms.uBib.value=headGroom.chest;
       face(open && exposed,headGroom.volume);
       coat(open,bodyFurStack.mats[0].uniforms.uMaxLen.value/.238);
       brush(open,plume.volume);
-      for(const update of earBrush)update(open && exposed,headGroom.volume);
+      for(const update of earBrush)update(open && exposed && !knitted,headGroom.volume);
     },
     dispose(){for(const {geo,mat,dropCards} of parts){dropCards();geo.dispose();mat.dispose();}}
   };
@@ -5209,16 +5298,20 @@ const TAIL_REST = [
 ];
 const TAIL_DOWN = [V(0.3, 0.32, -0.72), V(0.95, 0.16, -0.48), V(1.24, 0.14, 0.02), V(1.02, 0.14, 0.58), V(0.55, 0.15, 0.86), V(0.05, 0.16, 0.88)];
 const TAIL_HANG = [V(0.24, 0.34, -0.58), V(0.42, 0.04, -0.46), V(0.46, -0.34, -0.34), V(0.38, -0.66, -0.22), V(0.20, -0.88, -0.14), V(-0.02, -0.96, -0.08)];
-// Four planted paws share a phase clock. The rear foot on each side lifts
-// just ahead of its front counterpart, leaving a three-point support interval.
-// During stance the foot travels backwards at constant speed under the body.
-const footCycle=(phase,side,hind,amp)=>{
-  const theta=phase/(Math.PI*2)+(side<0?.5:0)+(hind?.195:0);
-  const u=theta-Math.floor(theta), ground=.591;
+// Slow steps have three-foot support. At a trot, diagonal pairs lift together.
+// The swing cubic matches ground velocity at liftoff and touchdown. Toe-off
+// precedes the wrist, and the pad unrolls before the foot is planted again.
+const footCycle=(phase,side,hind,amp,trot=0)=>{
+  const theta=phase/(Math.PI*2)+(side<0?.5:0)+(hind?.198+.252*trot:0);
+  const u=theta-Math.floor(theta), ground=.629-.191*trot;
   const swing=clamp((u-ground)/(1-ground),0,1);
   const lift=Math.sin(Math.PI*swing)**2;
-  const step=u<ground?.5-u/ground:smooth(0,1,swing)-.5;
-  return {z:step*(hind?.73:.79)*amp, y:(hind?.184:.216)*amp*lift, flex:lift*amp};
+  const reach=(1-ground)/ground;
+  const step=u<ground?.5-u/ground:
+    smooth(0,1,swing)-.5-reach*swing*(1-swing)*(1-2*swing);
+  const roll=(.2+.2*trot+.31*Math.cos(Math.PI*swing))*lift*amp;
+  return {z:step*((hind?.74:.81)+.104*trot)*amp,
+    y:((hind?.15:.186)+.096*trot)*amp*lift,flex:lift*amp,roll};
 };
 const haunches=[],coatJoints=[];
 function prepareJoint(core) {
@@ -5374,6 +5467,20 @@ const poseTail = (k, wag = 0, hang = 0, drive = null) => {
       q.x+=waggle*(1-walk)*(1-tip*.52);
     }
   });
+  if(currentCoat.animal){
+    const pug=currentCoat.id==='pug',lop=currentCoat.id==='dachshund';
+    const walk=drive?.walk||0;
+    const wave=(drive?.waggle||0)+wag*.3;
+    for(let i=0;i<n;i++){
+      const t=i/(n-1),q=tailCurve.points[i];
+      const a=t*6.05;
+      const x=pug?.29+.655*Math.sin(t*2.09)+.238*Math.sin(a-.72):.225+(.929+.287*t)*Math.sin(t*1.943);
+      const y=pug?.426+.43*t-.278*Math.cos(a-.5):.37+(lop?.658:1.098)*t*t;
+      const z=-.54-.173*Math.sin(Math.PI*t)+.281*t;
+      q.set((1-walk)*x+wave*t+.09*walk*Math.sin(a),y+.67*walk*(1-.6*t)+.093*t*wag,
+        z+walk*(-1.163-(pug?.315:1.06)*t-z));
+    }
+  }
   buildTail(TAIL_K);
 };
 
@@ -5401,6 +5508,8 @@ for (const side of ['L', 'R']) {
   }
   paws[side] = { side, rim, core, foot, root, pos: REST[side].clone(), to: REST[side].clone(), from: V(0, 0, 0), tapAt: -1e9, landed: true, landedAt: -1e9, pending: null, held: 0, mode: 'rest' };
 }
+const fitting=window.MaoCouture?.mount(THREE,{head,torso,accessoryMap,neckAccessoriesGroup,stageEl});
+fitting?.apply(options);
 const tmpC = V(0, 0, 0), elbowV = V(0, 0, 0), curve = new THREE.QuadraticBezierCurve3(V(0, 0, 0), V(0, 0, 0), V(0, 0, 0));
 // Keep rim strictly inside core near the shoulder root (t < 0.44) so the BackSide outline never cuts a dark ring across the torso chest wall.
 const legRadius = t => LEG_R * mix(1.42, 0.88, smooth(0, 0.85, t)), rimRadius = t => t < 0.42 ? legRadius(t) * 0.88 : legRadius(t) + RIM_W * smooth(0.44, 0.70, t); let RIM_W = 0.022;
@@ -5424,7 +5533,7 @@ function drawLimb(p, shoulder, t, walking=0) {
   const lifted = smooth(0.25, 0.7, p.pos.y), impact = p.landed ? Math.max(0, 1 - (t - p.landedAt) / 95) : 0;
   const aim = clamp(Math.atan2(dx, Math.max(0.25, dz)) * 0.42, -0.38, 0.38);
   p.foot.rotation.y = mix(aim,s*.063,walking);
-  p.foot.rotation.x = walking*.242*p.flex;
+  p.foot.rotation.x = walking*(p.roll||0);
   p.foot.scale.set(1 + impact * 0.035, 1 - impact * 0.09, 1 - impact * 0.055);
   { const fr = p.foot.children[0]; fr.position.set(0, -0.010 - 0.022 * lifted, 0.014 * (1 - lifted)); fr.scale.set(0.188 - 0.008 * lifted, 0.112, 0.258 - 0.008 * lifted); }
   RIM_W = mix(mix(0.028, 0.014, smooth(0.65, 1.15, far)),.014,walking);
@@ -5698,8 +5807,10 @@ const COATS = [
   { id: 'silvershaded', name: '银渐层', pattern: 'shaded', fur: '#fafbfc', faceFur: '#fafbfc', faceMidtone: '#b6bec8', patch: '#ffffff', chest: '#ffffff', chin: '#ffffff', point: '#7d8692', ear: '#9ca4af', tail: '#9aa2ad', line: '#59616c', eyeliner: '#3a4048', eye: '#7bc844', nose: '#e2989e', whisker: '#ffffff', whiskerOut: '#6b727d', stripe: '#7d8692', inner: '#f0bcc3' },
   { id: 'mainecoon', name: '缅因猫', pattern: 'tabby', longHair: true, earTufts: true, fur: '#a87c53', faceFur: '#ad8056', faceLight: '#d9ac7f', faceMidtone: '#906541', faceWhite: '#fbf5ea', faceShadow: '#6d4a2e', patch: '#faf4e8', chest: '#faf4e8', chin: '#faf4e8', ruff: '#faf4e8', ear: '#8a5f3d', tuft: '#362114', eyeliner: '#362114', line: '#493020', eye: '#eba434', nose: '#df948e', whisker: '#ffffff', whiskerOut: '#5c3f2c', stripe: '#452b1b', faceStripe: '#3d2415', inner: '#ebb2ac', tail: '#a4774e', tailStripeStrength: 0.92, flags: { tabby: true, lightMuzzle: true, lightBib: true, whiteSocks: true, longHair: true, earTufts: true, showInnerEar: true, showNoseMouth: true, blushEnabled: true } },
   { id: 'maotao', name: '银色缅因（毛桃）', pattern: 'tabby', longHair: true, earTufts: true, fur: '#cfd5dd', faceFur: '#dbe0e7', faceLight: '#f3f5f8', faceMidtone: '#a6aeb8', faceWhite: '#fafbfc', faceShadow: '#88909b', patch: '#fafbfc', chest: '#fafbfc', chin: '#fafbfc', ruff: '#fafbfc', ear: '#bbc2cc', tuft: '#383e48', eyeliner: '#363b42', line: '#565d68', eye: '#87c948', nose: '#de9598', whisker: '#ffffff', whiskerOut: '#747b86', stripe: '#434954', faceStripe: '#3d434d', inner: '#efc2c6', tail: '#c6ccd5', tailStripeStrength: 0.90, flags: { tabby: true, lightMuzzle: true, lightBib: true, whiteSocks: true, longHair: true, earTufts: true, showInnerEar: true, showNoseMouth: true, blushEnabled: true } },
+  ...(window.MaoAnimals?.coats||[]),
   customCoatToPreset(customCatState)
 ];
+const companionRig=window.MaoAnimals?.attach(THREE,head,cat);
 const customCoatIdx = () => COATS.length - 1;
 const syncCustomCoatEntry = () => {
   COATS[customCoatIdx()] = customCoatToPreset(customCatState);
@@ -5727,6 +5838,11 @@ function syncEarShape() {
   const wideFlare = clamp((P.earSize - 1.14) * 0.55, 0, 0.22);
   const sx = clamp(P.earSpread, 0.65, 1.16);
   const profile = portraitEars[currentCoat?.finish];
+  const hat=accessoryMap[currentAccessory];
+  if(hat?.userData?.fitHead){
+    hat.userData.fitHead(currentCoat?.animal?currentCoat.id:null,clamp(P.earSize*(fl.longHair?1.04:.983),.87,1.36),sx,fl.longHair);
+    if(hat.userData.puff)hat.userData.puff.visible=currentCoat?.id!=='grey-rabbit';
+  }
   ears.forEach((g, i) => {
     const s = i ? 1 : -1;
     g.position.x = s * (fl.longHair ? 0.44 : 0.42) * sx;
@@ -5771,6 +5887,10 @@ let portraitRig;
 function setCoat(i) {
   const c = COATS[i] || COATS[0];
   currentCoat = c;
+  tailDown=-1;
+  const snout=companionRig?.wear(c);
+  mouthSocket.position.z=snout ? snout+.062:.744;
+  syncHeadwear();
   const style = FUR_STYLES.includes(c.furStyle) ? c.furStyle : preferredFurStyle;
   furMode.value = FUR_STYLES.indexOf(style);
   stageEl.dataset.furStyle = style;
@@ -5789,6 +5909,7 @@ function setCoat(i) {
     if (c.morph.eyeSpread !== undefined) P.eyeSpread = BASE_P.eyeSpread * c.morph.eyeSpread;
     P.eyeTilt = c.morph.eyeTilt ?? BASE_P.eyeTilt;
     P.tailThick = BASE_P.tailThick * (c.morph.tailThick ?? 1);
+    if(c.animal)for(const key of ['bodyH','legThick','footSize'])P[key]=c.morph[key]??BASE_P[key];
   }
   for (const k of ['fur', 'patch', 'line', 'eye', 'eyeAlt', 'stripe', 'inner']) M[k].color.set(c[k] || c.eye || c.fur);
   applyEyeColor(c);
@@ -5928,6 +6049,99 @@ const zzz = document.createElement('div'); zzz.className = 'zzz'; zzz.innerHTML 
 if (!previewOnly) stageEl.appendChild(zzz);
 const angerMark = stageEl.querySelector('.anger-mark');
 const tailImpactMark = stageEl.querySelector('.tail-impact');
+// A device swap has one reversible clock. Hands are stored in cat space,
+ // while controls are measured on their actual meshes, including tilt and travel.
+const swap = {ready:false,pad:false,from:0,at:0,moving:false,initial:false,progress:1,
+  L:V(0,0,0),R:V(0,0,0),inset:V(0,0,0),goal:V(0,0,0),dip:0,
+  leftButton:-1,leftAt:-1e6,rightAt:-1e6,dpad:-1,stick:false,landed:false};
+function switchDesk(t,wantsPad,hidden) {
+  const locked=hidden||previewOnly||reduceMotion||!showKeyboard||!!S.crossing||!!wokTargets.beforePaws;
+  if(!swap.ready||locked){
+    swap.pad=wantsPad; swap.moving=false; swap.ready=!hidden; swap.progress=1;
+  }else if(swap.pad!==wantsPad){
+    swap.from=swap.moving?(swap.progress<.375?!swap.pad:swap.pad):swap.pad;
+    swap.pad=wantsPad; swap.at=t; swap.moving=true; swap.landed=false;
+    swap.L.copy(paws.L.pos); swap.R.copy(paws.R.pos);
+    // Reverse from the current scale if the target changes during the rise.
+    swap.initial=swap.from===wantsPad;
+    swap.entry=1-swap.dip;
+    swap.progress=0;
+  }
+  const u=swap.moving?clamp((t-swap.at)/(swap.initial?305:510),0,1):1;
+  swap.progress=u;
+  const incoming=u>=.375 || swap.initial;
+  const pad=incoming?swap.pad:swap.from;
+  const scale=u>=1?1:swap.initial?mix(swap.entry,1,smooth(0,.69,u)):
+    incoming?smooth(.375,.692,u)+.044*Math.sin(Math.PI*smooth(.585,.819,u)):
+    swap.entry*(1-smooth(.121,.375,u));
+  const show=!hidden && scale>.012;
+  swap.dip=1-scale;
+  const kb=activeLayout.group;
+  kb.visible=showKeyboard&&show&&!pad;
+  mouseGroup.visible=showMousePref&&show&&!pad;
+  gamepadGroup.visible=show&&pad;
+  const width=scale<1?Math.pow(scale,.287):scale;
+  if(pad){kb.scale.setScalar(1); mouseGroup.scale.setScalar(1)}
+  else{kb.scale.set(width,scale,scale);mouseGroup.scale.set(width,scale,scale)}
+  if(!pad){
+    kb.position.y-=.561*swap.dip;
+    mouseGroup.position.y-=.39*swap.dip;
+    mouseGroup.position.x*=.73+.27*scale;
+  }
+  if(pad)gamepadGroup.scale.set(padSize*width,padSize*scale,padSize*scale);
+  else gamepadGroup.scale.setScalar(padSize);
+  gamepadGroup.position.y=.20-(pad?.559*swap.dip:0);
+  gamepadGroup.rotation.x=.12+(pad?.26*swap.dip:0);
+  if(u===1){swap.moving=false; swap.initial=false}
+  if(!swap.landed&&swap.moving&&u>.824){swap.landed=true; S.thump=Math.max(.45,S.thump)}
+}
+function padContact(side,t,out){
+  let target=gamepadGroup;
+  if(side==='L'){
+    // ABXY are on the viewer's left. Follow the pressed cap; idle just
+    // above the diamond, leaving the outer coloured buttons visible.
+    const b=gpAbxy[swap.leftButton];
+    if(b&&t-swap.leftAt<152){
+      out.set(0,.028,0); target=b.mesh;
+    }else if(swap.stick){
+      out.set(0,.144,0); target=gpStickR;
+    }else out.set(.58,.296,-.065);
+  }else if(swap.dpad>=12&&t-swap.rightAt<120){
+    out.set(-.30+(swap.dpad===14?-.092:swap.dpad===15?.092:0),.252,.14+(swap.dpad===12?-.094:swap.dpad===13?.094:0));
+  }else{
+    target=gpStickL;out.set(0,.144,0);
+  }
+  target.localToWorld(out);
+  cat.worldToLocal(out);
+  out.y+=.131;
+  out.z-=.027;
+  return out;
+}
+function deviceHands(p,side,t,dt) {
+  if(!swap.moving&&!gamepadGroup.visible)return;
+  const x=side==='L'?-1:1, g=swap.goal;
+  if(swap.moving){
+    const u=swap.progress;
+    const pull=smooth(0,.242,u),reach=smooth(.545,.908,u);
+    const arc=swap.inset.set(x*.409,.848,.875);
+    p.pos.lerpVectors(swap[side],arc,pull);
+    if(reach>0){
+      if(swap.pad)padContact(side,t,g);
+      else if(side===MOUSE_PAW && mouseGroup.visible && t-S.lastMouse<1600){
+        g.set(0,.33,.02);mouseGroup.localToWorld(g);cat.worldToLocal(g);
+      } else g.copy(t-S.lastKey<900?UP[side]:REST[side]);
+      p.pos.lerp(g,reach);
+    }
+    p.pos.y+=.155*Math.sin(pull*Math.PI)+.25*Math.sin(reach*Math.PI)-.035*Math.sin(smooth(.89,1,u)*Math.PI);
+    return;
+  }
+  padContact(side,t,g);
+  const d=Math.hypot(p.pos.x-g.x,p.pos.z-g.z);
+  const f=reduceMotion?1:1-Math.exp(-49*dt);
+  p.pos.lerp(g,f);
+  if(!reduceMotion&&d>.085)p.pos.y+=Math.min(.146,d*.3)*(1-f);
+}
+
 const wake = t => { if (S.sleepAt) { S.sleepAt = 0; S.manualSleep = false; S.blinkUntil = t + 320; S.blinkAt = t + 620; S.wokeAt = t; S.bounceAt = t + 150; } S.lastInput = t; };
 
 function land(p, t) {
@@ -5945,22 +6159,18 @@ function strike(side, x, z, t, key) {
   const p = paws[side]; if (!p.landed) land(p, t);
   if (p.mode === 'up') p.pos.copy(UP[side]);
   let tx = x, ty = KEY_TOP + 0.09, tz = z;
-  if (gamepadGroup.visible) {
-    ty = 0.60;
+  if (gamepadGroup.visible && !swap.moving) {
     if (side === 'L') {
-      const btnIdx = Math.abs(Math.round((x + z) * 10)) % 4;
-      const b = gpAbxy[btnIdx];
-      tx = -0.80 + (b ? (btnIdx === 1 ? -0.15 : btnIdx === 2 ? 0.15 : 0) : 0);
-      tz = KB.z0 + 0.56 + (b ? (btnIdx === 0 ? -0.15 : btnIdx === 3 ? 0.15 : 0) : 0);
-      gpSimBtn = btnIdx; gpSimUntil = t + 180;
-    } else {
-      const ang = (x + z) * 3.1;
-      tx = 0.72 + Math.cos(ang) * 0.12;
-      tz = KB.z0 + 0.48 + Math.sin(ang) * 0.12;
-      gpSimStickX = Math.cos(ang) * 0.45;
-      gpSimStickZ = Math.sin(ang) * 0.45;
-      gpSimUntil = t + 180;
+      gpSimBtn=Math.abs(Math.round((x+z)*10))%4;
+      gpButtonUntil=t+156;
+      swap.leftButton=gpSimBtn; swap.leftAt=t;
+    }else{
+      const ang=(x+z)*3.1;
+      gpSimStickX=Math.cos(ang)*.45; gpSimStickZ=Math.sin(ang)*.45;
+      gpSimUntil=t+180;
     }
+    const contact=padContact(side,t,swap.goal);
+    tx=contact.x;ty=contact.y;tz=contact.z;
   }
   p.from.copy(p.pos); p.to.set(tx, ty, tz); p.tapAt = p.mode === 'up' ? t - RISE : t; p.landed = false; p.pending = key || null; p.mode = 'key';
   noteTyping(t); lastStrikeAt = t; S.lastSide = side; S.keyAim.set(tx, ty + 0.04, tz); S.hasKeyAim = true;
@@ -6103,7 +6313,8 @@ function dressGuest(role) {
     eyeColor:incoming?currentEyeColor:'auto',pawGloves:incoming?pawGlovesPref:'auto',
     accessory:incoming?currentAccessory:'none',accessoryColor:currentAccessoryColor,
     neckAccessory:incoming?currentNeckAccessory:'none',neckColor:currentNeckColor,
-    mouthAccessory:incoming?currentMouth:'none',showWhiskers:showWhiskersPref,
+    mouthAccessory:incoming?currentMouth:'none',tailAccessory:incoming?currentTip:'none',showWhiskers:showWhiskersPref,
+    faceAccessory:incoming?fitting?.keys.face:'none',wingAccessory:incoming?fitting?.keys.wing:'none',
     focusMode:incoming&&focusMode
   };
   if(!guest){
@@ -6442,16 +6653,25 @@ function animateKeyboard(t, dt) {
 }
 
 function frame() {
+  if (!options.onFrameError || actor) return renderFrame();
+  try { renderFrame(); }
+  catch (error) {
+    // Keep a failed graphics pipeline from rescheduling work on a lost device.
+    cancelAnimationFrame(raf);
+    options.onFrameError(error);
+  }
+}
+function renderFrame() {
   if (dead || previewPaused) { raf = 0; return; }
   if (typeof document !== 'undefined' && document.hidden) { if(!actor)raf = requestAnimationFrame(frame); return; }
   const t = performance.now();
   const isAsleep = sleeping(t);
-  const isBusy = !!playPose || S.dragging || t < S.snowShakeUntil || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
+  const isBusy = swap.moving || !!playPose || S.dragging || t < S.snowShakeUntil || Boolean(S.edgePeekTransition) || handover.active || S.pet || S.anger > 0.05
     || t < S.happyUntil || t < S.blinkUntil || t < S.curiousUntil
     || (t - S.lastKey < 1400) || (t - S.lastMouse < 1400)
     || S.act === 'play' || S.act === 'butterfly' || S.act === 'wash'
     || S.spinning || eyeStyleMode === 'star' || currentNeckAccessory === 'xmasscarf'
-    || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || keyboardNeon;
+    || currentNeckAccessory === 'butterflywings' || currentNeckAccessory === 'snowwings' || currentNeckAccessory === 'angelwings' || fitting?.active.wing || currentAccessory==='parade-orrery' || keyboardNeon;
   // One shared clock for the line, float and meters. Only manual play needs faster input sampling.
   const minIntervalMs = renderDiorama ? (powerSaveMode ? 50 : activeDiorama?.() ? 1000 / 60 : 1000 / 30) : previewOnly ? 0 : powerSaveMode
     ? (isBusy ? 33 : isAsleep ? 160 : 85)
@@ -6461,6 +6681,7 @@ function frame() {
     raf = requestAnimationFrame(frame);
     return;
   }
+  if(!focusMode)accessoryMap[currentAccessory]?.userData?.celestial?.(t,S.thump,reduceMotion);
   forceNextRender = false;
   const sinceLastRender = t - lastRenderAt;
   lastRenderAt = minIntervalMs > 0 && !forcedFrame && sinceLastRender < minIntervalMs * 2
@@ -6550,6 +6771,7 @@ function frame() {
 
   // Poll Gamepad API (zero-cost when no gamepad connected; gentle idle stick motion in manual gamepad preview)
   let gpLive = false;
+  swap.stick=false;
   if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' && gamepadMode !== 'keyboard') {
     const pads = navigator.getGamepads();
     const gp = pads && (pads[0] || pads[1] || pads[2] || pads[3]);
@@ -6566,6 +6788,7 @@ function frame() {
         const pressed = Boolean(gp.buttons?.[b.idx]?.pressed);
         if (pressed) {
           anyBtn = true;
+          swap.leftAt=t; swap.leftButton=b.idx;
           pressedButtons.add(b.idx);
           if (!previousGamepadButtons.has(b.idx)) emitGamepadInput(GAMEPAD_FACE_LABELS[b.idx], `button-${b.idx}`);
         }
@@ -6576,10 +6799,12 @@ function frame() {
         if (!gp.buttons?.[index]?.pressed) continue;
         anyBtn = true;
         const id = Number(index);
+        swap.rightAt=t; swap.dpad=Number(index);
         pressedButtons.add(id);
         if (!previousGamepadButtons.has(id)) emitGamepadInput(label, `dpad-${label}`);
       }
       previousGamepadButtons = pressedButtons;
+      swap.stick=Math.hypot(ax2,ax3)>.001;
       gpStickL.rotation.z = -ax0 * 0.42;
       gpStickL.rotation.x = ax1 * 0.42;
       gpStickR.rotation.z = -ax2 * 0.42;
@@ -6609,7 +6834,7 @@ function frame() {
   if (!gpLive && gamepadGroup.visible) {
     const simActive = t < gpSimUntil;
     for (const b of gpAbxy) {
-      const pressed = simActive && b.idx === gpSimBtn;
+      const pressed = t<gpButtonUntil && b.idx === gpSimBtn;
       b.mesh.position.y = b.baseY - (pressed ? 0.032 : 0);
       b.mesh.material.color.copy(b.baseColor).lerp(neonWhite, pressed ? 0.65 : 0);
     }
@@ -6645,7 +6870,7 @@ function frame() {
   shapeBack(walk,arch);
   const takeOff=gait ? Math.max(gait.tension||0,play?.hunt||0) : 0;
   const sway=gait ? .164*((play?.wiggle||0)+(gait.wiggle||0))+.063*stride*Math.sin(phase) : 0;
-  const bob=walk*(.114*(1-arch)+.047*stride*Math.abs(Math.sin(phase))-.071*takeOff);
+  const bob=walk*(.114*(1-arch)+(.04-.031*Math.cos(phase*2-.16))*(1+.32*(gait?.trot||0))*stride-.071*takeOff);
   const huff=crossing?.puff||0;
   const cheeks=crossing?.anger||(play?.wand?S.anger:0);
   const hl = crossing?.nap?.79:0;
@@ -6653,9 +6878,7 @@ function frame() {
   const fl = coatFlags(currentCoat);
   const hideDesk = !!play || (previewOnly && !showDeskInPreview) || S.dragging || asleep || Boolean(S.edgePeek) || edgePeekBlend > 0.95;
   const useGamepad = !hideDesk && showKeyboard && (gamepadMode === 'gamepad' || (gamepadMode === 'auto' && t - lastGamepadAt < 25000 && lastGamepadAt > S.lastKey));
-  activeLayout.group.visible = showKeyboard && !hideDesk && !useGamepad;
-  mouseGroup.visible = showMousePref && !hideDesk && !useGamepad;
-  gamepadGroup.visible = useGamepad;
+  switchDesk(t,useGamepad,hideDesk);
   coffeeMug.visible = showKeyboard && showMugPref && !hideDesk;
   if (coffeeMug.visible && figure) {
     const float = mugChoice==='moonbun' || mugChoice==='ghostlamp' || mugChoice==='sail';
@@ -6682,9 +6905,12 @@ function frame() {
   maineRuffGroup.visible = fl.longHair && !studioFurHidden && !treeWorn && edgePeekBlend < 0.995;
   tailFurStack.group.visible = fl.longHair && !studioFurHidden && edgePeekBlend < 0.995;
   const wearingHoodNow = !(focusMode || currentAccessory === 'headphones') && HOOD_ACCESSORIES.has(currentAccessory);
-  headGroom.update(fl.longHair && !studioFurHidden && !wearingHoodNow);
-  brushCoat.update(fl.longHair && !studioFurHidden, !wearingHoodNow);
-  tail.visible = edgePeekBlend < 0.995;
+  const knitted=wearingHoodNow && /^(?:knit-|street-(?:ace|loop)$|parade-(?:hat|baker)$)/.test(currentAccessory);
+  const faceExposed=!wearingHoodNow || knitted || currentAccessory==='street-mix' || currentAccessory==='parade-visor';
+  browContact.value=knitted?1:0;
+  headGroom.update(fl.longHair && !studioFurHidden && faceExposed,knitted);
+  brushCoat.update(fl.longHair && !studioFurHidden,faceExposed,knitted);
+  tail.visible = edgePeekBlend < 0.995 && currentCoat.id!=='grey-rabbit' && currentCoat.id!=='hamster';
   hindFeet.forEach(foot => { foot.visible = edgePeekBlend < 0.995; });
   if (sleepCushion.visible) {
     const cs = smooth(0.05, 0.72, loaf);
@@ -6712,17 +6938,19 @@ function frame() {
   hindFeet.forEach((g, i) => {
     const s = i ? 1 : -1;
     const kick = drag > 0.02 ? (Math.sin(t / 190 + i * 2.1) * 0.14 + S.dragVel * 0.06) * drag : 0;
-    g.position.set(s * 0.54 * P.bodyW - dragSwing * 0.28, 0.1 - 0.18 * drag + kick * 0.25, 0.25 - 0.12 * drag);
+    g.position.set(s * .505 * P.bodyW - dragSwing * 0.28, .118 - 0.18 * drag + kick * 0.25, .18 - 0.12 * drag);
+    tuckedHocks[i].visible=walk<.25;
+    if(walk<.25)tuckedHocks[i].scale.y=.292*(1-smooth(.06,.25,walk));
     g.rotation.x = 0.65 * drag + kick;
     g.rotation.z = -dragSwing * 0.85 + s * 0.08 * drag;
     g.scale.set(P.footSize*(1-.12*walk),P.footSize,P.footSize*(1-.239*walk));
     if(walk>.001){
-      const step=footCycle(phase,s,true,stride);
+      const step=footCycle(phase,s,true,stride,gait.trot);
       const folded=smooth(.06,.96,walk);
       g.position.x=mix(g.position.x,s*(.391*P.bodyW+.023*arch)+sway*.28,folded);
       g.position.y+=step.y*walk+.09*Math.sin(Math.PI*folded);
       g.position.z=mix(g.position.z,-.656+step.z+.063*arch+.099*s*arch,folded);
-      g.rotation.x+=step.flex*.23*walk;
+      g.rotation.x+=step.roll*walk;
       tmpGoal.set(s*.334*P.bodyW+sway,1.024+bob+.057*arch,-.677+.043*arch);
       tmpGoal.x=mix(g.position.x*.72,tmpGoal.x,walk);
       tmpGoal.z=mix(-.01,tmpGoal.z,walk);
@@ -6753,6 +6981,16 @@ function frame() {
   // Auto-hide neck accessories while sleeping and restore automatically when awake
   const wantNeckVisible = (!focusMode && ((currentNeckAccessory !== 'none' && NECK_ACCESSORIES.has(currentNeckAccessory)) || currentAccessory === 'halo')) && loaf <= 0.08;
   neckAccessoriesGroup.visible = wantNeckVisible;
+  const isKnitted=wantNeckVisible && !!accessoryMap[currentNeckAccessory]?.userData?.fitSweater;
+  const wingOn=!!fitting?.active.wing && !focusMode && loaf<=.08 && edgePeekBlend<.995;
+  const shoulderFur=maineRuffGroup.visible?headGroom.volume*.11:0;
+  fitting?.fit(P,fl.longHair,{
+    time:t,walk,rate:S.rate,still:reduceMotion,pet:currentCoat.id,depth:backZ(1.377),breath,
+    face:loaf<.64 && edgePeekBlend<.995,open:wingOn
+  });
+  if(accessoryMap.angelWings)accessoryMap.angelWings.visible=currentAccessory==='halo'&&!wingOn;
+  const cuffHeight=isKnitted ? (currentNeckAccessory==='knit-night-wrap'?1.05:1.303)-.12*walk : 0;
+  for (const mat of bodyFurStack.mats)mat.uniforms.uCollar.value=cuffHeight;
   neckAccessoriesGroup.position.set(0, 0, 0);
   neckAccessoriesGroup.rotation.set(0, 0, 0);
   neckAccessoriesGroup.scale.set(1, 1, 1);
@@ -6762,11 +7000,14 @@ function frame() {
     neckAccessoriesGroup.position.y = -.19 * drag;
     neckAccessoriesGroup.scale.z = 1 + .07 * drag;
   }
-  // Real-time 3D wing flapping + rotating snowflakes + floating/twinkling sparkles (MumuDesk parity!)
-  if (wantNeckVisible) {
-    const activeWing = accessoryMap[currentNeckAccessory];
-    if (activeWing?.userData?.pouch) {
-      const {refit,pouch}=activeWing.userData;
+  // The collar and wing sockets move independently, including on older outfits.
+  if (wantNeckVisible || wingOn) {
+    const activeNeck=wantNeckVisible?accessoryMap[currentNeckAccessory]:null;
+    const activeWing=wingOn?fitting.active.wing:activeNeck;
+    activeNeck?.userData?.fitSweater?.(bodyMesh.geometry,bodyCols,bodyRows,seatRings,seatHeight,BODY_H,
+      builtNeck,shoulderFur,walk,arch,currentCoat.id);
+    if (activeNeck?.userData?.pouch) {
+      const {refit,pouch}=activeNeck.userData;
       refit(builtNeck,maineRuffGroup.visible?headGroom.volume*.163:0,walk,torso.rotation.x,arch,slingContact);
       pouch.rotation.z=-.104+(reduceMotion?0:breath*.022+S.thump*.048-.131*drag);
     }
@@ -6865,10 +7106,11 @@ function frame() {
   S.tailAmp = (S.tailAmp || 0.4) + (tailAmpTarget - (S.tailAmp || 0.4)) * ease(5);
   const tailWag = drag > 0.05
     ? clamp(-dragSwing * 3.4 - S.dragVel * 0.28, -2.1, 2.1) * drag
-    : Math.sin(S.tailPhase) * S.tailAmp * (flicking ? Math.sin(clamp(1 - actLeft / 1400, 0, 1) * Math.PI) : 1);
+    : Math.sin(S.tailPhase) * S.tailAmp * (flicking ? Math.sin(clamp(1 - actLeft / 1400, 0, 1) * Math.PI) : 1) + (play?.lash||0);
   poseTail(S.tailDown < 0.003 ? 0 : S.tailDown > 0.997 ? 1 : S.tailDown,tailWag,drag,
     gait ? {walk,waggle:sway,bob,clock:S.tailPhase,tension:takeOff,yaw:gait.yaw,arch,brush:gait.brush||0,time:gait.clock||0} : null);
   tail.rotation.z = Math.sin(S.tailPhase * 0.72) * (0.032 + 0.035 * fast) * (1 - S.tailDown) * (1 - drag);
+  fitTailAccessory(fl.longHair);
   liftCoat(gait,fl.longHair);
   if (tailImpactMark && tailStrikeNow) {
     scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
@@ -7000,14 +7242,14 @@ function frame() {
   const shakePhase = clamp(1 - ((S.snowShakeUntil || 0) - t) / 720, 0, 1);
   const snowShake = shakePhase < 1 ? Math.sin(shakePhase * Math.PI * 6) *
     Math.sin(Math.PI * shakePhase ** .7) * (reduceMotion ? .075 : .34) : 0;
-  head.rotation.set(S.nod + petNod + S.thump * (0.05 + 0.05 * fast) + Math.abs(snowShake) * .19,
+  head.rotation.set(S.nod + (swap.moving ? .177*Math.sin(swap.progress*Math.PI) : 0) + petNod + S.thump * (0.05 + 0.05 * fast) + Math.abs(snowShake) * .19,
     S.turn + S.shake + snowShake + (S.handoverYaw || 0) + peekDirection * 0.12 * edgePeekBlend,
     S.tilt + snowShake * .52 + peekDirection * 0.18 * edgePeekBlend);
   head.position.x = -0.36 * loaf + peekDirection * 0.05 * edgePeekBlend - S.tilt * .18 * nuzzle;
   head.position.z = 0.1 - fwd * 0.5 + 0.58 * loaf + 0.34 * hl;
   head.position.y = (2.3 * P.bodyH + P.neck) * (1 - 0.6 * loaf - 0.16 * S.low - 0.275 * hl) + breath * (0.018 + 0.016 * loaf) + bounce * 0.09 + petDipY - 0.18 * loaf - S.thump * 0.02 - 0.04 * S.anger;
   if(walk>0){
-    head.position.y=mix(head.position.y,1.502+bob-.288*takeOff-.118*arch,walk)-.148*Math.sin(Math.PI*walk);
+    head.position.y=mix(head.position.y,1.502+bob-.288*takeOff-.118*arch-.056*(gait.trot||0),walk)-.148*Math.sin(Math.PI*walk);
     head.position.z=mix(head.position.z,.992+.142*takeOff-.089*arch,walk)+.078*Math.sin(Math.PI*walk);
     head.position.x+=walk*(.042*stride*Math.sin(phase-.32)-sway*.198);
     head.rotation.x+=walk*(.021*stride*Math.cos(phase*2)-.11*takeOff);
@@ -7209,12 +7451,18 @@ function frame() {
   S.pupilRound = (S.pupilRound || 0) + (roundTarget - (S.pupilRound || 0)) * ease(9);
   const pupilTarget = (angry || focusing) ? (1.06 + (playing || chasingButterfly ? 0.08 : 0)) : (0.98 + breath * 0.02);
   S.pupilScale = (S.pupilScale || 1) + (pupilTarget - (S.pupilScale || 1)) * ease(8);
-  whiskerGroup.visible=showWhiskersPref && !isPortrait(currentCoat);
+  whiskerGroup.visible=showWhiskersPref && !isPortrait(currentCoat) && (!currentCoat.animal||currentCoat.id==='grey-rabbit');
+  if(currentCoat.animal){
+    nose.visible=false; mouthArcs.forEach(m=>{m.mesh.visible=false});
+    companionRig.pose({walk,phase,amplitude:stride,attention:S.curious,lidDir:dir,lid:c,
+      earZ:[S.earZL,S.earZR],earX:ears[0].rotation.x,worn:headphones.visible?'headphones':currentAccessory,
+      smiling:showSmileMouth,visible:edgePeekBlend<.995,thump:S.thump,airplane,wiggle:sway,bob,earPin:accessoryMap[currentAccessory]?.userData?.earPin});
+  }
   const portraitEyes=portraitRig?.update({style:eyeStyleMode,ex,ey,er,lid:c,dir,anger:angerClip,gazeX:S.gazeX,gazeY:S.gazeY,
     showWhiskers:showWhiskersPref,showSmileMouth,tilt:P.eyeTilt});
   if (isPortrait(currentCoat) && showSmileMouth) {nose.visible=false;mouthArcs.forEach(a=>{a.mesh.visible=false})}
   const pDyn = S.pupilScale;
-  const pOvalToRoundX = mix(0.76, 1.16, S.pupilRound);
+  const pOvalToRoundX = currentCoat.animal?1.12:mix(0.76, 1.16, S.pupilRound);
   for (const e of eyes) {
     // Smooth vertical squash-blink, true crescent arc ^ ^ smile (zero opaque face mask), and direct angry upper-clip.
     if (portraitEyes) {
@@ -7335,6 +7583,11 @@ function frame() {
       // Limp tucked paws hanging cleanly IN FRONT of the belly, lagging reactively behind the drag pendulum swing.
       tmpGoal.set(s * 0.36 + swayX, 0.36 + swayY, 0.66);
       p.pos.lerp(tmpGoal, ease(16));
+    } else if ((gamepadGroup.visible || swap.moving) && !walk && !play && !wokTargets[side] &&
+               !playingNow && !(happy && !typing) && !stretching && !pouncing && !S.crossing && !handover.active) {
+      if(!p.landed && since>=STRIKE)land(p,t);
+      deviceHands(p,side,t,dt);
+      p.mode='controller';
     } else if (since < STRIKE) {
       const progress = clamp(since / STRIKE, 0, 1), travel = progress * progress * (3 - 2 * progress);
       p.pos.lerpVectors(p.from, p.to, travel);
@@ -7424,7 +7677,7 @@ function frame() {
         } else {
           p.mode = 'rest';
           if (gamepadGroup.visible) {
-            tmpGoal.set(side === 'L' ? -0.76 : 0.72, 0.64, KB.z0 + (side === 'L' ? 0.54 : 0.48));
+            padContact(side,t,tmpGoal);
             p.pos.lerp(tmpGoal, ease(10));
           } else {
             p.pos.lerp(REST[side], ease(9));
@@ -7444,7 +7697,7 @@ function frame() {
     shoulderW.y = shoulderW.y * (1 - fwd * fwd * 0.35) * squat + breath * 0.02 + bounce * 0.06;
     if(walk>0){
       const sign=side==='L'?-1:1;
-      const step=footCycle(phase,sign,false,stride);
+      const step=footCycle(phase,sign,false,stride,gait.trot);
       shoulderW.lerp(tmpGoal.set(sign*.279*P.bodyW,1.069+bob-.139*takeOff+.038*arch,.417),walk);
       // Keep the hand's free motion separate from its planted gait position.
       // This prevents a stiff wrist flick when a pounce blends into a swat.
@@ -7452,9 +7705,11 @@ function frame() {
       p.free.lerp(play ? play[side] : REST[side],ease(23));
       p.pos.lerpVectors(p.free,tmpGoal.set(sign*(.38*P.bodyW+.024*huff),.114+step.y,.682+step.z+.144*takeOff-.091*huff+sign*.047*huff),walk);
       p.flex=step.flex;
+      p.roll=step.roll;
     } else {
       if(p.free)p.free.copy(p.pos);
       p.flex=0;
+      p.roll=0;
     }
     drawLimb(p, shoulderW, t,walk);
   }
@@ -7560,6 +7815,7 @@ function frame() {
   else renderer.render(scene, camera);
   design?.after();
   drawAtmosphere(t);
+  options.onFramePainted?.(t);
   // Labels above the keys that were hit.
   if (zzz.classList.contains('visible') !== asleep) zzz.classList.toggle('visible', asleep);
   for (let i = S.chips.length - 1; i >= 0; i -= 1) {
@@ -7869,6 +8125,8 @@ return {
     if ('accessoryColor' in o) setAccessoryColor(o.accessoryColor || 'auto');
     if ('neckAccessory' in o) setNeckAccessory(o.neckAccessory || 'none');
     if ('mouthAccessory' in o) setMouthAccessory(o.mouthAccessory);
+    if ('tailAccessory' in o) setTailAccessory(o.tailAccessory);
+    fitting?.apply(o);
     if ('ambientEffect' in o) setAmbientEffect(o.ambientEffect);
     if ('neckColor' in o) setNeckColor(o.neckColor || 'auto');
     if ('keyboardCustom' in o) { customKeyboardColors = o.keyboardCustom || null; }
@@ -8341,6 +8599,6 @@ return {
   setSpinAngle(rad = 0) {
     S.spin = Number(rad) || 0;
   },
-  destroy() { portraitRig?.dispose(); coatLimb.dispose();raisedCoat?.forEach(stack=>stack.dispose());for(const h of haunches){h.core.geometry.dispose();h.rim.geometry.dispose();} atmosphere?.destroy(); pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); releaseGuest(); dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); if(actor)disposeGuestObjects();else{renderer.domElement.remove(); renderer.dispose();} },
+  destroy() { fitting?.destroy(); portraitRig?.dispose(); coatLimb.dispose();raisedCoat?.forEach(stack=>stack.dispose());for(const h of haunches){h.core.geometry.dispose();h.rim.geometry.dispose();} atmosphere?.destroy(); pawPads.dispose(); for(const layer of tubeInk.values()){layer.material.uniforms.ink.value.dispose();layer.material.dispose();} design?.destroy(); brushCoat.dispose(); headGroom.dispose(); paintedTail.dispose(); cancelHandover(false); releaseGuest(); dead = true; clearInterval(letGo); cancelAnimationFrame(raf); offs.forEach(f => f()); S.chips.forEach(c => c.el.remove()); zzz.remove(); angerMark?.classList.remove('visible'); tailImpactMark?.classList.remove('hit'); if(actor)disposeGuestObjects();else{renderer.domElement.remove(); renderer.dispose();} },
 };
 };

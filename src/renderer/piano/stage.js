@@ -11,7 +11,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
 // Use the keyboard renderer itself (420 logical units), not a second set
 // of palettes. Keep this overlay out of the desktop hit-test mask.
-function notes(container,initial) {
+export function notes(container,initial) {
   const effects=new Effects();
   const canvas=document.createElement('canvas');
   const ctx=canvas.getContext('2d');

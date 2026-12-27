@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
     }
   },
   getMenuState: () => ipcRenderer.invoke('menu:state'),
+  wardrobeLook: (action,id,name='',expected=0)=>ipcRenderer.invoke('wardrobe:look',action,String(id),name,expected),
   checkIn: (date,level=1) => ipcRenderer.invoke('menu:check-in', date,level),
   setAutostart: enabled => ipcRenderer.invoke('menu:autostart', Boolean(enabled)),
   exportCustomCat: jsonStr => ipcRenderer.invoke('menu:export-custom-cat', jsonStr),

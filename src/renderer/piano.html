@@ -8,6 +8,7 @@
 <title>毛桃 · 猫爪钢琴</title>
 <link rel="stylesheet" href="desk-ui.css">
 <link rel="stylesheet" href="piano/piano.css">
+<link rel="stylesheet" href="piano/academy.css">
 </head>
 <body>
 <main id="stage" aria-label="点琴键弹奏，拖动移动桌宠，按住 Shift 拖动旋转"></main>
@@ -28,6 +29,13 @@
     <span id="game-title"></span>
     <button id="start" class="primary">开始</button>
     <button id="retry" hidden>重来</button>
+  </div>
+  <div id="route" data-hit>
+    <button id="lessons" aria-haspopup="dialog"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 1.5l3.3 6.8L23 9.4l-5.6 5.4 1.4 7.6-6.8-3.6-6.8 3.6 1.4-7.6L1 9.4l7.7-1.1z"/></svg>
+      <span>琴房闯关</span>
+    </button>
+    <button id="slow" aria-pressed="false" hidden>慢练</button>
   </div>
   <div id="count" hidden></div>
   <div id="results" data-hit hidden>
@@ -63,6 +71,13 @@
   <button id="close" aria-label="返回键盘小猫" title="返回键盘小猫">×</button>
   <i id="progress"></i>
 </nav>
+<section id="academy" role="dialog" aria-modal="true" aria-labelledby="chapter" data-hit hidden>
+  <div class="folio-title"><span>猫爪练习册</span><b id="award-count"></b><button aria-label="关闭选关" id="shut">×</button></div>
+  <div class="chapter-switch"><button id="prev-study" aria-label="上一章">‹</button><div>
+    <strong id="chapter"></strong><small id="chapter-skill"></small></div><button id="next-study" aria-label="下一章">›</button></div>
+  <div id="studies"></div>
+  <footer><button id="library-mode">曲库模式</button><span>双音同时按 · 慢练不计分</span></footer>
+</section>
 <aside id="sheet" role="dialog" aria-modal="true" aria-labelledby="title" data-hit hidden>
   <header><i data-icon="sound"></i><strong id="title">我的曲库</strong><button id="done" aria-label="收起">×</button></header>
   <div id="library">
@@ -84,6 +99,9 @@
 <script src="../../assets/pet/third-party/7paws/three.min.js"></script>
 <script src="../../assets/pet/third-party/7paws/collectibles.js"></script>
 <script src="../../assets/pet/third-party/7paws/design-engine.js"></script>
+<script src="./pet/Streetwear.js"></script>
+<script src="./pet/Couture.js"></script>
+<script src="./pet/Atelier.js"></script>
 <script src="../../assets/pet/third-party/7paws/7paws.js"></script>
 <script src="../wok/cat-hoods.js"></script>
 <script type="module" src="piano/player.js"></script>

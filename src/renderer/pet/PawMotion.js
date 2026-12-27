@@ -23,6 +23,7 @@ export function createPaw(restX, restY) {
     vy: 0,
     restX,
     restY,
+    hover: null,
     startX: restX,
     startY: restY,
     targetX: restX,
@@ -46,9 +47,9 @@ export function strike(paw, tx, ty, duration = 0.25) {
   paw.duration = duration;
 }
 
-export function updatePaw(paw, dt, mouseOverride, isScreenLeft, lean, mouseClickPress) {
+export function updatePaw(paw, dt, mouseOverride, mouseSide, lean, mouseClickPress) {
   const expK = lambda => 1 - Math.exp(-lambda * dt);
-  if (mouseOverride && isScreenLeft) {
+  if (mouseOverride && mouseSide) {
     const mx = mouseOverride.x + 2;
     const my = mouseOverride.y - 6 + mouseClickPress * 4.5;
     const gx = lerp(paw.restX, mx, lean);
@@ -61,6 +62,8 @@ export function updatePaw(paw, dt, mouseOverride, isScreenLeft, lean, mouseClick
     return;
   }
 
+  const restX = paw.hover?.x ?? (paw.restX + (mouseSide ? 0 : -lean * 0.4 * 12));
+  const restY = paw.hover?.y ?? paw.restY;
   if (paw.timer > 0) {
     paw.timer = Math.max(0, paw.timer - dt / paw.duration);
     const p = 1 - paw.timer; // 0 -> 1
@@ -89,8 +92,6 @@ export function updatePaw(paw, dt, mouseOverride, isScreenLeft, lean, mouseClick
       // 阶段3：弹性回弹归位
       const k = (p - 0.48) / 0.52;
       const bounce = Math.sin(k * Math.PI) * 11;
-      const restX = paw.restX + (isScreenLeft ? 0 : -lean * 0.4 * 12);
-      const restY = paw.restY;
       const ease = 1 - Math.pow(1 - k, 2.2);
       paw.x = lerp(paw.targetX, restX, ease);
       paw.y = lerp(paw.targetY + 3.5, restY, ease) - bounce;
@@ -99,8 +100,6 @@ export function updatePaw(paw, dt, mouseOverride, isScreenLeft, lean, mouseClick
       paw.squashY = lerp(0.89, 1.0, ease);
     }
   } else {
-    const restX = paw.restX + (isScreenLeft ? 0 : -lean * 0.4 * 12);
-    const restY = paw.restY;
     [paw.x, paw.vx] = springStep(paw.x, paw.vx || 0, restX, 240, 22, dt);
     [paw.y, paw.vy] = springStep(paw.y, paw.vy || 0, restY, 240, 22, dt);
     paw.squashX = lerp(paw.squashX, 1, expK(16));

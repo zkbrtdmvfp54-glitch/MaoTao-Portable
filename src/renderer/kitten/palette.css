@@ -1,0 +1,20 @@
+.point-palette{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;color:var(--fg,#433a32);font-size:12px;font-weight:600}
+.point-palette .point-label{white-space:nowrap;color:var(--ink,#493c30)}
+.point-palette .point-colors{display:flex;align-items:center;flex-wrap:wrap;gap:6px;line-height:1}
+.point-palette button{cursor:pointer;display:inline-grid;place-items:center;padding:0;background:none;color:inherit;font-size:12px;font-weight:550;border:0}
+.point-palette .point-swatch{position:relative;flex-shrink:0;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--base,#fffcf7),inset 0 0 0 3px #0000000c;background:var(--swatch)}
+.point-palette .point-swatch:hover,.point-palette .point-swatch[aria-pressed=true]{outline:1.6px solid var(--swatch)}
+.point-palette .point-swatch[aria-pressed=true]:after{content:"";width:8px;height:4px;border:solid var(--on-color);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.point-palette .point-select{display:flex;align-items:center;border-radius:9px;gap:5px;padding:3px 6px 3px 4px;border:1px solid var(--line,#e4dbce);background:var(--chip,#fffcf7);height:28px;box-sizing:border-box}
+.point-palette .point-select label{display:grid;position:relative;place-items:center;margin:0;cursor:pointer;border-radius:50%;height:19px;width:19px;background:conic-gradient(#fb5675,#ffc329,#57cd8b,#5bb0ff,#9e6bee,#fb5675)}
+.point-palette .point-select label:after{content:"";width:11px;height:11px;box-sizing:border-box;border-radius:50%;background:var(--chosen);border:1px solid var(--on-color);pointer-events:none}
+.point-palette .point-select input[type=color]{opacity:0;position:absolute;inset:0;width:100%;height:100%;padding:0;cursor:pointer}
+.point-palette .point-select input[type=text]{padding:0;width:52px;min-width:0;background:none;letter-spacing:.1px;font:600 12px/18px ui-monospace,Consolas,monospace;border:0;color:inherit;height:18px;outline:none;cursor:text;border-radius:0}
+.point-palette .point-select input[aria-invalid=true]{color:#dc4638}
+.point-palette .point-select:focus-within,.point-palette button:focus-visible{outline:2px solid var(--hot,#e67548);outline-offset:2px}
+.point-palette button[data-color=auto]{padding:0 2px;height:25px;color:var(--ink,#594c44);white-space:nowrap}
+.point-palette button[data-color=auto]:disabled{opacity:.54;cursor:default}
+.point-palette button[data-color=auto]:enabled:hover{text-decoration:underline}
+@media(max-width:420px){
+  .point-palette{gap:4px 7px}.point-palette .point-colors{gap:4px}.point-palette .point-swatch{width:20px;height:20px}
+}

@@ -88,6 +88,7 @@ export function createUpdateChecker({
   localVersion,
   initialState,
   fetchImpl = globalThis.fetch?.bind(globalThis),
+  probe = null,
   persist = async () => {},
   openExternal = async () => {},
   now = () => Date.now(),
@@ -150,43 +151,53 @@ export function createUpdateChecker({
     let timeout = null;
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     try {
-      if (typeof fetchImpl !== 'function') throw new Error('fetch unavailable');
-      const requestFeeds = async () => {
-        let lastError;
-        for (const feedUrl of [UPDATE_FEED_URL, UPDATE_FEED_HTTPS_FALLBACK_URL]) {
-          try {
-            const feed = new URL(feedUrl);
-            feed.searchParams.set('_', String(now()));
-            const response = await fetchImpl(feed.toString(), {
-              method: 'GET',
-              cache: 'no-store',
-              credentials: 'omit',
-              referrerPolicy: 'no-referrer',
-              redirect: 'error',
-              headers: { Accept: 'application/json' },
-              ...(controller ? { signal: controller.signal } : {})
-            });
-            if (!response?.ok) throw new Error('feed unavailable');
-            const release = normalizeRelease(await response.json());
-            if (!release) throw new Error('invalid release');
-            return release;
-          } catch (error) {
-            if (controller?.signal.aborted) throw error;
-            lastError = error;
+      if (probe) {
+        // A notification URL or cached string can never select an installer.
+        const metadata=await probe();
+        const next=normalizeRelease(metadata);
+        if(!next)throw new Error('invalid release');
+        data.latest=next;
+        data.lastCheckedAt=isoNow();
+        status=compareSemVer(next.version,localVersion)>0?'available':'current';
+      }else{
+        if (typeof fetchImpl !== 'function') throw new Error('fetch unavailable');
+        const requestFeeds = async () => {
+          let lastError;
+          for (const feedUrl of [UPDATE_FEED_URL, UPDATE_FEED_HTTPS_FALLBACK_URL]) {
+            try {
+              const feed = new URL(feedUrl);
+              feed.searchParams.set('_', String(now()));
+              const response = await fetchImpl(feed.toString(), {
+                method: 'GET',
+                cache: 'no-store',
+                credentials: 'omit',
+                referrerPolicy: 'no-referrer',
+                redirect: 'error',
+                headers: { Accept: 'application/json' },
+                ...(controller ? { signal: controller.signal } : {})
+              });
+              if (!response?.ok) throw new Error('feed unavailable');
+              const release = normalizeRelease(await response.json());
+              if (!release) throw new Error('invalid release');
+              return release;
+            } catch (error) {
+              if (controller?.signal.aborted) throw error;
+              lastError = error;
+            }
           }
-        }
-        throw lastError || new Error('feed unavailable');
-      };
-      const deadline = new Promise((_, reject) => {
-        timeout = setTimer(() => {
-          controller?.abort();
-          reject(new Error('timeout'));
-        }, UPDATE_TIMEOUT_MS);
-      });
-      const release = await Promise.race([requestFeeds(), deadline]);
-      data.latest = release;
-      data.lastCheckedAt = isoNow();
-      status = compareSemVer(release.version, localVersion) > 0 ? 'available' : 'current';
+          throw lastError || new Error('feed unavailable');
+        };
+        const deadline = new Promise((_, reject) => {
+          timeout = setTimer(() => {
+            controller?.abort();
+            reject(new Error('timeout'));
+          }, UPDATE_TIMEOUT_MS);
+        });
+        const release = await Promise.race([requestFeeds(), deadline]);
+        data.latest = release;
+        data.lastCheckedAt = isoNow();
+        status = compareSemVer(release.version, localVersion) > 0 ? 'available' : 'current';
+      }
     } catch {
       data.lastCheckedAt = isoNow();
       status = 'offline';

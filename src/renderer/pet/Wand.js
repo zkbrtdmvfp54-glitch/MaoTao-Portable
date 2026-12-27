@@ -41,7 +41,8 @@ export class WandSession {
   get label(){
     if(this.happy)return this.result==='pat'?'蹭蹭你':'抓住啦';
     if(this.angry && this.age<this.resultUntil)return this.anger>.7?'又扑空了！':'扑空，哼！';
-    if(this.phase)return this.age-this.phase.start<.31?'瞄准啦':'扑过去';
+    if(this.phase)return this.age-this.phase.start<.31?'瞄准啦':this.phase.pair?'抱住它':'扑过去';
+    if(this.path.returning)return '走回键盘';
     if(this.path.goal)return this.path.tension>.22?'蓄力中':'追羽毛';
     if(this.angry)return '哼！摸摸我';
     if(this.resting)return '歇一会儿';
@@ -91,6 +92,9 @@ export class WandSession {
   }
   swat(x,y,elapsed=0,chase=false){
     this.phase={start:this.age-elapsed,x,y,side:x<this.chest.x?-1:1,chase,resolved:false};
+    // The paws meet to cup a frontal catch. A sideways tap has a planted
+    // supporting foreleg so the reaching arm doesn't clip the opposite paw.
+    this.phase.pair=Math.abs(x-this.chest.x)<this.chest.r*(chase?.73:.52);
     this.lastAttempt=this.phase.start;
     this.charge=this.rub=0;
     this.tired=clamp(this.tired+(chase?.17:.21));
@@ -105,6 +109,7 @@ export class WandSession {
     if(result==='miss'){
       // A single failed swipe must read as a sulk. Escaping again makes
       // the ears flatten harder and the tail bristle for longer.
+      this.missedAt=this.age;
       this.anger=clamp(this.anger+.46);
       this.furyUntil=this.age+1.19+this.anger*1.48;
       this.sootheAfter=this.age+.56;
@@ -188,11 +193,15 @@ export class WandSession {
     this.charge=clamp(this.charge+dt*intent+(tap?1:0));
     if(this.charge>=1){
       this.eager=false;
-      if(arm>1.31&&this.path.approach(lure,chest)){
+      // A tap can arrive before the pendulum settles. Commit to its resting
+      // point, not the previous pointer position. A moving feather can still
+      // escape during the wind-up and requires actual screen-space contact.
+      const aim=tap?{x:this.handle.x,y:this.handle.y+37}:lure;
+      if(dist(aim,chest)>1.31*chest.r&&this.path.approach(aim,chest)){
         this.charge=0;this.tired=clamp(this.tired+.11);
         return;
       }
-      this.swat(lure.x,lure.y);
+      this.swat(aim.x,aim.y);
     }
   }
 }
@@ -229,6 +238,10 @@ export function wandMotion({THREE,head,cat,camera,paws,shoulders},s){
       if(p)this.shift=x0+dx*ease(.31,.7,f);
       else if(t-s.lastMove>2.5)this.shift=damp(this.shift,0,2.2,dt);
       const sulk=s.angry?ease(0,.24,s.furyUntil-t):0;
+      const sinceMiss=t-(s.missedAt??-10);
+      const recoil=unit*sulk*ease(0,.125,sinceMiss)*(1-ease(.17,.47,sinceMiss));
+      const lash=unit*sulk*ease(.12,.29,sinceMiss)*(1-ease(.49,.86,sinceMiss));
+      this.lash=.61*lash*sin(19*(sinceMiss-.195));
       this.anger=sulk*(.51+s.anger*.49);
       const gait=s.path;
       gait.clock=t;
@@ -237,23 +250,24 @@ export function wandMotion({THREE,head,cat,camera,paws,shoulders},s){
       this.blink=m>.22||s.resting&&!s.angry&&sin(t*3)>.17;
       this.gazeX=clamp(tx*1.28,-1,1);
       this.gazeY=clamp(-ty*1.29,-1,1);
-      this.turn=tx*.287*(1-.78*m);
-      this.nod=ty*.195+.1*gather+.13*s.tired-m*.22+.118*this.anger;
+      this.turn=tx*.287*(1-.78*m)*(1-.67*recoil);
+      this.nod=ty*.195+.1*gather+.13*s.tired-m*.22+.118*this.anger+.135*recoil;
       this.tilt=-tx*.074+unit*(.11*m*sin(13*t)+.036*sin(t*4)*(1-arc)+.093*sulk*sin(t*10.4));
       this.lean=unit*clamp(-.016*tx-.048*arc*(p?.side||1)+.024*gather*sin(26*t),-.083,.083);
       this.hop=unit*arc*(.135+.177*clamp(-ty+.83));
       this.crouch=unit*(.16*s.charge+.79*gather+.47*land+(s.resting?.32:.04));
-      this.tailBeat=unit*(s.charge*3+gather*6+arc*3+m*2+gait.tension*7+gait.stride*2);
+      this.tailBeat=unit*(lash*5+s.charge*3+gather*6+arc*3+m*2+gait.tension*7+gait.stride*2);
       this.wiggle=unit*gather*sin(37*f);
       this.grow=ease(0,.35,t)*(1-(gait.returning?ease(.26,.64,gait.goal?gait.goal.elapsed-gait.goal.prep-gait.goal.duration:.64):0));
       s.phaseStance=.67*gather;
       this.hunt=p?.chase?0:gather;
       if(gait.returning || gait.goal&&!p){
-        this.turn=-sin(gait.yaw)*.364;
+        this.turn=clamp(gait.lead-.325*sin(gait.yaw),-.59,.59);
         this.nod=(.074+.056*gait.tension)*gait.stance;
         this.tilt=.024*sin(gait.phase);
         this.lean=0;
-        this.gazeX=this.gazeY=0;
+        this.gazeX=clamp(gait.lead*2.2,-1,1);
+        this.gazeY=gait.returning?0:clamp(-ty*.37,-.46,.5);
         this.crouch=.27*gait.tension;
         if(gait.returning)this.anger=0;
       }
@@ -277,14 +291,14 @@ export function wandMotion({THREE,head,cat,camera,paws,shoulders},s){
         const span=clamp(Math.abs(shoulder?.x||.41),.31,.55);
         hand.set(side*span,.16,.692);
         if(!p)continue;
-        if(side!==p.side){
+        if(side!==p.side&&!p.pair){
           hand.y+=unit*(.142*hit+.308*grasp);
           hand.z+=unit*(.113*hit+.179*grasp);
           hand.x-=side*.156*grasp;
           continue;
         }
-        hand.x+=side*.146*pre;
-        hand.y+=.512*pre;
+        hand.x+=side*(p.pair?.098:.146)*pre;
+        hand.y+=(p.pair?.415:.512)*pre;
         if(hit<=0)continue;
         camera.getWorldPosition(origin);
         cat.worldToLocal(origin);
@@ -292,6 +306,12 @@ export function wandMotion({THREE,head,cat,camera,paws,shoulders},s){
         cat.worldToLocal(direction).sub(origin);
         if(Math.abs(direction.z)<.0001)continue;
         target.copy(origin).addScaledVector(direction,(1.19-origin.z)/direction.z);
+        if(p.pair){
+          // Open around the plume before closing. Maintain a small clearance
+          // between the pads at the wrist, even when the plume is centered.
+          target.x+=side*(.34-.119*ease(.34,.52,f));
+          if(side!==p.side)target.y-=.053;
+        }
         target.x=side*clamp(side*target.x,.215,1.36);
         target.y=clamp(target.y,.215,1.71);
         target.z=1.19;
@@ -309,9 +329,16 @@ export function wandMotion({THREE,head,cat,camera,paws,shoulders},s){
       if(f<strikeTime || p.resolved&&!p.grip)return;
       // Use the final rendered foot, including the gait blend, reach limits,
       // camera scale and joint smoothing. Never credit an intended hit.
-      const paw=paws[p.side<0?'L':'R'];
-      cat.localToWorld(b.copy(paw.pos));
-      project(b,wrist);
+      const locate=side=>{
+        cat.localToWorld(b.copy(paws[side<0?'L':'R'].pos));
+        project(b,wrist);
+        return dist(wrist,s.lure);
+      };
+      if(!p.resolved && p.pair){
+        const near=locate(p.side),other=locate(-p.side);
+        p.owner=other<near?-p.side:p.side;
+      }
+      locate(p.owner||p.side);
       if(!p.resolved){
         const touch=dist(wrist,s.lure)<=clamp(.44*s.chest.r,18,27);
         if(!touch && f<missTime)return;

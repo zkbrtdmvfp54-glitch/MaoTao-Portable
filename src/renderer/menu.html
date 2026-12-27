@@ -130,7 +130,7 @@
         <span class="qc-switch"></span>
       </label>
     </div>
-    <button type="button" class="qc-note-row qc-clockout-row" id="btn-open-clockout" title="查看今日复盘小票并打卡下班">
+    <button type="button" class="qc-note-row qc-clockout-row" id="btn-open-clockout" title="陪伴手账 · 打卡闪卡、敲字段位和成就">
       <span class="qc-note-left"><i data-icon="stats"></i><strong>今日复盘</strong></span>
       <span class="qc-clockout-meta"><span id="clockout-keys">打卡下班</span><i data-icon="arrow"></i></span>
     </button>
@@ -151,7 +151,7 @@
     <button type="button" data-play="bath" title="拖动海绵，给小猫洗澡"><i data-icon="bath"></i>洗澡</button>
     <button type="button" data-play="treat" title="把猫条送到小猫嘴边"><i data-icon="treat"></i>喂猫条</button>
     <button type="button" data-play="chase" title="放出小老鼠或蝴蝶陪小猫玩"><i data-icon="wing"></i>逗猫</button>
-    <label class="qc-fish-auto" title="小猫空闲时会追蝴蝶、抓老鼠，偶尔也会织毛线，换上衣柜里的围巾或帽子等饰品。重启后恢复原穿搭。">闲时玩耍<input type="checkbox" id="chk-idle-play" checked><span class="qc-switch"></span></label>
+    <label class="qc-fish-auto" title="小猫空闲时会追蝴蝶、抓老鼠，偶尔织围巾或帽子。可在「全部设置 → 窗口与备份」关闭自动换装。">闲时玩耍<input type="checkbox" id="chk-idle-play" checked><span class="qc-switch"></span></label>
   </div>
 
   </div>
@@ -160,9 +160,9 @@
 
   <section class="qc-panel" id="pane-skills" role="tabpanel" aria-labelledby="tab-skills" hidden>
     <nav class="scene-grid" aria-label="内置技能">
-      <button type="button" class="sc-ride" data-scene="ride" title="先在桌面兜风，点小猫去海边跑酷">
+      <button type="button" class="sc-ride" data-scene="ride" title="先在桌面兜风，点小猫开启多场景跑酷">
         <img alt="" width="88" height="66" src="skills/art/ride.webp">
-        <strong>毛桃兜风</strong><small>桌面骑行 · 海滨跑酷</small>
+        <strong>毛桃兜风</strong><small>桌面骑行 · 随机跑酷</small>
       </button>
       <button type="button" class="sc-wand" data-play="wand" title="移动鼠标摇动羽毛，靠近脸颊安抚小猫">
         <img alt="" width="88" height="66" src="skills/art/wand.webp">
@@ -170,11 +170,11 @@
       </button>
       <button type="button" class="sc-cannon" data-play="cannon" title="点哪打哪放烟花，或玩同色三消。每天完成首局可得 200 小鱼干">
         <img alt="" width="88" height="66" src="skills/art/cannon.webp">
-        <strong>果冻爪炮</strong><small>放烟花 · 泡泡消</small>
+        <strong>果冻爪炮</strong><small>烟花 · 泡泡消 36 关</small>
       </button>
-      <button type="button" class="sc-piano" data-scene="piano" title="猫爪钢琴 · 弹奏 · 音游">
+      <button type="button" class="sc-piano" data-scene="piano" title="猫爪钢琴 · 弹奏 · 音游 · 30 关练习">
         <img alt="" width="88" height="66" src="skills/art/piano.webp">
-        <strong>猫爪钢琴</strong><small>弹奏 · 音游</small>
+        <strong>猫爪钢琴</strong><small>弹奏 · 音游 30 关</small>
       </button>
       <button type="button" class="sc-fishing" id="btn-open-fishing" title="四季钓鱼 · 小岛 · 水族馆">
         <img alt="" width="88" height="66" src="skills/art/fishing.webp">
@@ -268,6 +268,10 @@
         <input type="checkbox" id="sys-power"><span class="qc-switch"></span>
       </label>
       <label class="qc-fish-auto">
+        <i data-icon="screen"></i><span><b>兼容模式</b><small id="sys-render-note">显卡异常时自动使用轻量小猫</small></span>
+        <input type="checkbox" id="sys-render"><span class="qc-switch"></span>
+      </label>
+      <label class="qc-fish-auto">
         <i data-icon="screen"></i><span><b>开机启动</b><small>登录电脑时让咪来报到</small></span>
         <input type="checkbox" id="sys-boot"><span class="qc-switch"></span>
       </label>
@@ -324,7 +328,12 @@
   </section>
 </div>
 <details hidden id="mt-device-tools">
-    <summary>本机皮肤与版本</summary>
+    <summary>账号同步与版本</summary>
+      <div class="acc-sync-cards" id="resource-row" hidden>
+        <output id="resource-status" role="status">等待登录</output>
+        <button type="button" id="sync-resources">同步资源</button>
+      </div>
+      <small id="resource-privacy" hidden>同步小鱼干、衣柜、成就和关卡成绩。复盘记录及创作草稿仅保存在本机。</small>
     <div class="acc-sync-cards">
         <div class="acc-sync-item"><span>本地皮肤</span><strong id="acc-skin-count">0 套</strong></div>
         <div class="acc-sync-item"><span>版本状态</span><strong id="acc-ver-status" aria-live="polite">尚未检查</strong></div>
@@ -358,6 +367,10 @@
       <ul id="update-highlights"></ul>
     </div>
     <div class="qc-update-last-checked" id="update-last-checked"></div>
+    <div id="upgrade-progress" hidden>
+      <progress id="upgrade-bar" aria-label="更新下载进度"></progress>
+      <span id="upgrade-bytes"></span><strong id="upgrade-percent"></strong>
+    </div>
     <div class="qc-update-actions" id="update-actions"></div>
   </section>
 </div>
