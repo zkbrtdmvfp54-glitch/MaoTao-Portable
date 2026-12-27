@@ -77,6 +77,33 @@ test('buttons survive coalescing, rolls complete before reversing, hard shakes r
  for(let i=0;i<10;i++){a.sample({dx:i%2?30:-30});frames(a,1)}
  assert.equal(a.motion.mode,'dizzy');assert.ok(frames(a,142).dizzy>.95);assert.equal(frames(a,120).dizzy,0);
 });
+test('holding or dragging the desktop pointer never creates a ball, even after a reset',async()=>{
+ const {Tracker}=await load;
+ for(const [cursorSize,cursorGap,reduced] of [[32,0,true],[48,15,false],[96,60,false]]){
+   for(const [step,hz] of [[0,30],[1,60],[16,120]]){
+     const a=new Tracker(reduced),p={cursorSize,cursorGap};
+     const tick=()=>{
+       const pose=a.advance(1/hz,p);
+       assert.equal(pose.ball,null);
+       assert.equal(a.chase,null);
+       assert.notEqual(pose.name,'yarn');
+       assert.equal(pose.canTouch,false);
+       return pose;
+     };
+     a.sample({down:1});
+     assert.equal(tick().name,'left');
+     for(let i=0;i<3*hz;i++){
+       // Static holds, selection drags, and crossing into a new display while held.
+       if(step||i===hz)a.sample({down:1,dx:step,reset:i===hz});
+       tick();
+     }
+     a.sample({down:0});
+     for(let i=0;i<hz;i++)tick();
+     a.sample({taps:1});
+     assert.equal(tick().name,'left');
+   }
+ }
+});
 test('a distant click, drag or held press cannot reserve a later push',async()=>{
  const {Tracker}=await load;
  for(const size of [32,48,96,156,228])for(const type of ['click','drag','held','cross']){
