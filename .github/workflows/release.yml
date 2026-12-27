@@ -169,8 +169,8 @@ jobs:
         if: matrix.platform == 'mac-universal'
         run: |
           VER=$(node -p "require('./package.json').version")
-          npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles dmg
-          npx --yes @tauri-apps/cli@2 build --target x86_64-apple-darwin --bundles dmg
+          npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles app,dmg
+          npx --yes @tauri-apps/cli@2 build --target x86_64-apple-darwin --bundles app,dmg
           mkdir -p dist-release
           cp src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg "dist-release/MAOTAO-macOS-${VER}-arm64.dmg"
           cp src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg "dist-release/MAOTAO-macOS-${VER}-x64.dmg"
@@ -178,7 +178,8 @@ jobs:
             folder="src-tauri/target/${pair%:*}-apple-darwin/release/bundle/macos"
             apps=("$folder"/*.app)
             test -d "${apps[0]}"
-            tar -czf "dist-release/MAOTAO-macOS-${VER}-${pair#*:}.app.tar.gz" -C "$folder" "$(basename "${apps[0]}")"
+            test -s "${apps[0]}/Contents/MacOS/MAOTAO"
+            COPYFILE_DISABLE=1 tar -czf "dist-release/MAOTAO-macOS-${VER}-${pair#*:}.app.tar.gz" -C "$folder" "$(basename "${apps[0]}")"
           done
           ls -lh dist-release
 
