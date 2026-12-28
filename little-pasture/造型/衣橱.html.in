@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>小羊的新春衣橱</title>
+<link rel="icon" href="data:image/png;base64,/* BRAND */">
+<style>
+:root{--paper:#fffbf4;--ink:#3a302a;--soft:#766659;--red:#c83b2e;--coral:#ef5a3f;--peach:#ffead6;--border:#e9dece;--teal:#427879;--stage:#548789}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,figure{margin:0}
+body{font:15px/1.65 "Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper)}
+button,input{font:inherit;color:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;font-weight:600;transition:background-color .14s,color .14s,box-shadow .14s}
+button:disabled{opacity:.45;cursor:default}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #b44226;outline-offset:4px}
+svg,canvas{display:block}
+svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;flex:none}
+[hidden]{display:none!important}
+h1,h2{font-family:"Noto Serif SC","Songti SC","STKaiti","KaiTi",serif;font-weight:900;line-height:1.27}
+.shell{width:min(1220px,93%);margin:0 auto;padding:clamp(22px,4vh,52px) 0 28px}
+header,.actions,.between,.turn,.palette,.tools,.stageTop,.angleButtons,.playback,.label,.viewTitle,.sizing{display:flex;align-items:center}
+header,.between,.stageTop,.viewTitle{justify-content:space-between}
+header{margin:0 auto clamp(23px,3.6vh,44px)}
+h1{display:flex;align-items:center;gap:14px;font-size:clamp(23px,2.28vw,34px);letter-spacing:.035em}
+.emblem{width:46px;height:46px;stroke:none;overflow:visible}
+.actions{gap:18px}
+.plain,.primary,.outline{font-size:14px;border-radius:30px;padding:10px 18px}
+.plain{padding:9px 4px}
+.plain:not(:disabled):hover{color:var(--red)}
+.primary{background:var(--red);color:#fffaf0;box-shadow:inset 0 -2px rgba(110,27,17,.13)}
+.primary:hover{background:#ac2f26}
+.outline{box-shadow:inset 0 0 0 1px var(--border)}
+.outline:hover{background:var(--peach)}
+main{display:grid;grid-template-columns:minmax(0,1.075fr) minmax(0,1fr);gap:clamp(34px,4.2vw,68px);align-items:stretch}
+.preview,.closet{min-width:0;display:flex;flex-direction:column}
+.stage{position:relative;flex:auto;background:var(--stage);border-radius:36px;isolation:isolate;overflow:hidden;min-height:clamp(465px,62vh,624px)}
+.stage canvas{width:100%;height:100%;position:absolute;inset:0}
+#wall{pointer-events:none}
+#sheep{touch-action:pan-y;cursor:grab;outline-offset:-5px}
+#sheep.grab{cursor:grabbing}
+.stageTop{position:absolute;top:20px;left:22px;right:20px;pointer-events:none}
+.stageTop>*{pointer-events:auto}
+.palette,.tools{gap:10px}
+.palette,.tools button,.playback{background:#fffaf1;color:#473a30}
+.palette{border-radius:24px;padding:8px 11px}
+.palette button{width:18px;height:18px;border-radius:50%;color:white;background:var(--tone);box-shadow:inset 0 0 0 1px #57421818}
+.palette svg{width:12px;height:12px;stroke-width:3.2;visibility:hidden}
+.palette button[aria-pressed=true] svg{visibility:visible}
+.palette button:last-child{color:#4f4334}
+.tools{gap:8px}
+.tools button{width:36px;height:36px;border-radius:50%}
+.tools button:hover,.playback button:hover{background:#f9e9d7}
+.tools svg{width:17px;height:17px}
+.playback{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);border-radius:42px;padding:5px;gap:2px;justify-content:center;max-width:96%}
+.playback button{padding:6px 16px;font-size:14px;border-radius:26px;min-height:37px}
+.playback button[aria-pressed=true],.playback button[aria-pressed=true]:hover{background:var(--red);color:var(--paper)}
+.playback svg{width:17px;height:17px}
+.playback #bleat{color:#bd382b;gap:5px}
+#bleat[aria-pressed=true]{color:white}
+.turn{gap:17px;padding:19px 4px 0;justify-content:space-between;color:var(--soft);font-size:13px}
+.turn .label{gap:7px}
+.turn svg{width:21px;height:21px}
+.angleButtons{gap:7px}
+.angleButtons button{font-size:13px;color:var(--soft);border-radius:16px;padding:4px 11px;min-height:32px}
+.angleButtons button[aria-pressed=true],.angleButtons button:hover{color:#ac3026;background:#fbe7d8}
+.closet{justify-content:space-between;padding:8px 0 0;gap:clamp(17px,2.8vh,31px)}
+.viewTitle h2{font-size:clamp(25px,2.3vw,33px);color:#50352a}
+#remove{gap:5px;font-size:13px;padding:8px 3px;color:#755747}
+#remove svg{width:16px;height:16px}
+#remove:hover:not(:disabled){color:var(--red)}
+#note{margin-top:10px;font-size:14px;line-height:1.85;color:#705e51;min-height:1.85em}
+#rack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.15vh,12px) clamp(6px,.88vw,14px);margin-bottom:auto}
+#rack button{position:relative;min-width:0;border-radius:19px;flex-direction:column;gap:4px;padding:7px 4px 9px;font-size:clamp(12px,1.01vw,15px);background:#f8f1e5;line-height:1.48;box-shadow:inset 0 0 0 1px #8a62300a}
+#rack button:hover{background:#faebd9}
+#rack button[aria-pressed=true]{background:#ffedda;box-shadow:inset 0 0 0 2px #d84c36;color:#ab3027}
+#rack canvas{width:100%;height:clamp(58px,8.1vh,83px);pointer-events:none}
+#rack svg{position:absolute;right:5px;top:5px;visibility:hidden;background:#ce402c;color:#fff;border-radius:50%;width:16px;height:16px;padding:2px;stroke-width:2.5}
+#rack button[aria-pressed=true] svg{visibility:visible}
+.sizing{justify-content:space-between;gap:12px;margin:0 0 12px}
+h3{font-size:16px;font-weight:700;letter-spacing:.04em}
+.sizing span{font-size:12px;color:var(--soft)}
+#sizes{background:var(--stage);border-radius:21px;display:grid;grid-template-columns:.86fr .96fr 1fr 1.04fr 1.14fr;color:#fffef8;overflow:hidden}
+#sizes[data-paper="3"]{color:var(--ink)}
+#sizes figure{display:grid;place-items:center;gap:1px;padding:5px 0 11px;position:relative;min-width:0}
+#sizes figure+figure:before{content:"";position:absolute;left:0;width:1px;height:56%;top:21%;background:currentColor;opacity:.16}
+#sizes canvas{width:100%;height:120px}
+figcaption{font-size:12px;font-weight:600;line-height:1.55;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+dialog{border:none;border-radius:27px;background:var(--paper);color:var(--ink);padding:18px 22px 22px;max-height:95dvh;width:min(1090px,95%,83vh)}
+dialog::backdrop{background:rgba(38,27,23,.53)}
+dialog .between{margin-bottom:14px}
+dialog h2{font-size:23px;margin-left:5px}
+#close{border-radius:50%;width:36px;height:36px}
+#close:hover{background:#faebd9}
+#close svg{width:22px;height:22px}
+#album{width:100%;height:auto;border-radius:14px}
+#message{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#493b33;color:white;border-radius:15px;font-size:13px;padding:10px 18px;z-index:10}
+@media(min-width:1520px){.shell{padding-top:clamp(45px,6.3vh,84px)}}
+@media(max-width:1100px){
+ .shell{width:94%}main{gap:25px;grid-template-columns:1fr 1fr}
+ .stage{border-radius:26px;min-height:435px}
+ #rack button{padding:7px 3px;border-radius:15px}
+ .angleButtons{gap:3px}.angleButtons button{padding:5px 8px}
+ .turn{gap:6px}.turn .label{gap:4px}
+ .stageTop{top:15px;left:15px;right:15px}
+ .playback button{padding:6px 13px}#note{min-height:3.7em}
+}
+@media(max-width:900px){
+ .shell{width:94%;max-width:720px;padding:21px 0 32px}
+ main{grid-template-columns:100%;gap:21px}header{margin-bottom:18px}
+ .stage{min-height:0;height:clamp(350px,56vw,448px)}
+ .closet{gap:16px;padding:0}
+ .turn{padding:10px 3px 0}.angleButtons{gap:7px}
+ .angleButtons button{padding-inline:12px}
+ #note{min-height:0;margin-top:4px}
+ #rack{column-gap:12px}#rack canvas{height:68px}#rack button{font-size:14px}
+ .emblem{width:39px;height:39px}
+ #sizes canvas{height:119px}
+}
+@media(max-width:590px){
+ .shell{width:100%;padding:15px 14px 24px}
+ header{margin-bottom:14px}h1{font-size:clamp(18px,4.87vw,24px);gap:8px;letter-spacing:0}
+ .emblem{width:31px;height:31px}
+ header .actions{gap:9px}.actions{gap:9px}
+ header button.plain{padding:7px 2px}
+ .primary{padding:8px 12px;font-size:13px}.plain{font-size:13px;gap:5px}
+ header .primary span{display:none}header .primary{width:35px;height:35px;padding:7px}
+ header .plain svg{display:none}
+ .stage{height:clamp(308px,88vw,399px);border-radius:21px}
+ .stageTop{top:12px;left:12px;right:12px}.palette{gap:8px;padding:7px 9px}
+ .palette button{width:16px;height:16px}.tools{gap:6px}.tools button{width:31px;height:31px}
+ .tools svg{width:15px;height:15px}
+ .playback{bottom:12px;padding:4px}.playback button{font-size:13px;padding:3px 11px;min-height:32px}
+ .playback #bleat{gap:4px}
+ .turn{font-size:12px;padding:8px 0 0}.turn svg{width:17px;height:17px}.angleButtons{gap:2px}
+ .angleButtons button{padding:3px 9px;font-size:12px}
+ main{gap:16px}.viewTitle h2{font-size:23px}
+ #note{font-size:13px;line-height:1.6;min-height:3.2em}
+ .closet{gap:12px}#rack{gap:7px 5px}
+ #rack button{border-radius:12px;gap:4px;font-size:clamp(11.5px,3.1vw,13px);padding:8px 1px 7px}
+ #rack canvas{height:clamp(47px,13.6vw,69px)}
+ #rack svg{width:13px;height:13px;top:2px;right:2px}
+ .sizePanel{margin-top:8px}.sizing{margin-bottom:8px}h3{font-size:15px}
+ .sizing span{font-size:11px}#sizes{border-radius:15px}
+ #sizes.mobile{grid-template-columns:repeat(3,1fr)}
+ #sizes.mobile figure:nth-child(n+4){grid-column:span 1;transform:translateX(50%)}
+ #sizes.mobile figure:nth-child(4)::before{display:none}
+ #sizes.mobile figure:nth-child(-n+3) canvas{height:84px}
+ #sizes.mobile figure:nth-child(-n+3){padding-bottom:3px}
+ #sizes.mobile figure:nth-child(5)::before{top:12%;height:67%}
+ dialog{padding:12px;border-radius:19px}dialog h2{font-size:19px}
+ dialog .between{margin-bottom:10px}
+}
+@media(max-width:369px){
+ .shell{padding-inline:9px}.emblem{width:26px;height:26px}
+ header .actions{gap:6px}header .plain{font-size:12px}
+ .angleButtons button{padding:3px 6px}.playback button{padding-inline:9px}
+ #rack{gap:6px 4px}#rack button{letter-spacing:-.12px;font-size:11px}
+ .turn{gap:4px}#rack svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+.itemHeading,#dyes{display:flex;align-items:center}
+.itemHeading{gap:18px}
+#dyes{gap:9px;padding:3px}
+#dyes button{position:relative;width:21px;height:21px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px #602a121f}
+#dyes button::before{content:"";position:absolute;inset:-4px}
+#dyes button:hover,#dyes button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #602a121c,0 0 0 2px var(--paper),0 0 0 3.5px #7c5548}
+#dyes button[aria-pressed=true]{outline-offset:5px}
+@media(max-width:1100px){.itemHeading{gap:14px}#dyes button{width:18px;height:18px}}
+@media(max-width:590px){.itemHeading{gap:12px}#dyes{gap:8px}#dyes button{width:16px;height:16px}#remove{font-size:12px}}
+@media(max-width:369px){.itemHeading{gap:9px}.viewTitle h2{font-size:20px}#dyes{gap:7px}#dyes button{width:14px;height:14px}#remove{gap:3px}#remove svg{width:14px;height:14px}}
+@media(min-width:901px) and (max-height:800px){
+ .shell{padding-top:19px;padding-bottom:15px}
+ header{margin-bottom:18px}
+ .closet{gap:15px;padding-top:2px}
+ #rack canvas{height:clamp(50px,7.4vh,60px)}
+ #rack button{padding:5px 3px 6px}
+ #note{min-height:1.85em;margin-top:7px}
+ .sizing{margin-bottom:8px}
+}
+/* PASTURE STYLE */
+</style>
+</head>
+<body data-entry="wardrobe">
+<svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <symbol id="i-coin" viewBox="0 0 28 28">
+  <circle cx="14" cy="15" r="12" fill="#d88923"/>
+  <circle cx="14" cy="13" r="12" fill="#ffd455"/>
+  <circle cx="14" cy="13" r="9.4" fill="#efa327"/>
+  <circle cx="14" cy="13.7" r="9.1" fill="#ffbc30"/>
+  <path d="m13 7q1-2 2 0l1.3 2.9 3.2.5q2 .4.6 1.8l-2.4 2.5.6 3.2q.3 2-1.6 1l-2.7-1.5-2.9 1.5q-1.8.8-1.4-1.1l.5-3.1-2.4-2.5q-1.5-1.4.6-1.8l3.2-.5Z" fill="#ffef96"/>
+  <path d="M5 9q1.5-4.5 7-5.5" stroke="#fff6b2" stroke-width="1.9"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3q0 3 3 3h10q3 0 3-3v-3"/></symbol>
+ <symbol id="i-album" viewBox="0 0 24 24"><rect x="4" y="3" width="17" height="17" rx="3"/><path d="M4 16l5-4q1.2-1 2.4.1l3 2.6 2.3-2.1q1-.9 2.2.1l2.1 2"/><circle cx="15.3" cy="8.1" r="1.42"/></symbol>
+ <symbol id="i-on" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16 8q4 4 0 8m2.8-11.2q7 7.2 0 14.4"/></symbol>
+ <symbol id="i-off" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16.3 9.3l5.4 5.4m0-5.4-5.4 5.4"/></symbol>
+ <symbol id="i-yes" viewBox="0 0 24 24"><path d="M4.5 12.5l5 4.75L20 6.7"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5q0-1 1-.5l11 7q1 .5 0 1l-11 7q-1 .5-1-.5Z" fill="currentColor"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 3.8V10h6.4M4.7 10a8.3 8.3 0 1 1 .8 6.1"/></symbol>
+ <symbol id="i-turn" viewBox="0 0 24 24"><path d="M8 8C-1 9-2 16 11 16h3l-2.9-2.8M14 16l-3.3 3.2M16 8c8.6.9 8.8 6.5 1.7 7.4M12 5V9"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
+ <symbol id="i-baa" viewBox="0 0 24 24"><path d="M20.8 10.9c0 4.6-3.6 7.5-8.8 7.5H9.5L4 21l.6-5.1a6.8 6.8 0 0 1-2.2-5C2.4 6.6 6 3.5 12 3.5s8.8 3.1 8.8 7.4Z"/><path stroke-width="2.3" d="M8 10.9h.1m3.7 0h.1m3.7 0h.1"/></symbol>
+ <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M12 21v-5Q11 8 3 8q0 8 9 8ZM12 16q-1-11 9-12 0 9-9 10"/></symbol>
+ <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4" stroke-width="2.4"/></symbol>
+ <symbol id="i-shirt" viewBox="0 0 24 24"><path d="m3 5 5-2c1 4 7 4 8 0l5 2 2 6-4 1-1-2v11H6V10l-1 2-4-1Z"/></symbol>
+ <symbol id="i-hand" viewBox="0 0 24 24"><path d="m5 13-1-2c-1-3.2 1.7-3.6 2.7-1.8L9 13V4c0-2 3-2 3 0v6-3c0-2.2 3-2 3 0v3-2q1.5-2.5 3 0v3q.8-3.4 3-1v4c0 4-3 7-7 7h-1q-4 0-8-8Z"/></symbol>
+</defs>
+</svg>
+<div class="shell">
+<header>
+ <div class="appName"><h1>
+  <img class="emblem" alt="" draggable="false" src="data:image/png;base64,/* BRAND */">
+  <span id="pageName">新春衣橱</span>
+ </h1>
+  <button id="wallet" title="我的金币" aria-haspopup="dialog"><svg class="coin" aria-hidden="true"><use href="#i-coin"/></svg><span id="gold">0</span></button>
+ </div>
+ <nav id="views" aria-label="美术工作台">
+   <button data-view="play"><svg aria-hidden="true"><use href="#i-leaf"/></svg>动作预览</button>
+   <button data-view="follow"><svg aria-hidden="true"><use href="#i-mouse"/></svg>指针预览</button>
+   <button data-view="wardrobe"><svg aria-hidden="true"><use href="#i-shirt"/></svg>3D 衣橱</button>
+ </nav>
+ <div class="actions" id="fieldTools" hidden>
+   <button id="autoplay" aria-label="自动待机" aria-pressed="true"><span>自动待机</span><i></i></button>
+   <div class="tools">
+     <button id="fieldMute" title="静音" aria-label="静音"><svg aria-hidden="true"><use href="#i-on"/></svg></button>
+     <button id="fieldPause" title="暂停动作" aria-label="暂停动作"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+   </div>
+ </div>
+ <div class="actions" id="studioActions">
+  <button class="plain" id="showAll" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-album"/></svg>九款合影</button>
+  <button class="primary" id="export" title="导出当前小羊的透明 PNG" aria-label="导出透明图"><svg aria-hidden="true"><use href="#i-download"/></svg><span>导出透明图</span></button>
+ </div>
+</header>
+<main id="closetPage">
+ <section class="preview" aria-label="试戴">
+  <div class="stage">
+   <canvas id="wall" aria-hidden="true"></canvas>
+   <canvas id="sheep" tabindex="0" role="img" aria-label="横向拖动或用左右方向键转动小羊"></canvas>
+   <div class="stageTop">
+    <div class="palette" id="palette" role="group" aria-label="预览背景"></div>
+    <div class="tools">
+     <button id="mute" title="静音" aria-label="静音"><svg aria-hidden="true"><use href="#i-on"/></svg></button>
+     <button id="pause" title="暂停" aria-label="暂停"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+    </div>
+   </div>
+   <div class="orbitTools" role="group" aria-label="三维视角">
+    <button id="spin" aria-pressed="false" title="自动环绕" aria-label="自动环绕"><svg aria-hidden="true"><use href="#i-turn"/></svg><span>360°</span></button>
+    <div class="magnifier"><button id="zoomOut" aria-label="缩小" title="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="homeView" title="恢复默认视角" aria-label="恢复默认视角">100%</button>
+    <button id="zoomIn" title="放大" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></svg></button></div>
+   </div>
+   <div id="acts" class="playback" role="group" aria-label="小羊动作">
+    <button data-act="idle">站立</button><button data-act="walk">散步</button><button data-act="run">小跑</button>
+    <button data-act="roll">翻滚</button><button data-act="meow" id="bleat" title="咩一声"><svg aria-hidden="true"><use href="#i-baa"/></svg>咩~</button>
+   </div>
+  </div>
+  <div class="turn">
+   <span class="label"><svg aria-hidden="true"><use href="#i-turn"/></svg>拖动旋转 · 滚轮缩放</span>
+   <div id="angles" class="angleButtons" role="group" aria-label="朝向">
+    <button data-angle="0">正面</button><button data-angle="36">斜侧</button>
+    <button data-angle="90">侧面</button><button data-angle="180">背面</button>
+   </div>
+  </div>
+ </section>
+ <section class="closet" aria-label="饰品选择">
+  <div>
+   <div class="viewTitle">
+    <div class="itemHeading"><h2 id="name" aria-live="polite">舞狮头套</h2><div id="dyes" role="group" aria-label="狮帽配色" hidden></div></div>
+    <button id="remove"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>取下饰品</span></button>
+   </div>
+   <p id="note"></p>
+   <div id="shopRow"><span id="wearStatus"></span><button id="purchase"></button></div>
+  </div>
+  <div id="rack" role="group" aria-label="九款新春饰品"></div>
+  <section class="sizePanel" aria-labelledby="sizeHead">
+   <div class="sizing"><h3 id="sizeHead">桌面尺寸</h3><span>按实际像素预览</span></div>
+   <div id="sizes"></div>
+  </section>
+ </section>
+</main>
+<section id="pasturePage" hidden aria-label="小羊互动">
+ <div class="pastureWindow">
+  <div id="playfield" tabindex="0" aria-label="小羊的牧场">
+    <canvas id="country" aria-hidden="true"></canvas>
+    <canvas id="playSheep" aria-hidden="true"></canvas>
+    <div id="fieldStatus" role="status"></div>
+  </div>
+  <div id="mockBar" hidden aria-label="模拟任务栏">
+    <span class="barTitle">模拟任务栏</span>
+    <div class="barApps">
+     <button id="barStart" title="任务栏选项" aria-label="任务栏选项" aria-expanded="false" aria-controls="barMenu">
+      <svg viewBox="0 0 24 24" stroke="none"><g fill="#8ad4ef" stroke="none"><rect x="2" y="2" width="9" height="9" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2"/><rect x="2" y="13" width="9" height="9" rx="2"/><rect x="13" y="13" width="9" height="9" rx="2"/></g></svg>
+     </button>
+     <button id="barFiles" title="打开或合上文件夹" aria-label="文件夹" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><g stroke="none"><path fill="#ec9843" d="M2 6q0-2 2-2h5l2.5 2.5H20q2 0 2 2V18q0 2-2 2H4q-2 0-2-2Z"/><path fill="#fffae2" d="M4 8h16v7H4Z"/><path class="folderLid" fill="#ffda75" d="M1.4 11q0-1.4 1.6-1.4h18q1.6 0 1.6 1.4L22 18q0 2-2.3 2H4q-2 0-2-2Z"/></g></svg>
+     </button>
+     <button id="barMusic" title="切换小羊声音" aria-label="切换小羊声音" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><rect width="22" height="22" x="1" y="1" rx="7" stroke="none" fill="#fa846d"/><g stroke="white" transform="translate(3 3) scale(.75)"><use href="#i-on"/></g></svg>
+     </button>
+     <button id="barPet" title="小羊的任务栏设置" aria-label="小羊的任务栏设置" aria-expanded="false" aria-controls="barMenu">
+       <svg viewBox="0 0 52 52" aria-hidden="true"><use href="#lambMark"/></svg>
+     </button>
+    </div>
+    <div class="barTime"><svg viewBox="0 0 24 24"><path d="M3 8q9-7 18 0M6 12q6-5 12 0m-9 4q3-3 6 0m-3 3h.1"/></svg><time id="barTime"></time></div>
+    <div id="barMenu" hidden>
+      <strong>鼠标进入任务栏时</strong>
+      <div class="barControls">
+       <button data-bar="walk">在上方跑动</button>
+       <button data-bar="hide">自动收起</button>
+      </div>
+    </div>
+  </div>
+ </div>
+ <div class="underField">
+   <p id="hintPlay"><svg aria-hidden="true"><use href="#i-hand"/></svg><span>拖青草到嘴边，摸摸额头，或轻点鼻子听它咩一声。</span></p>
+   <p id="hintFollow" hidden><svg aria-hidden="true"><use href="#i-mouse"/></svg><span>快速画圈会晕倒，双击咩叫，滚轮翻身。移到任务栏试试让位。</span></p>
+   <button id="dressNow" class="plain" title="去衣橱换装"><svg aria-hidden="true"><use href="#i-shirt"/></svg><span>去换装</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+ </div>
+ <div id="games" role="group" aria-label="小羊动作"></div>
+ <div id="followOptions" hidden>
+   <div><h3>指针颜色</h3><div id="pins" class="pinSet" role="group" aria-label="选择圆点颜色"></div></div>
+   <div><h3>小羊尺寸 <small>px</small></h3><div id="petSizes" class="barControls" role="group" aria-label="随行尺寸"></div></div>
+   <div><h3>鼠标进入任务栏时</h3><div id="barOptions" class="barControls" role="group" aria-label="任务栏避让方式">
+    <button data-bar="walk">在上方跑动</button><button data-bar="hide">自动收起</button>
+   </div></div>
+ </div>
+</section>
+</div>
+<dialog id="gallery" aria-labelledby="albumTitle">
+ <div class="between"><h2 id="albumTitle">九款合影</h2><div class="actions">
+  <button class="primary" id="saveAlbum"><svg aria-hidden="true"><use href="#i-download"/></svg>保存合影</button>
+  <button id="close" title="关闭" aria-label="关闭"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+ </div></div>
+ <canvas id="album" role="img" aria-label="小羊依次试戴舞狮头套、红苹果、梅花咖啡杯、嫩芽、金元宝、梅花发夹、双灯笼、竹蜻蜓和团圆汤圆碗"></canvas>
+</dialog>
+<div id="reward" role="status" hidden><svg class="coin" aria-hidden="true"><use href="#i-coin"/></svg><span></span></div>
+<dialog id="rewards" aria-labelledby="goldTitle">
+ <div class="between"><h2 id="goldTitle">我的金币</h2><button id="dismissGold" aria-label="关闭"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+ <div class="goldAmount"><svg class="coin" aria-hidden="true"><use href="#i-coin"/></svg><strong id="goldBalance">0</strong></div>
+ <p id="artEarned"></p>
+   <dl id="artLedger"></dl>
+ <div class="between"><strong>已购饰品</strong><b id="ownedCount"></b></div>
+ <p id="ownedList"></p>
+ <button class="primary" id="goFeed">去喂青草</button>
+</dialog>
+<div id="message" role="status" hidden></div>
+<audio id="voice" preload="auto" src="data:audio/wav;base64,/* SOUND */"></audio>
+<script>
+/* CODE */
+</script>
+</body>
+</html>

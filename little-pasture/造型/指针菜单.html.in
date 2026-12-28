@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>小牧场 · 鼠标指针</title>
+<link rel="icon" href="data:image/png;base64,/* BRAND */">
+<style>/* MENU CSS */</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="7"/><path d="m7.5 14.6-1.1 7.2 5.6-3.2 5.6 3.2-1.1-7.2M12 6.2l.87 1.7 2 .3-1.42 1.4.35 1.96L12 10.6l-1.8.96.35-1.96L9.1 8.2l2-.3Z"/></symbol>
+<symbol id="i-stamp" viewBox="0 0 40 40">
+ <g stroke="none">
+  <path fill="#fff" d="M8 14q-2-6 4-7 4-7 10-4 7-1 9 5 6 1 5 8 6 5 1 10 1 6-6 7-3 5-10 3-6 3-10-2-7 0-7-7-6-4-1-10Q4 13 8 14Z"/>
+  <path fill="#3c393a" d="M11 15q-10 5-6 9 5 2 7-4c-2 9 1 12 8 12 8 0 10-4 8-12 4 6 7 6 8 2 0-3-5-5-8-7q-4 3-8 1-4 2-9-1Z"/>
+  <circle cx="16.2" cy="22.5" r="1.8" fill="white"/><circle cx="24" cy="22.5" r="1.8" fill="white"/>
+  <path fill="#ffc0b1" d="M17.9 25h4.5L20 27.7Z"/>
+ </g>
+</symbol>
+ <symbol id="i-coin" viewBox="0 0 28 28">
+  <circle cx="14" cy="15" r="12" fill="#d88923"/>
+  <circle cx="14" cy="13" r="12" fill="#ffd455"/>
+  <circle cx="14" cy="13" r="9.4" fill="#efa327"/>
+  <circle cx="14" cy="13.7" r="9.1" fill="#ffbc30"/>
+  <path d="m13 7q1-2 2 0l1.3 2.9 3.2.5q2 .4.6 1.8l-2.4 2.5.6 3.2q.3 2-1.6 1l-2.7-1.5-2.9 1.5q-1.8.8-1.4-1.1l.5-3.1-2.4-2.5q-1.5-1.4.6-1.8l3.2-.5Z" fill="#ffef96"/>
+  <path d="M5 9q1.5-4.5 7-5.5" stroke="#fff6b2" stroke-width="1.9"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3q0 3 3 3h10q3 0 3-3v-3"/></symbol>
+ <symbol id="i-album" viewBox="0 0 24 24"><rect x="4" y="3" width="17" height="17" rx="3"/><path d="M4 16l5-4q1.2-1 2.4.1l3 2.6 2.3-2.1q1-.9 2.2.1l2.1 2"/><circle cx="15.3" cy="8.1" r="1.42"/></symbol>
+ <symbol id="i-on" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16 8q4 4 0 8m2.8-11.2q7 7.2 0 14.4"/></symbol>
+ <symbol id="i-off" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3ZM16.3 9.3l5.4 5.4m0-5.4-5.4 5.4"/></symbol>
+ <symbol id="i-yes" viewBox="0 0 24 24"><path d="M4.5 12.5l5 4.75L20 6.7"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5q0-1 1-.5l11 7q1 .5 0 1l-11 7q-1 .5-1-.5Z" fill="currentColor"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.6"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 3.8V10h6.4M4.7 10a8.3 8.3 0 1 1 .8 6.1"/></symbol>
+ <symbol id="i-turn" viewBox="0 0 24 24"><path d="M8 8C-1 9-2 16 11 16h3l-2.9-2.8M14 16l-3.3 3.2M16 8c8.6.9 8.8 6.5 1.7 7.4M12 5V9"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
+ <symbol id="i-baa" viewBox="0 0 24 24"><path d="M20.8 10.9c0 4.6-3.6 7.5-8.8 7.5H9.5L4 21l.6-5.1a6.8 6.8 0 0 1-2.2-5C2.4 6.6 6 3.5 12 3.5s8.8 3.1 8.8 7.4Z"/><path stroke-width="2.3" d="M8 10.9h.1m3.7 0h.1m3.7 0h.1"/></symbol>
+ <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M12 21v-5Q11 8 3 8q0 8 9 8ZM12 16q-1-11 9-12 0 9-9 10"/></symbol>
+ <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4" stroke-width="2.4"/></symbol>
+ <symbol id="i-shirt" viewBox="0 0 24 24"><path d="m3 5 5-2c1 4 7 4 8 0l5 2 2 6-4 1-1-2v11H6V10l-1 2-4-1Z"/></symbol>
+ <symbol id="i-hand" viewBox="0 0 24 24"><path d="m5 13-1-2c-1-3.2 1.7-3.6 2.7-1.8L9 13V4c0-2 3-2 3 0v6-3c0-2.2 3-2 3 0v3-2q1.5-2.5 3 0v3q.8-3.4 3-1v4c0 4-3 7-7 7h-1q-4 0-8-8Z"/></symbol>
+</defs>
+</svg>
+
+<div id="panel">
+<header id="dragRegion"><div class="brand"><img class="emblem" alt="" draggable="false" src="data:image/png;base64,/* BRAND */">
+  <h1>小牧场</h1></div>
+<button id="back" hidden><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><span>返回</span></button>
+<strong id="title" hidden></strong>
+<div class="nav"><button id="balance" aria-label="打卡日历和金币"><span id="stampShortcut">打卡</span><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="gold">0</b></button><button id="hide" title="收起到托盘" aria-label="收起到托盘"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+</header>
+<section id="home">
+ <div class="pointerHead">
+  <div class="sample"><canvas width="180" height="176" id="sample" aria-label="当前指针形状"></canvas></div>
+  <div><h2 id="skinName">小羊指针</h2><p id="status" role="status">尚未启用</p></div>
+  <button class="switch" id="power" role="switch" aria-checked="false" aria-label="应用到系统鼠标" title="应用到系统鼠标"><i></i></button>
+ </div>
+ <div class="seg" id="skin" role="group" aria-label="显示方式"><button data-choice="sheep">小羊跟随</button><button data-choice="dot">只用小点</button></div>
+ <div class="list">
+  <div class="row animal"><span>指针样式</span><div id="marker" class="seg" role="group" aria-label="指针样式"><button data-choice="system">保留原样</button><button data-choice="pin">彩色小点</button></div></div>
+  <div class="row" id="inkRow"><span>小点颜色</span><div id="pins" role="group" aria-label="指针颜色"></div></div>
+  <div class="row"><span id="sizeTitle">小羊大小</span><div class="seg" id="pixels" role="group" aria-label="尺寸"></div></div>
+  <div class="row animal"><span>移入任务栏</span><div class="seg" id="bar" role="group" aria-label="任务栏避让"><button data-choice="walk">上方跑动</button><button data-choice="hide">收起</button></div></div>
+  <div class="row animal"><span>自动互动</span><button id="automatic" class="switch" role="switch" aria-label="自动互动" aria-checked="true"><i></i></button></div>
+ </div>
+ <div class="quick">
+  <button id="feed" class="animal"><span class="asset" id="tuft"></span>喂青草</button>
+  <button id="more" class="animal"><svg aria-hidden="true"><use href="#i-baa"/></svg>互动</button>
+  <button id="dress"><svg aria-hidden="true"><use href="#i-shirt"/></svg>3D 衣橱</button>
+ </div>
+ <p id="how">启用后，圆点就是点击位置。</p>
+ <footer><button id="export"><svg aria-hidden="true"><use href="#i-download"/></svg>导出指针</button><button id="exit">退出小牧场</button></footer>
+</section>
+<section id="actions" hidden>
+  <div id="moves" aria-label="选择桌面互动"></div>
+  <p class="caption" id="movesHint">点一下，在桌面完成动作。</p>
+</section>
+<section id="calendar" hidden aria-label="打卡日历">
+ <div id="stampHero">
+  <canvas id="calScene" aria-hidden="true"></canvas>
+  <div class="heroText">
+   <span>连续打卡</span>
+   <div class="streak"><b id="streak">0</b> 天</div>
+   <p id="monthCount">本月打卡 0 天</p>
+  </div>
+ </div>
+ <div class="monthCard">
+  <div class="monthHeader">
+   <h2 id="month" aria-live="polite"></h2>
+   <div>
+    <button id="backToday">今天</button>
+    <button id="previousMonth" aria-label="上个月" title="上个月"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button id="nextMonth" aria-label="下个月" title="下个月"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+   </div>
+  </div>
+  <div class="week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+  <div id="dateGrid" aria-labelledby="month" role="group"></div>
+ </div>
+ <button id="stampToday" class="primary" aria-live="polite"></button>
+ <div class="calFoot"><span id="calInfo"></span><button id="openBook"><svg aria-hidden="true"><use href="#i-medal"/></svg>徽章册</button><button id="calLedger">奖励明细 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+</section>
+<section id="book" hidden aria-label="小牧场徽章册">
+ <div class="seg" id="bookTabs" role="group" aria-label="徽章种类">
+  <button data-choice="vows">成就徽章 <small id="wonPins"></small></button>
+  <button data-choice="weekly">每日徽章 <small id="wonDaily"></small></button>
+ </div>
+ <div id="pinGrid" role="group" aria-label="选择徽章查看立体模型"></div>
+ <p id="bookInfo"></p>
+</section>
+<section id="jewel" hidden aria-label="立体徽章">
+ <div id="pinStage">
+  <div class="jewelHead"><span id="pinStatus"></span><span id="pinSerial"></span></div>
+  <div id="pinFallback" aria-hidden="true"></div>
+  <canvas tabindex="0" id="pinCanvas" width="640" height="640" aria-label="拖动或用方向键旋转，滚轮缩放，双击或回车翻面，Home 复位"></canvas>
+  <div id="pinControls">
+   <button id="pinFlip"><svg aria-hidden="true"><use href="#i-turn"/></svg><span>看背面</span></button>
+   <div id="pinZoom">
+    <button id="pinLess" aria-label="缩小"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+    <button id="pinReset" title="视角复位" aria-label="视角复位">100%</button>
+    <button id="pinMore" aria-label="放大"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
+   </div>
+  </div>
+ </div>
+ <div class="pinText" aria-live="polite">
+  <h2 id="pinName"></h2>
+  <p id="pinStory"></p>
+  <p id="pinDate"></p>
+ </div>
+ <div id="dayStrip" hidden role="group" aria-label="同一天获得的徽章"></div>
+ <div id="pinFoot">
+  <button id="pinPrev" aria-label="上一枚徽章"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button id="allPins"><svg aria-hidden="true"><use href="#i-medal"/></svg>查看徽章册</button>
+  <button id="pinNext" aria-label="下一枚徽章"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+ </div>
+ <p id="pinHint">拖动旋转 · 滚轮缩放 · 双击翻面</p>
+</section>
+<section id="wallet" hidden>
+ <button id="ledgerCalendar" class="moneyHead" title="打卡日历"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="count"></b><span id="earned"></span><span class="toCal">打卡日历 ›</span></button>
+ <div class="list" id="ledger"></div>
+ <div class="caption" id="time"></div>
+ <p class="caption" id="guide"></p>
+ <div id="balanceLinks"><button class="primary" id="earnNow">去互动</button><button class="primary" id="goDress">去衣橱</button></div>
+</section>
+<section id="closet" hidden>
+ <div id="modelBox"><canvas id="model" tabindex="0" aria-label="三维预览，拖动旋转，滚轮缩放，双击复位"></canvas>
+   <button id="spin" title="自动环绕" aria-pressed="false"><svg aria-hidden="true"><use href="#i-turn"/></svg>360°</button>
+   <button id="reset" title="恢复默认视角">100%</button>
+ </div>
+ <div class="captionRow"><h2 id="itemName">舞狮头套</h2><div id="tones" aria-label="舞狮头套颜色"></div><button id="off">取下</button></div>
+ <div id="rack" aria-label="九款配饰"></div>
+ <button class="primary" id="buy"></button>
+ <p class="caption" id="trial">可以先试戴，购买后会应用到指针。</p>
+</section>
+<div id="note" role="status" hidden></div>
+</div>
+<audio id="baa" preload="auto" src="data:audio/wav;base64,/* AUDIO */"></audio>
+<script>
+/* MENU SCRIPT */
+</script>
+</body>
+</html>

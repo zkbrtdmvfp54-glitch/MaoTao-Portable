@@ -1,0 +1,13 @@
+﻿小牧场 · 应用图标
+
+主图形采用薄荷青圆角方形底、白色羊毛、短垂耳、炭黑脸和两片嫩芽。额头保留圆润留白，小脸的白色圈眼和粉色小鼻子与指针一致。舞狮头套作为官网展示款和衣橱配饰。
+
+主图标使用内置 imagegen 生成，参考本项目的小羊嫩芽试戴图，原始透明 PNG 已保留。通知区域的 16、20、24、32 像素采用单独的原生绘图代码，放大脸部和眼部以适应小尺寸。40、48、64、80、96、128、256 像素从主稿导出。Windows 多尺寸图标为小牧场.ico。单独的 1024 像素透明图适合品牌物料。
+
+可在源码目录运行“应用图标/导出图标.ps1”，再构建网页预览与 Windows 客户端。原稿、导出文件和模型图标各自独立。
+
+图标最终生成提示词
+
+Use the supplied reference of our own black-faced lamb as the sole character design reference. Create ONE finished, professional desktop application icon for “小牧场”, a friendly animated mouse cursor app. A centered Apple macOS style rounded SQUARE tile, straight-on orthographic, with smooth continuous superellipse corners and a clean transparent area outside the four corners. Square 1:1 PNG. The large teal squircle fills 94% of the canvas width and height, aligned exactly vertical and horizontal. Crop tight. No scene, no preview mockup, no typography.
+Design an instantly recognizable, sculpted dimensional icon in the spirit of a premium native macOS icon. Big centered front-view portrait of the reference baby sheep’s white round fluffy head, not a full-body drawing. Keep the reference's signature dark charcoal rounded face, short drooping black ears, simple expressive white oval ring eyes with dark centers and tiny warm pink nose and delicate split smile. The face is large and reads clearly when the icon is tiny. Seven or eight clean billowing clumps of vanilla-white wool frame the face with a generous curved white fringe. A single vivid little lime sprout with two different sized, thick, rounded leaves and short curved stem grows on its crown, gently leaning to the right. The head and sprout together fill almost the whole icon with balanced, even teal space around them. No neck or feet. Sweet, calm, curious, charming.
+Materials: polished satin ceramic and soft puffed enamel, tactile but extremely clean, no hairs or realistic fur. Use gentle contact shadows and a refined top left softbox highlight, glossy dimensional details. The tile’s background is a rich mint-turquoise to deep jade gradient, glimmering at the top left with an exquisitely thin soft edge bevel. Strong silhouette. Keep it simple and memorable. No code, no letters, no logo text, no symbols besides sheep and sprout, no sparkles, no stars, no horns, no hat, no handle, no badge ribbons, no heavy outlines. Exactly one rounded square tile on actual transparent background.

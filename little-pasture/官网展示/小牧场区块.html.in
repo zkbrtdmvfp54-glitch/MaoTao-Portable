@@ -1,0 +1,130 @@
+  <section id="pasture" aria-labelledby="pasture-title">
+    <div class="lp-postcard">
+    <div class="pasture-banner">
+      <svg class="lp-scenery" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <g id="lp-bloom">
+            <path fill="#fffef2" d="M-4-4C-8-12 7-14 5-5C14-10 16 5 7 4C10 14-4 14-3 6C-12 13-16-2-7-1C-16-8-3-12-4-4Z"/>
+            <circle r="3.6" fill="#ffc348"/>
+          </g>
+          <g id="lp-grass">
+            <path d="M0 0Q-3-29-12-24Q-19-19 0 0M0 0Q1-36 12-33Q21-30 0 0" fill="#58a663"/>
+            <path d="M0 0Q-31-13-28-3Q-26 4 0 0M0 0Q13-24 23-15Q26-5 0 0" fill="#80bd62"/>
+          </g>
+          <path id="lp-cloud" d="M8 37C-1 38-3 24 10 23Q11 8 29 13C35-8 64-2 66 15Q84 10 86 22C102 20 105 37 92 37Z"/>
+        </defs>
+        <g class="lp-clouds"><use href="#lp-cloud" transform="translate(539 115) scale(.75)"/><use href="#lp-cloud" transform="translate(1065 75) scale(1.25)"/><use href="#lp-cloud" transform="translate(740 34) scale(.45)"/></g>
+        <circle class="lp-sun" cx="1018" cy="117" r="54"/>
+        <path class="lp-far" d="M208 450Q374 378 560 330T884 265Q1051 198 1200 223V450Z"/>
+        <path class="lp-mid" d="M81 450Q472 269 769 313Q1040 346 1200 262V450Z"/>
+        <path class="lp-near" d="M0 397Q139 399 302 435Q520 469 734 377Q951 286 1200 401V452H0Z"/>
+        <g class="lp-blooms">
+          <use href="#lp-grass" transform="translate(649 361) scale(1.06)"/>
+          <use href="#lp-bloom" transform="translate(653 348) rotate(-12) scale(.8)"/>
+          <use href="#lp-bloom" transform="translate(625 357) rotate(22) scale(.48)"/>
+          <use href="#lp-bloom" transform="translate(588 397) scale(.74)"/>
+          <use href="#lp-bloom" transform="translate(416 425) rotate(26) scale(.62)"/>
+          <use href="#lp-bloom" transform="translate(1115 322) scale(.64)"/>
+          <use href="#lp-grass" transform="translate(1088 389) scale(1.28)"/>
+          <use href="#lp-bloom" transform="translate(1081 374) rotate(13)"/>
+          <use href="#lp-bloom" transform="translate(1106 374) scale(.55)"/>
+        </g>
+      </svg>
+      <div class="lp-copy">
+        <div class="lp-product"><img width="58" height="58" src="./assets/pasture/app-030.png" alt="" loading="lazy"><h2 id="pasture-title">小牧场</h2></div>
+        <h3>鼠标一动，小羊就跟上。</h3>
+        <p>让黑脸小绵羊追着指针跑。停下来喂它吃草，攒金币换装，打卡收集 3D 徽章。</p>
+        <div class="lp-actions">
+          <a id="pasture-open" href="./assets/pasture/LittlePasture-0.3.2-Windows-x64.zip" download>
+            <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9"><path d="M12 3v11m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+            下载小牧场
+          </a>
+          <button type="button" id="lp-try" aria-pressed="false" aria-controls="lp-practice lp-tuning" hidden>
+            <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9">
+              <path d="m4 3 16 7-7 2.8 4.4 6-3.1 2.1-4.2-6L6 20Z"/>
+              <path d="m6 6 12 12M6 18 18 6"/>
+            </svg>
+            <span>体验指针</span>
+          </button>
+        </div>
+        <div class="lp-subline">
+          <small id="lp-independent">独立运行，无需安装毛桃</small>
+          <div id="lp-tuning" hidden>
+            <div class="lp-marker" role="group" aria-label="指针样式">
+              <button id="lp-original" type="button" aria-pressed="true" aria-label="保留原指针" title="保留原指针"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 16 7-7 2.8 4.4 6-3.1 2.1-4.2-6L6 20Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg><span>原指针</span></button>
+              <div id="lp-pins" role="group" aria-label="点击圆点颜色"></div>
+            </div>
+            <div id="lp-sizes" role="group" aria-label="小羊大小">
+              <button id="lp-minus" type="button" aria-label="缩小小羊">−</button>
+              <output aria-label="当前指针大小">64 px</output>
+              <button id="lp-plus" type="button" aria-label="放大小羊">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="lp-picture">
+        <div class="lp-stage">
+          <button id="pasture-lamb" type="button" aria-label="点一下，和戴朱红舞狮头套的小羊打招呼" disabled>
+            <img width="820" height="820" loading="lazy" src="./assets/pasture/shishi-032.webp" alt="戴着朱红舞狮头套的黑脸小绵羊">
+            <canvas width="600" height="600" aria-hidden="true" hidden></canvas>
+          </button>
+          <div id="lp-practice" hidden>
+            <svg viewBox="0 0 284 240" aria-hidden="true" fill="none">
+              <ellipse cx="142" cy="120" rx="106" ry="96" stroke="currentColor" stroke-width="2.8" stroke-dasharray="1 10" stroke-linecap="round" opacity=".62"/>
+              <path d="M106 30Q141 17 179 30M169 16l13 15-19 7" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <use href="#lp-bloom" transform="translate(52 168) scale(1.35)"/>
+              <use href="#lp-bloom" transform="translate(231 68) scale(1.04)"/>
+              <use href="#lp-bloom" transform="translate(166 214) scale(.79)"/>
+            </svg>
+            <div><strong>快速画一圈</strong><span>试试能不能转晕小羊</span></div>
+          </div>
+        </div>
+        <div class="lp-console" hidden>
+          <button type="button" id="lp-dress" aria-controls="lp-items" aria-expanded="false">
+            <svg class="lp-tool" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 1 1 4 2.84c-.7.2-1 .5-1 1.25v.93M12 11l9.34 6.2a1.25 1.25 0 0 1-.7 2.3H3.36a1.25 1.25 0 0 1-.7-2.3Z"/></svg>
+            换配饰
+            <svg class="lp-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
+          </button>
+          <div class="lp-swatches" role="group" aria-label="舞狮头套配色">
+            <button type="button" data-dye="0" aria-label="朱红" title="朱红" aria-pressed="true" style="--dye:#ed4031"></button>
+            <button type="button" data-dye="1" aria-label="蓝白" title="蓝白" aria-pressed="false" style="--dye:linear-gradient(145deg,#fff5dc 50%,#496aa6 51%)"></button>
+            <button type="button" data-dye="2" aria-label="青绿" title="青绿" aria-pressed="false" style="--dye:#70bba0"></button>
+            <button type="button" data-dye="3" aria-label="桃粉" title="桃粉" aria-pressed="false" style="--dye:#ff97ab"></button>
+            <button type="button" data-dye="4" aria-label="杏黄" title="杏黄" aria-pressed="false" style="--dye:#ffbd40"></button>
+          </div>
+          <div class="lp-current" hidden>
+            <button type="button" id="lp-previous" aria-label="上一件配饰"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+            <span id="lp-item-name" aria-live="polite">舞狮头套</span>
+            <button type="button" id="lp-next" aria-label="下一件配饰"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+          </div>
+          <button type="button" id="lp-play" aria-controls="lp-actions" aria-expanded="false">
+            <svg class="lp-tool" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C6 17.5 2.5 14 2.5 9A5.5 5.5 0 0 1 12 5.35 5.5 5.5 0 0 1 21.5 9C21.5 14 18 17.5 12 21Z"/><path d="M8 10v1M16 10v1m-6 3q2 2 4 0"/></svg>
+            互动
+            <svg class="lp-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="lp-tray" hidden>
+      <div id="lp-items" role="group" aria-label="配饰试戴" hidden></div>
+      <div id="lp-actions" role="group" aria-label="互动展示" hidden></div>
+    </div>
+    </div>
+    <button type="button" id="lp-leave" hidden>退出指针体验 <kbd>Esc</kbd></button>
+    <span class="lp-assist" role="status" aria-live="polite"></span>
+    <audio id="lp-voice" src="./assets/pasture/bleat.mp3" preload="none"></audio>
+    <dialog id="pasture-download" aria-labelledby="lp-dialog-title" aria-describedby="lp-description">
+      <div class="lp-sheet">
+        <form method="dialog"><button type="submit" aria-label="关闭小牧场下载窗口" class="lp-close" autofocus><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M5 15 15 5"/></svg></button></form>
+        <div class="lp-identity">
+          <img alt="" width="66" height="66" loading="lazy" src="./assets/pasture/app-030.png">
+          <div><h2 id="lp-dialog-title">下载小牧场</h2><p>动态鼠标指针 · v0.3.2</p></div>
+        </div>
+        <div class="lp-details"><p id="lp-description">适用于 Windows 10 / 11 x64。解压后双击 <bdi style="white-space:nowrap">小牧场.exe</bdi>，选择保留原指针或彩色小点，再打开小羊右侧的开关。</p>
+          <p>在托盘菜单里可以还原指针。舞狮头套可用 60 枚金币兑换，五种配色一次解锁。</p>
+        </div>
+        <a class="lp-file" id="pasture-file" href="./assets/pasture/LittlePasture-0.3.2-Windows-x64.zip" download>下载 Windows 版 <span>ZIP · 787 KB</span></a>
+        <p class="lp-requires">未签名便携版，需 .NET Framework 4.8 和 WebView2 运行时。</p>
+      </div>
+    </dialog>
+  </section>

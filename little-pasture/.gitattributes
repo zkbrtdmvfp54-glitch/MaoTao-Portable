@@ -1,0 +1,10 @@
+* text=auto
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.in text eol=lf
+*.png binary
+*.ico binary
+*.webp binary
+*.wav binary
+*.mp3 binary

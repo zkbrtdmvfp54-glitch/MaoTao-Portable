@@ -1,0 +1,132 @@
+.pinSet{display:inline-flex;align-items:center;gap:7px}
+.pinSet button{width:28px;height:28px;display:grid;place-items:center;border:0;padding:0;background:none;border-radius:50%;cursor:pointer}
+.pinSet button:before{content:"";display:block;background:var(--pin-ink);border:1px solid #1d1b2a29;box-sizing:border-box;width:19px;height:19px;border-radius:50%}
+.pinSet button:hover:before{box-shadow:0 0 0 2px #fff,0 0 0 3px #85796f}
+.pinSet button[aria-pressed="true"]:before{box-shadow:0 0 0 2px #fff,0 0 0 4px #36363e}
+@media(max-width:480px){.pinSet{gap:4px}.pinSet button{width:25px;height:26px}.pinSet button:before{width:17px;height:17px}}
+#views,.underField,#fieldTools,#autoplay,#mockBar,.barApps,.barTime,#followOptions,.barControls,.underField p{display:flex;align-items:center}
+#views{background:#f3ebdf;padding:4px;gap:2px;border-radius:28px}
+#views button{border-radius:23px;gap:5px;padding:8px clamp(12px,1.1vw,20px);color:#796554;font-size:14px}
+#views button[aria-pressed=true]{color:#fff;background:var(--teal);box-shadow:inset 0 -2px #13372e20}
+body[data-view=wardrobe] #views button[aria-pressed=true]{background:var(--red)}
+#views button[aria-pressed=false]:hover{background:#fffaf1}
+#views svg{width:17px;height:17px}
+#fieldTools .tools button{background:#f2ebdf}
+#fieldTools .tools button:hover{background:#eae0d2}
+#autoplay{font-size:14px;gap:9px}
+#autoplay i{display:block;width:35px;height:21px;background:#b9b4ab;border-radius:14px;padding:3px}
+#autoplay i:before{content:"";display:block;border-radius:50%;width:15px;height:15px;background:white}
+#autoplay[aria-pressed=true] i{background:var(--teal)}
+#autoplay[aria-pressed=true] i:before{margin-left:auto}
+.pastureWindow{position:relative;isolation:isolate;border-radius:34px;overflow:hidden;background:#bcdeea}
+#playfield{position:relative;height:clamp(390px,64vh,650px);touch-action:none;overflow:hidden;outline-offset:-5px;user-select:none}
+#playfield:focus-visible{outline:3px solid #2d6769}
+#pasturePage[data-view=follow] #playfield{height:clamp(320px,calc(64vh - 53px),597px)}
+#country,#playSheep{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#fieldStatus{position:absolute;top:22px;left:26px;font-size:14px;font-weight:600;color:#325e60;display:flex;align-items:center;gap:8px;pointer-events:none}
+#fieldStatus:before{content:"";display:block;background:#418f77;width:7px;height:7px;border-radius:50%}
+.underField{justify-content:space-between;color:#706357;padding:9px 3px 13px;gap:14px}
+.underField p{gap:7px;font-size:14px}
+.underField svg{width:18px;height:18px}
+#dressNow{color:var(--teal);gap:6px;font-size:14px}
+#dressNow svg:last-child{width:15px;height:15px}
+#games{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+#games button{gap:9px;background:#f5efe3;padding:16px 5px 17px;border-radius:19px;flex-direction:column;font-size:15px}
+#games button:hover{background:#f1e8d7}
+#games button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #4b8a76;color:#2e6757;background:#e0efdd}
+#games svg{width:clamp(35px,3.6vw,54px);height:clamp(35px,3.6vw,54px)}
+#mockBar{height:53px;position:relative;justify-content:space-between;background:#273c43;color:#fffdf7;padding:0 25px;gap:5px}
+.barTitle,.barTime{font-size:13px;color:#f9f3e8;line-height:1.35}
+.barTime{gap:10px;font-variant-numeric:tabular-nums}
+.barApps{gap:5px;position:absolute;left:50%;transform:translateX(-50%)}
+.barApps button{width:42px;height:42px;border-radius:10px;position:relative}
+.barApps svg{width:25px;height:25px}
+#barPet svg{width:31px;height:31px;stroke:none}
+.barApps button:hover,.barApps button[aria-expanded=true],#barFiles[aria-pressed=true]{background:#ffffff1c}
+#barFiles[aria-pressed=true] .folderLid{transform-origin:bottom;transform:scaleY(.62)}
+.barApps button[aria-expanded=true]:after,#barFiles[aria-pressed=true]:after{content:"";position:absolute;bottom:1px;width:15px;height:3px;background:#92debd;border-radius:3px}
+#barMenu{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);border-radius:20px;padding:16px 19px;background:var(--paper);color:var(--ink);box-shadow:0 8px 42px #31534b30;font-size:14px}
+#barMenu .barControls{margin-top:8px}
+#followOptions{justify-content:space-evenly;gap:20px;flex-wrap:wrap;background:#f6efe4;padding:22px;border-radius:23px}
+#followOptions h3{font-size:14px;margin-bottom:9px;letter-spacing:0}
+#followOptions small{font-weight:500;color:var(--soft)}
+#pins{min-height:36px}
+.barControls{gap:4px}
+.barControls button{font-size:14px;background:#fffaf3;min-width:40px;height:36px;border-radius:14px;padding:2px 10px}
+.barControls button:hover{background:#f0ddc7}
+.barControls button[aria-pressed=true]{background:var(--teal);color:white}
+.barControls button[data-bar]{padding:2px 16px}
+@media(min-width:901px) and (max-height:800px){
+ #playfield{height:clamp(345px,calc(100vh - 295px),520px)}
+ #pasturePage[data-view=follow] #playfield{height:clamp(286px,calc(100vh - 355px),468px)}
+ #games button{gap:6px;padding:10px 4px 12px}
+ #games svg{width:37px;height:37px}
+ .underField{padding:4px 3px 8px}
+ #followOptions{padding:15px}
+}
+@media(max-width:1100px){
+ header h1{font-size:23px;gap:9px}.emblem{width:39px;height:39px}
+ #views button{font-size:13px;padding:8px 11px}
+ #views svg{display:none}
+ #studioActions{gap:10px}
+ #studioActions button{font-size:13px}
+ #fieldTools{gap:14px}
+ #followOptions{gap:12px;padding:18px 10px}
+}
+@media(max-width:900px){
+ header{flex-wrap:wrap;row-gap:16px}
+ #views{order:3;width:100%}
+ #views button{flex:1}
+ #views svg{display:block}
+ #playfield{height:clamp(355px,60vw,466px)}
+ #pasturePage[data-view=follow] #playfield{height:clamp(315px,59vw,420px)}
+ #games{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ #games button{padding:10px 4px;font-size:14px;gap:5px}
+ #followOptions{display:grid;grid-template-columns:auto 1fr;padding:14px 18px;align-items:center}
+ #followOptions>div{display:contents}
+ #followOptions h3{margin:0;font-size:13px}
+ .underField p{font-size:13px}
+ .pastureWindow{border-radius:23px}
+}
+@media(max-width:590px){
+ header{row-gap:11px}
+ header h1{font-size:clamp(17px,4.87vw,23px)}
+ .emblem{width:30px;height:30px}
+ #views button{gap:4px;padding:6px 4px;font-size:13px}
+ #views svg{width:15px;height:15px}
+ #autoplay{font-size:12px;gap:6px}
+ #fieldTools{gap:9px}
+ .underField{gap:6px;padding:11px 0}
+ .underField p{gap:5px;font-size:12px}
+ .underField p svg{display:none}
+ #dressNow{font-size:12px;gap:2px}
+ #dressNow svg:first-child{display:none}
+ #playfield{height:clamp(315px,91vw,407px)}
+ #fieldStatus{left:15px;top:14px;font-size:12px}
+ #mockBar{padding:0 14px;height:47px}
+ .barApps{gap:1px}.barApps button{width:38px;height:39px}
+ .barTitle,.barTime{font-size:11px}
+ .barTime svg{display:none}
+ #games{gap:7px}
+ #games button{border-radius:14px;font-size:13px}
+ #followOptions{gap:12px 4px;padding:14px 12px;border-radius:16px;grid-template-columns:minmax(74px,1fr) auto}
+ #followOptions h3{font-size:12px;max-width:82px}
+ .barControls button{padding:2px 7px;min-width:35px;height:34px;font-size:13px}
+ .barControls button[data-bar]{padding:2px 12px}
+ .barControls{gap:3px}
+}
+@media(max-width:369px){
+ #fieldTools{gap:7px}
+ #views svg{display:none}
+ .emblem{width:25px;height:25px}
+ #mockBar{padding:0 10px}
+ #followOptions{padding:12px 8px}
+ #autoplay span{font-size:11px}
+ #autoplay i{width:29px;height:19px}
+ #autoplay i:before{width:13px;height:13px}
+ #fieldTools .tools button{width:28px;height:28px}
+ .barControls button{min-width:31px;padding:1px 5px}
+ .barControls button[data-bar]{padding-inline:8px}
+ #pins{gap:3px}
+ .barTitle{max-width:35px}
+}

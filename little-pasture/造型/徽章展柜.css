@@ -1,0 +1,81 @@
+/* Calendar, pocket-size pin collection and the single-pin viewer. */
+#panel:has(#book:not([hidden]),#jewel:not([hidden])) header{display:grid;grid-template-columns:1fr auto 1fr}
+#panel:has(#book:not([hidden]),#jewel:not([hidden])) .nav{justify-self:end}
+#back{justify-self:start}
+#calInfo{margin-right:auto;font-variant-numeric:tabular-nums}
+#openBook{font-weight:650;color:var(--forest);gap:3px;padding:0 5px;height:28px;border-radius:8px}
+#openBook:hover,#calLedger:hover{background:#e3eee7}
+#openBook svg{width:17px;height:17px}
+#bookTabs{background:#e5ebe8;border-radius:12px}
+#bookTabs button{height:30px;font-size:14px;gap:7px;color:#51665c}
+#bookTabs button[aria-pressed=true]{color:#175f44}
+#bookTabs small{font-size:12px;font-weight:550;opacity:.9;font-variant-numeric:tabular-nums}
+#bookTabs i{border-radius:9px}
+#pinGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+#pinGrid button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;position:relative;min-width:0;background:white;color:#24362e;border-radius:16px;padding:5px 2px 10px;box-shadow:0 1px 4px #173d3106,inset 0 0 0 1px #223f310d}
+#pinGrid button:only-child,#pinGrid button:last-child:nth-child(7){grid-column:2}
+#pinGrid .won{background:linear-gradient(165deg,#fffdf5,#fff 68%);box-shadow:0 2px 5px #91631109,inset 0 0 0 1px #e3b54e77}
+#pinGrid button:hover{box-shadow:0 2px 8px #31644a13,inset 0 0 0 1.4px #63a788}
+svg.pinIcon{stroke:none;fill:none;stroke-width:0;width:100%;height:auto;overflow:visible;display:block}
+#pinGrid .pinIcon{width:min(100%,85px);transform-origin:50% 64%;transition:transform .25s cubic-bezier(.18,.64,.28,1),filter .18s}
+#pinGrid .unlit{filter:saturate(.53) opacity(.76)}
+#pinGrid button:hover .pinIcon{transform:translateY(-1px) rotate(-4deg) scale(1.045);filter:none}
+#pinGrid b{font-size:13px;line-height:21px;font-weight:650}
+#pinGrid small{font-size:11px;color:#67756d;line-height:17px;font-weight:480;letter-spacing:-.01em}
+#pinGrid .won small{color:#216944;font-weight:530}
+.cornerMark{position:absolute;right:7px;top:7px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;background:#eff2f1;box-shadow:0 0 0 1px white;color:#68796f}
+.cornerMark svg{width:11px;height:11px;stroke-width:2.3}
+.won .cornerMark{background:#28865e;color:white}
+.won .cornerMark svg{width:13px;height:13px;stroke-width:2.65}
+#bookInfo,#pinHint{text-align:center;font-size:12px;color:#5a7064;margin:12px 0 1px;line-height:20px}
+#pinStage{--top:#ecfaef;--shine:#fffdf1;--base:#c5e3d6;--ink:#215f4b;isolation:isolate;position:relative;border-radius:22px;overflow:hidden;background:radial-gradient(ellipse 80% 75% at 46% 37%,var(--shine),transparent 72%),linear-gradient(151deg,var(--top),var(--base));box-shadow:inset 0 0 0 1px #16372106;color:var(--ink);padding:29px 0 42px}
+#pinStage[data-grade="2"]{--shine:#fffaf4;--top:#e8f5fa;--base:#ccdcf0;--ink:#3f5479}
+#pinStage[data-grade="3"]{--shine:#fff6df;--top:#f1eefb;--base:#dfcfea;--ink:#684678}
+#pinStage[data-grade="4"]{--shine:#fff6cc;--top:#fff1dc;--base:#f5cac0;--ink:#92462c}
+#pinStage:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,#ffffffc2 1.05px,transparent 1.3px) 0 0/18px 18px;mask-image:radial-gradient(ellipse,transparent 45%,#0008 88%,transparent)}
+.jewelHead,#pinControls{position:absolute;display:flex;justify-content:space-between;align-items:center;left:15px;right:15px}
+.jewelHead{top:13px;line-height:19px;font-size:12px;font-weight:650;pointer-events:none}
+#pinStatus{display:inline-flex;align-items:center;gap:5px}
+#pinStatus:before{content:"";width:10px;height:12px;background:currentColor;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 62%,50% 100%,35% 62%,0 50%,35% 36%)}
+#pinSerial{font-size:11px;font-weight:570;letter-spacing:.06em;opacity:.88}
+#pinCanvas{display:block;position:relative;touch-action:none;cursor:grab;margin:auto;width:min(100%,277px);height:auto;aspect-ratio:1;outline-offset:-2px;border-radius:24px}
+#pinCanvas:active{cursor:grabbing}
+#pinFallback{pointer-events:none;position:absolute;inset:29px 0 42px;display:grid;place-items:center}
+#pinFallback svg{width:67%;max-width:226px;filter:drop-shadow(0 6px 4px #3720141a)}
+#pinControls{bottom:12px}
+#pinControls>button,#pinZoom{height:30px;border-radius:15px;background:#ffffffbc;box-shadow:0 1px 2px #36271906;display:flex;align-items:center}
+#pinControls button{font-size:12px;height:30px;padding:0 11px;border-radius:15px}
+#pinControls button:not(:disabled):hover,#pinFlip:hover{background-color:white}
+#pinControls svg{width:16px;height:16px;stroke-width:1.9}
+#pinZoom button{padding:0 7px}
+#pinZoom #pinReset{font-variant-numeric:tabular-nums;font-size:12px;color:inherit;width:45px;padding:0 3px}
+#pinZoom button:disabled{opacity:.32}
+.pinText{text-align:center;padding:13px 0 0;color:#223b2e}
+#pinName{font-size:20px;line-height:29px;font-weight:700;letter-spacing:.01em}
+#pinStory{font-size:13px;padding:3px 4px;color:#51655a;line-height:20px;text-wrap:pretty}
+#pinDate{font-size:12px;color:#297150;font-weight:550;line-height:20px;font-variant-numeric:tabular-nums}
+#dayStrip,#pinFoot{display:flex;justify-content:center;align-items:center}
+#dayStrip{gap:8px;margin-top:9px}
+#dayStrip button{background:#fff;border-radius:15px;width:55px;height:55px;padding:2px;box-shadow:inset 0 0 0 1px #28463615}
+#dayStrip button[aria-pressed=true]{background:#fcfffc;box-shadow:inset 0 0 0 1.8px #368660,0 1px 4px #213b2310}
+#dayStrip button:hover{background:#e1f2e7}
+#pinFoot{margin-top:12px;gap:8px}
+#pinFoot button{height:39px;border-radius:13px;background:#fff;color:#236849;box-shadow:inset 0 0 0 1px #19492d10}
+#pinFoot #allPins{background:#20815c;color:white;flex:1;gap:6px;font-size:14px}
+#pinFoot #allPins:hover{background:#186746}
+#pinPrev,#pinNext{width:43px}
+#pinFoot button:hover{background:#e3f2e9}
+#pinHint{font-size:11.5px;margin-top:8px}
+@media(max-width:344px){
+ #pinGrid{gap:6px}
+ #pinGrid .pinIcon{width:74px}
+ #pinGrid button{padding:5px 1px 8px;border-radius:14px}
+ #pinGrid b{font-size:12px}
+ #pinGrid small{font-size:10px}
+ .cornerMark{top:5px;right:5px;width:15px;height:15px}
+ #bookInfo{font-size:11px}
+ #pinCanvas{width:min(100%,256px)}
+ .calFoot{gap:4px;padding-inline:1px}
+ #openBook{gap:2px;padding:0 3px}
+}
+@media(prefers-reduced-motion:reduce){#pinGrid button:hover .pinIcon{transform:none}}
