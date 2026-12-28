@@ -1126,6 +1126,7 @@
   </section>
 
   <section id="pasture" aria-labelledby="pasture-title">
+    <div class="lp-postcard">
     <div class="pasture-banner">
       <svg class="lp-scenery" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
@@ -1170,21 +1171,44 @@
       </div>
       <div class="lp-picture">
         <div class="lp-stage">
-          <button id="pasture-lamb" type="button" aria-label="和戴朱红舞狮头套的小羊打招呼" disabled>
+          <button id="pasture-lamb" type="button" aria-label="点一下，和戴朱红舞狮头套的小羊打招呼" disabled>
             <img width="820" height="820" loading="lazy" src="./assets/pasture/shishi-030.webp" alt="戴着朱红舞狮头套的黑脸小绵羊">
             <canvas width="600" height="600" aria-hidden="true" hidden></canvas>
           </button>
         </div>
-        <div class="lp-swatches" role="group" aria-label="试戴舞狮头套" hidden>
-          <span>舞狮头套</span>
-          <button type="button" data-dye="0" aria-label="朱红" title="朱红" aria-pressed="true" style="--dye:#ed4031"></button>
-          <button type="button" data-dye="1" aria-label="蓝白" title="蓝白" aria-pressed="false" style="--dye:linear-gradient(145deg,#fff5dc 50%,#496aa6 51%)"></button>
-          <button type="button" data-dye="2" aria-label="青绿" title="青绿" aria-pressed="false" style="--dye:#70bba0"></button>
-          <button type="button" data-dye="3" aria-label="桃粉" title="桃粉" aria-pressed="false" style="--dye:#ff97ab"></button>
-          <button type="button" data-dye="4" aria-label="杏黄" title="杏黄" aria-pressed="false" style="--dye:#ffbd40"></button>
+        <div class="lp-console" hidden>
+          <button type="button" id="lp-dress" aria-controls="lp-items" aria-expanded="false">
+            <svg class="lp-tool" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 1 1 4 2.84c-.7.2-1 .5-1 1.25v.93M12 11l9.34 6.2a1.25 1.25 0 0 1-.7 2.3H3.36a1.25 1.25 0 0 1-.7-2.3Z"/></svg>
+            换配饰
+            <svg class="lp-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
+          </button>
+          <div class="lp-swatches" role="group" aria-label="舞狮头套配色">
+            <button type="button" data-dye="0" aria-label="朱红" title="朱红" aria-pressed="true" style="--dye:#ed4031"></button>
+            <button type="button" data-dye="1" aria-label="蓝白" title="蓝白" aria-pressed="false" style="--dye:linear-gradient(145deg,#fff5dc 50%,#496aa6 51%)"></button>
+            <button type="button" data-dye="2" aria-label="青绿" title="青绿" aria-pressed="false" style="--dye:#70bba0"></button>
+            <button type="button" data-dye="3" aria-label="桃粉" title="桃粉" aria-pressed="false" style="--dye:#ff97ab"></button>
+            <button type="button" data-dye="4" aria-label="杏黄" title="杏黄" aria-pressed="false" style="--dye:#ffbd40"></button>
+          </div>
+          <div class="lp-current" hidden>
+            <button type="button" id="lp-previous" aria-label="上一件配饰"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+            <span id="lp-item-name" aria-live="polite">舞狮头套</span>
+            <button type="button" id="lp-next" aria-label="下一件配饰"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+          </div>
+          <button type="button" id="lp-play" aria-controls="lp-actions" aria-expanded="false">
+            <svg class="lp-tool" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C6 17.5 2.5 14 2.5 9A5.5 5.5 0 0 1 12 5.35 5.5 5.5 0 0 1 21.5 9C21.5 14 18 17.5 12 21Z"/><path d="M8 10v1M16 10v1m-6 3q2 2 4 0"/></svg>
+            互动
+            <svg class="lp-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
+          </button>
         </div>
       </div>
     </div>
+    <div class="lp-tray" hidden>
+      <div id="lp-items" role="group" aria-label="配饰试戴" hidden></div>
+      <div id="lp-actions" role="group" aria-label="互动展示" hidden></div>
+    </div>
+    </div>
+    <span class="lp-assist" role="status" aria-live="polite"></span>
+    <audio id="lp-voice" src="./assets/pasture/bleat.mp3" preload="none"></audio>
     <dialog id="pasture-download" aria-labelledby="lp-dialog-title" aria-describedby="lp-description">
       <div class="lp-sheet">
         <form method="dialog"><button type="submit" aria-label="关闭小牧场下载窗口" class="lp-close" autofocus><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M5 15 15 5"/></svg></button></form>
