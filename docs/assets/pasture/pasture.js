@@ -12,7 +12,9 @@
   const poster = portrait.querySelector('img');
   const swatches = root.querySelector('.lp-swatches');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const url = new URL('lamb-030.mjs', document.currentScript.src);
+  const url = new URL('lamb-032.mjs', document.currentScript.src);
+  const trialUrl = new URL('pointer-032.mjs', document.currentScript.src);
+  let trial, circles, fallStarted = -Infinity;
   let live = false, loaded = false, model, ctx;
   const deck = root.querySelector('.lp-console');
   const tray = root.querySelector('.lp-tray');
@@ -33,6 +35,7 @@
     link.addEventListener('click',event => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
+      trial?.exit();
       stop();
       if (!dialog.open) dialog.showModal();
     });
@@ -44,16 +47,18 @@
       drawSoon();
     });
   }
-  // Only the portrait can see pointer movement, and only while on screen.
+  // Outside the explicit trial, only the portrait reacts to movement.
   // The static pose is exported from the identical model. Load the renderer
   // below the fold and stop completely at rest or behind the download sheet.
   function drawSoon() {
+    if (trial?.active) return trial.refresh();
     if (live && model && !document.hidden && !frame && !dialog.open) frame = requestAnimationFrame(draw);
   }
   function stop() {
     clearTimeout(reducedEnd);
     voice.pause();
     action = 'idle';
+    fallStarted = -Infinity;
     const active = moves.querySelector('[aria-pressed="true"]');
     if (active) active.setAttribute('aria-pressed','false');
     play.classList.remove('is-playing');
@@ -63,6 +68,7 @@
     stop();
     start = performance.now();
     action = id;
+    trial?.play();
     if (speak) {
       try {
         voice.currentTime = 0;
@@ -77,13 +83,20 @@
   }
   // Reduced-motion mode displays one expressive pose, including the
   // props of the requested action. The sheep's default stance then returns.
-  // Reserve room for the tall hats even at the top of a jump. Keep all
-  // four feet on the same ground line as the full-size lion portrait.
-  const sizeByItem = {apple:236,coffee:232,tangyuan:232,rotor:244,sprout:244,ingot:252};
+  // All accessories share one body scale, origin and jump height. The
+  // display frame, including the poster, reserves space for the tallest item.
   const keyPose = {graze:1.42,chase:1.22,stretch:1.51,fluff:.79,nap:2.39,cuddle:.57,jump:.49,baa:.41};
+  function readAction(now) {
+    if (action === 'idle') return null;
+    let age = Math.max(0,(now-start)/1000);
+    if (action === 'baa' && !voice.paused && !voice.ended && age < 2.5) age = voice.currentTime;
+    if (motion.matches) age = keyPose[action];
+    if (age >= model.life.actions[action][1]) {stop();return null;}
+    return {id:action,age};
+  }
   function draw(now) {
     frame = 0;
-    if (!live || document.hidden || dialog.open) return;
+    if (!live || document.hidden || dialog.open || trial?.active) return;
     const dt = Math.min(90,now-last);
     const wardrobe = models[item];
     const rotor = wardrobe.id === 'rotor' && !motion.matches;
@@ -94,11 +107,10 @@
     look += (gaze-look)*damping;
     const turning = Math.abs(yaw-target)+Math.abs(gaze-look) > .009;
     if (!turning) {yaw=target;look=gaze;}
-    let age = Math.max(0,(now-start)/1000);
-    if (action === 'baa' && !voice.paused && !voice.ended && age < 2.5) age = voice.currentTime;
-    if (motion.matches && action !== 'idle') age = keyPose[action];
-    if (action !== 'idle' && age >= model.life.actions[action][1]) stop();
-    const active = action !== 'idle';
+    const age = readAction(now)?.age || 0;
+    const fallAge = (now-fallStarted)/1000;
+    const tumbling = fallAge < model.tumble.duration && !motion.matches;
+    const active = action !== 'idle' || tumbling;
     const moving = !motion.matches && (active || turning || rotor);
     const size = moving ? 508 : 820;
     if (canvas.width !== size) canvas.width = canvas.height = size;
@@ -108,18 +120,24 @@
     const pose = model.life.state(action,active ? age : 0,clock,[0,look],motion.matches);
     if (rotor) pose.m.rotor = (now-rotorStart)*.004;
     if (action === 'jump') {
-      pose.hop *= wardrobe.id === 'shishi' ? .54 : .76;
+      pose.hop *= .54;
       pose.dy = -pose.hop;
     }
-    const shade = Math.max(.62,1-pose.hop*3.7).toFixed(2);
+    const shade = Math.max(.62,1-pose.hop*3.7-(tumbling ? model.tumble.pose(fallAge).lift : 0)).toFixed(2);
     if (stage.style.getPropertyValue('--lp-shadow-size') !== shade) stage.style.setProperty('--lp-shadow-size',shade);
     pose.yaw += yaw;
-    const scale = sizeByItem[wardrobe.id] || 280;
-    model.life.render(ctx,200,224+.426*(280-scale),scale,pose,wardrobe.id,[4,4,396,396],{live:moving ? 1 : 0});
+    if (tumbling) {
+      // The large view has no hot spot. Keep the upturned hooves and the
+      // apple/coffee decorations clear of the top edge and control strip.
+      const y = 224 + model.tumble.pose(fallAge).lift * 169;
+      model.tumble.render(ctx,200,y,280,fallAge,wardrobe.id,[4,4,396,396],{rim:false});
+    } else {
+      model.life.render(ctx,200,224,280,pose,wardrobe.id,[4,4,396,396],{live:moving ? 1 : 0});
+    }
     canvas.hidden = false;
     poster.hidden = true;
     portrait.dataset.item = wardrobe.id;
-    portrait.dataset.motion = action;
+    portrait.dataset.motion = tumbling ? 'dizzy' : action;
     if (moving) drawSoon();
   }
   function syncClothes() {
@@ -145,6 +163,7 @@
     item = (index+models.length)%models.length;
     rotorStart = performance.now();
     syncClothes();
+    trial?.present();
     relax();
   }
   function buildAccessories() {
@@ -204,7 +223,7 @@
     requestAnimationFrame(() => {
       if (tray.hidden || !opening) return;
       const edge = tray.getBoundingClientRect().bottom + 16;
-      const room = portrait.getBoundingClientRect().top - 78;
+      const room = stage.getBoundingClientRect().top - 78;
       const lift = Math.min(edge-innerHeight,Math.max(0,room));
       if (lift > 0) window.scrollBy({top:lift,behavior:motion.matches?'instant':'smooth'});
     });
@@ -217,11 +236,25 @@
       ctx = canvas.getContext('2d',{willReadFrequently:true});
       if (!ctx) return;
       model = next;
+      circles = new model.tumble.Tracker();
+      portrait.title = motion.matches ? '点小羊打招呼' : '点小羊打招呼，快速画圈它会转晕';
       portrait.disabled = false;
       models = [...model.wardrobe.items,{id:'none',name:'无配饰'}];
       buildActions();
       deck.hidden = false;
       syncClothes();
+      // A missing trial module must never disable the portrait or the ZIP.
+      import(trialUrl.href).then(({createTrial}) => {
+        trial = createTrial({
+          root,model,motion,status,readAction,piece:()=>models[item].id,
+          onDizzy:stop,onCall:()=>gesture('baa',true),
+          onChange(enabled) {
+            suspend();
+            target = yaw = -.18; gaze = look = 0;
+            if (!enabled) drawSoon();
+          }
+        });
+      }).catch(() => {});
     } catch {
       // The poster and direct download remain usable offline or without modules.
       loaded = false;
@@ -229,12 +262,18 @@
   }
   portrait.addEventListener('pointermove',event => {
     if (event.pointerType === 'touch' || motion.matches || !model) return;
+    if (event.buttons) circles.reset();
+    else if (circles.move(event.clientX,event.clientY,event.timeStamp/1000)) {
+      stop();
+      fallStarted = performance.now();
+      status.textContent = '小羊转晕了，四脚朝天！';
+    }
     const bounds = portrait.getBoundingClientRect();
     target = ((event.clientX-bounds.left)/bounds.width-.5)*1.5;
     gaze = ((event.clientY-bounds.top)/bounds.height-.5)*1.24;
     drawSoon();
   });
-  function relax() { target = -.18; gaze = 0; drawSoon(); }
+  function relax() { circles?.reset(); target = -.18; gaze = 0; drawSoon(); }
   portrait.addEventListener('pointerleave',relax);
   portrait.addEventListener('pointercancel',relax);
   portrait.addEventListener('click',() => gesture('baa',false));
@@ -259,10 +298,12 @@
       for (const node of swatches.querySelectorAll('button'))
         node.setAttribute('aria-pressed',String(node === button));
       syncClothes();
+      trial?.present();
       relax();
     });
   }
   function suspend() {
+    circles?.reset();
     cancelAnimationFrame(frame);
     frame = 0;
     stop();
@@ -271,8 +312,8 @@
     new IntersectionObserver(([entry]) => {
       live = entry.isIntersecting;
       if (live) { load(); if (poster.hidden) drawSoon(); }
-      else suspend();
-    }).observe(portrait);
+      else if (!trial?.active) suspend();
+    }).observe(stage);
   } else { live = true; load(); }
   document.addEventListener('visibilitychange',() => {
     if (document.hidden) suspend();
