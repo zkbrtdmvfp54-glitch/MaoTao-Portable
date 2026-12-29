@@ -5,7 +5,7 @@
   const styles=kb?P.capStyles:P.catStyles;
   const catalog=P.items[type].map(preset=>({...preset,official:true,live:true,
     author:'毛桃官方',authorId:'MT-100000',avatar:0}));
-  const coats={solidblack:'液态黑猫',black:'黑猫',orange:'橘猫',bluegrey:'英短蓝猫',white:'白猫',calico:'三花猫',siamese:'暹罗猫',ragdoll:'布偶猫',devon:'德文猫',silvertabby:'银虎斑',lihua:'狸花猫',goldenshaded:'金渐层',silvershaded:'银渐层',mainecoon:'缅因猫',maotao:'毛桃',custom:'自定义'};
+  const coats={solidblack:'黑猫',black:'奶牛猫',orange:'橘猫',bluegrey:'英短蓝猫',white:'白猫',calico:'三花猫',siamese:'暹罗猫',ragdoll:'布偶猫',devon:'德文卷毛',silvertabby:'银虎斑',lihua:'狸花猫',goldenshaded:'金渐层',silvershaded:'银渐层',mainecoon:'缅因猫',maotao:'银色缅因（毛桃）',custom:'自定义'};
   const detail=$('#detail'), grid=$('#grid'), model=$('#model');
   const get=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
   const decode=raw=>D.decode(raw,Object.keys(coats));
@@ -295,7 +295,7 @@
   function script(src){
     return new Promise((resolve,reject)=>{
       const el=document.createElement('script');
-      el.src='./demo/'+src+'.js?v=atelier225';el.onload=resolve;el.onerror=reject;document.head.append(el);
+      el.src='./demo/'+src+'.js?v=cat-2.3.1-3a1db94be5';el.onload=resolve;el.onerror=reject;document.head.append(el);
     });
   }
   async function renderer(){

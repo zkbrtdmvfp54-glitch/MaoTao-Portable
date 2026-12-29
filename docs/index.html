@@ -9,7 +9,7 @@
 <script>
   try { if (localStorage.getItem('maotao-web-light') === 'night') document.documentElement.dataset.light = 'night'; } catch {}
 </script>
-<link rel="preload" as="image" type="image/webp" href="./assets/hero-silver.webp" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" href="./assets/hero-silver.webp?v=cat-2.3.1-3a1db94be5" fetchpriority="high">
 <link rel="preconnect" href="https://cdn-font.hyperos.mi.com" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn-font.hyperos.mi.com/font/css?family=MiSans:300,400,500,600,700:Chinese_Simplify,Latin&display=swap">
 <link rel="icon" type="image/svg+xml" href="./assets/maotao-mark.svg">
@@ -880,8 +880,8 @@
 <link rel="modulepreload" href="./demo/sound.js?v=226">
 <link rel="modulepreload" href="./demo/hero-key-bubbles.js?v=226">
 <link rel="modulepreload" href="./demo/desk-audio.js?v=226">
-<link rel="modulepreload" href="./demo/studio-workbench.js?v=219a">
-<link rel="modulepreload" href="./demo/collection-ui.js?v=226d">
+<link rel="modulepreload" href="./demo/studio-workbench.js?v=cat-2.3.1-3a1db94be5">
+<link rel="modulepreload" href="./demo/collection-ui.js?v=cat-2.3.1-3a1db94be5">
 <link rel="modulepreload" href="./demo/island.js?v=222">
 <link rel="modulepreload" href="./demo/web-wallet.js">
 <link rel="modulepreload" href="./demo/key-effects.js?v=226">
@@ -946,11 +946,11 @@
         <div class="coat-picker" aria-label="选择小猫花色" role="group">
           <button type="button" data-shift="-1" disabled aria-label="上一组花色">‹</button>
           <div id="quick-coats">
-            <button type="button" data-coat="silvertabby" aria-pressed="true" title="银虎斑（毛桃）" disabled><img src="./assets/collection/silvertabby.webp" alt="" width="144" height="144" draggable="false"><span>银虎斑</span></button>
-            <button type="button" data-coat="solidblack" aria-pressed="false" title="黑猫" disabled><img src="./assets/collection/solidblack.webp" alt="" width="144" height="144" draggable="false"><span>黑猫</span></button>
-            <button type="button" data-coat="black" aria-pressed="false" title="奶牛猫" disabled><img src="./assets/collection/black.webp" alt="" width="144" height="144" draggable="false"><span>奶牛猫</span></button>
-            <button type="button" data-coat="orange" aria-pressed="false" title="橘猫" disabled><img src="./assets/collection/orange.webp" alt="" width="144" height="144" draggable="false"><span>橘猫</span></button>
-            <button type="button" data-coat="bluegrey" aria-pressed="false" title="蓝灰猫" disabled><img src="./assets/collection/bluegrey.webp" alt="" width="144" height="144" draggable="false"><span>蓝灰猫</span></button>
+            <button type="button" data-coat="silvertabby" aria-pressed="true" title="银虎斑（毛桃）" disabled><img src="./assets/collection/silvertabby.webp?v=cat-2.3.1-3a1db94be5" alt="" width="144" height="144" draggable="false"><span>银虎斑</span></button>
+            <button type="button" data-coat="solidblack" aria-pressed="false" title="黑猫" disabled><img src="./assets/collection/solidblack.webp?v=cat-2.3.1-3a1db94be5" alt="" width="144" height="144" draggable="false"><span>黑猫</span></button>
+            <button type="button" data-coat="black" aria-pressed="false" title="奶牛猫" disabled><img src="./assets/collection/black.webp?v=cat-2.3.1-3a1db94be5" alt="" width="144" height="144" draggable="false"><span>奶牛猫</span></button>
+            <button type="button" data-coat="orange" aria-pressed="false" title="橘猫" disabled><img src="./assets/collection/orange.webp?v=cat-2.3.1-3a1db94be5" alt="" width="144" height="144" draggable="false"><span>橘猫</span></button>
+            <button type="button" data-coat="bluegrey" aria-pressed="false" title="蓝灰猫" disabled><img src="./assets/collection/bluegrey.webp?v=cat-2.3.1-3a1db94be5" alt="" width="144" height="144" draggable="false"><span>蓝灰猫</span></button>
           </div>
           <button type="button" data-shift="1" aria-label="下一组花色">›</button>
         </div>
@@ -977,7 +977,7 @@
           <div class="stage-viewport" id="stage-viewport">
           <div class="stage-topline"><span class="technical stage-online">REALTIME WEBGL</span><div class="stage-readout"><span class="preview-count" id="stage-count"><span class="key-total" data-key-total>0</span> <small>敲键</small></span><span class="stage-status" id="preview-status">待机陪伴</span></div></div>
           <div class="stage-shell no-select" id="stage-shell" title="轻点摸摸头，按住拎起小猫左右甩动，也可以敲击下方键帽">
-            <img class="stage-fallback" id="pet-fallback" src="./assets/hero-silver.webp" width="1536" height="1536" fetchpriority="high" alt="戴着皇冠的银虎斑坐在圣诞键盘前">
+            <img class="stage-fallback" id="pet-fallback" src="./assets/hero-silver.webp?v=cat-2.3.1-3a1db94be5" width="1536" height="1536" fetchpriority="high" alt="戴着皇冠的银虎斑坐在圣诞键盘前">
             <div id="pet-stage"></div>
             <canvas id="hero-key-bubbles" aria-hidden="true" hidden></canvas>
             <div class="stage-toast" id="stage-toast" role="status" aria-live="polite"></div>
@@ -1022,7 +1022,7 @@
           </div>
 
           <div class="popover" id="pop-coat" role="dialog" aria-label="切换花色">
-            <div class="pop-title"><span>选择小猫花色（12 款）</span><span class="pop-hint">实时生效</span></div>
+            <div class="pop-title"><span>选择小猫花色（<span id="coat-count">15</span> 款）</span><span class="pop-hint">实时生效</span></div>
             <div class="web-coat-grid" id="coat-pills"></div>
             <div class="coat-actions"><a class="accent-link" href="#studio">手绘捏猫工坊 →</a><button class="accent-link" type="button" data-open-studio="pop-custom">外观设置 →</button></div>
           </div>
@@ -1299,11 +1299,11 @@
       </div>
       <div class="scene-play">
         <div id="fishing-stage">
-          <iframe hidden title="果冻爪炮，点击夜空放烟花或切换到泡泡消" data-player="cannon" data-src="./demo/cannon/index.html?v=230" referrerpolicy="no-referrer"></iframe>
-          <iframe hidden title="爪爪泡泡消，瞄准后松开发射，挑战六章 36 关" data-player="bubbles" data-src="./demo/cannon/bubbles.html?v=230" referrerpolicy="no-referrer"></iframe>
-          <iframe hidden id="fishing-player" title="四季钓鱼，点击金色鱼群抛竿，左右拖动旋转视角" data-player="fishing" data-src="./demo/fishing/index.html?v=226" referrerpolicy="no-referrer"></iframe>
-          <iframe hidden title="猫猫小炒，打字或点击翻炒" data-player="wok" data-src="./demo/kitchen/index.html?mode=wok&amp;v=226" referrerpolicy="no-referrer"></iframe>
-          <iframe hidden title="猫爪咖啡，打字或点击制作饮品" data-player="coffee" data-src="./demo/kitchen/index.html?mode=coffee&amp;v=226" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="果冻爪炮，点击夜空放烟花或切换到泡泡消" data-player="cannon" data-src="./demo/cannon/index.html?v=cat-2.3.1-3a1db94be5" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="爪爪泡泡消，瞄准后松开发射，挑战六章 36 关" data-player="bubbles" data-src="./demo/cannon/bubbles.html?v=cat-2.3.1-3a1db94be5" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden id="fishing-player" title="四季钓鱼，点击金色鱼群抛竿，左右拖动旋转视角" data-player="fishing" data-src="./demo/fishing/index.html?v=cat-2.3.1-3a1db94be5" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="猫猫小炒，打字或点击翻炒" data-player="wok" data-src="./demo/kitchen/index.html?mode=wok&amp;v=cat-2.3.1-3a1db94be5" referrerpolicy="no-referrer"></iframe>
+          <iframe hidden title="猫爪咖啡，打字或点击制作饮品" data-player="coffee" data-src="./demo/kitchen/index.html?mode=coffee&amp;v=cat-2.3.1-3a1db94be5" referrerpolicy="no-referrer"></iframe>
           <div id="fishing-busy" role="status"><span></span><button hidden type="button">重新加载</button></div>
         </div>
       <aside class="island-guide" aria-label="钓鱼岛试玩设置">
@@ -1473,21 +1473,23 @@
   <div class="footer-meta"><span id="footer-version">当前版本 v2.3.1</span><br><span>© 2026 毛桃设计</span></div>
 </footer>
 
-<script defer src="./demo/three.min.js"></script>
-<script defer src="./demo/studio-lighting.js?v=226e"></script>
-<script defer src="./demo/design-engine.js?v=atelier225"></script>
-<script defer src="./demo/plaza-data.js?v=atelier225"></script>
-<script defer src="./demo/soft-brush.js?v=uv1"></script>
-<script defer src="./demo/uv-board.js?v=uv1"></script>
+<script defer src="./demo/three.min.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/studio-lighting.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/collectibles.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/design-engine.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/plaza-data.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/soft-brush.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/uv-board.js?v=cat-2.3.1-3a1db94be5"></script>
 <script defer src="./demo/collection.js"></script>
-<script defer src="./demo/7paws.js?v=atelier225"></script>
-<script defer src="./demo/cat-hoods.js?v=palette-1"></script>
+<script defer src="./demo/7paws.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/cat-hoods.js?v=cat-2.3.1-3a1db94be5"></script>
+<script defer src="./demo/web-stage.js?v=cat-2.3.1-3a1db94be5"></script>
 <script type="module">
 import { SoundManager } from './demo/sound.js?v=226';
 import { createKeyBubbles } from './demo/hero-key-bubbles.js?v=226';
 import { DeskAudio } from './demo/desk-audio.js?v=226';
-import { mountStudio } from './demo/studio-workbench.js?v=219a';
-import { mountCollection } from './demo/collection-ui.js?v=226d';
+import { mountStudio } from './demo/studio-workbench.js?v=cat-2.3.1-3a1db94be5';
+import { mountCollection } from './demo/collection-ui.js?v=cat-2.3.1-3a1db94be5';
 import { mountIsland } from './demo/island.js?v=222';
 import { readWallet, saveWallet, watchWallet } from './demo/web-wallet.js';
 
@@ -1504,6 +1506,9 @@ const COATS = [
   { id: 'lihua', name: '狸花猫', color: 'repeating-linear-gradient(-45deg,#947b5c 0 4px,#36291e 4px 7px)' },
   { id: 'goldenshaded', name: '金渐层', color: 'linear-gradient(180deg,#c98234,#f9e6be)' },
   { id: 'silvershaded', name: '银渐层', color: 'linear-gradient(180deg,#7d8692,#fafbfc)' },
+  { id: 'devon', name: '德文卷毛', color: 'linear-gradient(135deg,#ebe4e8,#b29eae)' },
+  { id: 'mainecoon', name: '缅因猫', color: 'repeating-linear-gradient(-45deg,#a87c53 0 4px,#60442f 4px 7px)' },
+  { id: 'maotao', name: '银色缅因（毛桃）', color: 'linear-gradient(135deg,#cfd5dd,#767e8d)' },
   { id: 'custom', name: '捏一只', plus: true, color: 'linear-gradient(135deg,#f3a65b,#e8869a)' }
 ];
 
@@ -1873,12 +1878,10 @@ if (!document.hidden && !performance.getEntriesByType('paint').length) {
 const keyBubbles = createKeyBubbles(document.getElementById('hero-key-bubbles'), reducedMotion);
 let catApi = null;
 try {
-  catApi = window.createCat(stageEl, {
+  catApi = window.createWebCat(stageEl, {
     keyBubbles,
     onFirstFrame() { document.getElementById('pet-fallback').hidden = true; },
-    deskStage: true,
     fullBleed: true,
-    webLights: true,
     coat: currentCoat,
     eyeColor: 'auto',
     eyeHighlight: 'sparkle',
@@ -1896,7 +1899,7 @@ try {
   });
   catApi?.setWebLighting(document.documentElement.dataset.light === 'night');
   catApi?.setOnHandoverStage(step => {
-    if (step === 'stop') sound.stopHandover();
+    if (step === 'enter' || step === 'done') sound.stopHandover();
     if (document.hidden || !soundOn) return;
     if (step === 'argue-in') sound.playHandoverArgue('incoming');
     if (step === 'argue-out') sound.playHandoverArgue('outgoing');
@@ -1922,6 +1925,7 @@ try {
 // Coat switcher UI (both in dock popover and in feature card swatches)
 const coatPills = document.getElementById('coat-pills');
 const coatButtons = [];
+document.getElementById('coat-count').textContent = COATS.filter(coat => !coat.plus).length;
 
 function switchCoat(id, {handover = false, restore = false} = {}) {
   if (createdLook?.active && (restore || !createdLook.boardOnly)) {
@@ -1932,6 +1936,7 @@ function switchCoat(id, {handover = false, restore = false} = {}) {
   if (id === currentCoat && !stagePaintApplied) return;
   markPortrait(id);
   if (stagePaintApplied) {
+    catApi?.setWebBlush(null);
     catApi?.setLivePaintCanvas('head', null);
     catApi?.setLivePaintCanvas('body', null);
     stagePaintApplied = false;
@@ -2183,7 +2188,10 @@ function strikePreviewKey(code) {
     catApi?.wakeUp?.();
   }
   if (privacyOn) catApi?.tap?.(keyTotal % 2 ? 'Right' : 'Left');
-  else catApi?.setInput?.(downKeys, new Set());
+  else {
+    catApi?.setInput?.(downKeys, new Set());
+    catApi?.showStrikeBubble(code);
+  }
 
   keyTotal += 1;
   document.querySelectorAll('[data-key-total]').forEach(node => { node.textContent = String(keyTotal); });
@@ -2817,6 +2825,11 @@ createdLook=window.MaoDesign.bind(catApi,()=>{resetStageDesign();switchCoat('sil
     gallery.applied({...d,coat:currentCoat,hat:currentAccessory});
     return;
   }
+  if (stagePaintApplied) {
+    catApi?.setWebBlush(null);
+    stagePaintApplied = false;
+    islandArtwork = null;
+  }
   gallery.applied(d);
   for(const b of coatButtons){b.classList.remove('active');b.setAttribute('aria-pressed','false')}
 });
@@ -2833,7 +2846,9 @@ const island = mountIsland(() => ({
 const sceneDialog = document.getElementById('scene-window');
 let stageInView = true;
 function syncStageVisibility() {
-  catApi?.setPreviewPaused(!stageInView || sceneDialog.open);
+  const paused = !stageInView || sceneDialog.open;
+  if (paused) sound.stopHandover();
+  catApi?.setPreviewPaused(paused);
 }
 new MutationObserver(syncStageVisibility).observe(sceneDialog,{attributes:true,attributeFilter:['open']});
 const scenes = new Map([
