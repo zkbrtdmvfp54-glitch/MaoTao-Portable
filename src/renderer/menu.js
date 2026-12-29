@@ -8,6 +8,8 @@ import {updateFlow} from './native-update.js';
 import { createUpdateChecker } from './update-checker.js';
 import { downloadIndex, syncDownloads } from './download-store.js';
 
+import { bindCursorSite } from './cursor-site.js';
+
 const api = window.maotao;
 
 let currentState = null;
@@ -575,6 +577,7 @@ $('chk-note-envelope')?.addEventListener('change', e => {
 }
 
 decorate();
+bindCursorSite($('btn-cursor-site'),api);
 const skillMenu=createSkillMenu({api,setPref,closeCoats});
 bindEvents();
 

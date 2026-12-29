@@ -106,6 +106,11 @@ input:checked+.qc-switch::after{transform:translateX(13px)}
 .qc-note-row{height:37px;width:100%;justify-content:space-between;cursor:default}
 .qc-note-row+.qc-note-row{border-top:1px solid #eee8df}
 button.qc-note-row{cursor:pointer}
+.qc-cursor-site img{flex:none;margin-inline:-1px}
+.qc-cursor-site .qc-clockout-meta{color:var(--active);gap:4px}
+.qc-cursor-site .qc-clockout-meta .mt-icon{width:14px;height:14px;color:inherit}
+.qc-cursor-site:hover .qc-note-left strong{color:var(--active)}
+@media(max-width:236px){.qc-cursor-site .qc-note-sub{display:none}}
 .qc-note-left{height:100%;gap:8px;font-size:12.5px;flex:1;min-width:0;text-align:left}
 .qc-note-left strong{font-weight:600;white-space:nowrap}
 .qc-note-left .mt-icon{color:#b46724}

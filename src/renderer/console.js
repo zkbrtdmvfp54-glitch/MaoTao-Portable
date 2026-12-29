@@ -10,6 +10,8 @@ import { createCatStudio } from './cat-studio.js';
 import { createKittenStudio } from './kitten/studio.js';
 import { bindDownloads } from './download-library.js';
 
+import { bindCursorSite } from './cursor-site.js';
+
 const api = window.maotao;
 let kittenStudio;
 const $ = id => document.getElementById(id);
@@ -766,6 +768,7 @@ function initCursorStudio() {
 }
 
 decorate();
+bindCursorSite($('btn-cursor-site'),api);
 bindCreator();
 buildCoatGrid();
 for (const input of document.querySelectorAll('.switch input:not([aria-label])')) {
