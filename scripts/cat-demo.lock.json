@@ -1,0 +1,14 @@
+{
+  "version": "2.3.1",
+  "sha256": {
+    "three.min.js": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2",
+    "collectibles.js": "d68bfb0540ccdef415c6b1540c7652b88506c8858f531eb8e42364523d28c696",
+    "design-engine.js": "58b28e6b3bb56be13f55f0f71e08998e4e8a7376c8acc64073b60d948e026ca7",
+    "7paws.js": "6c867cbe9922a84203b5ae9adea4059dac3f9e314c41b738fdf9cfc8c962aeba",
+    "plaza-data.js": "6086d6abe5a32295b14580f8e342b29e54b651bb5372bbdda18de70f4cf9fd38",
+    "soft-brush.js": "b3058eebb6f1e837ba2d7358d9267b7dbc4ef4ba8f48344a3999f8ee897d342b",
+    "uv-board.js": "da140a430ad8bea0480eb7a4e0816eb0a08eb1bdd216e17fc9bf8ed2cf406215",
+    "creator.js": "0f2c32b8b3181e142f394094e07f3dee01324d745dfc1123ee5f3232c46eda04",
+    "cat-hoods.js": "654bee95ec29a37b5338bf3f5c8c0870be53626388b51d2d53556cc4c60130c6"
+  }
+}

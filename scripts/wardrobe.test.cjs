@@ -186,10 +186,9 @@ test('SettingsStore unlockOrEquip deducts fish once, equips across slots, and re
   }
 });
 
-test('Desktop 7paws.js and docs/demo/7paws.js stay byte-for-byte identical', () => {
-  const desktopModel = fs.readFileSync(path.join(ROOT, 'assets', 'pet', 'third-party', '7paws', '7paws.js'));
-  const webModel = fs.readFileSync(path.join(ROOT, 'docs', 'demo', '7paws.js'));
-  assert.equal(Buffer.compare(desktopModel, webModel), 0);
+test('Pages cat and DIY match the published desktop model and load the same revision', () => {
+  const { execFileSync } = require('node:child_process');
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'sync-cat-demo.cjs'), '--check']);
 });
 
 test('SettingsStore validates all active breeds, customCat flags, paintLayers, furLength, eyeHighlight, passThroughOpacity, and sound switches', () => {

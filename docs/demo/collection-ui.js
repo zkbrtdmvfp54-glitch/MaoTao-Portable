@@ -12,7 +12,7 @@ export function mountCollection({COATS,switchCoat,stageViewport,catApi,showToast
   }
   function cover(id,mini){
     const img=element('img');
-    img.src='./assets/collection/'+id+'.webp';
+    img.src='./assets/collection/'+id+'.webp?v=cat-2.3.1-3a1db94be5';
     img.alt='';img.draggable=false;
     img.width=mini?144:800;img.height=mini?144:720;
     if(!mini)img.loading='lazy';

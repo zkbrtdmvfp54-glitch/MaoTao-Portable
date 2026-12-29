@@ -1,11 +1,6 @@
 window.createMaoStudioLights = function (T, renderer, scene, { effects = false, solo = false } = {}) {
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1;
-  if (T.SRGBColorSpace) renderer.outputColorSpace = T.SRGBColorSpace;
-  else renderer.outputEncoding = T.sRGBEncoding; // The bundled Three.js revision uses outputEncoding.
-
-  // Three r128 reads scene.environment only for Standard/Physical materials.
-  // The home scene already walks its materials when applying the cat palette.
+  // The rig uses display-space pigments and custom coat shaders. Keep the
+  // desktop renderer's color pipeline and vary only the lights and shadow.
   let environment = null;
   function prepareEnvironment() {
     if (environment) return;
@@ -120,7 +115,6 @@ window.createMaoStudioLights = function (T, renderer, scene, { effects = false, 
       rim.color.copy(neutralRim).lerp(coolRim, mixNight);
       rim.intensity = .62 + mixNight * .52;
       keys.intensity = mixNight * .38 + mixFocus * .24;
-      renderer.toneMappingExposure = .91 - mixNight * .09;
       shadow.material.uniforms.opacity.value = .37 + mixNight * .2;
       if (snow) {
         snow.visible = snowfall;

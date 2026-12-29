@@ -44,6 +44,7 @@
       if(map.width<.65){label(.09,.61,'脸颊');label(.41,.61,'脸颊')}
     }else if(slot==='body'){
       label(.25,.39,'胸口');label(.25,.76,'腹部');label(.75,.36,'后背');label(.75,.81,'尾根');
+      if(map.width<.63)label(.75,.934,'后臀下缘');
     }else{
       label(center,.10,slot==='tail'?'尾尖':'腕部');
       label(center,.90,slot==='tail'?'尾根':'肩部');
@@ -125,7 +126,8 @@
         el.hidden=!p||hand||space||!!i&&(!brush.mirror||tube(slot));
         if(el.hidden)return;
         const [x,y]=project(map,u+Math.round(cx-u),p.v);
-        el.style.cssText='left:'+x*100+'%;top:'+y*100+'%;width:'+brush.width/512/map.width*100+'%;height:'+brush.width/512/map.height*100+'%';
+        const aspect=slot==='body'?api.bodyBrushAspect(p.u,p.v):1;
+        el.style.cssText='left:'+x*100+'%;top:'+y*100+'%;width:'+brush.width*aspect/512/map.width*100+'%;height:'+brush.width/512/map.height*100+'%';
       });
     }
     function tool(id){

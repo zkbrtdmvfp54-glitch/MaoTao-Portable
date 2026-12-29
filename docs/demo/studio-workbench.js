@@ -82,7 +82,7 @@ export function mountStudio({ coats, onSync }) {
     if (visible && !initialized) {
       initialized = true;
       try {
-        cat = window.createCat(host, { ...appearance, webLights: true, previewOnly: true, manualPreviewView: true });
+        cat = window.createWebCat(host, { ...appearance, previewOnly: true, manualPreviewView: true });
         cat?.setWebLighting(document.documentElement.dataset.light === 'night');
         cat?.setWebBlush(appearance.blush);
       } catch {}
@@ -239,8 +239,9 @@ export function mountStudio({ coats, onSync }) {
     return [(map.left + (map.flip ? 1 - x : x) * map.width) * SIZE, (map.top + y * map.height) * SIZE];
   }
   function mark(from, to) {
-    stroke.line(...from,...to);
-    if (mirror) stroke.line(SIZE*.5-from[0],from[1],SIZE*.5-to[0],to[1]);
+    const aspect = slot === 'body' && cat ? cat.bodyBrushAspect(to[0] / SIZE, to[1] / SIZE) : 1;
+    stroke.line(...from, ...to, aspect);
+    if (mirror) stroke.line(SIZE*.5-from[0], from[1], SIZE*.5-to[0], to[1], aspect);
   }
   function finishStroke() {
     stroke = null;
