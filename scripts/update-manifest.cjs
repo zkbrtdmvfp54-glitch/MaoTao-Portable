@@ -25,6 +25,7 @@ function manifest(version,getSignature,now=new Date()){
     platforms[id]={signature,url:'https://github.com/'+repository+'/releases/download/v'+version+'/'+name};
   }
   const notes=process.env.MAOTAO_RELEASE_SUMMARY||(
+    version==='2.3.2'?'快捷菜单和「全部设置 → 鼠标指针」新增小牧场入口。打开 MaoTao Cursor 官网，在线试玩小羊指针、换装和羊圈。':
     version==='2.3.1'?'随行小猫不再因长按鼠标或拖动文件而生成毛线球。试玩区仍可推球。':
     version==='2.3.0'?'随行小猫、穿搭套装与立体成就徽章\n新增多场景跑酷、泡泡消与钢琴关卡\n改善显卡兼容和账号资源同步':'包含体验改进和问题修复。');
   return {version,notes,pub_date:now.toISOString(),platforms};

@@ -507,6 +507,10 @@ if (!app.requestSingleInstanceLock()) {
       if(inWardrobe(event))wardrobeWin.minimize();
       actions.scene('fishing');
     });
+    ipcMain.handle('cursor:site',event=>{
+      if(!fromWindow(event,menuWin?.win,MENU_URL))throw Error('请从毛桃菜单打开小牧场');
+      return require('electron').shell.openExternal('https://zkbrtdmvfp54-glitch.github.io/MaoTao-Cursor/');
+    });
     ipcMain.handle('skills:plaza',event=>{
       if(!fromWindow(event,menuWin?.win,MENU_URL))throw Error('请从技能栏打开技能广场');
       return require('electron').shell.openExternal('https://maotao-desk.top/skills.html');

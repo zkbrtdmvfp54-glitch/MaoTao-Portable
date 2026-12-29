@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('maotao', Object.freeze({
   openFishing: () => ipcRenderer.send('fishing:open'),
   openScene: mode => ipcRenderer.invoke('scene:open',mode),
   openSkillPlaza: () => ipcRenderer.invoke('skills:plaza'),
+  openCursorSite: () => ipcRenderer.invoke('cursor:site'),
   kitchenOrder: order => ipcRenderer.invoke('kitchen:order',order||null),
   closeFishing: () => ipcRenderer.send('fishing:close'),
   resizeFishing: percent => ipcRenderer.invoke('fishing:resize',percent),
