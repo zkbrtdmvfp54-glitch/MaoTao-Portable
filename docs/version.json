@@ -1,15 +1,25 @@
 {
-    "version": "2.3.1",
-    "releaseDate": "2026-12-27",
-    "title": "毛桃桌宠 · 小猫键盘 2.3.1",
+    "version": "2.3.2",
+    "releaseDate": "2026-12-29",
+    "title": "毛桃桌宠 · 小猫键盘 2.3.2",
     "downloadUrl": "https://maotao-desk.top/#download",
     "highlights": [
-        "Windows 随行小猫取消长按出球。按住鼠标、拖动文件或划选文字时，小猫不再生成毛线球。",
-        "保留点击抬爪、滚轮翻滚和画圈转晕。可以继续在随行小猫的试玩区靠近已有的毛线球，再点击或拖动。",
-        "安装了 v2.3.0 的 Windows 10/11、macOS 和 Linux x64 AppImage 用户可以在应用内检查更新。"
+        "快捷菜单加入「小牧场」。在「全部设置 → 鼠标指针」里也能打开 MaoTao Cursor 官网。",
+        "在浏览器里试试小羊指针，给它换个舞狮头套，或在羊圈里召唤小羊。小牧场 Windows 版可单独下载，打开官网不会改变当前指针。",
+        "已安装 v2.3.0 或 v2.3.1 的 Windows 10/11、macOS 和 Linux x64 AppImage 用户可在应用内检查更新。"
     ],
     "forceNotice": false,
     "history": [
+        {
+            "version": "2.3.1",
+            "releaseDate": "2026-12-27",
+            "title": "毛桃桌宠 · 小猫键盘 2.3.1",
+            "highlights": [
+                "Windows 随行小猫取消长按出球。按住鼠标、拖动文件或划选文字时，小猫不再生成毛线球。",
+                "保留点击抬爪、滚轮翻滚和画圈转晕。可以继续在随行小猫的试玩区靠近已有的毛线球，再点击或拖动。",
+                "安装了 v2.3.0 的 Windows 10/11、macOS 和 Linux x64 AppImage 用户可以在应用内检查更新。"
+            ]
+        },
         {
             "version": "2.3.0",
             "releaseDate": "2026-12-27",
