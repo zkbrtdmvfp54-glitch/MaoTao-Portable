@@ -34,7 +34,22 @@
 }
 .lp-copy{padding:clamp(30px,4vw,52px) 0 clamp(29px,3.4vw,44px) clamp(34px,5.3vw,72px);align-self:center}
 .lp-product,.lp-actions,.lp-identity{display:flex;align-items:center}
-.lp-product{gap:15px}
+.lp-product{gap:15px;flex-wrap:wrap}
+#pasture .lp-website{
+  display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:5px 12px;
+  border:1px solid #175f4930;border-radius:999px;background:#ffffff90;
+  font-size:14px;font-weight:660;line-height:1.25;white-space:nowrap;text-decoration:none;
+  color:var(--lp-button);transition:background .16s ease,border-color .16s ease;
+}
+#pasture .lp-website:hover{background:#fff;border-color:#175f4970}
+@media(max-width:405px),(min-width:750px) and (max-width:920px){
+  #pasture .lp-product{gap:8px}
+  #pasture .lp-website{font-size:12px;gap:2px;padding-inline:9px}
+}
+@media(max-width:359px){
+  #pasture .lp-copy .lp-product h2{font-size:36px}
+  #pasture .lp-copy .lp-product img{width:40px}
+}
 .lp-product img{width:clamp(48px,5.1vw,68px);height:auto;filter:drop-shadow(0 4px 6px #054d3721)}
 #pasture .lp-product h2{
   margin:0;font-size:clamp(42px,5.25vw,69px);font-weight:750;line-height:1.12;
