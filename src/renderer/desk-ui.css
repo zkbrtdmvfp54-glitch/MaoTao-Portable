@@ -1,0 +1,44 @@
+:root {
+  --ink:#251f1a;--sub:#746a60;--faint:#95897c;--paper:#fcfaf6;--well:#f2ede4;
+  --edge:#e8e0d5;--white:#fffefa;--accent:#bb5d19;--cream:#fff1db;--glow:#f4b459;
+  --active:#267457;--soft-green:#e8f5eb;--key:#25221f;
+  --rise:cubic-bezier(.22,1,.36,1);
+  --soft-shadow:0 1px 2px #422b1410,0 6px 14px #41220a05,inset 0 1px #fff9;
+  font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,button,input,select,textarea{font-family:"Segoe UI Variable","PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,sans-serif}
+button,input,select,textarea{font-variant-numeric:inherit}
+button{color:inherit;cursor:pointer;transition:background .17s var(--rise),transform .2s var(--rise),box-shadow .2s var(--rise),border-color .17s var(--rise)}
+button:active:not(:disabled){transform:translateY(1px) scale(.978)}
+button:disabled{cursor:default}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #d47e32;outline-offset:2px}
+[hidden]{display:none!important}
+*{scrollbar-width:thin;scrollbar-color:#d6cdbf transparent}
+.mt-icon,.mt-logo{flex:none;display:inline-block;vertical-align:middle}
+.mt-icon{width:17px;height:17px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.mt-logo{width:30px;height:30px;color:#25211e}
+[data-icon],[data-brand]{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mt-wallet{position:relative;font-variant-numeric:tabular-nums}
+.mt-token{--fish-size:24px;position:relative;display:inline-block;vertical-align:middle;width:var(--fish-size);height:var(--fish-size);flex:none;
+  background:url(wardrobe-assets/fish-token.webp) left center / 3200% 100% no-repeat;filter:drop-shadow(0 1px 1px #3e53852e)}
+.mt-token::before,.mt-token::after{content:"";position:absolute;width:23%;height:23%;background:#ee9b24;top:3%;right:1%;clip-path:polygon(50% 0,64% 37%,100% 50%,64% 63%,50% 100%,36% 63%,0 50%,36% 37%);animation:mt-glint 3.4s ease-in-out infinite}
+.mt-token::after{top:68%;right:76%;width:16%;height:16%;background:#ffb731;animation-delay:-1.7s}
+.mt-wallet:hover .mt-token,.mt-wallet.is-changing .mt-token{animation:mt-flip .92s steps(31,end) 1}
+.mt-wallet.is-changing .mt-token::after{animation:mt-glint .36s 3}
+.mt-change{pointer-events:none;position:absolute;z-index:8;top:65%;right:8px;min-width:32px;border-radius:16px;padding:3px 7px;background:var(--key);color:#ffdc90;font-size:12px;font-weight:700;line-height:1.4;animation:mt-balance 1.45s var(--rise) both}
+@keyframes mt-flip{to{background-position:100% center}}
+@keyframes mt-glint{0%,60%,100%{transform:scale(.4) rotate(-28deg);opacity:.25}80%{transform:scale(1.22) rotate(15deg);opacity:1}}
+@keyframes mt-balance{0%{opacity:0;transform:translateY(-3px) scale(.8)}20%,70%{opacity:1;transform:translateY(6px)}100%{opacity:0;transform:translateY(0)}}
+.mt-turntable{overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+.mt-turntable:active{cursor:grabbing}
+.mt-turntable canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.mt-turn-actions{display:flex;align-items:center;gap:5px}
+.mt-turn-actions button{display:flex;align-items:center;gap:4px;border:1px solid var(--edge);border-radius:9px;background:#fffdf9dc;padding:6px 9px;color:#534a41;font-size:11px;line-height:1.3}
+.mt-turn-actions button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:white}
+.mt-turn-actions .mt-icon{width:14px;height:14px}
+@media(prefers-reduced-motion: reduce){
+ .mt-token::before,.mt-token::after,.mt-wallet .mt-token,.mt-wallet:hover .mt-token,.mt-wallet.is-changing .mt-token,.mt-wallet.is-changing .mt-token::after{animation:none}
+ button{transition:none!important}
+}
+.mt-portrait{object-fit:contain;flex:none;vertical-align:middle;pointer-events:none}

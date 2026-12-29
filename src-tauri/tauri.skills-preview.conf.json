@@ -1,0 +1,13 @@
+{
+  "identifier": "studio.maotao.desktop.pet.preview",
+  "productName": "MAOTAO Skills Preview",
+  "mainBinaryName": "MAOTAO-Skills-Preview",
+  "build": {
+    "beforeBuildCommand": "node scripts/prepare-skill-preview.cjs",
+    "frontendDist": "../dist-web-skills"
+  },
+  "bundle": {
+    "shortDescription": "毛桃桌宠 · 技能体验版",
+    "longDescription": "毛桃桌宠技能体验版，附本机技能广场。与正式版分开安装和保存。"
+  }
+}

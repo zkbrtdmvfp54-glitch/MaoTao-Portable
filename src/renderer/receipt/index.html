@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃 · 陪伴手账</title>
+<link rel="stylesheet" href="dialog.css">
+<link rel="stylesheet" href="review.css">
+<link rel="stylesheet" href="collection.css">
+</head>
+<body>
+<header class="top">
+  <h1><i id="mark"></i>陪伴手账</h1>
+  <nav aria-label="手账页面">
+    <button data-tab="diary" aria-current="page">每日复盘</button><button data-tab="ranks">敲字段位</button><button data-tab="pins">成就册</button>
+  </nav>
+  <button id="current-rank" title="查看当前段位"></button>
+</header>
+<main>
+  <section id="diary" aria-label="每日复盘">
+    <div class="ledger">
+      <div class="date-line">
+        <button id="prev" class="square" aria-label="上一个有记录的日期">‹</button>
+        <h2 id="date"></h2>
+        <button id="next" class="square" aria-label="下一个有记录的日期">›</button>
+        <button id="today" class="minor">今天</button>
+        <span id="streak"></span>
+      </div>
+      <div class="figures" id="figures"></div>
+      <section class="activity">
+        <h3>24 小时活跃 <span class="legend"><i></i>敲键<i></i>点击</span><small id="hover-hour"></small></h3>
+        <div class="histogram" id="bars" role="group" aria-label="每小时敲键和点击"></div>
+        <div class="ticks"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      </section>
+      <section class="calendar">
+        <h3>打卡足迹 <small id="check-count"></small>
+          <span class="period" aria-label="记录范围"><button data-days="7">7 天</button><button data-days="30" aria-pressed="true">30 天</button><button data-days="90">90 天</button></span>
+        </h3>
+        <div id="heat"></div>
+        <div class="cal-base">
+          <span id="hover-day"></span>
+          <span class="scale">少<i></i><i></i><i></i><i></i>多</span>
+        </div>
+        <label class="choose">查找往日记录<select id="older" aria-label="全部有记录的日期"></select></label>
+      </section>
+      <section class="memo">
+        <label for="note">给这一天留句话</label>
+        <div><input type="text" id="note" maxlength="40" placeholder="留空时，小猫会替你写一句话"><output id="letters">0 / 40</output></div>
+        <label class="stamp"><input type="checkbox" id="include-rank">在闪卡上印上段位</label>
+      </section>
+    </div>
+    <aside id="card-stage">
+      <h3 id="card-head"></h3>
+      <div class="co-paper">
+        <div class="co-card">
+          <canvas id="co-receipt" width="1200" height="1760" role="img" aria-label="打卡闪卡"></canvas>
+          <canvas id="co-foil" width="600" height="880" aria-hidden="true" hidden></canvas>
+        </div>
+        <div id="co-wrap" hidden><i></i><b>毛桃陪伴小票</b><small>DAILY EDITION</small></div>
+      </div>
+      <div id="card-buttons">
+        <button id="claim" class="primary">打卡开盲盒</button>
+        <button id="copy">复制闪卡</button>
+        <button id="save" class="primary">保存高清图</button>
+      </div>
+      <p id="print-hint"></p>
+    </aside>
+  </section>
+  <section id="ranks" aria-label="敲字段位" hidden>
+    <div class="rank-top">
+      <button id="hero-pin" aria-label="放大查看段位徽章"></button>
+      <div class="record">
+        <div class="overline">累计敲键 <strong id="all-keys"></strong> 次</div>
+        <h2 id="tier-title"></h2>
+        <progress id="climb" aria-label="当前阶段进度" max="100"></progress>
+        <p id="tier-hint"></p>
+      </div>
+      <button id="pin-tier">桌面显示称号</button>
+    </div>
+    <div class="rank-body">
+      <section>
+        <h3>徽章陈列室 <small id="stage-count"></small></h3>
+        <div class="tiers" id="tiers"></div>
+      </section>
+      <aside id="tier-detail"></aside>
+    </div>
+  </section>
+  <section id="pins" aria-label="成就册" hidden>
+    <div class="album-top">
+      <div>
+        <h2 id="book-progress"></h2><progress id="collected" aria-label="收集进度"></progress><p id="book-hint"></p>
+      </div>
+      <div class="album"><h3>我的闪卡 <small id="paper-count"></small></h3><div id="co-album"></div></div>
+    </div>
+    <div id="filters"><div id="types"></div>
+      <select id="show" aria-label="收集状态"><option value="all">全部状态</option><option value="earned">已解锁</option><option value="open">未解锁</option></select>
+    </div>
+    <p class="open-hint">轻点一枚徽章，转一转，看看背面的纪念刻字。</p>
+    <div id="badges"></div>
+  </section>
+</main>
+<dialog id="exhibit" aria-labelledby="pin-name">
+  <section id="gallery">
+    <div class="cast-bar"><span id="pin-number"></span><button id="leave-pin" aria-label="关闭预览">×</button></div>
+    <div class="cast-desk">
+      <div id="stand-in"></div>
+      <canvas id="casting" width="1" height="1" tabindex="0"></canvas>
+      <i class="cast-star"></i><i class="cast-star"></i><i class="cast-star"></i>
+    </div>
+    <div class="lens-controls">
+      <button id="pin-minus" aria-label="缩小">−</button><button id="pin-plus" aria-label="放大">＋</button>
+      <button id="flip-pin">看背面</button><button id="pin-reset">复位</button>
+    </div>
+    <p id="rotate-tip">拖动旋转 · 滚轮缩放</p>
+  </section>
+  <section class="caption">
+    <div class="pin-line"><h2 id="pin-name"></h2><span id="pin-kind"></span></div>
+    <p id="pin-story"></p>
+    <div class="inscription">
+      <b id="pin-date"></b><span id="pin-record"></span>
+      <small id="pin-limit"></small>
+    </div>
+  </section>
+</dialog>
+<div id="status" role="status" aria-live="polite"></div>
+<noscript>请开启应用内脚本以查看复盘。</noscript>
+<script src="../tauri-bridge.js"></script>
+<script type="module" src="review.js"></script>
+</body></html>

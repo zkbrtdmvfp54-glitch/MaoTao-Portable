@@ -6,6 +6,18 @@ export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+// The native window already includes the requested pet scale and monitor DPI.
+// Map each axis independently, exactly like the native hit mask. Percentages
+// keep the crop aligned even at fractional CSS sizes or on a WebView zoom change.
+export function sceneViewportStyle({ x, y, width, height }, sceneWidth, sceneHeight) {
+  return {
+    width: `${100 * sceneWidth / width}%`,
+    height: `${100 * sceneHeight / height}%`,
+    left: `${-100 * x / width}%`,
+    top: `${-100 * y / height}%`
+  };
+}
+
 export function smoothstep(edge0, edge1, x) {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);

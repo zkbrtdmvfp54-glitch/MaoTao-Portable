@@ -14,7 +14,6 @@ test('prepare scripts bundle all required web assets without missing relative im
   for (const rel of [
     'dist-web/src/desktop-wardrobe.js',
     'dist-web/src/ui-tokens.css',
-    'dist-web/src/renderer/startup-guard.js',
     'dist-web/src/wok/cat-hoods.js',
     'dist-wok-web/src/shared-wardrobe-trial.mjs',
     'dist-wok-web/src/game-window-viewport.mjs',

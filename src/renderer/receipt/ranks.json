@@ -1,0 +1,10 @@
+[
+  {"id":"paw","name":"初来乍到","story":"第一枚爪印落在键盘上。","base":"#E98D60","deep":"#9D4539","light":"#FFF0C1","at":[0,1200,3200],"gifts":["head:crown","neck:bell"],"labels":["小皇冠","铃铛项圈"]},
+  {"id":"sprout","name":"嫩芽学徒","story":"打出第一行绿意，一起等它长大。","base":"#6AB692","deep":"#21685D","light":"#DDF3A0","at":[6800,12500,21000],"gifts":["head:sprout","neck:bowtie"],"labels":["小豆芽","绅士领结"]},
+  {"id":"letter","name":"风信邮差","story":"捎一封给未来的信。","base":"#60A4D6","deep":"#334F87","light":"#D5F4FF","at":[36000,52000,75000],"gifts":["head:knit-tide","neck:knit-tide-wrap"],"labels":["港湾邮差冷帽","邮差格纹领巾"]},
+  {"id":"berry","name":"果酱主厨","story":"把认真过的日子熬成一罐果酱。","base":"#ED7188","deep":"#9B3257","light":"#FFE1BF","at":[105000,150000,215000],"gifts":["head:knit-berry","neck:knit-berry-wrap"],"labels":["棒球社 M 冷帽","果酱条纹围巾"]},
+  {"id":"fish","name":"追浪船长","story":"敲开海面，沿着鱼群远航。","base":"#3FB9B7","deep":"#285372","light":"#BDFFEF","at":[300000,430000,620000],"gifts":["head:knit-mint","neck:knit-mint-wrap"],"labels":["滑板俱乐部冷帽","水手编绳领"]},
+  {"id":"moon","name":"月光织梦师","story":"今晚的星光，都织在帽檐上了。","base":"#9783DD","deep":"#483780","light":"#FFE289","at":[880000,1200000,1650000],"gifts":["head:knit-night","neck:knit-night-wrap"],"labels":["午夜流星冷帽","星月披肩"]},
+  {"id":"orbit","name":"星轨领航员","story":"在轨道尽头找到猫咪星球。","base":"#7385E7","deep":"#273675","light":"#F0D0FF","at":[2200000,2900000,3700000],"gifts":["head:crystalcrown","neck:snowwings"],"labels":["雪花水晶冠","冰晶雪花翼"]},
+  {"id":"sun","name":"日耀守护者","story":"寻过星月，依然陪你等每次天亮。","base":"#F4AD42","deep":"#A24829","light":"#FFF6A5","at":[4800000,6250000,8000000],"gifts":["head:halo","neck:angelwings"],"labels":["天使光环","迷你天使翼"]}
+]

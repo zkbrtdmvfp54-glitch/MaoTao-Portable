@@ -1,0 +1,11 @@
+{
+  "identifier": "studio.maotao.desktop.pet.studio230",
+  "productName": "MAOTAO Studio Preview",
+  "mainBinaryName": "MAOTAO-Studio-Test",
+  "build": {
+    "features": ["local-preview"],
+    "beforeBuildCommand": "node scripts/prepare-studio.cjs",
+    "frontendDist": "../dist-web-studio"
+  },
+  "bundle": { "active": false }
+}

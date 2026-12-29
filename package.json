@@ -1,6 +1,6 @@
 {
   "name": "maotao-desktop-pet",
-  "version": "2.0.9",
+  "version": "2.3.2",
   "private": true,
   "description": "毛桃桌面宠物",
   "author": "MAOTAO Desktop Pet <maotao@example.com>",
@@ -9,6 +9,8 @@
     "start": "electron .",
     "test": "node --test scripts/*.test.cjs",
     "prepare:web": "node scripts/prepare-web.cjs",
+    "prepare:studio": "node scripts/prepare-studio.cjs && node scripts/studio/kitten-preview.cjs",
+    "serve:studio": "node scripts/studio/server.cjs",
     "prepare:wok:web": "node scripts/prepare-wok-web.cjs",
     "prepare:pizza:web": "node scripts/prepare-pizza-web.cjs",
     "tauri:dev": "npx --yes @tauri-apps/cli@2 dev",
@@ -56,5 +58,3 @@
     "nsis": {"artifactName": "MAOTAO-Setup-${version}-x64.exe", "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true}
   }
 }
-
-

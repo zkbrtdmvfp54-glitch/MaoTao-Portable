@@ -22,6 +22,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MAOTAO_UPDATER_PUBLIC_KEY: ${{ vars.MAOTAO_UPDATER_PUBLIC_KEY }}
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -61,7 +64,9 @@ jobs:
           $oldSetup = Join-Path $env:RUNNER_TEMP 'MAOTAO-Setup-2.0.1-x64.exe'
           Invoke-WebRequest `
             -Uri 'https://github.com/zkbrtdmvfp54-glitch/MaoTao-Portable/releases/download/v2.0.1/MAOTAO-Setup-2.0.1-x64.exe' `
-            -OutFile $oldSetup
+            -OutFile $oldSetup `
+            -MaximumRetryCount 3 `
+            -RetryIntervalSec 5
 
           $legacyInstaller = Start-Process -FilePath $oldSetup -ArgumentList '/S', "/D=$installDir" -PassThru
           if (!$legacyInstaller.WaitForExit(120000)) { throw 'Previous-version installer timed out.' }
@@ -108,7 +113,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15-intel
             platform: mac-universal
           - os: ubuntu-22.04
             platform: kylin-x64
@@ -164,11 +169,18 @@ jobs:
         if: matrix.platform == 'mac-universal'
         run: |
           VER=$(node -p "require('./package.json').version")
-          npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles dmg
-          npx --yes @tauri-apps/cli@2 build --target x86_64-apple-darwin --bundles dmg
+          npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles app,dmg
+          npx --yes @tauri-apps/cli@2 build --target x86_64-apple-darwin --bundles app,dmg
           mkdir -p dist-release
           cp src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg "dist-release/MAOTAO-macOS-${VER}-arm64.dmg"
           cp src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg "dist-release/MAOTAO-macOS-${VER}-x64.dmg"
+          for pair in aarch64:arm64 x86_64:x64; do
+            folder="src-tauri/target/${pair%:*}-apple-darwin/release/bundle/macos"
+            apps=("$folder"/*.app)
+            test -d "${apps[0]}"
+            test -s "${apps[0]}/Contents/MacOS/MAOTAO"
+            COPYFILE_DISABLE=1 tar -czf "dist-release/MAOTAO-macOS-${VER}-${pair#*:}.app.tar.gz" -C "$folder" "$(basename "${apps[0]}")"
+          done
           ls -lh dist-release
 
       - name: Build Kylin / Linux x64 (DEB + AppImage)
@@ -216,12 +228,28 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-files
           merge-multiple: true
 
+      - name: Prepare release signer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          npm install -g @tauri-apps/cli@2.13.1
+      - name: Sign platform packages and verify with the embedded public key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/update-manifest.cjs release-files
       - name: Publish GitHub Release Assets
         uses: softprops/action-gh-release@v2
         with:

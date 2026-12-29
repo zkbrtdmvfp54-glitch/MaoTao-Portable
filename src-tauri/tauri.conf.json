@@ -2,8 +2,15 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "MAOTAO Desktop Pet",
   "mainBinaryName": "MAOTAO",
-  "version": "2.0.9",
+  "version": "2.3.2",
   "identifier": "studio.maotao.desktop.pet",
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
   "build": {
     "beforeBuildCommand": "node scripts/prepare-web.cjs",
     "frontendDist": "../dist-web"
@@ -31,10 +38,10 @@
       {
         "label": "menu",
         "create": false,
-        "title": "毛桃桌面宠物 · 控制面板",
+        "title": "毛桃桌面宠物 · 快捷卡片",
         "url": "/src/renderer/menu.html",
-        "width": 388,
-        "height": 626,
+        "width": 318,
+        "height": 650,
         "resizable": false,
         "fullscreen": false,
         "decorations": false,
@@ -46,7 +53,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost https://asset.localhost; media-src 'self' asset: http://asset.localhost https://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost https://asset.localhost; media-src 'self' asset: http://asset.localhost https://asset.localhost; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://zkbrtdmvfp54-glitch.github.io https://maotao-desk.top https://xoyxziwsatmkxpuczyyq.supabase.co"
     }
   },
   "bundle": {

@@ -1,0 +1,4 @@
+# The offline updater test verifies these exact bytes on every platform.
+src-tauri/fixtures/example.dat -text
+src-tauri/fixtures/example.public -text
+src-tauri/fixtures/example.signature -text

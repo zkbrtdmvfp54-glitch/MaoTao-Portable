@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; base-uri 'none'; form-action 'none'">
+<title>毛桃便签</title>
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<div class="nt-app">
+  <header class="nt-head">
+    <div class="nt-tabs">
+      <button type="button" class="nt-tab active" data-tab="todo">待办</button>
+      <button type="button" class="nt-tab" data-tab="done">囤货箱</button>
+    </div>
+    <span class="nt-badge">🍑 本地便签</span>
+  </header>
+
+  <div class="nt-input-wrap">
+    <span class="nt-circle">○</span>
+    <input type="text" id="nt-input" placeholder="记点怕忘的小事，按回车交给它…" maxlength="120" autofocus>
+    <button type="button" id="nt-add" title="添加便签">↵</button>
+  </div>
+
+  <main class="nt-list" id="nt-list"></main>
+
+  <footer class="nt-foot">
+    <span>喵~ 竖起大耳朵替你看守便签本。</span>
+    <strong id="nt-count">🐟 0 条</strong>
+  </footer>
+</div>
+<script type="module" src="notes.js"></script>
+</body>
+</html>

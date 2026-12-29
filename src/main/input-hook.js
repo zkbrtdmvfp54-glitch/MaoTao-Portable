@@ -60,7 +60,7 @@ class InputHook {
     };
     this.onMouse = event => {
       if (this.active && !isLocal('mouse')) this.emit({
-        kind: 'mouse', side: event.button === 2 ? 'right' : 'left'
+        kind: 'mouse', side: event.button === 1 ? 'left' : event.button === 2 ? 'right' : 'other'
       }, 45);
     };
   }

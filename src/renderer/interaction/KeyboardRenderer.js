@@ -1,4 +1,5 @@
 import { lerp } from '../geometry.js';
+import { paperLayout, drawPaperKeyboard } from '../pet/PaperDesk.js';
 
 export class KeyboardRenderer {
   constructor(layout) {
@@ -14,6 +15,15 @@ export class KeyboardRenderer {
     this.keys = [];
     this.codeMap = new Map();
     this.buildLayout();
+  }
+
+  setDesk(prefs, light) {
+    const wide = Boolean(prefs.numpad);
+    const changed = wide !== this.wide || this.leftMouse !== !!prefs.leftMouse || light !== this.light;
+    this.wide = wide;
+    this.leftMouse = !!prefs.leftMouse;
+    this.light = light;
+    if (changed) this.buildLayout();
   }
 
   setMode(mode) {
@@ -216,67 +226,30 @@ export class KeyboardRenderer {
   }
 
   positionCaps() {
-    // Centers and widths are measured on the supplied, unrotated art.
-    const pictureRows = [
-      { y: 171, h: 65, keys: [[316,84],[440,84],[568,86],[700,85],[826,85],[957,86],
-        [1091,86],[1225,88],[1360,89],[1500,93],[1642,101],[1815,138]] },
-      { y: 267, h: 69, keys: [[335,178],[525,86],[651,87],[780,86],[910,88],[1042,89],
-        [1175,87],[1310,90],[1448,93],[1591,92],[1733,95],[1882,99]] },
-      { y: 373, h: 70, keys: [[278,128],[438,101],[578,96],[718,95],[855,96],[992,92],
-        [1132,90],[1275,94],[1421,97],[1573,100],[1715,96],[1864,125]] },
-      { y: 484, h: 70, keys: [[230,104],[382,103],[526,104],[1018,676],[1504,91],
-        [1650,104],[1795,103],[1936,104]] }
-    ];
-    const [x, y, width, height] = this.art.box;
-    const physicalRows = pictureRows.map((row, rowIndex) => row.keys.map(([center, w], index) => ({
-      x: x + (2094 - center) * width / 2016,
-      y: y + (660 - row.y) * height / 564,
-      w: w * width / 2016, h: row.h * height / 564,
-      space: rowIndex === 3 && index === 3
-    })).reverse()).reverse();
-    [0, 1, 2, 3, 3].forEach((source, logicalRow) => {
-      const logical = this.keys.filter(key => key.row === logicalRow);
-      const caps = physicalRows[source];
-      const available = logicalRow === 0 ? caps.filter(cap => !cap.space) : caps;
-      const visibleSpace = caps.find(cap => cap.space);
-      const regular = logical.filter(key => key.id !== 'Space');
-      const split = logicalRow === 0 ? caps.indexOf(visibleSpace) : 0;
-      const left = logicalRow === 0 ? logical.findIndex(key => key.id === 'Space') : 0;
-      for (const [index, key] of regular.entries()) {
-        let target = Math.round(index * (available.length - 1) / Math.max(1, regular.length - 1));
-        if (logicalRow === 0) {
-          target = index < left
-            ? Math.max(0, split - left + index)
-            : Math.min(available.length - 1, split + index - left);
-        }
-        key.cap = available[target];
+    const layout = paperLayout({ numpad:this.wide, leftMouse:this.leftMouse }, this.mode);
+    this.paper = layout;
+    if (this.light) this.art.box = layout.box;
+    const [x,y,w,h] = this.art.box;
+    const [bx,by,bw,bh] = layout.box;
+    if(this.wide&&this.keys.length<layout.caps.size){
+      const have = new Set(this.keys.map(key => key.id));
+      for(const [id,cap] of layout.caps) {
+        if(have.has(id)) continue;
+        const uCenter=(cap.x-bx)*2/bw-1;
+        const k={id,label:id,press:0,glow:0,type:'mod',uCenter,row:Math.max(0,Math.round((by+bh-cap.y)*5/bh))};
+        this.keys.push(k);
+        this.codeMap.set(id,k);
       }
-      for (const key of logical) {
-        if (key.id === 'Space') key.cap = visibleSpace;
-        key.cx = key.cap.x;
-        key.cy = key.cap.y;
-      }
-    });
+    }
+    for (const key of this.keys) {
+      const cap=layout.caps.get(key.id)||layout.caps.get(this.wide?'ContextMenu':'MetaRight');
+      key.cx = x+(cap.x-bx)*w/bw;
+      key.cy = y+(cap.y-by)*h/bh;
+      key.cap = { x:key.cx, y:key.cy, w:cap.w*w/bw, h:cap.h*h/bh, space:cap.space };
+    }
   }
 
-  draw(ctx) {
-    const { image, box } = this.art;
-    ctx.drawImage(image, ...box);
-    const highlighted = new Map();
-    for (const key of this.keys) {
-      if (key.glow <= 0.025) continue;
-      if (key.glow > (highlighted.get(key.cap)?.glow ?? 0)) highlighted.set(key.cap, key);
-    }
-    for (const [cap, key] of highlighted) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(cap.x - cap.w / 2, cap.y - cap.h / 2 + key.press * 1.3, cap.w, cap.h, 2.2);
-      ctx.fillStyle = `rgba(245, 177, 62, ${key.glow * 0.43})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(153, 89, 38, ${key.press * 0.62})`;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.restore();
-    }
+  draw(ctx, prefs) {
+    drawPaperKeyboard(ctx,this,prefs);
   }
 }
